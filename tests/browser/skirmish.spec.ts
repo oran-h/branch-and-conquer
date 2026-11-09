@@ -75,14 +75,29 @@ test("starts, selects, orders, produces, pauses, and resets a real skirmish", as
     fullPage: true,
   });
   await page.getByRole("button", { name: /^Pause/ }).click();
+  // Observe after the real button handler, before another animation frame.
+  // Browser automation latency must not determine whether a restart is valid.
+  await page.locator("#restart-match").evaluate((button) => {
+    button.addEventListener(
+      "click",
+      () => {
+        button.setAttribute(
+          "data-restarted-tick",
+          String(window.__BAC__!.snapshot().state.tick),
+        );
+      },
+      { once: true },
+    );
+  });
   await page.getByRole("button", { name: "Restart skirmish" }).click();
   await expect
     .poll(() =>
       page.evaluate(() => window.__BAC__!.snapshot().state.players[0].produced),
     )
     .toBe(0);
-  expect(
-    await page.evaluate(() => window.__BAC__!.snapshot().state.tick),
-  ).toBeLessThan(20);
+  await expect(page.locator("#restart-match")).toHaveAttribute(
+    "data-restarted-tick",
+    "0",
+  );
   expect(errors).toEqual([]);
 });
