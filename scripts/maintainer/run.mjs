@@ -185,12 +185,27 @@ async function verify(sha, ref, metadata) {
   const resultPath = resolve(dir, "result.json");
   const cached = load(resultPath);
   const fullMatch = flags.includes("--full-match");
+  const harnessDigest = hash(
+    Buffer.concat(
+      ["run.mjs", "github.mjs", "receipt.mjs", "policy.mjs", "Dockerfile"].map(
+        (name) => readFileSync(resolve(ROOT, "scripts/maintainer", name)),
+      ),
+    ),
+  );
   const imageId = docker(["image", "inspect", IMAGE, "--format", "{{.Id}}"], {
     stdio: ["ignore", "pipe", "pipe"],
   });
   if (
     cached?.passed &&
     cached.imageId === imageId &&
+    cached.harnessDigest === harnessDigest &&
+    REQUIRED.every((command) =>
+      cached.checks?.some(
+        (check) => check.command === command && check.exitCode === 0,
+      ),
+    ) &&
+    existsSync(resolve(dir, "checks.log")) &&
+    cached.logDigest === hash(readFileSync(resolve(dir, "checks.log"))) &&
     (!fullMatch || cached.fullMatch)
   ) {
     clean(work);
@@ -208,6 +223,7 @@ async function verify(sha, ref, metadata) {
     repository: REPOSITORY,
     ...metadata,
     imageId,
+    harnessDigest,
     fullMatch,
     checks: [],
     passed: false,
@@ -479,6 +495,18 @@ try {
   } else if (action === "note-review") {
     await saveReviewed(number);
     console.log("Recorded review progress without approving or attesting");
+  } else if (action === "retry-gate") {
+    const { pr, tree } = await candidate(api, number);
+    if (!matchingReceipt(pr, tree, await commentsFor(api, number)))
+      throw new Error("A retry cannot substitute for current local evidence");
+    await api(
+      `${repoPath}/actions/workflows/local-verification.yml/dispatches`,
+      "POST",
+      { ref: "main", inputs: { pull_request: String(pr.number) } },
+    );
+    console.log(
+      "Requested a fresh metadata check of the existing receipt; no tests were waived",
+    );
   } else if (action === "update-branch") {
     const { pr } = await candidate(api, number);
     await api(`${repoPath}/pulls/${number}/update-branch`, "PUT", {
