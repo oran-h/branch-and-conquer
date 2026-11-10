@@ -6,7 +6,10 @@ if (process.env.GITHUB_REPOSITORY !== REPOSITORY)
   throw new Error("Unexpected repository");
 const api = client(process.env.GH_TOKEN);
 const event = JSON.parse(await readFile(process.env.GITHUB_EVENT_PATH, "utf8"));
-const number = event.pull_request?.number ?? event.issue?.number;
+const number =
+  event.pull_request?.number ??
+  event.issue?.number ??
+  Number(event.inputs?.pull_request);
 if (!Number.isSafeInteger(number)) throw new Error("Missing PR number");
 const pr = await api(`${repoPath}/pulls/${number}`);
 if (pr.state !== "open" || pr.base.ref !== "main") process.exit(0);

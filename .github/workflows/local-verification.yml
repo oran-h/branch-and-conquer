@@ -1,5 +1,11 @@
 name: Local verification gate
 on:
+  workflow_dispatch:
+    inputs:
+      pull_request:
+        description: PR whose existing maintainer receipt should be checked again
+        required: true
+        type: string
   pull_request_target:
     types:
       [
@@ -23,7 +29,7 @@ concurrency:
 jobs:
   receipt:
     name: Verify maintainer receipt
-    if: github.event_name == 'pull_request_target' || (github.event.issue.pull_request && github.event.comment.user.id == 121302433 && startsWith(github.event.comment.body, '<!-- bac-local-verification:v1 -->'))
+    if: github.event_name == 'pull_request_target' || (github.event_name == 'workflow_dispatch' && github.actor_id == '121302433' && github.ref == 'refs/heads/main') || (github.event.issue.pull_request && github.event.comment.user.id == 121302433 && startsWith(github.event.comment.body, '<!-- bac-local-verification:v1 -->'))
     runs-on: ubuntu-slim
     timeout-minutes: 5
     steps:

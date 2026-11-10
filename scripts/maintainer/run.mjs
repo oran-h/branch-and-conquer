@@ -257,6 +257,13 @@ async function verify(sha, ref, metadata) {
 async function checkedPr() {
   const current = await candidate(api, number);
   const { pr, tree } = current;
+  const compared = await api(
+    `${repoPath}/compare/${pr.base.sha}...${pr.head.sha}`,
+  );
+  if (compared.behind_by)
+    throw new Error(
+      "PR branch is behind main; update the branch before reviewing and testing",
+    );
   const result = await verify(
     pr.merge_commit_sha,
     `refs/pull/${number}/merge`,
@@ -472,6 +479,14 @@ try {
   } else if (action === "note-review") {
     await saveReviewed(number);
     console.log("Recorded review progress without approving or attesting");
+  } else if (action === "update-branch") {
+    const { pr } = await candidate(api, number);
+    await api(`${repoPath}/pulls/${number}/update-branch`, "PUT", {
+      expected_head_sha: pr.head.sha,
+    });
+    console.log(
+      "Requested a normal merge of current main into the PR branch. Fetch and review its new head before testing or approval.",
+    );
   } else if (action === "review") {
     if (!/^[1-9][0-9]*$/.test(number ?? ""))
       throw new Error("Invalid PR number");
@@ -498,7 +513,8 @@ try {
     const body = readFileSync(resolve(file), "utf8").trim();
     if (body.length < 80)
       throw new Error("Review must explain substantive findings");
-    if (event === "APPROVE") await checkedPr();
+    if (event === "APPROVE" && (await checkedPr()).pr.head.sha !== head)
+      throw new Error("Head changed; review its new diff before approving");
     await api(`${repoPath}/pulls/${number}/reviews`, "POST", {
       commit_id: head,
       event,
@@ -528,6 +544,13 @@ try {
     const matched = matchingReceipt(pr, tree, await commentsFor(api, number));
     if (!matched) throw new Error("No valid current maintainer receipt");
     await checkOwnerReview(pr);
+    const compared = await api(
+      `${repoPath}/compare/${pr.base.sha}...${pr.head.sha}`,
+    );
+    if (compared.behind_by)
+      throw new Error(
+        "Branch is behind main; required up-to-date checks must not be bypassed",
+      );
     for (const sha of [pr.head.sha, pr.merge_commit_sha]) {
       const checks = await api(
         `${repoPath}/commits/${sha}/check-runs?check_name=validate&filter=latest`,
