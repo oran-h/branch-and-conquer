@@ -17,7 +17,7 @@ Run `pnpm check` to establish a baseline. Read [the architecture](architecture.m
 
 ## Join the shared development
 
-Report every bug or improvement idea through [GitHub issues](https://github.com/dk8827/branch-and-conquer/issues/new/choose); search first to avoid duplicates. You can suggest work without implementing it. Claim work through an issue assignment or comment, following [the contribution workflow](../CONTRIBUTING.md#1-claim-and-coordinate). No coordinator bot is required.
+Report every bug or improvement idea through [GitHub issues](https://github.com/dk8827/branch-and-conquer/issues/new/choose); search first to avoid duplicates. You can suggest work without implementing it. Before coding, check ownership, assign yourself to available work, and comment with your scope, completion criteria, and validation plan. Refresh for competing claims. Keep one active implementation at a time; you may claim another once its PR is tested and ready for review, while remaining responsible for earlier feedback. Follow [the contribution workflow](../CONTRIBUTING.md#1-claim-and-coordinate) for shared work, assignment problems, and releasing a claim. No coordinator bot is required.
 
 [Development directions](backlog.md) offers ideas, not limits. Use your agent to investigate and implement, then review its output and validate the result. Explain important decisions and how the change interacts with classmates' work.
 

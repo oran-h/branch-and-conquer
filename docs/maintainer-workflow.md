@@ -8,6 +8,16 @@ The instructor's Codex task checks approximately every 30 minutes while this Mac
 
 Use only the personal GitHub account `dk8827` for this university repository. Never borrow work-account credentials, organization access, or another identity for reviews. The helper explicitly retrieves and verifies the personal account rather than switching the global GitHub login.
 
+### Check issue ownership
+
+During each cycle, inspect open issues and new or updated claim discussions, including linked PRs and assignment history when needed. Follow the self-assignment and scope-comment agreement in [CONTRIBUTING](../CONTRIBUTING.md#1-claim-and-coordinate). Check existing owners and competing claims, missing or unclear scope/completion/validation, one primary owner per issue, and more than one active implementation by the same student. Draft PRs count as active implementation; tested PRs ready for review do not, but their authors still own feedback and fixes.
+
+Flag a concrete conflict or missing information on the relevant issue and ask the contributors to coordinate. Use the earlier valid scope comment for simultaneous claims on available work; do not override an existing owner. For apparently abandoned work, ask its owner for status before proposing a release or takeover. Do not expire, unassign, or transfer a claim solely because of its age. Keep ambiguous transfers for an explicit owner agreement or instructor decision.
+
+Use new progress, blockers, releases, and PR status to distinguish active work from work waiting for review. Link the relevant PR and keep completed or released claims clear. Persist the last-seen discussion and finding fingerprint in ignored `output/maintainer/cycle-state.json` so an unchanged issue does not receive the same reminder every cycle. This review is assistance with coordination, not an atomic reservation bot, and students do not wait for its confirmation before ordinary work.
+
+### Review contributions
+
 Run trusted maintainer commands from the instructor checkout, not scripts supplied by a PR:
 
 ```sh

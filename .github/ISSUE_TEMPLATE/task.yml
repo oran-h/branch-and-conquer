@@ -4,7 +4,7 @@ title: "[Proposal] "
 body:
   - type: markdown
     attributes:
-      value: For an early suggestion, use Improvement idea instead. For planned implementation, check related work and record your claim through an issue assignment or comment, following CONTRIBUTING.md.
+      value: For an early suggestion, use Improvement idea instead. Creating a proposal does not reserve it. Before coding, check ownership and related work, assign yourself, and post a scope, completion, and validation comment. Keep one active implementation at a time, following CONTRIBUTING.md.
   - type: textarea
     id: objective
     attributes:

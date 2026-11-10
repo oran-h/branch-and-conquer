@@ -26,11 +26,23 @@ Reporting an issue does not reserve the work or commit you to implementing it.
 
 ## 1. Claim and coordinate
 
-Choose an issue or open one for your contribution. Check its assignee, comments, related issues, and open PRs before starting.
+Choose an issue or open one for your contribution. Read its assignee, recent comments, related issues, and open PRs before claiming. An existing owner or earlier valid claim takes precedence; creating an issue alone does not claim it.
 
-Assign yourself and comment that you are taking it on, with a brief description of the intended change. If you cannot assign yourself, an explicit claim comment is enough; a maintainer can add the assignment later. An existing assignment or earlier uncontested claim takes precedence. Coordinate overlapping work rather than implementing the same task independently. When you stop working on it, remove your assignment or leave a release comment.
+**Assign yourself and post a short scope comment before coding.** Once you have accepted the repository invitation, use the issue's **Assignees** control to select yourself. Your comment should say what you will implement, what establishes completion, and how you will validate it. For example:
 
-After posting a claim, refresh the issue and check for a competing claim before coding. A claim is a coordination agreement, not an atomic reservation enforced by a bot. If two people claim together, use the earliest uncontested claim and agree on separate scope or ask a maintainer to resolve it. Keep active claims limited to work you are actually doing; post progress or blockers. Ask on the issue before taking over apparently inactive work, and let a maintainer resolve an unresponsive claim rather than silently replacing its owner.
+> Claiming this issue. I will add keyboard navigation to the pause menu. Scope excludes battlefield controls. Complete when every menu action is reachable and focus returns correctly after closing. I will validate keyboard-only use, mouse use, and restarting a match.
+
+If assignment is unavailable, a comment containing the same information records your claim; mention the assignment problem so a maintainer can help. Do not wait for bot confirmation. Refresh after posting to check for a competing claim. For simultaneous claims on available work, the earliest valid scope comment takes precedence. Agree on separate scope or ask a maintainer to resolve a dispute before either implementation proceeds. Never remove another owner's assignment or add yourself to their task without agreement.
+
+**Keep one active implementation per student.** This includes work on a draft PR. Once your PR is tested and ready for review, you may claim another issue; you still own responses and fixes on earlier PRs. Address requested repairs before starting further work. Do not reserve several future tasks to meet your contribution minimums.
+
+**Each issue has one primary owner.** For shared work, name the primary owner and describe each collaborator's responsibility. Divide large tasks into linked issues with separate owners when useful. Coordinate dependencies and shared contracts before coding.
+
+Post meaningful progress or blockers on the issue. If you stop, leave a release comment explaining what remains and remove your assignment when possible. Before taking over apparently inactive work, ask its owner on the issue. Maintainers can help resolve an unanswered claim, but inactivity alone does not expire it automatically. Do not silently replace its owner.
+
+Keep your assignment while the PR is under review, including while making requested fixes. Link the PR on the issue. After a completed contribution merges, close the issue and release the claim; for partial work, state what remains and whether you are continuing or releasing it. A closed, unmerged PR also needs an explicit continuation or release note.
+
+GitHub assignments show responsibility, but do not enforce exclusive ownership or the one-active-implementation rule. The scope comment records the agreement; the maintainer's periodic review helps identify conflicts, unclear scope, or apparently abandoned work.
 
 Ordinary contributions can begin once the claim is recorded; there is no bot confirmation to wait for. Discuss large architectural changes and shared-interface changes with affected contributors and maintainers before committing to the approach. Split larger ideas into reviewable steps and link dependencies.
 

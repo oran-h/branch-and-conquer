@@ -6,7 +6,8 @@ Help students build an amazing game with as few bugs as possible. They can add f
 
 ## Working agreement
 
-- Follow the issue-reporting and assignment/comment claim process in `CONTRIBUTING.md`. Do not wait for bot confirmation. Help the student meet the documented contribution requirements through useful work, not artificial PR or issue splitting.
+- Follow the issue-reporting and claim process in `CONTRIBUTING.md` before implementing: check existing ownership, assign the student to available work, and post a short scope, completion, and validation comment. Refresh to detect simultaneous claims. Use the documented comment fallback if assignment is unavailable; do not wait for bot confirmation.
+- Keep one active implementation per student, including draft PRs. Another claim can begin once the current PR is tested and ready for review; retain responsibility for earlier PR feedback. Respect one primary owner per issue, coordinate shared work explicitly, and never replace an owner or expire a claim solely because it looks inactive. Help the student meet contribution minimums through useful work, not artificial PR or issue splitting.
 - Implement the agreed issue and acceptance criteria. Identify dependencies and overlapping work before changing shared contracts.
 - Architecture, interfaces, and existing implementations can change. Update affected packages, consumers, tests, and documentation together, and explain the tradeoff in the PR.
 - Use ordinary TypeScript modules, interfaces, composition, and focused inheritance as appropriate. Add abstractions to support actual behavior.
