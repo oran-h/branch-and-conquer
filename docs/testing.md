@@ -42,7 +42,9 @@ The development smoke checks cover match startup, canvas selection and orders, p
 
 The Field manual shows the build revision and can download a diagnostic JSON with the current snapshot and up to 200 recent accepted commands. Review it before attaching it to a bug report. The file supports investigation and trusted snapshot continuation; it is not a complete match replay or a validated upload format.
 
-CI uploads a verified `game-build` artifact after checks pass and `browser-failures` when a check fails, retained for seven days. Maintainers can download the build for review and serve it with a local static server.
+After a successful `main` check, CI uploads the verified `game-build` artifact for publishing. Successful PR checks do not store an unused duplicate build. Main builds and `browser-failures` evidence are retained for three days; manually requested review preview builds are retained for seven days. Maintainers can download a retained build and serve it with a local static server.
+
+The production job also takes a real browser screenshot after verifying the deployed revision and saves it in the [production gallery](production-history.md). The gallery is permanent repository history, separate from temporary CI artifacts.
 
 Screenshots, traces, and browser reports are local artifacts under `output/playwright/`, `test-results/`, and `playwright-report/`. Attach useful evidence to your PR; these directories are excluded from version control. Curated documentation images belong in `docs/images/`.
 
