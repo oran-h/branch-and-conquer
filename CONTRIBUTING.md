@@ -4,13 +4,13 @@ Build an amazing game together, with as few bugs as possible. You can create new
 
 ## Individual contribution requirements
 
-During the assignment, each student must create **at least 5 significant PRs**, open **at least 5 useful issues**, and submit **substantive GitHub reviews on at least 2 other students' PRs**. These are minimums; quality, correctness, collaboration, and demonstrated understanding matter more than counts.
+During the assignment, each student must create **at least 5 significant PRs**, open **at least 5 useful issues**, and submit **substantive GitHub reviews on at least 5 other students' PRs**. These are minimums; quality, correctness, collaboration, and demonstrated understanding matter more than counts.
 
 A PR should make a coherent, useful improvement to gameplay, reliability, performance, accessibility, design, tests, or development. A focused bug fix can be significant; line count is not the measure. Formatting-only changes, trivial renames, duplicates, artificial splitting to increase counts, and empty or abandoned PRs do not satisfy the requirement. Bring your PRs to a tested, ready-for-review state and address feedback on the same PR. Merge timing depends on maintainer review; a PR need not already be merged when you submit, but report its status and any unresolved feedback honestly.
 
 Issues should describe distinct actionable bugs or improvements with context and evidence or a clear benefit. Search first; do not create duplicates to reach five. You may implement classmates' issues, and classmates may implement yours.
 
-Use GitHub's **Review changes** to submit each peer review, so you can link directly to it. Read the diff, examine tests and integration effects, and run relevant checks or play the behavior when feasible. Explain findings, specific improvements, or why the evidence supports approval. State what you actually checked. A bare "LGTM" or unexamined AI output is not a substantive review. Two is a personal minimum; review additional PRs so the class's review queue keeps moving. Peer reviews inform the maintainer's decision and do not authorize merging.
+Use GitHub's **Review changes** to submit each peer review, so you can link directly to it. Read the diff, examine tests and integration effects, and run relevant checks or play the behavior when feasible. Explain findings, specific improvements, or why the evidence supports approval. State what you actually checked. A bare "LGTM" or unexamined AI output is not a substantive review. Review at least five distinct PRs by classmates; repeated reviews on one PR count as one. Spread reviews across the queue, prioritizing PRs that have not received a peer review. Peer reviews inform the maintainer's decision and do not authorize merging.
 
 At the end of the assignment, submit one `branch-and-conquer.pdf` to Moodle with your name, GitHub username, direct links to your PRs, issues, and submitted reviews, plus a brief explanation of your contributions and validation. For shared work, identify your own role. The instructor's assignment PDF contains the full submission instructions.
 
@@ -53,6 +53,8 @@ Use [the testing guide](docs/testing.md) for commands, diagnostics, browser chec
 Link the issue. Explain the problem, resulting behavior, important design decisions, integration effects, validation evidence, and remaining limitations. Include screenshots or a recording when useful. Link classmates' earlier work when extending, repairing, or integrating it.
 
 Use a draft while work is incomplete or blocked. When ready, request a maintainer review and label it `needs-review`. Classmate reviews are welcome: inspect the change and relevant behavior, check its evidence, and give specific feedback. AI-assisted reviews still need your judgment.
+
+Run checks locally while developing and keep unfinished PRs in draft. Maintainers use Codex to review ready PRs and run the full validation suite in isolated local containers. GitHub's required `validate` check accepts only a maintainer's verification receipt for the current PR head, current base, and exact merge candidate. A later push or changed base requires fresh verification. Student-reported results and peer approvals support the review but do not replace that gate. Reviews happen periodically; there is no guaranteed response time. Never skip or bypass required checks to save compute.
 
 ## 5. Review and integrate
 

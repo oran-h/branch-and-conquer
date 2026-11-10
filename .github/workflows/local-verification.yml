@@ -1,0 +1,38 @@
+name: Local verification gate
+on:
+  pull_request_target:
+    types:
+      [
+        opened,
+        synchronize,
+        reopened,
+        ready_for_review,
+        converted_to_draft,
+        edited,
+      ]
+  issue_comment:
+    types: [created, edited, deleted]
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+  checks: write
+concurrency:
+  group: local-gate-${{ github.event.pull_request.number || github.event.issue.number }}
+  cancel-in-progress: false
+jobs:
+  receipt:
+    name: Verify maintainer receipt
+    if: github.event_name == 'pull_request_target' || (github.event.issue.pull_request && github.event.comment.user.id == 121302433 && startsWith(github.event.comment.body, '<!-- bac-local-verification:v1 -->'))
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      # The base branch's gate is trusted. Never check out or execute PR code.
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Verify the exact head and base against a maintainer receipt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/maintainer/gate.mjs

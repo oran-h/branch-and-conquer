@@ -33,7 +33,7 @@ If you use nvm, `nvm install` and `nvm use` select the version recorded in `.nvm
 
 About 70 students will develop this game using AI coding agents. Follow [CONTRIBUTING](CONTRIBUTING.md) for the working issue-claim process, validation, and PR review. Maintainers review periodically and merge ready contributions or request fixes on the same PR. You are responsible for understanding and validating your agent's work.
 
-Each student must create at least **5 significant PRs**, open at least **5 useful issues**, and submit substantive reviews on at least **2 classmates' PRs**. See [what counts and what to submit](CONTRIBUTING.md#individual-contribution-requirements). Submit your individual PDF to Moodle only at the end of the assignment.
+Each student must create at least **5 significant PRs**, open at least **5 useful issues**, and submit substantive reviews on at least **5 classmates' PRs**. See [what counts and what to submit](CONTRIBUTING.md#individual-contribution-requirements). Submit your individual PDF to Moodle only at the end of the assignment.
 
 See [the source map](docs/collaboration.md) to find a system and [development directions](docs/backlog.md) for possible contributions. Those ideas are suggestions; the game and its structure are yours to evolve.
 

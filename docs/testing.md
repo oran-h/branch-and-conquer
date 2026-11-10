@@ -42,9 +42,9 @@ The development smoke checks cover match startup, canvas selection and orders, p
 
 The Field manual shows the build revision and can download a diagnostic JSON with the current snapshot and up to 200 recent accepted commands. Review it before attaching it to a bug report. The file supports investigation and trusted snapshot continuation; it is not a complete match replay or a validated upload format.
 
-After a successful `main` check, CI uploads the verified `game-build` artifact for publishing. Successful PR checks do not store an unused duplicate build. Main builds and `browser-failures` evidence are retained for three days; manually requested review preview builds are retained for seven days. Maintainers can download a retained build and serve it with a local static server.
+Maintainers run the complete suite in isolated local containers through Codex desktop. GitHub's required `validate` check verifies a maintainer receipt for the exact current PR head, base, and merge candidate; student-reported checks do not replace it. The same browser sizes and assertions remain required. See [the maintainer workflow](maintainer-workflow.md) for the review loop and evidence format.
 
-The production job also takes a real browser screenshot after verifying the deployed revision and saves it in the [production gallery](production-history.md). The gallery is permanent repository history, separate from temporary CI artifacts.
+The local publisher validates the merged `main` build again, publishes that exact artifact, verifies the deployed revision, and takes a real browser screenshot for the [production gallery](production-history.md). The gallery is permanent repository history. Detailed local logs and artifacts are retained under the instructor's ignored `output/maintainer` directory. GitHub no longer reruns the expensive suite or stores duplicate game builds on each push.
 
 Screenshots, traces, and browser reports are local artifacts under `output/playwright/`, `test-results/`, and `playwright-report/`. Attach useful evidence to your PR; these directories are excluded from version control. Curated documentation images belong in `docs/images/`.
 
