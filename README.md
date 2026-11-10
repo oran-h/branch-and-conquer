@@ -10,7 +10,7 @@ Branch & Conquer is the shared development project for **Advanced Systems Develo
 
 The current game is a playable starting point: gather crystals, produce an army, protect your base, and destroy the computer opponent's headquarters. Take it further, coordinate with your classmates, and keep the whole game working as it grows.
 
-[Play the current game](https://branch-and-conquer.david-kalmanson.workers.dev) · [Private course repository](https://github.com/dk8827/branch-and-conquer)
+[Play the current game](https://branch-and-conquer.david-kalmanson.workers.dev) · [Production screenshot gallery](https://github.com/dk8827/branch-and-conquer/blob/game-history/README.md) · [Private course repository](https://github.com/dk8827/branch-and-conquer)
 
 ![A skirmish on Verdant Divide, with the battlefield and unit command panel](docs/images/battlefield.png)
 
@@ -32,6 +32,8 @@ If you use nvm, `nvm install` and `nvm use` select the version recorded in `.nvm
 **Whenever you find a bug or have an improvement idea, [create a GitHub issue](https://github.com/dk8827/branch-and-conquer/issues/new/choose).** Search first and add to an existing issue when appropriate. You can report something without implementing it.
 
 About 70 students will develop this game using AI coding agents. Follow [CONTRIBUTING](CONTRIBUTING.md) for the working issue-claim process, validation, and PR review. Maintainers review periodically and merge ready contributions or request fixes on the same PR. You are responsible for understanding and validating your agent's work.
+
+Each student must create at least **5 significant PRs**, open at least **5 useful issues**, and submit substantive reviews on at least **2 classmates' PRs**. See [what counts and what to submit](CONTRIBUTING.md#individual-contribution-requirements). Submit your individual PDF to Moodle only at the end of the assignment.
 
 See [the source map](docs/collaboration.md) to find a system and [development directions](docs/backlog.md) for possible contributions. Those ideas are suggestions; the game and its structure are yours to evolve.
 
