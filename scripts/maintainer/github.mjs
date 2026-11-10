@@ -1,6 +1,20 @@
 import { execFileSync } from "node:child_process";
 import { REPOSITORY, MAINTAINER_ID } from "./receipt.mjs";
 
+export function personalEnvironment(source, token) {
+  const env = { ...source };
+  for (const key of [
+    "GH_TOKEN",
+    "GITHUB_TOKEN",
+    "GH_ENTERPRISE_TOKEN",
+    "GITHUB_ENTERPRISE_TOKEN",
+    "GH_HOST",
+  ])
+    delete env[key];
+  if (token) env.GH_TOKEN = token;
+  return env;
+}
+
 export function client(token, retryDelayMs = 1000) {
   return async function api(path, method = "GET", body) {
     for (let attempt = 0; ; attempt++) {
@@ -40,10 +54,15 @@ export function client(token, retryDelayMs = 1000) {
 }
 
 export async function personalClient() {
-  const token = execFileSync("gh", ["auth", "token", "--user", "dk8827"], {
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-  }).trim();
+  const token = execFileSync(
+    "gh",
+    ["auth", "token", "--hostname", "github.com", "--user", "dk8827"],
+    {
+      encoding: "utf8",
+      env: personalEnvironment(process.env),
+      stdio: ["ignore", "pipe", "pipe"],
+    },
+  ).trim();
   const api = client(token);
   const user = await api("/user");
   if (user.id !== MAINTAINER_ID || user.login !== "dk8827")

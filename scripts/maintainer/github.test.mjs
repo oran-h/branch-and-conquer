@@ -1,6 +1,23 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { client } from "./github.mjs";
+import { client, personalEnvironment } from "./github.mjs";
+
+test("an inherited work token or host cannot override personal account selection", () => {
+  const source = {
+    PATH: "/tools",
+    GH_TOKEN: "work-token",
+    GITHUB_TOKEN: "work-token",
+    GH_ENTERPRISE_TOKEN: "work-token",
+    GITHUB_ENTERPRISE_TOKEN: "work-token",
+    GH_HOST: "work.example",
+  };
+  assert.deepEqual(personalEnvironment(source), { PATH: "/tools" });
+  assert.deepEqual(personalEnvironment(source, "personal-token"), {
+    PATH: "/tools",
+    GH_TOKEN: "personal-token",
+  });
+  assert.equal(source.GH_TOKEN, "work-token");
+});
 
 test("a lost read connection is retried, without rerunning successful verification", async (t) => {
   let calls = 0;

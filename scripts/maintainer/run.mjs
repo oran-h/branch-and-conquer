@@ -13,7 +13,13 @@ import {
 } from "node:fs";
 import { resolve, dirname, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { personalClient, repoPath, candidate, commentsFor } from "./github.mjs";
+import {
+  personalClient,
+  repoPath,
+  candidate,
+  commentsFor,
+  personalEnvironment,
+} from "./github.mjs";
 import {
   REPOSITORY,
   MAINTAINER_ID,
@@ -52,6 +58,7 @@ function run(command, args, options = {}) {
     cwd: ROOT,
     encoding: "utf8",
     stdio: "inherit",
+    env: personalEnvironment(process.env),
     ...options,
   });
   if (result.error) throw result.error;
@@ -378,7 +385,7 @@ async function publish(preview = false) {
     run("npx", args, {
       cwd: tools,
       env: {
-        ...process.env,
+        ...personalEnvironment(process.env),
         CLOUDFLARE_ACCOUNT_ID: "c15ce659bfc8573f3523e537ae533b52",
         NPM_CONFIG_CACHE: resolve(STATE, "npm-cache"),
       },
@@ -407,7 +414,10 @@ async function publish(preview = false) {
         resolve(result.work, "output/production-capture"),
       ],
       {
-        env: { ...process.env, GH_TOKEN: token, GITHUB_REPOSITORY: REPOSITORY },
+        env: {
+          ...personalEnvironment(process.env, token),
+          GITHUB_REPOSITORY: REPOSITORY,
+        },
       },
     );
   }
@@ -610,7 +620,7 @@ try {
   else if (action === "preview") await publish(true);
   else
     throw new Error(
-      "Usage: node scripts/maintainer/run.mjs scan | test-pr N [--full-match] | attest N --review-file path | note-review N | merge N | publish-main | preview N",
+      "Usage: node scripts/maintainer/run.mjs scan | test-pr N [--full-match] | review N --head SHA --event APPROVE|REQUEST_CHANGES|COMMENT --review-file path | attest N --review-file path | note-review N | update-branch N | retry-gate N | merge N | publish-main | preview N",
     );
 } finally {
   rmSync(lock, { recursive: true, force: true });
