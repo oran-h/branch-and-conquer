@@ -472,6 +472,40 @@ try {
   } else if (action === "note-review") {
     await saveReviewed(number);
     console.log("Recorded review progress without approving or attesting");
+  } else if (action === "review") {
+    if (!/^[1-9][0-9]*$/.test(number ?? ""))
+      throw new Error("Invalid PR number");
+    const pr = await api(`${repoPath}/pulls/${number}`);
+    const head = flags[flags.indexOf("--head") + 1];
+    const event = flags[flags.indexOf("--event") + 1];
+    const file = flags[flags.indexOf("--review-file") + 1];
+    if (
+      !flags.includes("--head") ||
+      head !== pr.head.sha ||
+      pr.state !== "open"
+    )
+      throw new Error("Review must identify the current open PR head");
+    if (
+      !flags.includes("--event") ||
+      !["APPROVE", "REQUEST_CHANGES", "COMMENT"].includes(event) ||
+      !flags.includes("--review-file")
+    )
+      throw new Error("Specify a review event and review file");
+    if (pr.user.id === MAINTAINER_ID)
+      throw new Error(
+        "Do not review instructor-authored maintenance using another identity",
+      );
+    const body = readFileSync(resolve(file), "utf8").trim();
+    if (body.length < 80)
+      throw new Error("Review must explain substantive findings");
+    if (event === "APPROVE") await checkedPr();
+    await api(`${repoPath}/pulls/${number}/reviews`, "POST", {
+      commit_id: head,
+      event,
+      body,
+    });
+    await saveReviewed(number);
+    console.log(`Submitted ${event} review on ${head} as dk8827`);
   } else if (action === "merge") {
     const { pr, tree } = await candidate(api, number);
     const changedFiles = [];
