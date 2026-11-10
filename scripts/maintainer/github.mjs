@@ -1,21 +1,41 @@
 import { execFileSync } from "node:child_process";
 import { REPOSITORY, MAINTAINER_ID } from "./receipt.mjs";
 
-export function client(token) {
+export function client(token, retryDelayMs = 1000) {
   return async function api(path, method = "GET", body) {
-    const response = await fetch(`https://api.github.com${path}`, {
-      method,
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: "application/vnd.github+json",
-        "Content-Type": "application/json",
-        "X-GitHub-Api-Version": "2022-11-28",
-      },
-      ...(body ? { body: JSON.stringify(body) } : {}),
-    });
-    if (!response.ok)
-      throw new Error(`GitHub ${method} ${path}: ${response.status}`);
-    return response.status === 204 ? null : response.json();
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const response = await fetch(`https://api.github.com${path}`, {
+          method,
+          headers: {
+            Authorization: `Bearer ${token}`,
+            Accept: "application/vnd.github+json",
+            "Content-Type": "application/json",
+            "X-GitHub-Api-Version": "2022-11-28",
+          },
+          ...(body ? { body: JSON.stringify(body) } : {}),
+        });
+        if (!response.ok) {
+          const error = new Error(
+            `GitHub ${method} ${path}: ${response.status}`,
+          );
+          error.retryable = response.status >= 500;
+          throw error;
+        }
+        return response.status === 204 ? null : await response.json();
+      } catch (error) {
+        // A closed idle connection is safe to retry for reads. Never repeat a
+        // merge, comment, or other mutation whose response may have been lost.
+        if (
+          method !== "GET" ||
+          attempt >= 2 ||
+          error.retryable === false ||
+          (error.retryable === undefined && !(error instanceof TypeError))
+        )
+          throw error;
+        await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+      }
+    }
   };
 }
 
