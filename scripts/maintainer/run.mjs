@@ -149,6 +149,7 @@ function clean(work) {
     throw new Error("Checks changed source files; verification refused");
 }
 function container(work, command, network, log) {
+  const developmentBrowser = command === "pnpm test:browser";
   const args = [
     "run",
     "--rm",
@@ -160,7 +161,8 @@ function container(work, command, network, log) {
     "--cap-drop=ALL",
     "--security-opt=no-new-privileges",
     "--pids-limit=512",
-    "--cpus=2",
+    developmentBrowser ? "--cpus=4" : "--cpus=2",
+    ...(developmentBrowser ? ["--env", "BAC_PARALLEL_VIEWPORTS=1"] : []),
     "--memory=4g",
     "--shm-size=1g",
     "--env",
