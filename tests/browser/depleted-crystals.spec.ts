@@ -45,32 +45,29 @@ async function crystalPixels(page: Page): Promise<number> {
     height: Math.round(100 * at.zoom),
   };
   const png = await page.screenshot({ clip });
-  return page.evaluate(
-    async (data) => {
-      // One encoded string avoids tracing/IPC serializing every PNG byte.
-      const decoded = atob(data);
-      const bytes = new Uint8Array(decoded.length);
-      for (let i = 0; i < decoded.length; i++) {
-        bytes[i] = decoded.charCodeAt(i);
-      }
-      const image = await createImageBitmap(
-        new Blob([bytes], { type: "image/png" }),
-      );
-      const canvas = new OffscreenCanvas(image.width, image.height);
-      const context = canvas.getContext("2d")!;
-      context.drawImage(image, 0, 0);
-      const pixels = context.getImageData(0, 0, image.width, image.height).data;
-      let count = 0;
-      for (let i = 0; i < pixels.length; i += 4) {
-        const r = pixels[i]!,
-          g = pixels[i + 1]!,
-          b = pixels[i + 2]!;
-        if (g > 150 && g > r + 15 && g > b + 50) count++;
-      }
-      return count;
-    },
-    png.toString("base64"),
-  );
+  return page.evaluate(async (data) => {
+    // One encoded string avoids tracing/IPC serializing every PNG byte.
+    const decoded = atob(data);
+    const bytes = new Uint8Array(decoded.length);
+    for (let i = 0; i < decoded.length; i++) {
+      bytes[i] = decoded.charCodeAt(i);
+    }
+    const image = await createImageBitmap(
+      new Blob([bytes], { type: "image/png" }),
+    );
+    const canvas = new OffscreenCanvas(image.width, image.height);
+    const context = canvas.getContext("2d")!;
+    context.drawImage(image, 0, 0);
+    const pixels = context.getImageData(0, 0, image.width, image.height).data;
+    let count = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      const r = pixels[i]!,
+        g = pixels[i + 1]!,
+        b = pixels[i + 2]!;
+      if (g > 150 && g > r + 15 && g > b + 50) count++;
+    }
+    return count;
+  }, png.toString("base64"));
 }
 
 /** Empties the deposit in the running game's state, as harvesting would. */
