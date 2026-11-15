@@ -47,8 +47,14 @@ async function crystalPixels(page: Page): Promise<number> {
   const png = await page.screenshot({ clip });
   return page.evaluate(
     async (data) => {
+      // One encoded string avoids tracing/IPC serializing every PNG byte.
+      const decoded = atob(data);
+      const bytes = new Uint8Array(decoded.length);
+      for (let i = 0; i < decoded.length; i++) {
+        bytes[i] = decoded.charCodeAt(i);
+      }
       const image = await createImageBitmap(
-        new Blob([new Uint8Array(data)], { type: "image/png" }),
+        new Blob([bytes], { type: "image/png" }),
       );
       const canvas = new OffscreenCanvas(image.width, image.height);
       const context = canvas.getContext("2d")!;
@@ -63,7 +69,7 @@ async function crystalPixels(page: Page): Promise<number> {
       }
       return count;
     },
-    [...png],
+    png.toString("base64"),
   );
 }
 
