@@ -26,13 +26,19 @@ async function open(page: Page, storage?: Record<string, string>) {
 test("changes settings from the menu, applies them immediately and saves them", async ({
   page,
 }) => {
-  await open(page);
+  // Reuse this boot to keep the corrupt/legacy settings UI regression at both sizes.
+  await open(page, { "bac-settings": "{not json", "bac-sound": "off" });
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await expect(menu(page)).toBeVisible();
   await page.getByRole("button", { name: "Settings" }).click();
   await expect(settingsDialog(page)).toBeVisible();
+  await expect(page.getByLabel("Sound effects")).not.toBeChecked();
+  await expect(page.getByRole("slider", { name: "Volume" })).toHaveValue("80");
+  await expect(page.getByRole("radio", { name: "Normal" })).toBeChecked();
 
+  // Restore the original on-to-off-to-on control sequence after the fallback checks.
+  await page.getByLabel("Sound effects").check();
   await page.getByLabel("Sound effects").uncheck();
   await expect(page.locator("#audio")).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByRole("slider", { name: "Volume" })).toBeDisabled();
