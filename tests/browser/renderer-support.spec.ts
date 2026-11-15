@@ -64,51 +64,53 @@ test("disabled WebGL shows accessible guidance and keyboard retry", async ({
 });
 
 for (const mode of ["null", "throws", "lost"] as const)
-  test(`a ${mode} graphics context cannot start a partial game and can recover on retry`, async ({
-    page,
-  }) => {
-    const errors: string[] = [];
-    page.on("pageerror", (e) => errors.push(e.message));
-    await page.addInitScript((mode) => {
-      if (sessionStorage.getItem("test-allow-webgl") === "yes") return;
-      const original = HTMLCanvasElement.prototype.getContext;
-      HTMLCanvasElement.prototype.getContext = function (
-        this: HTMLCanvasElement,
-        type: string,
-        ...args: unknown[]
-      ) {
-        if (
-          type === "webgl" ||
-          type === "experimental-webgl" ||
-          type === "webgl2"
+  test(
+    `a ${mode} graphics context cannot start a partial game and can recover on retry`,
+    { tag: "@built-game" },
+    async ({ page }) => {
+      const errors: string[] = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      await page.addInitScript((mode) => {
+        if (sessionStorage.getItem("test-allow-webgl") === "yes") return;
+        const original = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (
+          this: HTMLCanvasElement,
+          type: string,
+          ...args: unknown[]
         ) {
-          if (mode === "null") return null;
-          if (mode === "throws")
-            throw new DOMException(
-              "Graphics creation rejected",
-              "NotSupportedError",
-            );
-          const context = Reflect.apply(original, this, [type, ...args]);
-          if (!context) return null;
-          return new Proxy(context, {
-            get(target, key) {
-              if (key === "isContextLost") return () => true;
-              return Reflect.get(target, key, target);
-            },
-          });
-        }
-        return Reflect.apply(original, this, [type, ...args]);
-      } as typeof original;
-    }, mode);
-    await page.goto("/");
-    await unavailable(page);
-    await page.setViewportSize({ width: 1200, height: 700 });
-    await page.evaluate(() =>
-      sessionStorage.setItem("test-allow-webgl", "yes"),
-    );
-    const reload = page.waitForEvent("domcontentloaded");
-    await page.getByRole("button", { name: "Retry" }).press("Enter");
-    await reload;
-    await startWithWebGL(page);
-    expect(errors).toEqual([]);
-  });
+          if (
+            type === "webgl" ||
+            type === "experimental-webgl" ||
+            type === "webgl2"
+          ) {
+            if (mode === "null") return null;
+            if (mode === "throws")
+              throw new DOMException(
+                "Graphics creation rejected",
+                "NotSupportedError",
+              );
+            const context = Reflect.apply(original, this, [type, ...args]);
+            if (!context) return null;
+            return new Proxy(context, {
+              get(target, key) {
+                if (key === "isContextLost") return () => true;
+                return Reflect.get(target, key, target);
+              },
+            });
+          }
+          return Reflect.apply(original, this, [type, ...args]);
+        } as typeof original;
+      }, mode);
+      await page.goto("/");
+      await unavailable(page);
+      await page.setViewportSize({ width: 1200, height: 700 });
+      await page.evaluate(() =>
+        sessionStorage.setItem("test-allow-webgl", "yes"),
+      );
+      const reload = page.waitForEvent("domcontentloaded");
+      await page.getByRole("button", { name: "Retry" }).press("Enter");
+      await reload;
+      await startWithWebGL(page);
+      expect(errors).toEqual([]);
+    },
+  );

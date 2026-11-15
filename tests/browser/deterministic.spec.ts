@@ -32,48 +32,44 @@ const state = (page: Page) =>
 const advance = (page: Page, ticks: number) =>
   page.evaluate((ticks) => window.__BAC__!.advance(ticks), ticks);
 
-test(
-  "synthetic stepping reaches the same state as real-time play",
-  { tag: "@single-viewport" },
-  async ({ browser }) => {
-    test.setTimeout(120000);
-    // Without player input a match depends only on its tick count, so a
-    // real-time run and a stepped run must agree tick for tick.
-    const realtime = await browser.newPage();
-    const realtimeErrors = await open(realtime);
-    await start(realtime);
-    // Long enough to include opponent decisions (every 20 ticks) and harvesting.
-    await realtime.waitForFunction(
-      () => window.__BAC__!.snapshot().state.tick >= 100,
-      undefined,
-      { ...POLL, timeout: 60000 },
-    );
-    await pause(realtime);
-    const reference = await state(realtime);
-    expect(realtimeErrors).toEqual([]);
-    // Close before opening the stepped page so the two never compete for CPU.
-    await realtime.close();
+test("synthetic stepping reaches the same state as real-time play", async ({
+  browser,
+}) => {
+  test.setTimeout(120000);
+  // Without player input a match depends only on its tick count, so a
+  // real-time run and a stepped run must agree tick for tick.
+  const realtime = await browser.newPage();
+  const realtimeErrors = await open(realtime);
+  await start(realtime);
+  // Long enough to include opponent decisions (every 20 ticks) and harvesting.
+  await realtime.waitForFunction(
+    () => window.__BAC__!.snapshot().state.tick >= 100,
+    undefined,
+    { ...POLL, timeout: 60000 },
+  );
+  await pause(realtime);
+  const reference = await state(realtime);
+  expect(realtimeErrors).toEqual([]);
+  // Close before opening the stepped page so the two never compete for CPU.
+  await realtime.close();
 
-    const stepped = await browser.newPage();
-    const steppedErrors = await open(stepped);
-    await start(stepped);
-    await pause(stepped);
-    const before = (await state(stepped)).tick;
-    expect(before).toBeLessThan(reference.tick);
-    const result = await advance(stepped, reference.tick - before);
-    expect(result).toEqual({
-      advanced: reference.tick - before,
-      tick: reference.tick,
-      outcome: "playing",
-    });
+  const stepped = await browser.newPage();
+  const steppedErrors = await open(stepped);
+  await start(stepped);
+  await pause(stepped);
+  const before = (await state(stepped)).tick;
+  expect(before).toBeLessThan(reference.tick);
+  const result = await advance(stepped, reference.tick - before);
+  expect(result).toEqual({
+    advanced: reference.tick - before,
+    tick: reference.tick,
+    outcome: "playing",
+  });
 
-    expect(JSON.stringify(await state(stepped))).toBe(
-      JSON.stringify(reference),
-    );
-    expect(steppedErrors).toEqual([]);
-    await stepped.close();
-  },
-);
+  expect(JSON.stringify(await state(stepped))).toBe(JSON.stringify(reference));
+  expect(steppedErrors).toEqual([]);
+  await stepped.close();
+});
 
 test("produces a Sentinel to the rally point and harvests credits in exact ticks", async ({
   page,

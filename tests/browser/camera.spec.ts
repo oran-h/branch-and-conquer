@@ -61,72 +61,75 @@ function inside(p: Point, v: Rect) {
   );
 }
 
-test("starts near the base, navigates by minimap, zooms out to the whole map, and keeps the view on resize", async ({
-  page,
-}) => {
-  test.setTimeout(150000);
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto("/");
-  await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
-  await page.getByRole("button", { name: "Start skirmish" }).click();
-  await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
+test(
+  "starts near the base, navigates by minimap, zooms out to the whole map, and keeps the view on resize",
+  { tag: "@both-viewports" },
+  async ({ page }) => {
+    test.setTimeout(150000);
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.goto("/");
+    await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
+    await page.getByRole("button", { name: "Start skirmish" }).click();
+    await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
 
-  // Starts at a readable zoom with the player's headquarters in view.
-  expect((await cameraTransform(page)).zoom).toBeGreaterThan(0.85);
-  const playerHq = await page.evaluate(
-    (id) => window.__BAC__!.snapshot().state.entities.find((e) => e.id === id)!,
-    PLAYER_HQ,
-  );
-  expect(inside(await toScreen(page, playerHq), await viewport(page))).toBe(
-    true,
-  );
+    // Starts at a readable zoom with the player's headquarters in view.
+    expect((await cameraTransform(page)).zoom).toBeGreaterThan(0.85);
+    const playerHq = await page.evaluate(
+      (id) =>
+        window.__BAC__!.snapshot().state.entities.find((e) => e.id === id)!,
+      PLAYER_HQ,
+    );
+    expect(inside(await toScreen(page, playerHq), await viewport(page))).toBe(
+      true,
+    );
 
-  // Zoom in so the camera can move freely, then navigate with the minimap.
-  await page.locator("#game").hover();
-  for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -200);
-  const target = await page.evaluate(() =>
-    window.__BAC__!.snapshot().state.map.deposits.find((d) => d.id === 3)!,
-  );
-  const map = await page.evaluate(() => window.__BAC__!.snapshot().state.map);
-  const minimap = page.locator("#minimap");
-  await expect(minimap).toBeVisible();
-  const box = (await minimap.boundingBox())!;
-  await minimap.click({
-    position: {
-      x: (target.x / (map.width * 1000)) * box.width,
-      y: (target.y / (map.height * 1000)) * box.height,
-    },
-  });
-  await expect.poll(() => offCenter(page, target)).toBeLessThan(0.08);
-  // The minimap only moves the camera.
-  expect(
-    await page.evaluate(() => window.__BAC__!.snapshot().selected),
-  ).toEqual([]);
+    // Zoom in so the camera can move freely, then navigate with the minimap.
+    await page.locator("#game").hover();
+    for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -200);
+    const target = await page.evaluate(() =>
+      window.__BAC__!.snapshot().state.map.deposits.find((d) => d.id === 3)!,
+    );
+    const map = await page.evaluate(() => window.__BAC__!.snapshot().state.map);
+    const minimap = page.locator("#minimap");
+    await expect(minimap).toBeVisible();
+    const box = (await minimap.boundingBox())!;
+    await minimap.click({
+      position: {
+        x: (target.x / (map.width * 1000)) * box.width,
+        y: (target.y / (map.height * 1000)) * box.height,
+      },
+    });
+    await expect.poll(() => offCenter(page, target)).toBeLessThan(0.08);
+    // The minimap only moves the camera.
+    expect(
+      await page.evaluate(() => window.__BAC__!.snapshot().selected),
+    ).toEqual([]);
 
-  // Resizing keeps the current view instead of re-fitting the whole map.
-  const size = page.viewportSize()!;
-  await page.setViewportSize({
-    width: size.width - 160,
-    height: size.height - 100,
-  });
-  await expect.poll(() => offCenter(page, target)).toBeLessThan(0.08);
-  await page.setViewportSize(size);
+    // Resizing keeps the current view instead of re-fitting the whole map.
+    const size = page.viewportSize()!;
+    await page.setViewportSize({
+      width: size.width - 160,
+      height: size.height - 100,
+    });
+    await expect.poll(() => offCenter(page, target)).toBeLessThan(0.08);
+    await page.setViewportSize(size);
 
-  // Zooming all the way out shows both headquarters.
-  await page.locator("#game").hover();
-  // Each wheel step zooms by 0.9; 18 steps go from the maximum zoom past the full-map fit.
-  for (let i = 0; i < 18; i++) await page.mouse.wheel(0, 200);
-  await expect
-    .poll(async () => {
-      const v = await viewport(page);
-      const both = await page.evaluate(
-        (ids) => ids.map((id) => window.__BAC__!.screenPoint(id)!),
-        [PLAYER_HQ, ENEMY_HQ],
-      );
-      return both.every((p) => inside(p, v));
-    })
-    .toBe(true);
+    // Zooming all the way out shows both headquarters.
+    await page.locator("#game").hover();
+    // Each wheel step zooms by 0.9; 18 steps go from the maximum zoom past the full-map fit.
+    for (let i = 0; i < 18; i++) await page.mouse.wheel(0, 200);
+    await expect
+      .poll(async () => {
+        const v = await viewport(page);
+        const both = await page.evaluate(
+          (ids) => ids.map((id) => window.__BAC__!.screenPoint(id)!),
+          [PLAYER_HQ, ENEMY_HQ],
+        );
+        return both.every((p) => inside(p, v));
+      })
+      .toBe(true);
 
-  expect(errors).toEqual([]);
-});
+    expect(errors).toEqual([]);
+  },
+);

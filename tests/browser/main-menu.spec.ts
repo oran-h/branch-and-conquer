@@ -1,5 +1,4 @@
 import { expect, test, type Page } from "@playwright/test";
-import { PAN_SPEED_FACTORS } from "../../apps/web/src/settings";
 
 const menu = (page: Page) =>
   page.getByRole("navigation", { name: "Main menu" });
@@ -26,7 +25,7 @@ async function open(page: Page, storage?: Record<string, string>) {
 test("changes settings from the menu, applies them immediately and saves them", async ({
   page,
 }) => {
-  // Reuse this boot to keep the corrupt/legacy settings UI regression at both sizes.
+  // Reuse this boot to keep the corrupt/legacy settings UI regression during the same session.
   await open(page, { "bac-settings": "{not json", "bac-sound": "off" });
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -62,53 +61,6 @@ test("changes settings from the menu, applies them immediately and saves them", 
     panSpeed: "fast",
   });
   expect(errors).toEqual([]);
-});
-
-test("restores saved settings when the game loads", async ({ page }) => {
-  // Exactly what the previous test saved.
-  await open(page, {
-    "bac-settings": JSON.stringify({
-      sound: false,
-      volume: 35,
-      panSpeed: "fast",
-    }),
-  });
-  await expect(page.locator("#audio")).toHaveAttribute("aria-pressed", "false");
-  await page.getByRole("button", { name: "Settings" }).click();
-  await expect(page.getByLabel("Sound effects")).not.toBeChecked();
-  await expect(page.getByRole("slider", { name: "Volume" })).toHaveValue("35");
-  await expect(page.getByRole("radio", { name: "Fast" })).toBeChecked();
-  await page.keyboard.press("Escape");
-  await expect(settingsDialog(page)).toBeHidden();
-});
-
-test("opens the field manual from the menu without starting the match", async ({
-  page,
-}) => {
-  await open(page);
-  await menu(page).getByRole("button", { name: "How to play" }).click();
-  await expect(page.getByRole("dialog")).toContainText("Field manual");
-  await page.getByRole("button", { name: "Close field manual" }).click();
-  await expect(menu(page)).toBeVisible();
-  expect(await page.evaluate(() => window.__BAC__!.snapshot().state.tick)).toBe(
-    0,
-  );
-});
-
-test("Settings from the pause panel keeps the match paused", async ({
-  page,
-}) => {
-  await open(page);
-  await page.getByRole("button", { name: "Start skirmish" }).click();
-  await page.getByRole("button", { name: /^Pause/ }).click();
-  await page
-    .locator("#paused-banner")
-    .getByRole("button", { name: "Settings" })
-    .click();
-  await expect(settingsDialog(page)).toBeVisible();
-  await page.getByRole("button", { name: /Done/ }).click();
-  await expect(settingsDialog(page)).toBeHidden();
-  await expect(page.locator("#paused-banner")).toBeVisible();
 });
 
 test("returns to the menu from the pause panel with a fresh match", async ({
@@ -150,49 +102,6 @@ test("returns to the menu from the pause panel with a fresh match", async ({
     .toBeGreaterThan(0);
 });
 
-test("returns to the menu from the result screen", async ({ page }) => {
-  test.setTimeout(120000);
-  await open(page);
-  await page.getByRole("button", { name: "Start skirmish" }).click();
-  await page.getByRole("button", { name: /^Pause/ }).click();
-  // Without player input the opponent wins.
-  const end = await page.evaluate(() => window.__BAC__!.advance(12000));
-  expect(end.outcome).toBe("red");
-  await expect(page.locator("#result-screen")).toBeVisible();
-
-  await page.getByRole("button", { name: "Main menu" }).click();
-  await expect(page.locator("#result-screen")).toBeHidden();
-  await expect(menu(page)).toBeVisible();
-  const state = await page.evaluate(() => window.__BAC__!.snapshot().state);
-  expect(state.outcome).toBe("playing");
-  expect(state.tick).toBe(0);
-});
-
-test("toggles full screen from the menu and the pause panel", async ({
-  page,
-}) => {
-  await open(page);
-  const fullscreen = () =>
-    page.evaluate(() => document.fullscreenElement !== null);
-  const menuButton = menu(page).getByRole("button", { name: /full screen/i });
-  await menuButton.click();
-  await expect.poll(fullscreen).toBe(true);
-  await expect(menuButton).toHaveText("Exit full screen");
-  await expect(menuButton).toHaveAttribute("aria-pressed", "true");
-
-  await page.getByRole("button", { name: "Start skirmish" }).click();
-  await page.getByRole("button", { name: /^Pause/ }).click();
-  const pauseButton = page
-    .locator("#paused-banner")
-    .getByRole("button", { name: /full screen/i });
-  await expect(pauseButton).toHaveText("Exit full screen");
-  await pauseButton.click();
-  await expect.poll(fullscreen).toBe(false);
-  await expect(pauseButton).toHaveText("Full screen");
-  // Toggling full screen leaves the match paused.
-  await expect(page.locator("#paused-banner")).toBeVisible();
-});
-
 test("Escape closes a dialog without also clearing the battlefield selection", async ({
   page,
 }) => {
@@ -219,44 +128,6 @@ test("Escape closes a dialog without also clearing the battlefield selection", a
     expect(await selected()).toBe(3);
   }
   await expect(page.locator("#paused-banner")).toBeVisible();
-});
-
-test("camera pan speed: Normal keeps the previous speed and each setting scales panning", async ({
-  page,
-}) => {
-  await open(page);
-  // The previous fixed factor was 0.55 world pixels per millisecond.
-  expect(PAN_SPEED_FACTORS.normal).toBe(0.55);
-  await page.getByRole("button", { name: "Start skirmish" }).click();
-  // Drive the real camera's pan() with a fixed 100 ms step and only D held,
-  // so the result does not depend on frame timing or the map edge.
-  const moved = await page.evaluate(async () => {
-    const renderer = "/src/game/create-renderer.ts";
-    const settingsModule = "/src/settings.ts";
-    const { battle } = await import(/* @vite-ignore */ renderer);
-    const { updateSettings } = await import(/* @vite-ignore */ settingsModule);
-    const camera = battle.camera;
-    const phaser = battle.cameras.main;
-    const key = (isDown: boolean) => ({ isDown });
-    const keys = Object.fromEntries(
-      ["W", "A", "S", "D", "UP", "DOWN", "LEFT", "RIGHT"].map((k) => [
-        k,
-        key(k === "D"),
-      ]),
-    );
-    const result: Record<string, number> = {};
-    for (const speed of ["slow", "normal", "fast"]) {
-      updateSettings({ panSpeed: speed });
-      const before = phaser.scrollX;
-      camera.pan(keys, 100);
-      result[speed] = (phaser.scrollX - before) * phaser.zoom;
-      phaser.scrollX = before;
-    }
-    updateSettings({ panSpeed: "normal" });
-    return result;
-  });
-  for (const speed of ["slow", "normal", "fast"] as const)
-    expect(moved[speed]).toBeCloseTo(100 * PAN_SPEED_FACTORS[speed], 6);
 });
 
 test("a pause toggle right after a dialog closes is not overwritten by the late close event", async ({

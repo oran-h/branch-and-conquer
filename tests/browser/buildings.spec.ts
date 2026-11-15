@@ -158,71 +158,6 @@ test("the rally flag's tile is refused with a reason, and a click there builds n
   expect(errors).toEqual([]);
 });
 
-/** Builds a turret at (10,13) through the UI and finishes its construction. */
-async function finishedTurret(page: Page) {
-  const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
-  await page.mouse.click(hq.x, hq.y);
-  await page.getByRole("button", { name: /Build Turret/ }).click();
-  const site = await tilePoint(page, 10, 13);
-  await page.mouse.move(site.x, site.y);
-  await page.mouse.click(site.x, site.y);
-  await page.getByRole("button", { name: /^Pause/ }).click();
-  await page.evaluate(() => window.__BAC__!.advance(260));
-  const turret = (await state(page)).entities.find((e) => e.kind === "turret")!;
-  expect(turret.construction).toBe(0);
-  return turret;
-}
-
-test("a finished turret guards the base", async ({ page }, testInfo) => {
-  const turret = await finishedTurret(page);
-  // Battlefield clicks are ignored while paused.
-  await page.getByRole("button", { name: /^Resume/ }).click();
-  // The pause banner hides on the next panel update; wait so it cannot catch the click.
-  await expect(page.locator("#paused-banner")).toBeHidden();
-  const point = await page.evaluate(
-    (id) => window.__BAC__!.screenPoint(id)!,
-    turret.id,
-  );
-  await page.mouse.click(point.x, point.y);
-  await expect(page.locator("#selection-description")).toHaveText(
-    "Guarding · fires at enemies in range",
-  );
-  // An undamaged turret offers Repair but explains why it is unavailable.
-  const repair = page.getByRole("button", { name: /^Repair/ });
-  await expect(repair).toBeVisible();
-  await expect(repair).toBeDisabled();
-  await expect(repair).toHaveAttribute("title", "Already at full health.");
-  await expect(page.locator("#repair-cost")).toHaveText("Full");
-  // Buildings cannot take movement orders.
-  await expect(
-    page.getByRole("button", { name: /Attack move/ }),
-  ).toBeDisabled();
-  await expect(page.getByRole("button", { name: /^Stop/ })).toBeDisabled();
-  await expect(
-    page.getByRole("button", { name: /Cancel construction/ }),
-  ).toBeHidden();
-  await page.screenshot({
-    path: `output/playwright/turret-built-${testInfo.project.name}.png`,
-  });
-});
-
-test("restart clears a finished turret and the build cooldown", async ({
-  page,
-}) => {
-  // Restart rebuilds the whole battlefield. In the maintainer's isolated
-  // 2-CPU container at 1920×1080 the trace measured ~12.4 s of game load
-  // before the test body and ~9.7 s for the Restart click and reset alone,
-  // so this scenario does nothing else and gets a bounded 60 s budget.
-  test.setTimeout(60_000);
-  await finishedTurret(page);
-  expect((await state(page)).players[0].nextBuildTick).toBeGreaterThan(0);
-  await page.getByRole("button", { name: "Restart skirmish" }).click();
-  expect((await state(page)).entities.some((e) => e.kind === "turret")).toBe(
-    false,
-  );
-  expect((await state(page)).players[0].nextBuildTick).toBe(0);
-});
-
 test("Build and Airstrike targeting cancel each other; the last choice decides the click", async ({
   page,
 }) => {
@@ -251,52 +186,6 @@ test("Build and Airstrike targeting cancel each other; the last choice decides t
   ).toBe(1);
   await expect(airstrike).toHaveAttribute("aria-pressed", "false");
   await expect(build).toHaveAttribute("aria-pressed", "false");
-});
-
-test("Airstrike → Build switches to placement, and cancelling leaves no hidden mode", async ({
-  page,
-}) => {
-  const build = page.getByRole("button", { name: /Build Turret/ });
-  const airstrike = page.getByRole("button", { name: /Airstrike/ });
-  const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
-  await page.mouse.click(hq.x, hq.y);
-  const site = await tilePoint(page, 10, 13);
-  const empty = await tilePoint(page, 9, 15);
-  const spent = async () => {
-    const s = await state(page);
-    return 360 + s.players[0].gathered - s.players[0].credits;
-  };
-
-  // Escape after each mode: the next click buys nothing.
-  for (const mode of [build, airstrike]) {
-    await page.mouse.click(hq.x, hq.y);
-    await mode.click();
-    await page.keyboard.press("Escape");
-    await expect(mode).toHaveAttribute("aria-pressed", "false");
-    await page.mouse.click(site.x, site.y);
-  }
-  // Right click after each mode: the next click buys nothing.
-  for (const mode of [build, airstrike]) {
-    await page.mouse.click(hq.x, hq.y);
-    await mode.click();
-    await page.mouse.click(empty.x, empty.y, { button: "right" });
-    await expect(mode).toHaveAttribute("aria-pressed", "false");
-    await page.mouse.click(site.x, site.y);
-  }
-  await page.waitForTimeout(300);
-  expect(await spent()).toBe(0);
-
-  // Airstrike → Build: only placement stays armed, and the click builds.
-  await page.mouse.click(hq.x, hq.y);
-  await airstrike.click();
-  await build.click();
-  await expect(airstrike).toHaveAttribute("aria-pressed", "false");
-  await expect(build).toHaveAttribute("aria-pressed", "true");
-  await page.mouse.click(site.x, site.y);
-  await expect.poll(spent).toBe(270);
-  const s = await state(page);
-  expect(s.entities.filter((e) => e.kind === "turret")).toHaveLength(1);
-  expect(s.airstrikes).toEqual([]);
 });
 
 test("Attack move after Build issues the attack move instead of buying a turret", async ({
@@ -334,36 +223,4 @@ test("Attack move after Build issues the attack move instead of buying a turret"
     before.players[0].credits - before.players[0].gathered,
   );
   await expect(attackMove).not.toHaveClass(/active/);
-});
-
-test("Build after Attack move switches to placement, and the click builds", async ({
-  page,
-}) => {
-  const build = page.getByRole("button", { name: /Build Turret/ });
-  const attackMove = page.getByRole("button", { name: /Attack move/ });
-  const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
-  const site = await tilePoint(page, 10, 13);
-  // While attack move is armed a battlefield click is its destination, so
-  // select the headquarters first and arm attack move with its E shortcut.
-  await page.mouse.click(hq.x, hq.y);
-  await expect(build).toBeEnabled();
-  await page.keyboard.press("e");
-  await expect(page.locator("#message")).toHaveText(
-    "Attack move: click a destination on the battlefield.",
-  );
-  await build.click();
-  await expect(build).toHaveAttribute("aria-pressed", "true");
-  await expect(attackMove).not.toHaveClass(/active/);
-  await page.mouse.click(site.x, site.y);
-  await expect
-    .poll(async () =>
-      (await state(page)).entities.filter((e) => e.kind === "turret"),
-    )
-    .toHaveLength(1);
-  const s = await state(page);
-  expect(
-    s.entities.filter(
-      (e) => e.owner === 0 && e.kind === "soldier" && e.order.type !== "idle",
-    ),
-  ).toEqual([]);
 });

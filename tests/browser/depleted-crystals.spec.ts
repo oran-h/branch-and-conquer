@@ -83,38 +83,43 @@ const exhaust = (page: Page) =>
     view.state.map.deposits.find((d) => d.id === id)!.amount = 0;
   }, DEPOSIT);
 
-test("an exhausted deposit's crystals look exhausted", async ({ page }) => {
-  test.setTimeout(60000);
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto("/");
-  await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
-  await page.getByRole("button", { name: "Start skirmish" }).click();
-  await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
-  // Paused, nothing moves; frames are still drawn.
-  await page.getByRole("button", { name: /^Pause/ }).click();
+test(
+  "an exhausted deposit's crystals look exhausted",
+  { tag: "@both-viewports" },
+  async ({ page }) => {
+    test.setTimeout(60000);
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.goto("/");
+    await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
+    await page.getByRole("button", { name: "Start skirmish" }).click();
+    await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
+    // Paused, nothing moves; frames are still drawn.
+    await page.getByRole("button", { name: /^Pause/ }).click();
 
-  const full = await crystalPixels(page);
-  expect(full, "full crystals are visible").toBeGreaterThan(300);
+    const full = await crystalPixels(page);
+    expect(full, "full crystals are visible").toBeGreaterThan(300);
 
-  await exhaust(page);
-  expect(
-    (await state(page)).map.deposits.find((d) => d.id === DEPOSIT)!.amount,
-  ).toBe(0);
-  await expect
-    .poll(() => crystalPixels(page), {
-      message: "bright crystals disappear once the deposit is empty",
-    })
-    .toBeLessThan(full / 10);
+    await exhaust(page);
+    expect(
+      (await state(page)).map.deposits.find((d) => d.id === DEPOSIT)!.amount,
+    ).toBe(0);
+    await expect
+      .poll(() => crystalPixels(page), {
+        message: "bright crystals disappear once the deposit is empty",
+      })
+      .toBeLessThan(full / 10);
 
-  // A restart brings back full deposits, and their full crystals.
-  await page.getByRole("button", { name: "Restart skirmish" }).click();
-  await expect
-    .poll(
-      async () =>
-        (await state(page)).map.deposits.find((d) => d.id === DEPOSIT)!.amount,
-    )
-    .toBeGreaterThan(0);
-  await expect.poll(() => crystalPixels(page)).toBeGreaterThan(full * 0.9);
-  expect(errors).toEqual([]);
-});
+    // A restart brings back full deposits, and their full crystals.
+    await page.getByRole("button", { name: "Restart skirmish" }).click();
+    await expect
+      .poll(
+        async () =>
+          (await state(page)).map.deposits.find((d) => d.id === DEPOSIT)!
+            .amount,
+      )
+      .toBeGreaterThan(0);
+    await expect.poll(() => crystalPixels(page)).toBeGreaterThan(full * 0.9);
+    expect(errors).toEqual([]);
+  },
+);

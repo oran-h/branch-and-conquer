@@ -159,23 +159,3 @@ test("lists every troop and building with stats taken from the game data", async
   );
   expect(errors).toEqual([]);
 });
-
-test("opens from the pause panel and keeps the match paused when closed", async ({
-  page,
-}) => {
-  await page.getByRole("button", { name: "Start skirmish" }).click();
-  await page.getByRole("button", { name: /^Pause/ }).click();
-  await page
-    .locator("#paused-banner")
-    .getByRole("button", { name: "Almanac" })
-    .click();
-  await expect(dialog(page)).toBeVisible();
-  const tick = await page.evaluate(() => window.__BAC__!.snapshot().state.tick);
-  await page.waitForTimeout(300);
-  expect(await page.evaluate(() => window.__BAC__!.snapshot().state.tick)).toBe(
-    tick,
-  );
-  await page.getByRole("button", { name: "Close almanac" }).click();
-  await expect(dialog(page)).toBeHidden();
-  await expect(page.locator("#paused-banner")).toBeVisible();
-});

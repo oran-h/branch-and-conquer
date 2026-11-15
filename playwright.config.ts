@@ -14,8 +14,9 @@ export default defineConfig({
   testDir: "./tests/browser",
   outputDir: "test-results/development",
   testIgnore: "**/production.spec.ts",
+  grepInvert: /@built-game\b/,
   fullyParallel: false,
-  // The four-CPU development runner can host one browser at each viewport.
+  // Share the two maintainer workers across files as each worker becomes free.
   workers: process.env.BAC_PARALLEL_VIEWPORTS === "1" ? 2 : 1,
   use: {
     baseURL: "http://127.0.0.1:5173",
@@ -29,14 +30,11 @@ export default defineConfig({
   projects: [
     {
       name: "desktop",
-      workers: 1,
       use: { browserName: "chromium", viewport: { width: 1366, height: 768 } },
     },
     {
       name: "large-desktop",
-      workers: 1,
-      // The autoplay fixture uses plain HTML. State equality is checked once on desktop.
-      grepInvert: [/\bmatch-controls\.spec\.ts\b/, /@single-viewport\b/],
+      grep: /@both-viewports\b/,
       use: { browserName: "chromium", viewport: { width: 1920, height: 1080 } },
     },
   ],

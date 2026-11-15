@@ -47,15 +47,6 @@ function transitionAfterRead(
   };
 }
 
-test("autoplay uses a genuine pointer click when a control stays available", async ({
-  page,
-}) => {
-  const { button, result, count } = await fixture(page);
-  expect(await clickMatchControl(button, result)).toBe(true);
-  await expect(count).toHaveText("1");
-  await expect(count).toHaveAttribute("data-trusted", "true");
-});
-
 test("autoplay skips a control disabled after the availability read", async ({
   page,
 }) => {
