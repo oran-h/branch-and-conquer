@@ -7,7 +7,7 @@ Choose checks that demonstrate the behavior you changed, then record the command
 | Command                | Purpose                                                                          |
 | ---------------------- | -------------------------------------------------------------------------------- |
 | `pnpm check`           | Type checking, ESLint, formatting checks, simulation tests, and production build |
-| `pnpm test`            | Run headless scenarios once                                                      |
+| `pnpm test`            | Run headless scenarios and unit tests once                                       |
 | `pnpm test:watch`      | Rerun scenarios while developing                                                 |
 | `pnpm test:production` | Check the built game, issue links, version, and diagnostics                      |
 | `pnpm test:browser`    | Run desktop browser smoke checks                                                 |
@@ -40,9 +40,9 @@ On Linux, `pnpm exec playwright install --with-deps chromium` also installs requ
 
 After a production build, run `pnpm test:production`. This starts Vite preview on port 4173 and tests the actual bundled assets at both desktop resolutions, including production controls, precise unavailable-action feedback, build information, issue links, diagnostic download, and restart. It verifies the development hook is absent. Set `BAC_BASE_URL` to a deployed game URL to run the same checks against hosting.
 
-The browser projects and isolated production capture select Chromium's SwiftShader WebGL implementation, so verification exercises WebGL without requiring host GPU access. These launch flags affect test/capture Chromium only; they do not change players' browser settings or container isolation. Both viewport projects and every existing interaction check remain required. The browser projects run sequentially because software WebGL and the browser driver share the container's two CPUs. Original assertion budgets, scenario limits and exact expected results are retained. Performance must still be measured separately with a documented comparable workload.
+The browser projects and isolated production capture select Chromium's SwiftShader WebGL implementation, so verification exercises WebGL without requiring host GPU access. These launch flags affect test/capture Chromium only; they do not change players' browser settings or container isolation. Both viewport projects cover game interactions. The plain HTML autoplay-driver scenarios and the real-time versus stepped state comparison run once in the desktop project. The browser projects run sequentially because software WebGL and the browser driver share the container's two CPUs. Original assertion budgets, scenario limits and exact expected results are retained. Performance must still be measured separately with a documented comparable workload.
 
-Both development and production also run `renderer-support.spec.ts`: actual disabled WebGL must show guidance without booting the match, and rejected/lost contexts must recover after graphics becomes available and Retry reloads the page. The supported case asserts that the battlefield actually uses WebGL. Screenshots of the unavailable-device screen are retained at both required viewport sizes.
+Both development and production also run `renderer-support.spec.ts`: actual disabled WebGL must show guidance without booting the match, and rejected/lost contexts must recover after graphics becomes available and Retry reloads the page. The ordinary development and production skirmish smoke tests assert that the battlefield actually uses WebGL at startup. Screenshots of the unavailable-device screen are retained at both required viewport sizes.
 
 The development smoke checks cover match startup, canvas selection and orders, production, pause, help, restart, and unexpected JavaScript exceptions at 1366×768 and 1920×1080. They observe state through a development-only read-only hook; that hook is absent from production builds.
 

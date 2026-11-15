@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
+import { startWithWebGL } from "./webgl";
 
 test("the production build plays, explains unavailable actions, and exports issue diagnostics", async ({
   page,
@@ -17,15 +18,7 @@ test("the production build plays, explains unavailable actions, and exports issu
     expect(build.revision).toBe(process.env.BAC_EXPECTED_REVISION);
   }
   await page.goto("/");
-  await page.getByRole("button", { name: "Start skirmish" }).click();
-  await expect(page.locator("#game canvas")).toBeVisible();
-  expect(
-    await page
-      .locator("#game canvas")
-      .evaluate(
-        (canvas) => !!(canvas as HTMLCanvasElement).getContext("webgl"),
-      ),
-  ).toBe(true);
+  await startWithWebGL(page);
   expect(await page.evaluate(() => typeof window.__BAC__)).toBe("undefined");
   // The first selection shows its portrait without blocking the main thread
   // (#68): no task may approach the old multi-second canvas readback.

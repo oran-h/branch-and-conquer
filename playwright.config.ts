@@ -23,6 +23,8 @@ export default defineConfig({
     },
     {
       name: "large-desktop",
+      // The autoplay fixture uses plain HTML. State equality is checked once on desktop.
+      grepInvert: [/\bmatch-controls\.spec\.ts\b/, /@single-viewport\b/],
       use: { browserName: "chromium", viewport: { width: 1920, height: 1080 } },
     },
   ],

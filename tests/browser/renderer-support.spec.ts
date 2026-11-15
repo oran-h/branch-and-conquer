@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { startWithWebGL } from "./webgl";
 
 // Recovery cases include two page boots under isolated software WebGL.
 test.setTimeout(60000);
@@ -27,27 +28,6 @@ async function unavailable(page: Page) {
     ),
   ).toBe(true);
 }
-
-async function startsWithWebGL(page: Page) {
-  await page.getByRole("button", { name: "Start skirmish" }).click();
-  await expect(page.locator("#game canvas")).toBeVisible();
-  expect(
-    await page
-      .locator("#game canvas")
-      .evaluate(
-        (canvas) => !!(canvas as HTMLCanvasElement).getContext("webgl"),
-      ),
-  ).toBe(true);
-  await expect(page.getByRole("alert")).toHaveCount(0);
-}
-
-test("a supported browser starts the WebGL battlefield", async ({ page }) => {
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto("/");
-  await startsWithWebGL(page);
-  expect(errors).toEqual([]);
-});
 
 test("disabled WebGL shows accessible guidance and keyboard retry", async ({
   playwright,
@@ -129,6 +109,6 @@ for (const mode of ["null", "throws", "lost"] as const)
     const reload = page.waitForEvent("domcontentloaded");
     await page.getByRole("button", { name: "Retry" }).press("Enter");
     await reload;
-    await startsWithWebGL(page);
+    await startWithWebGL(page);
     expect(errors).toEqual([]);
   });

@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
+import { startWithWebGL } from "./webgl";
 
 test("starts, selects, orders, produces, pauses, and resets a real skirmish", async ({
   page,
@@ -12,7 +13,7 @@ test("starts, selects, orders, produces, pauses, and resets a real skirmish", as
     page.getByRole("heading", { name: "Take the field." }),
   ).toBeVisible();
   await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
-  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await startWithWebGL(page);
   await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
   const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
   await page.mouse.click(hq.x, hq.y);

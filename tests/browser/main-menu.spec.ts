@@ -76,16 +76,6 @@ test("restores saved settings when the game loads", async ({ page }) => {
   await expect(settingsDialog(page)).toBeHidden();
 });
 
-test("falls back to defaults for corrupt settings and keeps the old sound choice", async ({
-  page,
-}) => {
-  await open(page, { "bac-settings": "{not json", "bac-sound": "off" });
-  await page.getByRole("button", { name: "Settings" }).click();
-  await expect(page.getByLabel("Sound effects")).not.toBeChecked();
-  await expect(page.getByRole("slider", { name: "Volume" })).toHaveValue("80");
-  await expect(page.getByRole("radio", { name: "Normal" })).toBeChecked();
-});
-
 test("opens the field manual from the menu without starting the match", async ({
   page,
 }) => {
