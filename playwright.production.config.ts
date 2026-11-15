@@ -1,8 +1,11 @@
 import { defineConfig } from "@playwright/test";
-import base from "./playwright.config";
+import base, { browserReporters } from "./playwright.config";
 
 export default defineConfig({
   ...base,
+  reporter: browserReporters(
+    process.env.BAC_BASE_URL ? "hosted" : "production",
+  ),
   testIgnore: [],
   outputDir: "test-results/production",
   testMatch: ["**/production.spec.ts", "**/renderer-support.spec.ts"],

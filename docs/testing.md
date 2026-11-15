@@ -46,6 +46,22 @@ Both development and production also run `renderer-support.spec.ts`: actual disa
 
 The development smoke checks cover match startup, canvas selection and orders, production, pause, help, restart, and unexpected JavaScript exceptions at 1366×768 and 1920×1080. They observe state through a development-only read-only hook; that hook is absent from production builds.
 
+### Browser timings
+
+Ordinary development, production, hosted, and standalone match runs write separate Playwright JSON reports under `output/playwright/`. Each report includes the duration and outcome of each test attempt by viewport, including attempts that fail. A filtered run replaces the report for that suite. The maintainer full-match gate selects its own JSON evidence file. To see the ten longest attempts from the most recent development or production run:
+
+```sh
+pnpm test:timings
+pnpm test:timings output/playwright/production-report.json
+```
+
+When validating the [#76 camera repair](https://github.com/dk8827/branch-and-conquer/issues/76), run the large-desktop HQ case first. The second command runs the entire suite, including the related Sentinel cases at both sizes, only after the focused check passes:
+
+```sh
+pnpm test:browser tests/browser/baked-targets.spec.ts --project=large-desktop \
+  --grep 'an attack click on the enemy headquarters.*at the starting zoom$' && pnpm test:browser
+```
+
 ### Deterministic stepping
 
 Real-time browser checks advance the simulation from frame time. For scenarios that need game time to pass, the development hook `window.__BAC__.advance(ticks)` runs exactly `ticks` simulation ticks through the same per-tick path as normal play (opponent commands, command validation, and system order) and returns `{ advanced, tick, outcome }`.

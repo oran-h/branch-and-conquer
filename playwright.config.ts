@@ -1,5 +1,16 @@
-import { defineConfig } from "@playwright/test";
+import { defineConfig, type ReporterDescription } from "@playwright/test";
+
+export function browserReporters(run: string): ReporterDescription[] {
+  return [
+    [process.env.CI ? "dot" : "list"],
+    ["json", { outputFile: "output/playwright/" + run + "-report.json" }],
+  ];
+}
+
 export default defineConfig({
+  reporter: browserReporters(
+    process.env.RUN_FULL_MATCH === "1" ? "match" : "development",
+  ),
   testDir: "./tests/browser",
   outputDir: "test-results/development",
   testIgnore: "**/production.spec.ts",

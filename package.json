@@ -18,6 +18,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:browser": "playwright test",
+    "test:timings": "node scripts/browser-timings.mjs",
     "test:match": "node scripts/test-match.mjs",
     "bake:sprites": "node tools/sprite-baker/run.mjs",
     "benchmark": "tsx packages/testing/src/benchmark.ts",
