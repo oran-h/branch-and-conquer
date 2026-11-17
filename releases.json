@@ -1,5 +1,17 @@
 [
   {
+    "revision": "fdb928788f7e952bfb54f4353ad4e4bc0c9e30c8",
+    "version": "0.1.0",
+    "capturedAt": "2026-11-17T00:12:48.735Z",
+    "productionUrl": "https://branch-and-conquer.david-kalmanson.workers.dev/",
+    "viewport": {
+      "width": 1920,
+      "height": 1080
+    },
+    "imageSha256": "1286fba0750fb78a3d49a5187cf4114ab70f4c8384d99ae7fd3144a279a8ade3",
+    "workflowUrl": null
+  },
+  {
     "revision": "d4f0605b70bd39cdf7323f0e4a9be5b2a463f145",
     "version": "0.1.0",
     "capturedAt": "2026-11-16T23:31:48.047Z",
