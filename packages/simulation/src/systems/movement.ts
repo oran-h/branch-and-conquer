@@ -54,12 +54,29 @@ export function move(
     )
   )
     target = destination;
+  if (advanceWaypoint(state, entity, target)) entity.path.shift();
+  return distance(entity, destination) < ARRIVAL_DISTANCE;
+}
+
+/** Moves along a single waypoint; a restricted route can disable off-path sidesteps. */
+export function advanceWaypoint(
+  state: GameState,
+  entity: Entity,
+  target: Point,
+  canEnterTile?: (x: number, y: number) => boolean,
+): boolean {
+  if (canEnterTile && distance(entity, target) < ARRIVAL_DISTANCE) return true;
   const length = distance(entity, target);
   const speed = Math.min(DEFINITIONS[entity.kind].speed, length);
   const dx = Math.round(((target.x - entity.x) / Math.max(length, 1)) * speed);
   const dy = Math.round(((target.y - entity.y) / Math.max(length, 1)) * speed);
   const canOccupy = (x: number, y: number): boolean => {
-    if (!walkable(state, Math.floor(x / TILE), Math.floor(y / TILE)))
+    const tileX = Math.floor(x / TILE),
+      tileY = Math.floor(y / TILE);
+    if (
+      !walkable(state, tileX, tileY) ||
+      (canEnterTile && !canEnterTile(tileX, tileY))
+    )
       return false;
     return !state.entities.some(
       (e) =>
@@ -73,6 +90,8 @@ export function move(
   if (canOccupy(entity.x + dx, entity.y + dy))
     chosen = { x: entity.x + dx, y: entity.y + dy };
   else {
+    entity.blockedTicks++;
+    if (canEnterTile) return false;
     // Deterministic sidesteps and backoff let head-on traffic yield without physics timing.
     const sign = entity.id % 2 === 0 ? 1 : -1;
     const offsets = [
@@ -86,13 +105,11 @@ export function move(
         break;
       }
     }
-    entity.blockedTicks++;
   }
   if (chosen) {
     entity.facing = Math.atan2(chosen.y - entity.y, chosen.x - entity.x);
     entity.x = chosen.x;
     entity.y = chosen.y;
   }
-  if (distance(entity, target) < ARRIVAL_DISTANCE) entity.path.shift();
-  return distance(entity, destination) < ARRIVAL_DISTANCE;
+  return distance(entity, target) < ARRIVAL_DISTANCE;
 }

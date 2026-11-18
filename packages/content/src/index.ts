@@ -10,3 +10,4 @@ export * from "./rules";
 export * from "./airstrikes";
 export * from "./buildings";
 export * from "./healing";
+export { ROBOT_DOG_DISARM_TICKS } from "./units/robot-dog";

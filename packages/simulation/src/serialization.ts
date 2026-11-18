@@ -17,6 +17,7 @@ export function restore(snapshot: string): GameState {
   // Version 1 snapshots made before mine placement have no mine list.
   if (!Object.hasOwn(state, "mines")) state.mines = [];
   if (!Array.isArray(state.mines)) throw new Error("Invalid mine list");
+  for (const mine of state.mines) mine.id ??= state.nextId++;
   if (!Object.hasOwn(state, "airstrikes")) state.airstrikes = [];
   if (!Array.isArray(state.airstrikes))
     throw new Error("Invalid pending airstrikes");

@@ -29,8 +29,10 @@ export class SelectionPanel {
     $("selection-count").textContent = String(selected.length).padStart(2, "0");
     $("selection-description").textContent = first
       ? selected.length > 1
-        ? "Move together. Right click an enemy to engage."
-        : describeOrder(first)
+        ? selected.some((entity) => entity.kind === "robot-dog")
+          ? "Right-click an enemy mine to send a Robot Dog."
+          : "Move together. Right click an enemy to engage."
+        : describeOrder(first, view.state.tick)
       : "Select a unit on the battlefield, or return to your headquarters.";
     const health = selected.reduce((sum, e) => sum + e.health, 0),
       maxHealth = selected.reduce((sum, e) => sum + e.maxHealth, 0);

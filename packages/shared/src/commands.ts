@@ -8,6 +8,7 @@ export interface CommandBase {
 
 export type GameCommand =
   | (CommandBase & { type: "place-mine"; sentinelId: number })
+  | (CommandBase & { type: "disarm-mine"; dogId: number; mineId: number })
   | (CommandBase & {
       type: "airstrike";
       headquartersId: number;

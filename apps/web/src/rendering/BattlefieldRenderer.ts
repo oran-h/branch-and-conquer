@@ -67,7 +67,7 @@ export class BattlefieldRenderer {
         3,
       );
     }
-    drawMines(g, state.mines);
+    drawMines(g, state);
     const placing = placingBuilding();
     if (placing) drawPlacementPreview(g, state, placing, hoveredTile());
     this.rally.render(g);

@@ -6,6 +6,7 @@ import { harvesting } from "./harvesting";
 import { move } from "./movement";
 import { updateCombatUnit } from "./combat";
 import { updateDefense } from "./defense";
+import { updateRobotDog } from "./robot-dog";
 function updateHarvester(state: GameState, entity: Entity): void {
   if (entity.order.type === "harvest") harvesting(state, entity);
   else if (
@@ -30,6 +31,7 @@ const behaviors: Record<
   harvest: updateHarvester,
   stationary: () => {},
   defense: updateDefense,
+  disarm: updateRobotDog,
 };
 export function updateUnit(
   state: GameState,

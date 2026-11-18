@@ -7,6 +7,7 @@ import {
   HARVEST_CAPACITY,
   HARVEST_TICKS,
   HEADQUARTERS_CLEARANCE_TILES,
+  ROBOT_DOG_DISARM_TICKS,
   HEALERS,
   isBuildingKind,
   isConstructibleKind,
@@ -52,6 +53,8 @@ const ROLES: Partial<Record<EntityKind, string>> = {
     "A mobile siege gun that can hit the enemy base from friendly territory. Right-click an enemy to prioritize it during the long reload cycle.",
   medic:
     "Keeps your squad alive. It shoots from behind the Sentinels, and every shot heals the most wounded troops in its circle. Between fights it keeps treating the wounded, so your army is back to full strength before the next battle.",
+  "robot-dog":
+    "Clear a route for Harvesters. Right-click a visible enemy mine and the dog takes the safest available approach before disarming it.",
   harvester:
     "Your income. Gathers crystals and delivers them automatically, so each extra Harvester raises your credits per minute. It cannot fight, so protect it.",
   headquarters:
@@ -132,6 +135,15 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
     });
     note =
       "Gather rate counts only time spent at a deposit. Travel and delivery to your headquarters take extra, so income is lower the farther the crystals are.";
+  }
+
+  if (def.behavior === "disarm") {
+    headline.push({
+      label: "Disarm time",
+      value: seconds(ROBOT_DOG_DISARM_TICKS),
+    });
+    note =
+      "If the dog is destroyed while disarming, the mine explodes without harming nearby units.";
   }
 
   if (isUnit) {

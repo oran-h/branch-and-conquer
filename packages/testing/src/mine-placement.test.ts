@@ -46,7 +46,12 @@ const plantMine = (s: GameState, owner: PlayerId, x: number, y: number) => {
     }).ok,
   ).toBe(true);
   step(s);
-  expect(s.mines).toContainEqual({ owner, tileX: x, tileY: y });
+  expect(s.mines).toContainEqual({
+    id: expect.any(Number),
+    owner,
+    tileX: x,
+    tileY: y,
+  });
   s.entities = s.entities.filter((e) => e.id !== sentinel.id);
 };
 

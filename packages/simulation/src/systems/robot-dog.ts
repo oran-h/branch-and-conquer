@@ -1,0 +1,123 @@
+import { ROBOT_DOG_DISARM_TICKS, tileCenter } from "@bac/content";
+import type { Entity, GameCommand, GameState, PlayerId } from "@bac/shared";
+import { event } from "../events";
+import { distance } from "../geometry";
+import { setOrder } from "../orders";
+import { advanceWaypoint, ARRIVAL_DISTANCE, move } from "./movement";
+import { avoidsEnemyMine, nextDisarmWaypoint } from "./robot-dog-route";
+
+const RETRY_TICKS = 10;
+type DisarmCommand = Extract<GameCommand, { type: "disarm-mine" }>;
+
+export function disarmTarget(
+  state: GameState,
+  owner: PlayerId,
+  dogId: unknown,
+  mineId: unknown,
+) {
+  const dog = state.entities.find(
+    (e) =>
+      e.id === dogId &&
+      e.owner === owner &&
+      e.kind === "robot-dog" &&
+      e.health > 0,
+  );
+  if (!dog)
+    return { ok: false, reason: "Select one of your Robot Dogs." } as const;
+  const mine = Number.isSafeInteger(mineId)
+    ? state.mines.find((m) => m.id === mineId && m.owner !== owner)
+    : undefined;
+  if (!mine)
+    return { ok: false, reason: "Choose an active enemy mine." } as const;
+  return { ok: true, dog, mine } as const;
+}
+
+export function orderDisarm(state: GameState, command: DisarmCommand): void {
+  const result = disarmTarget(
+    state,
+    command.playerId,
+    command.dogId,
+    command.mineId,
+  );
+  if (!result.ok) return;
+  const { dog } = result;
+  if (dog.order.type === "disarm-mine" && dog.order.mineId === command.mineId)
+    return; // Repeating the same click preserves both travel and disarm progress.
+  setOrder(dog, {
+    type: "disarm-mine",
+    mineId: command.mineId,
+    completesAt: null,
+  });
+}
+
+export function updateRobotDog(state: GameState, dog: Entity): void {
+  const order = dog.order;
+  if (order.type === "move" || order.type === "attack-move") {
+    if (move(state, dog, order.destination)) setOrder(dog, { type: "idle" });
+    return;
+  }
+  if (order.type !== "disarm-mine" || order.completesAt !== null) return;
+  const mine = state.mines.find((m) => m.id === order.mineId);
+  if (!mine) {
+    setOrder(dog, { type: "idle" });
+    return;
+  }
+  let waypoint = dog.path[0];
+  if (!waypoint) {
+    if (dog.blockedTicks > 0 && (state.tick + dog.id) % RETRY_TICKS !== 0)
+      return;
+    const next = nextDisarmWaypoint(state, dog, mine);
+    if (!next) {
+      dog.blockedTicks = 1;
+      return;
+    }
+    dog.blockedTicks = 0;
+    if (distance(dog, next) < ARRIVAL_DISTANCE) {
+      const target = tileCenter(mine.tileX, mine.tileY);
+      dog.facing = Math.atan2(target.y - dog.y, target.x - dog.x);
+      order.completesAt = state.tick + ROBOT_DOG_DISARM_TICKS;
+      return;
+    }
+    waypoint = next;
+    dog.path = [next];
+  }
+  const reached = advanceWaypoint(state, dog, waypoint, (x, y) =>
+    avoidsEnemyMine(state, dog, x, y),
+  );
+  if (reached || dog.blockedTicks > 0) dog.path = [];
+}
+
+/** Finish after damage resolves so a lethal hit on the last tick can detonate the mine. */
+export function resolveDisarming(state: GameState): void {
+  const dogs = state.entities.filter((e) => e.order.type === "disarm-mine");
+  for (const dog of dogs) {
+    const order = dog.order;
+    if (
+      dog.health > 0 ||
+      order.type !== "disarm-mine" ||
+      order.completesAt === null
+    )
+      continue;
+    const index = state.mines.findIndex((m) => m.id === order.mineId);
+    if (index === -1) continue;
+    const [mine] = state.mines.splice(index, 1);
+    event(
+      state,
+      "mine-disarm-blast",
+      dog,
+      tileCenter(mine!.tileX, mine!.tileY),
+    );
+  }
+  for (const dog of dogs) {
+    const order = dog.order;
+    if (dog.health <= 0 || order.type !== "disarm-mine") continue;
+    const index = state.mines.findIndex((m) => m.id === order.mineId);
+    if (
+      index !== -1 &&
+      (order.completesAt === null || state.tick < order.completesAt)
+    )
+      continue;
+    if (index !== -1) state.mines.splice(index, 1);
+    setOrder(dog, { type: "idle" });
+  }
+}

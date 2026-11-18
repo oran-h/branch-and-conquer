@@ -1,6 +1,6 @@
-import type { Entity } from "@bac/shared";
+import { TICKS_PER_SECOND, type Entity } from "@bac/shared";
 import { DEFINITIONS, HARVEST_CAPACITY } from "@bac/content";
-export function describeOrder(entity: Entity): string {
+export function describeOrder(entity: Entity, tick?: number): string {
   if (entity.construction > 0) {
     const total = DEFINITIONS[entity.kind].buildTicks;
     const done = Math.floor(((total - entity.construction) / total) * 100);
@@ -19,9 +19,21 @@ export function describeOrder(entity: Entity): string {
       : `Harvesting · ${entity.cargo}/${HARVEST_CAPACITY} carried`;
   if (entity.order.type === "escort")
     return `Escorting Harvester #${entity.order.targetId}`;
+  if (entity.order.type === "disarm-mine") {
+    if (entity.order.completesAt === null) return "Approaching enemy mine";
+    if (tick === undefined) return "Disarming mine";
+    const secondsLeft = Math.ceil(
+      (entity.order.completesAt - tick) / TICKS_PER_SECOND,
+    );
+    return `Disarming mine · ${Math.max(0, secondsLeft)} s remaining`;
+  }
+  if (entity.kind === "robot-dog" && entity.order.type === "idle")
+    return "Awaiting orders · Right-click an enemy mine";
   if (entity.order.type === "attack") return "Engaging enemy";
   if (entity.order.type === "attack-move")
-    return "Advancing · engage on contact";
+    return entity.kind === "robot-dog"
+      ? "Moving to destination"
+      : "Advancing · engage on contact";
   if (entity.order.type === "move") return "Moving to destination";
   return DEFINITIONS[entity.kind].damage > 0
     ? "Holding position · weapons ready"

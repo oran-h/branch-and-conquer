@@ -19,6 +19,7 @@ export interface BattleEvent {
     | "produced"
     | "delivered"
     | "airstrike-impact"
+    | "mine-disarm-blast"
     | "heal"
     | "heal-pulse";
   entityId: number;
@@ -28,6 +29,8 @@ export interface BattleEvent {
 }
 
 export interface CrystalMine {
+  /** Absent only in older snapshots. */
+  id?: number;
   owner: PlayerId;
   tileX: number;
   tileY: number;

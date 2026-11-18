@@ -76,7 +76,7 @@ export function placeMine(
   const result = placement(state, owner, sentinelId, false);
   if (!result.ok) return;
   state.players[owner].credits -= MINE_COST;
-  state.mines.push(result.mine);
+  state.mines.push({ ...result.mine, id: state.nextId++ });
 }
 
 export function resolveMines(

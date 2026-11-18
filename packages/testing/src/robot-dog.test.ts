@@ -1,0 +1,414 @@
+import { describe, expect, it } from "vitest";
+import {
+  DEFINITIONS,
+  MINE_DAMAGE,
+  ROBOT_DOG_DISARM_TICKS,
+  tileCenter,
+} from "@bac/content";
+import {
+  TICKS_PER_SECOND,
+  type Entity,
+  type GameState,
+  type PlayerId,
+} from "@bac/shared";
+import {
+  createGame,
+  headquarters,
+  restore,
+  serialize,
+  spawnEntity,
+  step,
+  submitCommand,
+  tileOf,
+} from "@bac/simulation";
+import { advance } from "./index";
+
+function scenario() {
+  const state = createGame();
+  state.entities = state.entities.filter((e) => e.kind === "headquarters");
+  state.map.terrain.fill(0);
+  return state;
+}
+
+function addMine(
+  state: GameState,
+  owner: PlayerId,
+  tileX: number,
+  tileY: number,
+) {
+  const mine = { id: state.nextId++, owner, tileX, tileY };
+  state.mines.push(mine);
+  return mine;
+}
+
+function orderDisarm(
+  state: GameState,
+  dog: Entity,
+  mineId: number,
+  tick = state.tick,
+) {
+  return submitCommand(state, {
+    type: "disarm-mine",
+    playerId: dog.owner,
+    dogId: dog.id,
+    mineId,
+    tick,
+  });
+}
+
+function waitForDisarm(state: GameState, dog: Entity): number {
+  for (let i = 0; i < 400; i++) {
+    if (dog.order.type === "disarm-mine" && dog.order.completesAt !== null)
+      return dog.order.completesAt;
+    step(state);
+  }
+  throw new Error(`Robot Dog did not reach the mine from ${dog.x},${dog.y}`);
+}
+
+function stop(state: GameState, unit: Entity) {
+  expect(
+    submitCommand(state, {
+      type: "stop",
+      playerId: unit.owner,
+      entityIds: [unit.id],
+      tick: state.tick,
+    }).ok,
+  ).toBe(true);
+}
+
+function guard(state: GameState, x: number, y: number, suppressFire = true) {
+  const sentinel = spawnEntity(state, "soldier", 1, tileCenter(x, y));
+  if (suppressFire) sentinel.nextAttack = 10_000;
+  return sentinel;
+}
+
+function guardedCorridors(exposeDetour = false) {
+  const state = scenario();
+  const { width, terrain } = state.map;
+  terrain.fill(1);
+  const open = (x: number, y: number) => {
+    terrain[y * width + x] = 0;
+  };
+  for (let x = 12; x <= 22; x++) {
+    open(x, 6);
+    open(x, 10);
+  }
+  for (let y = 6; y <= 10; y++) {
+    open(12, y);
+    open(22, y);
+  }
+  const dog = spawnEntity(state, "robot-dog", 0, tileCenter(12, 10));
+  const mine = addMine(state, 1, 22, 10);
+  open(21, 13);
+  const westernGuard = guard(state, 21, 13);
+  if (exposeDetour) {
+    open(16, 3);
+    guard(state, 16, 3);
+  }
+  expect(orderDisarm(state, dog, mine.id).ok).toBe(true);
+  return { state, mine, dog, westernGuard };
+}
+
+describe("Robot Dog", () => {
+  it("charges 200 credits and produces a dog in half the Sentinel's training ticks", () => {
+    const state = scenario();
+    const hq = headquarters(state, 0)!;
+    const request = () =>
+      submitCommand(state, {
+        type: "produce",
+        kind: "robot-dog",
+        playerId: 0,
+        tick: state.tick,
+        headquartersId: hq.id,
+      });
+    state.players[0].credits = 199;
+    expect(request().ok).toBe(false);
+    state.players[0].credits++;
+    expect(request().ok).toBe(true);
+    const ticks = DEFINITIONS.soldier.buildTicks / 2;
+    expect(DEFINITIONS["robot-dog"].buildTicks).toBe(ticks);
+    advance(state, ticks - 1);
+    expect(state.players[0].credits).toBe(0);
+    expect(state.entities.some((e) => e.kind === "robot-dog")).toBe(false);
+    step(state);
+    expect(state.entities.find((e) => e.kind === "robot-dog")).toMatchObject({
+      owner: 0,
+      order: { type: "idle" },
+    });
+  });
+
+  it.each([false, true])(
+    "takes the safer detour to the mine when detour exposure is %s",
+    (exposeDetour) => {
+      const { state, dog, mine } = guardedCorridors(exposeDetour);
+      waitForDisarm(state, dog);
+      // The western approach is much shorter, but sits in the Sentinel's
+      // weapon range throughout the five-second disarm. The northern guard,
+      // when present, makes the detour exposed in transit as well.
+      expect(tileOf(dog)).toEqual({ tileX: mine.tileX, tileY: mine.tileY - 1 });
+      expect(dog.health).toBe(dog.maxHealth);
+    },
+  );
+
+  it("replans toward the other side of the mine when the guard moves", () => {
+    const { state, mine, dog, westernGuard } = guardedCorridors();
+    advance(state, 25);
+    expect(tileOf(dog).tileY).toBeLessThan(10);
+
+    // Move the sentry from covering the west approach to the northeast.
+    // Both corridors stay open, so only their exposure changes.
+    const { width, terrain } = state.map;
+    terrain[7 * width + 24] = 0;
+    Object.assign(westernGuard, tileCenter(24, 7));
+
+    waitForDisarm(state, dog);
+    expect(tileOf(dog)).toEqual({ tileX: mine.tileX - 1, tileY: mine.tileY });
+  });
+
+  it("routes around other enemy mines and keeps them armed", () => {
+    const state = scenario();
+    const dog = spawnEntity(state, "robot-dog", 0, tileCenter(12, 10));
+    const obstacle = addMine(state, 1, 14, 10);
+    const target = addMine(state, 1, 18, 10);
+    expect(orderDisarm(state, dog, target.id).ok).toBe(true);
+    const finish = waitForDisarm(state, dog);
+    advance(state, finish - state.tick + 1);
+    expect(state.mines).toEqual([obstacle]);
+    expect(dog.health).toBe(dog.maxHealth);
+  });
+
+  it("waits for a physically blocked route and continues when the passage clears", () => {
+    const state = scenario();
+    const { width, terrain } = state.map;
+    terrain.fill(1);
+    for (let x = 12; x <= 18; x++) terrain[10 * width + x] = 0;
+    const dog = spawnEntity(state, "robot-dog", 0, tileCenter(12, 10));
+    const blocker = spawnEntity(state, "harvester", 0, tileCenter(14, 10));
+    stop(state, blocker);
+    const mine = addMine(state, 1, 18, 10);
+    expect(orderDisarm(state, dog, mine.id).ok).toBe(true);
+    advance(state, 30);
+    expect(dog.order).toMatchObject({ type: "disarm-mine", completesAt: null });
+    expect(tileOf(dog)).toEqual({ tileX: 12, tileY: 10 });
+    terrain[9 * width + 14] = 0;
+    Object.assign(blocker, tileCenter(14, 9));
+    waitForDisarm(state, dog);
+    expect(tileOf(dog)).toEqual({ tileX: 17, tileY: 10 });
+  });
+
+  it.each([0, 1] as const)(
+    "clears a mine after exactly five seconds for player %i and can clear a second",
+    (owner) => {
+      const state = scenario();
+      const dog = spawnEntity(state, "robot-dog", owner, tileCenter(16, 10));
+      const enemy = owner === 0 ? 1 : 0;
+      const mine = addMine(state, enemy, 17, 10);
+      const nextMine = addMine(state, enemy, 20, 10);
+      expect(orderDisarm(state, dog, mine.id).ok).toBe(true);
+      const start = state.tick;
+      step(state);
+      expect(dog.order).toEqual({
+        type: "disarm-mine",
+        mineId: mine.id,
+        completesAt: start + 5 * TICKS_PER_SECOND,
+      });
+      const origin = { x: dog.x, y: dog.y };
+      advance(state, ROBOT_DOG_DISARM_TICKS - 1);
+      expect(state.mines).toContain(mine);
+      expect(dog).toMatchObject(origin);
+      step(state);
+      expect(state.mines).toEqual([nextMine]);
+      expect(dog).toMatchObject({
+        ...origin,
+        health: dog.maxHealth,
+        order: { type: "idle" },
+      });
+      expect(orderDisarm(state, dog, nextMine.id).ok).toBe(true);
+      waitForDisarm(state, dog);
+      advance(state, ROBOT_DOG_DISARM_TICKS);
+      expect(state.mines).toEqual([]);
+    },
+  );
+
+  it("leaves the mine armed if the dog is killed en route", () => {
+    const state = scenario();
+    const dog = spawnEntity(state, "robot-dog", 0, tileCenter(16, 10));
+    const mine = addMine(state, 1, 24, 10);
+    expect(orderDisarm(state, dog, mine.id).ok).toBe(true);
+    step(state);
+    expect(dog.order).toMatchObject({ type: "disarm-mine", completesAt: null });
+
+    const enemy = guard(state, 16, 12, false);
+    dog.health = DEFINITIONS.soldier.damage;
+    expect(
+      submitCommand(state, {
+        type: "attack",
+        playerId: 1,
+        entityIds: [enemy.id],
+        targetId: dog.id,
+        tick: state.tick,
+      }).ok,
+    ).toBe(true);
+    step(state);
+    expect(state.entities).not.toContain(dog);
+    expect(state.mines).toEqual([mine]);
+    expect(state.events.some((e) => e.type === "mine-disarm-blast")).toBe(
+      false,
+    );
+  });
+
+  it.each([false, true])(
+    "detonates without collateral if the dog is killed during disarm (final tick: %s)",
+    (finalTick) => {
+      const state = scenario();
+      const dog = spawnEntity(state, "robot-dog", 0, tileCenter(16, 10));
+      const mine = addMine(state, 1, 17, 10);
+      const teammate = spawnEntity(state, "harvester", 0, tileCenter(17, 9));
+      stop(state, teammate);
+      expect(orderDisarm(state, dog, mine.id).ok).toBe(true);
+      const finish = waitForDisarm(state, dog);
+      if (finalTick) advance(state, finish - state.tick);
+
+      const enemy = guard(state, 16, 12, false);
+      dog.health = DEFINITIONS.soldier.damage;
+      expect(
+        submitCommand(state, {
+          type: "attack",
+          playerId: 1,
+          entityIds: [enemy.id],
+          targetId: dog.id,
+          tick: state.tick,
+        }).ok,
+      ).toBe(true);
+      step(state);
+
+      expect(state.entities).not.toContain(dog);
+      expect(state.mines).toHaveLength(0);
+      expect(teammate.health).toBe(teammate.maxHealth);
+      expect(enemy.health).toBe(enemy.maxHealth);
+      expect(
+        state.events.filter((e) => e.type === "mine-disarm-blast"),
+      ).toEqual([
+        expect.objectContaining({ to: tileCenter(mine.tileX, mine.tileY) }),
+      ]);
+    },
+  );
+
+  it("preserves a countdown on a duplicate order and cancels it on Stop", () => {
+    const state = scenario();
+    const dog = spawnEntity(state, "robot-dog", 0, tileCenter(16, 10));
+    const mine = addMine(state, 1, 17, 10);
+    expect(orderDisarm(state, dog, mine.id).ok).toBe(true);
+    const finish = waitForDisarm(state, dog);
+    advance(state, 20);
+    orderDisarm(state, dog, mine.id);
+    step(state);
+    expect(dog.order).toMatchObject({
+      type: "disarm-mine",
+      completesAt: finish,
+    });
+
+    stop(state, dog);
+    advance(state, ROBOT_DOG_DISARM_TICKS);
+    expect(state.mines).toEqual([mine]);
+    expect(dog.order.type).toBe("idle");
+    expect(state.events.some((e) => e.type === "mine-disarm-blast")).toBe(
+      false,
+    );
+  });
+
+  it("retargets to a different mine and only removes the new target", () => {
+    const state = scenario();
+    const dog = spawnEntity(state, "robot-dog", 0, tileCenter(16, 10));
+    const original = addMine(state, 1, 17, 10);
+    const replacement = addMine(state, 1, 16, 9);
+    expect(orderDisarm(state, dog, original.id).ok).toBe(true);
+    const originalFinish = waitForDisarm(state, dog);
+    advance(state, 40);
+    expect(orderDisarm(state, dog, replacement.id).ok).toBe(true);
+    step(state);
+    const replacementFinish = waitForDisarm(state, dog);
+    expect(replacementFinish).toBeGreaterThan(originalFinish);
+    advance(state, replacementFinish - state.tick + 1);
+    expect(state.mines).toEqual([original]);
+  });
+
+  it("resumes the in-progress disarm deterministically and clears a shared target once", () => {
+    const state = scenario();
+    const mine = addMine(state, 1, 17, 10);
+    const first = spawnEntity(state, "robot-dog", 0, tileCenter(16, 10));
+    const second = spawnEntity(state, "robot-dog", 0, tileCenter(18, 10));
+    expect(orderDisarm(state, first, mine.id).ok).toBe(true);
+    expect(orderDisarm(state, second, mine.id).ok).toBe(true);
+    const finish = waitForDisarm(state, first);
+    advance(state, 32);
+    const saved = restore(serialize(state));
+    const remaining = finish - state.tick + 1;
+    advance(state, remaining + 1);
+    advance(saved, remaining + 1);
+    expect(state.mines).toHaveLength(0);
+    expect(first.order.type).toBe("idle");
+    expect(second.order.type).toBe("idle");
+    expect(serialize(saved)).toBe(serialize(state));
+  });
+
+  it("lets a crossing ground unit trigger the mine on the last disarm tick", () => {
+    const state = scenario();
+    const dog = spawnEntity(state, "robot-dog", 0, tileCenter(16, 10));
+    const mine = addMine(state, 1, 17, 10);
+    expect(orderDisarm(state, dog, mine.id).ok).toBe(true);
+    const finish = waitForDisarm(state, dog);
+    advance(state, finish - state.tick);
+    const harvester = spawnEntity(state, "harvester", 0, tileCenter(17, 10));
+    stop(state, harvester);
+    step(state);
+    expect(harvester.health).toBe(harvester.maxHealth - MINE_DAMAGE);
+    expect(dog.health).toBe(dog.maxHealth);
+    expect(state.mines).toHaveLength(0);
+  });
+
+  it("assigns existing mines an identity when loading a legacy snapshot", () => {
+    const state = scenario();
+    const dog = spawnEntity(state, "robot-dog", 0, tileCenter(16, 10));
+    state.mines = [
+      { owner: 1, tileX: 17, tileY: 10 },
+      { owner: 1, tileX: 20, tileY: 10 },
+    ];
+    const restored = restore(serialize(state));
+    const [first, second] = restored.mines;
+    expect(first?.id).toEqual(expect.any(Number));
+    expect(second?.id).toEqual(expect.any(Number));
+    expect(first?.id).not.toBe(second?.id);
+    expect(restored.nextId).toBeGreaterThan(second!.id!);
+    const restoredDog = restored.entities.find((e) => e.id === dog.id)!;
+    expect(orderDisarm(restored, restoredDog, first!.id!).ok).toBe(true);
+    advance(restored, ROBOT_DOG_DISARM_TICKS + 1);
+    expect(restored.mines).toEqual([second]);
+  });
+
+  it("rejects invalid orders and never disarms a replacement on the same tile from a stale command", () => {
+    const state = scenario();
+    const dog = spawnEntity(state, "robot-dog", 0, tileCenter(16, 10));
+    const friend = addMine(state, 0, 16, 9);
+    const enemy = addMine(state, 1, 17, 10);
+    const soldier = spawnEntity(state, "soldier", 0, tileCenter(12, 10));
+    expect(orderDisarm(state, dog, friend.id).ok).toBe(false);
+    expect(orderDisarm(state, dog, Number.NaN).ok).toBe(false);
+    expect(orderDisarm(state, soldier, enemy.id).ok).toBe(false);
+    expect(
+      submitCommand(state, {
+        type: "disarm-mine",
+        playerId: 1,
+        dogId: dog.id,
+        mineId: friend.id,
+        tick: state.tick,
+      }).ok,
+    ).toBe(false);
+    expect(orderDisarm(state, dog, enemy.id, state.tick + 2).ok).toBe(true);
+    state.mines = state.mines.filter((mine) => mine !== enemy);
+    const replacement = addMine(state, 1, enemy.tileX, enemy.tileY);
+    advance(state, ROBOT_DOG_DISARM_TICKS + 10);
+    expect(state.mines).toEqual([friend, replacement]);
+    expect(dog.order.type).toBe("idle");
+  });
+});

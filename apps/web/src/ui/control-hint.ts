@@ -28,6 +28,8 @@ function nextAction(
     return "Train units in Base production. Right-click ground to set a rally point for combat units.";
   if (selected.some((e) => isUnit(e) && DEFINITIONS[e.kind].damage > 0))
     return "Right-click ground to move or an enemy to attack. E: attack-move. Shift + 1–9: save a group.";
+  if (selected.some((e) => e.kind === "robot-dog"))
+    return "Right-click an enemy mine to disarm it, or right-click ground to move. X stops the dog.";
   if (selected.some((e) => e.kind === "harvester"))
     return "Right-click crystals to harvest or ground to move.";
   return "Click a unit to select it. Shift-click to add units or drag to select a group.";

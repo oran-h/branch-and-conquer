@@ -38,8 +38,8 @@ describe("crystal mines", () => {
     expect(place(s, redShielded.id, 1).ok).toBe(true);
     step(s);
     expect(s.mines).toEqual([
-      { owner: 0, tileX: 10, tileY: 12 },
-      { owner: 1, tileX: 14, tileY: 12 },
+      { id: expect.any(Number), owner: 0, tileX: 10, tileY: 12 },
+      { id: expect.any(Number), owner: 1, tileX: 14, tileY: 12 },
     ]);
 
     // Separate the two Sentinels outside weapon range before testing mine detonation so rifle fire does not mix with blast damage.
@@ -72,7 +72,9 @@ describe("crystal mines", () => {
     expect(place(s).ok).toBe(true);
     expect(place(s).ok).toBe(false);
     step(s);
-    expect(s.mines).toEqual([{ owner: 0, tileX: 8, tileY: 12 }]);
+    expect(s.mines).toEqual([
+      { id: expect.any(Number), owner: 0, tileX: 8, tileY: 12 },
+    ]);
     expect(s.players[0].credits).toBe(credits - MINE_COST);
     expect(s.entities.find((e) => e.id === 3)!.order.type).toBe("move");
     expect(place(s).ok).toBe(false);

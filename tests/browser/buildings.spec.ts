@@ -407,7 +407,7 @@ test("a tile with a mine is refused with a reason, and a click there builds noth
   await page.getByRole("button", { name: /Place mine/ }).click();
   await expect
     .poll(async () => (await state(page)).mines)
-    .toEqual([{ owner: 0, tileX: 10, tileY: 13 }]);
+    .toEqual([{ id: expect.any(Number), owner: 0, tileX: 10, tileY: 13 }]);
 
   // The preview now refuses the tile with the mine's reason.
   await page.mouse.click(hq.x, hq.y);
@@ -426,7 +426,9 @@ test("a tile with a mine is refused with a reason, and a click there builds noth
     before.players[0].credits,
   );
   expect(after.players[0].nextBuildTick).toBe(0);
-  expect(after.mines).toEqual([{ owner: 0, tileX: 10, tileY: 13 }]);
+  expect(after.mines).toEqual([
+    { id: expect.any(Number), owner: 0, tileX: 10, tileY: 13 },
+  ]);
   await page.keyboard.press("Escape");
   await expect(build).toHaveAttribute("aria-pressed", "false");
   expect(errors).toEqual([]);

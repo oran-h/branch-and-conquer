@@ -15,6 +15,7 @@ import { pickAt } from "./pick";
 import { sound } from "../audio";
 import { WORLD_TO_SCREEN as scale } from "../rendering/metrics";
 import { selectedUnits, stopSelected } from "./selection";
+import { orderMineDisarm } from "./disarm";
 import { rallySelectedHeadquarters } from "./rally";
 import { focusedControl, isUsable } from "./focused-control";
 import { toggleAttackMove } from "./attack-move";
@@ -296,6 +297,14 @@ export class BattlefieldInput {
         return;
       }
       view.message = "Select units before issuing an order.";
+      return;
+    }
+    if (
+      start.button === 2 &&
+      !view.attackMode &&
+      orderMineDisarm(units, destination)
+    ) {
+      this.marker = { x: world.x, y: world.y, tick: view.state.tick };
       return;
     }
     if (

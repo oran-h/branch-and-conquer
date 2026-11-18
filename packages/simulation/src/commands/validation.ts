@@ -14,6 +14,7 @@ import {
 import { validateRally } from "./rally";
 import { availableCredits } from "./available-credits";
 import { validateMine } from "../systems/mines";
+import { disarmTarget } from "../systems/robot-dog";
 import { airstrikeAvailability, validStrikeTile } from "../systems/airstrikes";
 import { escortTarget } from "../entities";
 import { placementCheck } from "../buildings/placement";
@@ -34,6 +35,7 @@ export function validateCommand(
   const fields: Record<string, string[]> = {
     produce: ["headquartersId", "kind"],
     "place-mine": ["sentinelId"],
+    "disarm-mine": ["dogId", "mineId"],
     airstrike: ["headquartersId", "tileX", "tileY"],
     cancel: ["headquartersId"],
     build: ["buildingKind", "tileX", "tileY"],
@@ -82,6 +84,10 @@ export function validateCommand(
   if (c.type === "repair") return repairCheck(state, c.playerId, c.buildingId);
   if (c.type === "place-mine")
     return validateMine(state, c.playerId, c.sentinelId);
+  if (c.type === "disarm-mine") {
+    const result = disarmTarget(state, c.playerId, c.dogId, c.mineId);
+    return result.ok ? { ok: true } : result;
+  }
   if (c.type === "sell") return validateSell(state, c.playerId, c.entityIds);
   if (c.type === "produce" || c.type === "cancel") {
     const hq = state.entities.find((e) => e.id === c.headquartersId);

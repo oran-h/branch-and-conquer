@@ -9,7 +9,8 @@ export type EntityKind =
   | "harvester"
   | "turret"
   | "sniper-tower"
-  | "medic";
+  | "medic"
+  | "robot-dog";
 
 /** Stationary kinds that occupy tiles and block movement. */
 export type BuildingKind = "headquarters" | "turret" | "sniper-tower";
@@ -25,7 +26,7 @@ export interface UnitDefinition {
   description: string;
   category: "unit" | "building";
   /** `defense` fires at enemies in range and never moves. */
-  behavior: "combat" | "harvest" | "stationary" | "defense";
+  behavior: "combat" | "harvest" | "stationary" | "defense" | "disarm";
   health: number;
   cost: number;
   buildTicks: number;
@@ -41,6 +42,7 @@ export type Order =
   | { type: "idle" }
   | { type: "move" | "attack-move"; destination: Point }
   | { type: "attack"; targetId: number }
+  | { type: "disarm-mine"; mineId: number; completesAt: number | null }
   | { type: "escort"; targetId: number }
   | { type: "harvest"; depositId: number | null };
 
