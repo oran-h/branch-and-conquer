@@ -27,7 +27,7 @@ if (game) {
   });
   $("game").querySelector("canvas")?.setAttribute("aria-label", "Battlefield");
   bindControls(battle);
-  const panel = new CommandPanel(battle);
+  const panel = new CommandPanel(battle, () => battle.camera);
   const uiTimer = window.setInterval(() => panel.update(), 100);
   const minimap = new Minimap(
     $<HTMLCanvasElement>("minimap"),

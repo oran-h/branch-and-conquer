@@ -1,0 +1,45 @@
+.camera-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 180px;
+  padding: 4px;
+  border: 1px solid #d0dec54d;
+  border-radius: 3px;
+  background: #14251df2;
+}
+.camera-controls button {
+  flex-shrink: 0;
+  width: 28px;
+  height: 30px;
+  border: 1px solid #d0dec540;
+  border-radius: 2px;
+  background: #24382c;
+  color: #e1ecbf;
+  font-size: 19px;
+  line-height: 1;
+}
+.camera-controls .fit-map {
+  flex: 1;
+  width: auto;
+  padding: 0 5px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.camera-controls output {
+  min-width: 4ch;
+  text-align: center;
+  color: #e1ecbf;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.camera-controls button[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.4;
+}
+.camera-controls button[aria-disabled="true"]:hover {
+  filter: none;
+}
+.camera-controls button:focus-visible {
+  outline-offset: 1px;
+}

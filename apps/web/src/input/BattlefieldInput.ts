@@ -168,13 +168,9 @@ export class BattlefieldInput {
     );
     this.scene.input.on(
       "wheel",
-      (
-        _p: Phaser.Input.Pointer,
-        _objects: unknown,
-        _dx: number,
-        dy: number,
-      ) => {
-        this.camera.zoomBy(dy > 0 ? 0.9 : 1.1);
+      (p: Phaser.Input.Pointer, _objects: unknown, _dx: number, dy: number) => {
+        if (!dy || p.event.target !== this.scene.game.canvas) return;
+        this.camera.zoomBy(dy > 0 ? 0.9 : 1.1, p);
       },
     );
   }

@@ -83,6 +83,10 @@ Play your change as well. Use `pnpm benchmark` for performance work and `pnpm te
 
 ## Play
 
+Elapsed match time stays in the top bar while you scroll the command panel. The clock pauses with the match and resets when you restart. Use the mouse wheel over the battlefield to zoom toward the point under the pointer; near map edges, the camera keeps the view inside its bounds.
+
+The camera controls above the minimap show the current zoom percentage. Use **− / +** to zoom around the center of your view, or **Fit map** to see the entire battlefield. Fit map keeps the overview complete when you resize the window; moving or zooming the camera returns to normal navigation. Tab between the buttons and press Enter or Space to activate them. These controls also work while paused and while inspecting a completed match.
+
 Harvesters collect crystals and deliver them automatically. Use the command panel to produce harvesters, Sentinels, Tanks and Medics. A Medic fights weakly, but it heals the most wounded troops around it with every shot and keeps treating them between fights. Destroy the red headquarters to win.
 
 | Control                                | Action                                             |

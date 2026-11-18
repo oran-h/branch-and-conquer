@@ -24,12 +24,6 @@
   font-weight: 600;
   color: #96d0db;
 }
-#match-time {
-  font-size: 11px;
-  letter-spacing: 1px;
-  color: #a5b5a2;
-  font-variant-numeric: tabular-nums;
-}
 .selection-panel {
   padding-top: 17px;
 }
@@ -154,6 +148,7 @@
 .build-button,
 #cancel-build,
 #repair,
+#return-cargo,
 #sell {
   grid-column: 1 / -1;
 }

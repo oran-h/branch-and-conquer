@@ -4,6 +4,7 @@ import { headquarters } from "@bac/simulation";
 import { view } from "../game/session";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "../rendering/metrics";
 import { PAN_SPEED_FACTORS, settings } from "../settings";
+import { zoomAnchorCenter } from "./zoom-anchor";
 import { restoredZoom, ViewBookmark, type CameraView } from "./view-bookmark";
 
 /** Zoom at which one tile is drawn at its natural size. */
@@ -13,9 +14,11 @@ const MIN_VISIBLE_TILES = 14;
 const MAX_ZOOM = 1.6;
 /** The closest zoom-out limit; small screens may go further to fit the whole map. */
 const MIN_ZOOM = 0.42;
+const PAN_KEYS = ["A", "D", "W", "S", "LEFT", "RIGHT", "UP", "DOWN"] as const;
 
 export class BattlefieldCamera {
   private lastCenter: Point | null = null;
+  private fittingMap = false;
   private readonly bookmark = new ViewBookmark();
   constructor(private readonly scene: Phaser.Scene) {}
 
@@ -57,13 +60,6 @@ export class BattlefieldCamera {
     );
   }
 
-  private setZoomKeepingCenter(zoom: number): void {
-    const center = this.center();
-    this.camera.setZoom(Math.max(this.minZoom(), Math.min(MAX_ZOOM, zoom)));
-    this.updateBounds();
-    this.centerOnScreenPoint(center);
-  }
-
   /** Starting view: close to the player's headquarters at a readable unit size. */
   reset(): void {
     this.bookmark.clear();
@@ -86,6 +82,10 @@ export class BattlefieldCamera {
 
   /** Keeps the current view when the viewport changes size. */
   resize(): void {
+    if (this.fittingMap) {
+      this.fitMap();
+      return;
+    }
     const center = this.lastCenter ?? this.center();
     this.camera.setZoom(
       Math.max(this.minZoom(), Math.min(MAX_ZOOM, this.camera.zoom)),
@@ -94,8 +94,44 @@ export class BattlefieldCamera {
     this.centerOnScreenPoint(center);
   }
 
-  zoomBy(factor: number): void {
-    this.setZoomKeepingCenter(this.camera.zoom * factor);
+  zoomBy(factor: number, pointer?: Point): void {
+    const camera = this.camera;
+    const zoom = Math.max(
+      this.minZoom(),
+      Math.min(MAX_ZOOM, camera.zoom * factor),
+    );
+    if (zoom === camera.zoom) return;
+    // Use current scroll/zoom rather than Phaser's last-rendered transform:
+    // several wheel events may arrive before the next render.
+    const offset = pointer
+      ? {
+          x: pointer.x - camera.x - camera.width * camera.originX,
+          y: pointer.y - camera.y - camera.height * camera.originY,
+        }
+      : { x: 0, y: 0 };
+    const center = zoomAnchorCenter(this.center(), offset, camera.zoom, zoom);
+    camera.setZoom(zoom);
+    this.updateBounds();
+    this.centerOnScreenPoint(center);
+  }
+
+  /** Whole-map overview, maintained on resize until the next manual navigation. */
+  fitMap(): void {
+    const map = this.mapPixels;
+    this.camera.setZoom(Math.min(MAX_ZOOM, this.fitZoom()));
+    this.updateBounds();
+    this.centerOnScreenPoint({ x: map.width / 2, y: map.height / 2 });
+    this.fittingMap = true;
+  }
+
+  /** Read-only presentation state for the camera buttons and percentage. */
+  zoomState(): { percent: number; canZoomIn: boolean; canZoomOut: boolean } {
+    const zoom = this.camera.zoom;
+    return {
+      percent: Math.round(zoom * 100),
+      canZoomIn: zoom < MAX_ZOOM - 1e-8,
+      canZoomOut: zoom > this.minZoom() + 1e-8,
+    };
   }
 
   /** The battlefield point (in screen pixels at zoom 1) at the center of the view. */
@@ -123,6 +159,7 @@ export class BattlefieldCamera {
   }
 
   centerOnScreenPoint(point: Point): void {
+    this.fittingMap = false;
     this.camera.centerOn(point.x, point.y);
   }
 
@@ -168,6 +205,8 @@ export class BattlefieldCamera {
     const speed =
         (delta * PAN_SPEED_FACTORS[settings().panSpeed]) / this.camera.zoom,
       camera = this.camera;
+    if (this.fittingMap && PAN_KEYS.some((key) => keys[key]!.isDown))
+      this.fittingMap = false;
     if (keys.A!.isDown || keys.LEFT!.isDown) camera.scrollX -= speed;
     if (keys.D!.isDown || keys.RIGHT!.isDown) camera.scrollX += speed;
     if (keys.W!.isDown || keys.UP!.isDown) camera.scrollY -= speed;

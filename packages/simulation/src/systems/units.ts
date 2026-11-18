@@ -8,7 +8,8 @@ import { updateCombatUnit } from "./combat";
 import { updateDefense } from "./defense";
 import { updateRobotDog } from "./robot-dog";
 function updateHarvester(state: GameState, entity: Entity): void {
-  if (entity.order.type === "harvest") harvesting(state, entity);
+  if (entity.order.type === "harvest" || entity.order.type === "return-cargo")
+    harvesting(state, entity);
   else if (
     entity.order.type === "move" ||
     entity.order.type === "attack-move"

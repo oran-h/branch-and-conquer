@@ -44,6 +44,7 @@ export type Order =
   | { type: "attack"; targetId: number }
   | { type: "disarm-mine"; mineId: number; completesAt: number | null }
   | { type: "escort"; targetId: number }
+  | { type: "return-cargo"; depositId: number | null }
   | { type: "harvest"; depositId: number | null };
 
 export interface Production {

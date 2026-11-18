@@ -95,6 +95,8 @@ async function inspectFinalBattlefield(page: Page, keyboard = false) {
     await page.keyboard.press("Enter");
   } else await inspect.click();
   await expect(card).toBeHidden();
+  const cameraControls = page.getByRole("group", { name: "Camera controls" });
+  await expect(cameraControls).toBeVisible();
   const back = page.getByRole("button", { name: "Return to results" });
   await expect(back).toBeVisible();
   await expect(back).toBeFocused();
@@ -145,6 +147,14 @@ async function inspectFinalBattlefield(page: Page, keyboard = false) {
     await home.click({ trial: true });
   }
   await field.click({ button: "right" });
+  const fitMap = cameraControls.getByRole("button", { name: "Fit map" });
+  if (keyboard) {
+    await fitMap.focus();
+    await page.keyboard.press("Space");
+  } else await fitMap.click();
+  await cameraControls
+    .getByRole("button", { name: "Zoom in", exact: true })
+    .click();
   await page.keyboard.press("e");
   await page.keyboard.press("x");
   expect(await snapshot()).toEqual(before);
@@ -152,6 +162,7 @@ async function inspectFinalBattlefield(page: Page, keyboard = false) {
   if (keyboard) await page.keyboard.press("Escape");
   else await back.click();
   await expect(card).toBeVisible();
+  await expect(page.locator("#camera-controls")).toBeHidden();
   await expect(inspect).toBeFocused();
   expect(await sidebar.evaluate((el) => (el as HTMLElement).inert)).toBe(false);
   expect(await card.locator(".result-summary").innerText()).toBe(summary);

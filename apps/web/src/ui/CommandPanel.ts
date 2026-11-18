@@ -5,13 +5,20 @@ import { MatchPanel } from "./MatchPanel";
 import { SelectionPanel } from "./SelectionPanel";
 import { ProductionPanel } from "./ProductionPanel";
 import { ControlGroupPanel } from "./ControlGroupPanel";
+import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
+import { CameraControls } from "./camera-controls";
 export class CommandPanel {
   private readonly match = new MatchPanel();
   private readonly selection: SelectionPanel;
   private readonly production = new ProductionPanel();
   private readonly controlGroups = new ControlGroupPanel();
-  constructor(scene: Phaser.Scene) {
+  private readonly cameraControls: CameraControls;
+  constructor(
+    scene: Phaser.Scene,
+    camera: () => BattlefieldCamera | undefined,
+  ) {
     this.selection = new SelectionPanel(scene);
+    this.cameraControls = new CameraControls(camera);
   }
   update(): void {
     const state = view.state,
@@ -23,5 +30,6 @@ export class CommandPanel {
     );
     this.production.update(state, hq);
     this.controlGroups.update();
+    this.cameraControls.update();
   }
 }
