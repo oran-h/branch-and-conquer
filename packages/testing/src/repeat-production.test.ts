@@ -1,0 +1,215 @@
+import { describe, expect, it } from "vitest";
+import { DEFINITIONS, POPULATION_LIMIT, tileCenter } from "@bac/content";
+import type { GameState, PlayerCommand, PlayerId } from "@bac/shared";
+import {
+  createGame,
+  hashState,
+  headquarters,
+  restore,
+  serialize,
+  spawnEntity,
+  step,
+  submitCommand,
+} from "@bac/simulation";
+import { advance } from "./index";
+
+function scenario() {
+  const state = createGame();
+  state.entities = state.entities.filter((e) => e.kind === "headquarters");
+  return state;
+}
+
+function issue(
+  state: GameState,
+  command: PlayerCommand,
+  playerId: PlayerId = 0,
+  tick = state.tick,
+) {
+  expect(submitCommand(state, { ...command, playerId, tick })).toEqual({
+    ok: true,
+  });
+}
+
+const sentinel = DEFINITIONS.soldier;
+const harvester = DEFINITIONS.harvester;
+const repeat = {
+  type: "set-repeat",
+  headquartersId: 1,
+  kind: "soldier",
+} as const;
+const cancel = { type: "cancel", headquartersId: 1 } as const;
+const produceHarvester = {
+  type: "produce",
+  headquartersId: 1,
+  kind: "harvester",
+} as const;
+
+function expectContinuation(state: GameState, ticks: number) {
+  const restored = restore(serialize(state));
+  advance(state, ticks);
+  advance(restored, ticks);
+  expect(hashState(restored)).toBe(hashState(state));
+}
+
+describe("repeat production", () => {
+  it("builds back to back, paying exactly once at the start of each job", () => {
+    const state = scenario();
+    const hq = headquarters(state, 0)!;
+    state.players[0].credits = 2 * sentinel.cost;
+    issue(state, repeat);
+    step(state);
+    expect(state.players[0].credits).toBe(sentinel.cost);
+    expect(hq.queue).toHaveLength(1);
+    expectContinuation(state, sentinel.buildTicks - 1);
+    expect(state.players[0].produced).toBe(1);
+    expect(hq.queue).toHaveLength(0);
+    expect(state.players[0].credits).toBe(sentinel.cost);
+    step(state);
+    expect(state.players[0].credits).toBe(0);
+    advance(state, sentinel.buildTicks - 1);
+    expect(state.players[0].produced).toBe(2);
+    expectContinuation(state, 10);
+    expect(hq.queue).toHaveLength(0);
+    state.players[0].credits = sentinel.cost;
+    step(state);
+    expect(hq.queue[0]?.kind).toBe("soldier");
+  });
+
+  it("runs same-tick manual orders first and respects credits reserved by future orders", () => {
+    const state = scenario();
+    const hq = headquarters(state, 0)!;
+    state.players[0].credits = harvester.cost;
+    issue(state, repeat);
+    issue(state, produceHarvester);
+    step(state);
+    expect(hq.queue.map((item) => item.kind)).toEqual(["harvester"]);
+    expect(state.players[0].credits).toBe(0);
+
+    const future = scenario();
+    future.players[0].credits = harvester.cost;
+    issue(future, repeat);
+    issue(future, produceHarvester, 0, 2);
+    advance(future, 2);
+    expect(headquarters(future, 0)!.queue).toHaveLength(0);
+    step(future);
+    expect(headquarters(future, 0)!.queue[0]?.kind).toBe("harvester");
+    expect(future.players[0].credits).toBe(0);
+  });
+
+  it("waits at the population cap and resumes as soon as a sale frees a slot", () => {
+    const state = scenario();
+    const hq = headquarters(state, 0)!;
+    const units = Array.from({ length: POPULATION_LIMIT }, () =>
+      spawnEntity(state, "soldier", 0, tileCenter(10, 10)),
+    );
+    state.players[0].credits = sentinel.cost;
+    issue(state, repeat);
+    step(state);
+    expect(hq.queue).toHaveLength(0);
+    expect(state.players[0].credits).toBe(sentinel.cost);
+
+    issue(state, { type: "sell", entityIds: [units[0]!.id] });
+    step(state);
+    expect(hq.queue[0]?.kind).toBe("soldier");
+    expect(state.players[0].credits).toBe(sentinel.cost / 2);
+  });
+
+  it("keeps a ready unit at a blocked exit without paying for a second one", () => {
+    const state = scenario();
+    state.map.terrain.fill(1);
+    const hq = headquarters(state, 0)!;
+    state.players[0].credits = sentinel.cost * 2;
+    issue(state, repeat);
+    advance(state, sentinel.buildTicks * 2);
+    expect(hq.queue).toMatchObject([{ kind: "soldier", remaining: 0 }]);
+    expect(state.players[0].credits).toBe(sentinel.cost);
+    expect(state.players[0].produced).toBe(0);
+  });
+
+  it("replaces the repeat kind and supports both explicit off and cancellation", () => {
+    const state = scenario();
+    const hq = headquarters(state, 0)!;
+    issue(state, repeat);
+    step(state);
+    issue(state, { ...repeat, kind: "harvester" });
+    step(state);
+    expect(hq.repeat).toBe("harvester");
+    expect(hq.queue[0]?.kind).toBe("soldier");
+    issue(state, { ...repeat, kind: null });
+    step(state);
+    expect(hq.repeat).toBeUndefined();
+    expect(hq.queue[0]?.kind).toBe("soldier");
+
+    issue(state, repeat);
+    issue(state, cancel);
+    const expected =
+      state.players[0].credits +
+      Math.floor(
+        (sentinel.cost * hq.queue[0]!.remaining) / sentinel.buildTicks,
+      );
+    step(state);
+    expect(state.players[0].credits).toBe(expected);
+    expect(hq.queue).toHaveLength(0);
+    expect(hq.repeat).toBeUndefined();
+
+    state.players[0].credits = 0;
+    issue(state, repeat);
+    step(state);
+    expect(hq.repeat).toBe("soldier");
+    expect(hq.queue).toHaveLength(0);
+    issue(state, cancel);
+    step(state);
+    expect(hq.repeat).toBeUndefined();
+    expect(state.players[0].credits).toBe(0);
+  });
+
+  it("uses the same rules for the red headquarters, including Harvesters", () => {
+    const state = scenario();
+    const red = headquarters(state, 1)!;
+    state.players[1].credits = harvester.cost;
+    issue(state, { ...repeat, headquartersId: red.id, kind: "harvester" }, 1);
+    expectContinuation(state, harvester.buildTicks);
+    expect(state.players[1].produced).toBe(1);
+    expect(state.players[1].credits).toBe(0);
+    expect(headquarters(state, 0)!.repeat).toBeUndefined();
+  });
+
+  it("rejects invalid commands without altering state", () => {
+    const state = createGame();
+    const initialHash = hashState(state);
+    const command = { ...repeat, playerId: 0, tick: 0 };
+    for (const invalid of [
+      { ...command, headquartersId: headquarters(state, 1)!.id },
+      { ...command, kind: "turret" },
+      { ...command, kind: undefined },
+      { ...command, unexpected: true },
+    ]) {
+      expect(submitCommand(state, invalid).ok).toBe(false);
+      expect(hashState(state)).toBe(initialHash);
+    }
+  });
+
+  it("round-trips snapshots without a repeat field and rejects malformed repeat data", () => {
+    const state = createGame();
+    expect(hashState(restore(serialize(state)))).toBe(hashState(state));
+    const hq = headquarters(state, 0)!;
+    for (const repeat of [null, "turret", "unknown", 1, {}]) {
+      Object.assign(hq, { repeat });
+      expect(() => restore(serialize(state))).toThrow(
+        "Invalid repeat production state",
+      );
+    }
+    delete hq.repeat;
+    const unit = state.entities.find((e) => e.kind === "soldier")!;
+    unit.repeat = "soldier";
+    expect(() => restore(serialize(state))).toThrow(
+      "Invalid repeat production state",
+    );
+    delete unit.repeat;
+    issue(state, repeat);
+    Object.assign(state.commands[0]!, { kind: "unknown" });
+    expect(() => restore(serialize(state))).toThrow(
+      "Invalid repeat production command",
+    );
+  });
+});

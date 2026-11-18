@@ -4,6 +4,7 @@ export { distance, other } from "./geometry";
 export { submitCommand, validateCommand } from "./commands/validation";
 export { sellCheck, sellRefund, sellSummary } from "./commands/sell";
 export type { SellSummary } from "./commands/sell";
+export { productionCheck } from "./systems/production-queue";
 export { productionRefund } from "./systems/production";
 export { step } from "./step";
 export { airstrikeAvailability } from "./systems/airstrikes";

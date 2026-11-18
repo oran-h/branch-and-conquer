@@ -41,6 +41,7 @@ export function mountLayout(root: HTMLElement): void {
         <div class="section-heading"><h2>Base production</h2><span id="population">4 / 60</span></div>
         ${productionButtons()}
         <div class="queue-heading"><span>PRODUCTION QUEUE</span><span id="queue-count">0 / 5</span></div>
+        <p id="repeat-status" class="repeat-status" role="status" hidden></p>
         <div id="queue" class="queue"><p class="empty-queue">Queue a unit to reinforce your base.</p></div>
         <button id="cancel-production" class="text-button" title="Refund for the last unit at its current progress. Training continues until the cancellation is processed." hidden>Cancel last</button>
       </section>

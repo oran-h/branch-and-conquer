@@ -1,9 +1,10 @@
 import { type Entity, type GameCommand, type GameState } from "@bac/shared";
-import { DEFINITIONS, POPULATION_LIMIT, QUEUE_LIMIT } from "@bac/content";
+import { DEFINITIONS } from "@bac/content";
 import { escortTarget, headquarters } from "../entities";
 import { setOrder } from "../orders";
 import { applyMoveOrders } from "./move-orders";
 import { applyRally } from "./rally";
+import { enqueueProduction } from "../systems/production-queue";
 import { productionRefund } from "../systems/production";
 import { placeMine } from "../systems/mines";
 
@@ -22,31 +23,26 @@ export function applyCommand(state: GameState, command: GameCommand): void {
   if (command.type === "cancel-build") return cancelBuilding(state, command);
   if (command.type === "repair") return startRepair(state, command);
   if (command.type === "sell") return sellEntities(state, command);
-  if (command.type === "produce" || command.type === "cancel") {
+  if (
+    command.type === "produce" ||
+    command.type === "cancel" ||
+    command.type === "set-repeat"
+  ) {
     const hq = headquarters(state, command.playerId);
     if (!hq || hq.id !== command.headquartersId) return;
+    if (command.type === "set-repeat") {
+      if (command.kind === null) delete hq.repeat;
+      else hq.repeat = command.kind;
+      return;
+    }
     if (command.type === "cancel") {
+      delete hq.repeat;
       const last = hq.queue.pop();
       if (last)
         state.players[command.playerId].credits += productionRefund(last);
       return;
     }
-    const def = DEFINITIONS[command.kind];
-    const population = state.entities.filter(
-      (e) => e.owner === command.playerId && isUnit(e),
-    ).length;
-    if (
-      state.players[command.playerId].credits < def.cost ||
-      hq.queue.length >= QUEUE_LIMIT ||
-      population + hq.queue.length >= POPULATION_LIMIT
-    )
-      return;
-    state.players[command.playerId].credits -= def.cost;
-    hq.queue.push({
-      kind: command.kind,
-      total: def.buildTicks,
-      remaining: def.buildTicks,
-    });
+    enqueueProduction(state, hq, command.kind, false);
     return;
   }
   if (

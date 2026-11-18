@@ -1,5 +1,5 @@
 import type { GameState } from "@bac/shared";
-import { DEFINITIONS } from "@bac/content";
+import { DEFINITIONS, isUnitKind } from "@bac/content";
 
 export function serialize(state: GameState): string {
   return JSON.stringify(state);
@@ -28,6 +28,11 @@ export function restore(snapshot: string): GameState {
       !Object.hasOwn(DEFINITIONS, entity.kind)
     )
       throw new Error("Unsupported or invalid snapshot");
+    if (
+      Object.hasOwn(entity, "repeat") &&
+      (entity.kind !== "headquarters" || !isUnitKind(entity.repeat))
+    )
+      throw new Error("Invalid repeat production state");
     entity.construction ??= 0;
     entity.repair ??= null;
     entity.nextRepairTick ??= 0;
@@ -51,6 +56,13 @@ export function restore(snapshot: string): GameState {
     )
       throw new Error("Unsupported or invalid snapshot");
   }
+  for (const command of state.commands)
+    if (
+      command?.type === "set-repeat" &&
+      command.kind !== null &&
+      !isUnitKind(command.kind)
+    )
+      throw new Error("Invalid repeat production command");
   for (const player of state.players) player.nextBuildTick ??= 0;
   return state;
 }

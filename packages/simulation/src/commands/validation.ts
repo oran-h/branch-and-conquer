@@ -5,14 +5,9 @@ import {
   type GameState,
   type Point,
 } from "@bac/shared";
-import {
-  DEFINITIONS,
-  POPULATION_LIMIT,
-  QUEUE_LIMIT,
-  isUnitKind,
-} from "@bac/content";
+import { DEFINITIONS, isUnitKind } from "@bac/content";
 import { validateRally } from "./rally";
-import { availableCredits } from "./available-credits";
+import { productionCheck } from "../systems/production-queue";
 import { validateMine } from "../systems/mines";
 import { airstrikeAvailability, validStrikeTile } from "../systems/airstrikes";
 import { escortTarget } from "../entities";
@@ -32,6 +27,7 @@ export function validateCommand(
     return { ok: false, reason: "Invalid command." };
   const c = input as Record<string, unknown>;
   const fields: Record<string, string[]> = {
+    "set-repeat": ["headquartersId", "kind"],
     produce: ["headquartersId", "kind"],
     "place-mine": ["sentinelId"],
     airstrike: ["headquartersId", "tileX", "tileY"],
@@ -83,30 +79,23 @@ export function validateCommand(
   if (c.type === "place-mine")
     return validateMine(state, c.playerId, c.sentinelId);
   if (c.type === "sell") return validateSell(state, c.playerId, c.entityIds);
-  if (c.type === "produce" || c.type === "cancel") {
+  if (c.type === "produce" || c.type === "cancel" || c.type === "set-repeat") {
     const hq = state.entities.find((e) => e.id === c.headquartersId);
-    if (!hq || hq.owner !== c.playerId || hq.kind !== "headquarters")
+    if (
+      !hq ||
+      hq.health <= 0 ||
+      hq.owner !== c.playerId ||
+      hq.kind !== "headquarters"
+    )
       return { ok: false, reason: "Select your headquarters." };
     if (c.type === "cancel")
-      return hq.queue.length
+      return hq.queue.length || hq.repeat
         ? { ok: true }
         : { ok: false, reason: "Production queue is empty." };
+    if (c.type === "set-repeat" && c.kind === null) return { ok: true };
     if (!isUnitKind(c.kind)) return { ok: false, reason: "Unknown unit type." };
-    const pending = state.commands.filter(
-      (cmd) => cmd.type === "produce" && cmd.playerId === c.playerId,
-    );
-    if (hq.queue.length + pending.length >= QUEUE_LIMIT)
-      return { ok: false, reason: "Production queue is full." };
-    if (availableCredits(state, c.playerId) < DEFINITIONS[c.kind].cost)
-      return { ok: false, reason: "Not enough credits." };
-    if (
-      state.entities.filter((e) => e.owner === c.playerId && isUnit(e)).length +
-        hq.queue.length +
-        pending.length >=
-      POPULATION_LIMIT
-    )
-      return { ok: false, reason: "Unit capacity reached." };
-    return { ok: true };
+    if (c.type === "set-repeat") return { ok: true };
+    return productionCheck(state, hq, c.kind);
   }
   if (
     !["move", "attack-move", "attack", "escort", "harvest", "stop"].includes(

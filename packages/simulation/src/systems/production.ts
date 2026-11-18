@@ -9,6 +9,8 @@ import { productionExitTiles } from "./spawn-perimeter";
 import { isUnit } from "../buildings/occupancy";
 import { rallyPosition } from "./rally-formation";
 
+import { enqueueProduction } from "./production-queue";
+
 export function productionRefund(item: Production): number {
   return Math.floor(
     (DEFINITIONS[item.kind].cost * item.remaining) / item.total,
@@ -16,6 +18,8 @@ export function productionRefund(item: Production): number {
 }
 
 export function production(state: GameState, hq: Entity): void {
+  if (hq.health > 0 && hq.repeat && hq.queue.length === 0)
+    enqueueProduction(state, hq, hq.repeat, true);
   const item = hq.queue[0];
   if (!item) return;
   item.remaining = Math.max(0, item.remaining - 1);

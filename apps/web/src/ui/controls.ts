@@ -51,11 +51,21 @@ export function bindControls(battle: BattleScene): void {
   bindSellButton();
   $("attack-move").addEventListener("click", toggleAttackMove);
   $("help").addEventListener("click", () => openPausingDialog("help-dialog"));
-  for (const kind of UNIT_KINDS)
+  for (const kind of UNIT_KINDS) {
     $(`produce-${kind}`).addEventListener("click", () => {
       const hq = headquarters(view.state, 0);
       if (hq) issue({ type: "produce", headquartersId: hq.id, kind });
     });
+    $(`repeat-${kind}`).addEventListener("click", () => {
+      const hq = headquarters(view.state, 0);
+      if (hq)
+        issue({
+          type: "set-repeat",
+          headquartersId: hq.id,
+          kind: hq.repeat === kind ? null : kind,
+        });
+    });
+  }
   $("cancel-production").addEventListener("click", () => {
     const hq = headquarters(view.state, 0);
     if (hq) issue({ type: "cancel", headquartersId: hq.id });
