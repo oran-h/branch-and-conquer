@@ -276,8 +276,9 @@
 }
 .queue-item {
   position: relative;
-  display: flex;
-  gap: 10px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 5px 8px;
   align-items: center;
   padding: 9px 8px;
   margin-bottom: 4px;
@@ -386,4 +387,19 @@
   color: #e0c7a1;
   font-size: 11px;
   white-space: normal;
+}
+
+.queue-cancel {
+  grid-column: 2 / -1;
+  justify-self: start;
+  min-height: 26px;
+  padding: 3px 8px;
+  border: 1px solid #9bac8e55;
+  border-radius: 3px;
+  background: #161f18;
+  color: #dce3d5;
+  font: inherit;
+}
+.queue-cancel:hover:not(:disabled) {
+  border-color: #b9d38b;
 }

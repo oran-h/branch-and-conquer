@@ -598,6 +598,14 @@ function releaseIO() {
         sha,
         result.work,
       ]);
+      // Node HTTP integrity and a browser's own asset request path can diverge
+      // during rollout. Establish bounded bootstrap convergence without retrying
+      // or weakening the functional suite that follows.
+      container(
+        result.work,
+        `node scripts/maintainer/verify-browser-deployment.mjs ${production} ${sha} /work output/production-readiness`,
+        "bridge",
+      );
       // Real hosted assets get the same production assertions, with no credentials.
       container(
         result.work,

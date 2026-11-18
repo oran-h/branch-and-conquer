@@ -26,7 +26,11 @@ export type GameCommand =
   | (CommandBase & { type: "stop"; entityIds: number[] })
   | (CommandBase & { type: "sell"; entityIds: number[] })
   | (CommandBase & { type: "produce"; headquartersId: number; kind: UnitKind })
-  | (CommandBase & { type: "cancel"; headquartersId: number })
+  | (CommandBase & {
+      type: "cancel";
+      headquartersId: number;
+      productionId?: number;
+    })
   | (CommandBase & {
       type: "build";
       buildingKind: ConstructibleKind;

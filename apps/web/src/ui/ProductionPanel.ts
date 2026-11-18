@@ -1,9 +1,34 @@
-import { TICKS_PER_SECOND, type GameState, type Entity } from "@bac/shared";
+import {
+  TICKS_PER_SECOND,
+  type Production,
+  type GameState,
+  type Entity,
+} from "@bac/shared";
 import { productionRefund, validateCommand } from "@bac/simulation";
 import { DEFINITIONS, UNIT_KINDS, QUEUE_LIMIT } from "@bac/content";
 import { view } from "../game/session";
-import { $, escapeHtml } from "./dom";
+import { $ } from "./dom";
+function createQueueRow(id: number) {
+  const element = document.createElement("div");
+  element.className = "queue-item";
+  element.innerHTML =
+    '<span></span><strong></strong><small></small><button type="button" class="queue-cancel"></button><div aria-hidden="true"></div>';
+  const [number, name, status, cancel, progress] = [...element.children] as [
+    HTMLElement,
+    HTMLElement,
+    HTMLElement,
+    HTMLButtonElement,
+    HTMLElement,
+  ];
+  cancel.dataset.productionId = String(id);
+  cancel.title =
+    "The refund is based on progress when the cancellation is processed.";
+  return { element, number, name, status, cancel, progress };
+}
+
 export class ProductionPanel {
+  private readonly rows = new Map<number, ReturnType<typeof createQueueRow>>();
+
   update(state: GameState, hq: Entity | undefined): void {
     for (const kind of UNIT_KINDS) {
       const validation = validateCommand(state, {
@@ -32,19 +57,52 @@ export class ProductionPanel {
       feedback.hidden = !reason;
     }
     $("queue-count").textContent = `${hq?.queue.length ?? 0} / ${QUEUE_LIMIT}`;
-    $("queue").innerHTML = hq?.queue.length
-      ? hq.queue
-          .map(
-            (p, i) =>
-              `<div class="queue-item"><span>${String(i + 1).padStart(2, "0")}</span><strong>${escapeHtml(DEFINITIONS[p.kind].name)}</strong><small>${i === 0 ? (p.remaining === 0 ? "Exit blocked" : `${Math.ceil(p.remaining / TICKS_PER_SECOND)}s`) : "Queued"}</small><div style="width:${(1 - p.remaining / p.total) * 100}%"></div></div>`,
-          )
-          .join("")
-      : '<p class="empty-queue">Queue a unit to reinforce your base.</p>';
-    const last = hq?.queue.at(-1);
-    const cancel = $<HTMLButtonElement>("cancel-production");
-    cancel.hidden = !last;
-    cancel.disabled = view.paused;
-    if (last)
-      cancel.textContent = `Cancel ${DEFINITIONS[last.kind].name} · Refund ${productionRefund(last)} credits`;
+    this.updateQueue(
+      hq?.queue ?? [],
+      view.paused || !view.started || state.outcome !== "playing",
+    );
+  }
+
+  private updateQueue(items: Production[], disabled: boolean): void {
+    const queue = $("queue");
+    const ids = new Set(items.map((item) => item.id));
+    for (const [id, row] of this.rows) {
+      if (!ids.has(id)) {
+        row.element.remove();
+        this.rows.delete(id);
+      }
+    }
+    if (!items.length) {
+      if (!queue.firstElementChild)
+        queue.innerHTML =
+          '<p class="empty-queue">Queue a unit to reinforce your base.</p>';
+      return;
+    }
+    queue.querySelector(".empty-queue")?.remove();
+    items.forEach((item, index) => {
+      let row = this.rows.get(item.id);
+      if (!row) {
+        row = createQueueRow(item.id);
+        this.rows.set(item.id, row);
+        queue.append(row.element);
+      }
+      const name = DEFINITIONS[item.kind].name;
+      const refund = productionRefund(item);
+      row.number.textContent = String(index + 1).padStart(2, "0");
+      row.name.textContent = name;
+      row.status.textContent =
+        index > 0
+          ? "Queued"
+          : item.remaining === 0
+            ? "Exit blocked"
+            : `${Math.ceil(item.remaining / TICKS_PER_SECOND)}s`;
+      row.cancel.textContent = `Cancel · Refund ${refund}`;
+      row.cancel.setAttribute(
+        "aria-label",
+        `Cancel ${name} · Refund ${refund} credits`,
+      );
+      row.cancel.disabled = disabled;
+      row.progress.style.width = `${(1 - item.remaining / item.total) * 100}%`;
+    });
   }
 }

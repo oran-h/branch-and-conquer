@@ -52,6 +52,7 @@ export interface GameState {
   randomState: number;
   tick: number;
   nextId: number;
+  nextProductionId: number;
   map: Battlefield;
   entities: Entity[];
   players: [PlayerState, PlayerState];

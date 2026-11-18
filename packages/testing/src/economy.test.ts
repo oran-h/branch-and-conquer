@@ -81,7 +81,12 @@ describe("economy scenarios", () => {
     (remaining, refund) => {
       const state = createGame();
       const hq = headquarters(state, 0)!;
-      const item = { kind: "soldier" as const, total: 100, remaining };
+      const item = {
+        id: state.nextProductionId++,
+        kind: "soldier" as const,
+        total: 100,
+        remaining,
+      };
       hq.queue.push(item);
       const before = state.players[0].credits;
       expect(productionRefund(item)).toBe(refund);

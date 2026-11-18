@@ -4,8 +4,10 @@ import { view } from "../game/session";
 import { $ } from "./dom";
 import { formatMatchTime } from "./match-summary";
 import { showResult } from "./result-screen";
+import { updateIdleHarvestersButton } from "./idle-harvesters-button";
 export class MatchPanel {
   update(state: GameState, units: Entity[]): void {
+    updateIdleHarvestersButton(units);
     $("credits").textContent = state.players[0].credits.toLocaleString();
     $("match-time").textContent = formatMatchTime(state.tick);
     $("population").textContent = `${units.length} / ${POPULATION_LIMIT}`;

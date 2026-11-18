@@ -118,6 +118,14 @@
 .small-button kbd {
   margin-left: 12px;
 }
+#idle-harvesters {
+  white-space: nowrap;
+}
+#idle-harvester-count {
+  margin-left: 4px;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
 kbd {
   font:
     8px "Barlow",
