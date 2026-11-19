@@ -10,6 +10,8 @@ import { drawArtilleryShot } from "./artillery-shot";
 const SHOT_LIFETIME = 8;
 const IMPACT_LIFETIME = 12;
 const DESTRUCTION_LIFETIME = 24;
+/** Ticks a crystal bloom's sparkle stays on screen. */
+const BLOOM_LIFETIME = 40;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -47,6 +49,20 @@ export class EffectsRenderer {
         shooter !== undefined && PRESENTATION[shooter]?.tracer === "artillery";
       const heavy =
         shooter !== undefined && PRESENTATION[shooter]?.tracer === "heavy";
+      if (event.type === "crystal-bloom" && age < BLOOM_LIFETIME) {
+        // Expanding sparkle rings mark where a new field has grown.
+        const t = age / BLOOM_LIFETIME;
+        g.lineStyle(2, 0xd4ec8c, 1 - t);
+        g.strokeCircle(x, y, reduced ? 30 : 12 + t * 46);
+        if (!reduced) {
+          g.lineStyle(1.5, 0xf4ffd0, (1 - t) * 0.8);
+          g.strokeCircle(x, y, 6 + t * 26);
+        }
+        if (event.tick >= this.nextSoundTick && view.started && !view.paused) {
+          view.message = "Crystal bloom! New fields have grown mid-map.";
+          sound("bloom");
+        }
+      }
       if (event.type === "airstrike-impact" && age < 12) {
         g.fillStyle(0xffcf72, (12 - age) / 16);
         g.fillCircle(x, y, reduced ? 13 : 8 + age);

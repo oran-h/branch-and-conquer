@@ -12,7 +12,7 @@ import {
 function setup(amount = 300) {
   const state = createGame();
   state.entities = state.entities.filter((e) => e.kind === "headquarters");
-  const deposit = { id: 1, ...tileCenter(11, 7), amount };
+  const deposit = { id: 1, ...tileCenter(11, 7), amount, capacity: amount };
   state.map.deposits = [deposit];
   const vehicle = spawnEntity(state, "harvester", 0, {
     x: deposit.x - 600,

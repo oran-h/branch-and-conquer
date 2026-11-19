@@ -22,6 +22,7 @@ export function mountLayout(root: HTMLElement): void {
     <div class="operation"><span class="live-dot"></span> SKIRMISH <span class="divider">/</span> VERDANT DIVIDE</div>
     <div class="resources"><span class="credit-icon" aria-hidden="true">◆</span><strong id="credits">360</strong><span>CREDITS</span></div>
     <div class="match-clock"><span>TIME</span><span id="match-time" aria-label="Elapsed match time">00:00</span></div>
+    <div class="bloom-clock" title="Crystal fields regrow while some crystals remain. Every two minutes from 3:00, a pair of new fields blooms mid-map."><span>BLOOM</span><span id="bloom-time" aria-label="Time until the next crystal bloom">03:00</span></div>
     <div class="top-actions">${idleHarvestersButton()}<button id="help" class="icon-button" title="How to play" aria-label="How to play">?</button><button id="audio" class="icon-button" aria-pressed="true" aria-label="Toggle sound" title="Toggle sound">♪</button><button id="pause" class="small-button">Pause <kbd>SPACE</kbd></button></div>
   </header>
   <main class="command-layout">

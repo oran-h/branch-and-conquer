@@ -12,6 +12,10 @@ export interface Point {
 export interface ResourceDeposit extends Point {
   id: number;
   amount: number;
+  /** The most crystals the field holds; it regrows toward this over time. */
+  capacity: number;
+  /** A field that bloomed during the match: it does not regrow and vanishes when spent. */
+  bloom?: true;
 }
 
 export interface Battlefield {

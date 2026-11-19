@@ -35,10 +35,10 @@ export function createBattlefield(): Battlefield {
     height,
     terrain,
     deposits: [
-      { id: 1, ...tileCenter(8, 8), amount: 9000 },
-      { id: 2, ...tileCenter(31, 19), amount: 9000 },
-      { id: 3, ...tileCenter(20, 7), amount: 7000 },
-      { id: 4, ...tileCenter(19, 20), amount: 7000 },
+      { id: 1, ...tileCenter(8, 8), amount: 9000, capacity: 9000 },
+      { id: 2, ...tileCenter(31, 19), amount: 9000, capacity: 9000 },
+      { id: 3, ...tileCenter(20, 7), amount: 7000, capacity: 7000 },
+      { id: 4, ...tileCenter(19, 20), amount: 7000, capacity: 7000 },
     ],
   };
 }

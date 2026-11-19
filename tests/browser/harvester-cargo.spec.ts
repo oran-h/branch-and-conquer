@@ -59,7 +59,9 @@ test("pickup shards and load stages follow both Harvesters through a gather and 
     const path = "/src/game/session.ts";
     const { view }: typeof Session = await import(/* @vite-ignore */ path);
     const { state } = view;
-    state.map.deposits = [{ id: 1, x: 12500, y: 6500, amount: 1000 }];
+    state.map.deposits = [
+      { id: 1, x: 12500, y: 6500, amount: 1000, capacity: 1000 },
+    ];
     view.selected = [];
     for (const e of state.entities.filter((e) => e.kind === "harvester")) {
       e.x = e.owner === 0 ? 11900 : 13100;

@@ -17,6 +17,7 @@ const tones = {
   destroyed: [75, 0.18, "triangle"],
   "attack-alert": [880, 0.16, "sine"],
   "loss-alert": [330, 0.28, "triangle"],
+  bloom: [990, 0.3, "sine"],
 } as const;
 
 export function sound(kind: keyof typeof tones): void {

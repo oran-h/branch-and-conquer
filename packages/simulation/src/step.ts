@@ -7,6 +7,7 @@ import { resolveOutcome } from "./systems/outcome";
 import { resolveMines } from "./systems/mines";
 import { resolveAirstrikes } from "./systems/airstrikes";
 import { resolveRepairs } from "./buildings/repair";
+import { resolveCrystals } from "./systems/crystals";
 
 export function step(state: GameState, observer?: DamageObserver): void {
   if (state.outcome !== "playing") return;
@@ -19,6 +20,7 @@ export function step(state: GameState, observer?: DamageObserver): void {
     if (entity.kind !== "headquarters" && entity.health > 0)
       updateUnit(state, entity, observer);
   resolveRepairs(state);
+  resolveCrystals(state);
   resolveMines(state, observer);
   resolveAirstrikes(state, observer);
   resolveOutcome(state);

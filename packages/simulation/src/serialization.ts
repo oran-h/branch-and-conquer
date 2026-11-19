@@ -61,6 +61,24 @@ export function restore(snapshot: string): GameState {
   if (!Object.hasOwn(state, "airstrikes")) state.airstrikes = [];
   if (!Array.isArray(state.airstrikes))
     throw new Error("Invalid pending airstrikes");
+  // Snapshots made before living crystal fields have no capacity: such a
+  // field keeps its current amount as its most, so it cannot regrow past it.
+  if (!state.map || !Array.isArray(state.map.deposits))
+    throw new Error("Unsupported or invalid snapshot");
+  for (const deposit of state.map.deposits) {
+    if (!deposit || typeof deposit !== "object")
+      throw new Error("Invalid crystal field");
+    if (!Object.hasOwn(deposit, "capacity")) deposit.capacity = deposit.amount;
+    if (
+      !Number.isSafeInteger(deposit.id) ||
+      !Number.isSafeInteger(deposit.amount) ||
+      !Number.isSafeInteger(deposit.capacity) ||
+      deposit.amount < 0 ||
+      deposit.amount > deposit.capacity ||
+      (Object.hasOwn(deposit, "bloom") && deposit.bloom !== true)
+    )
+      throw new Error("Invalid crystal field");
+  }
   // Version 1 snapshots made before building placement lack construction state.
   for (const entity of state.entities) {
     if (

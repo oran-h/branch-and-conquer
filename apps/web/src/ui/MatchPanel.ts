@@ -3,6 +3,7 @@ import { DEFINITIONS, POPULATION_LIMIT } from "@bac/content";
 import { view } from "../game/session";
 import { $ } from "./dom";
 import { formatMatchTime } from "./match-summary";
+import { ticksUntilBloom } from "@bac/simulation";
 import { showResult } from "./result-screen";
 import { updateIdleHarvestersButton } from "./idle-harvesters-button";
 export class MatchPanel {
@@ -10,6 +11,7 @@ export class MatchPanel {
     updateIdleHarvestersButton(units);
     $("credits").textContent = state.players[0].credits.toLocaleString();
     $("match-time").textContent = formatMatchTime(state.tick);
+    $("bloom-time").textContent = formatMatchTime(ticksUntilBloom(state.tick));
     $("population").textContent = `${units.length} / ${POPULATION_LIMIT}`;
     $("army-count").textContent = String(
       units.filter((e) => DEFINITIONS[e.kind].damage > 0).length,

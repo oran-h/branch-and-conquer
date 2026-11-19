@@ -76,7 +76,7 @@ export class BattlefieldRenderer {
       g.fillRect(
         x - 23,
         y + 35,
-        (46 * deposit.amount) / (deposit.id < 3 ? 9000 : 7000),
+        (46 * deposit.amount) / Math.max(1, deposit.capacity),
         3,
       );
     }
