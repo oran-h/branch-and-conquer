@@ -12,6 +12,7 @@ export const harvesterDefinition: UnitDefinition = {
   damage: 0,
   range: 0,
   cooldown: 0,
+  vision: 4000,
   shield: 0,
   armor: "light",
   weapon: null,

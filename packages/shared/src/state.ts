@@ -19,18 +19,8 @@ export interface PlayerState {
   upgrades: Partial<Record<UpgradeKind, number>>;
 }
 
-export interface BattleEvent {
+export type BattleEvent = {
   tick: number;
-  type:
-    | "shot"
-    | "destroyed"
-    | "produced"
-    | "delivered"
-    | "crystal-pickup"
-    | "airstrike-impact"
-    | "heal"
-    | "heal-pulse"
-    | "crystal-bloom";
   /** Captured on the damage tick. Older snapshots have position-only shots. */
   hit?: {
     shooterKind: EntityKind;
@@ -42,7 +32,25 @@ export interface BattleEvent {
   from: Point;
   to: Point;
   owner: PlayerId;
-}
+} & (
+  | {
+      type: "delivered";
+      /** Older snapshots can contain deliveries without these presentation details. */
+      amount?: number;
+      receiverKind?: EntityKind;
+    }
+  | {
+      type:
+        | "shot"
+        | "destroyed"
+        | "produced"
+        | "crystal-pickup"
+        | "airstrike-impact"
+        | "heal"
+        | "heal-pulse"
+        | "crystal-bloom";
+    }
+);
 
 export interface CrystalMine {
   owner: PlayerId;
@@ -61,6 +69,11 @@ export interface AirstrikeFlight {
 export interface GameState {
   airstrikes: AirstrikeFlight[];
   mines: CrystalMine[];
+  /**
+   * Each player's explored tiles, row-major like `map.terrain`: 1 once any of
+   * the player's entities has seen the tile. Exploration is permanent.
+   */
+  explored: [number[], number[]];
   version: 1;
   seed: number;
   randomState: number;

@@ -12,6 +12,7 @@ import {
 import { DEFINITIONS, HEALERS, tileCenter } from "@bac/content";
 import type { Entity, GameState, PlayerId } from "@bac/shared";
 import { advance } from "./index";
+import { exploreAll } from "./explore";
 
 const HEAL = HEALERS.medic!;
 
@@ -19,7 +20,8 @@ const HEAL = HEALERS.medic!;
 function emptyField(): GameState {
   const state = createGame();
   state.entities = state.entities.filter((e) => e.kind === "headquarters");
-  return state;
+  // Duels measure combat, not scouting.
+  return exploreAll(state);
 }
 
 /** An unarmed enemy target that stands still, so the Medic keeps firing. */

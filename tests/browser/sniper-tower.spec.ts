@@ -3,6 +3,7 @@ import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { muzzle } from "../../apps/web/src/rendering/buildings";
 import { PRESENTATION } from "../../apps/web/src/art/presentation";
+import { exploreBattlefield } from "./fog";
 
 type ScreenPoint = { x: number; y: number };
 
@@ -206,6 +207,9 @@ test("a click on the rifle selects your tower and attacks an enemy one", async (
     const { view } = await import(/* @vite-ignore */ session);
     spawnEntity(view.state, "sniper-tower", 1, { x: 30_500, y: 15_500 });
   }, simulation);
+  // The enemy tower stands on ground blue has not explored; this case tests
+  // rifle targeting, so it starts with the battlefield explored (see fog.ts).
+  await exploreBattlefield(page);
   await buildTower(page);
   await page.getByRole("button", { name: /^Pause/ }).click();
   await page.evaluate(() => window.__BAC__!.advance(310));

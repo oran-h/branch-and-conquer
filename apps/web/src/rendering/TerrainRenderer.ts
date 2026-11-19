@@ -21,7 +21,7 @@ export class TerrainRenderer {
     number,
     { image: Phaser.GameObjects.Image; frame: number }[]
   >();
-  /** Crystals currently shown per field; -1 while it is spent. */
+  /** Crystals shown per field: -2 hidden, -1 spent, else the count. */
   private shown = new Map<number, number>();
 
   constructor(
@@ -118,49 +118,48 @@ export class TerrainRenderer {
   }
 
   /**
-   * Keeps the crystals in step with the living fields: a field shows as many
-   * crystals as its share of capacity, exhausted crystals once spent, blooms
-   * sprout when they appear and their crystals go when they are spent.
+   * Keeps the crystals in step with the living fields as this view knows
+   * them: fields absent from `state` (unseen under fog of war, or spent
+   * blooms) are hidden, a field shows as many crystals as its share of
+   * capacity, spent fields show exhausted crystals, and a field first known
+   * mid-match (a bloom) is planted and sprouts.
    */
   render(state: GameState): void {
-    const present = new Set<number>();
     for (const deposit of state.map.deposits) {
-      present.add(deposit.id);
-      let crystals = this.crystals.get(deposit.id);
-      if (!crystals) {
-        let value = (state.seed ^ Math.imul(deposit.id, 0x9e3779b1)) >>> 0;
-        const random = () => {
-          value = (Math.imul(value, 1664525) + 1013904223) >>> 0;
-          return value / 4294967296;
-        };
-        crystals = this.plant(deposit, random);
-        this.crystals.set(deposit.id, crystals);
-        this.sprout(crystals);
-      }
-      const depleted = deposit.amount <= 0;
-      const shown = depleted
-        ? crystals.length
-        : Math.max(
-            1,
-            Math.ceil(
-              (crystals.length * deposit.amount) /
-                Math.max(1, deposit.capacity),
-            ),
-          );
-      const key = depleted ? -1 : shown;
-      if (this.shown.get(deposit.id) === key) continue;
-      this.shown.set(deposit.id, key);
+      if (this.crystals.has(deposit.id)) continue;
+      let value = (state.seed ^ Math.imul(deposit.id, 0x9e3779b1)) >>> 0;
+      const random = () => {
+        value = (Math.imul(value, 1664525) + 1013904223) >>> 0;
+        return value / 4294967296;
+      };
+      const crystals = this.plant(deposit, random);
+      this.crystals.set(deposit.id, crystals);
+      if (deposit.bloom) this.sprout(crystals);
+    }
+    const known = new Map(state.map.deposits.map((d) => [d.id, d]));
+    for (const [id, crystals] of this.crystals) {
+      const deposit = known.get(id);
+      const depleted = !!deposit && deposit.amount <= 0;
+      const count = !deposit
+        ? 0
+        : depleted
+          ? crystals.length
+          : Math.max(
+              1,
+              Math.ceil(
+                (crystals.length * deposit.amount) /
+                  Math.max(1, deposit.capacity),
+              ),
+            );
+      // -2 hidden, -1 spent, otherwise the number of crystals shown.
+      const key = !deposit ? -2 : depleted ? -1 : count;
+      if (this.shown.get(id) === key) continue;
+      this.shown.set(id, key);
       crystals.forEach(({ image, frame }, index) => {
         image.setFrame(depleted ? frame + TERRAIN_SHEET.depletedOffset : frame);
-        image.setVisible(index < shown);
+        image.setVisible(index < count);
       });
     }
-    for (const [id, crystals] of this.crystals)
-      if (!present.has(id)) {
-        for (const { image } of crystals) image.destroy();
-        this.crystals.delete(id);
-        this.shown.delete(id);
-      }
   }
 
   reset(map: Battlefield, seed: number): void {

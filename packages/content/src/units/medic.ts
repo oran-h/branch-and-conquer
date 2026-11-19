@@ -17,6 +17,7 @@ export const medicDefinition: UnitDefinition = {
   radius: 185,
   damage: 5,
   range: 4000,
+  vision: 5500,
   cooldown: 20,
   shield: 0,
   armor: "light",

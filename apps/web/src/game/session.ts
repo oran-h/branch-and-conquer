@@ -1,4 +1,4 @@
-import { createGame, submitCommand } from "@bac/simulation";
+import { createGame, observe, submitCommand } from "@bac/simulation";
 import type { GameState, PlayerCommand } from "@bac/shared";
 import { sound } from "../audio";
 import { recordCommand } from "../diagnostics";
@@ -20,6 +20,14 @@ export const view: GameView = {
   attackMode: false,
   message: "Select your headquarters to produce units.",
 };
+/**
+ * What the player may see: the battlefield through their own exploration.
+ * Everything drawn or clickable reads this rather than the full state, so the
+ * screen never shows more than the opponent is allowed to know.
+ */
+export function observed(): GameState {
+  return observe(view.state, 0);
+}
 /** Submits a player command; returns whether it was accepted. */
 export function issue(command: PlayerCommand): boolean {
   if (!view.started || view.paused || view.state.outcome !== "playing")

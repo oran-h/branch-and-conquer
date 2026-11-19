@@ -21,6 +21,7 @@ import type { GameState } from "@bac/shared";
 import { restore, serialize } from "@bac/simulation";
 import { SkirmishOpponent } from "@bac/computer-ai";
 import { advance } from "./index";
+import { exploreAll } from "./explore";
 
 const tank = DEFINITIONS.tank,
   sentinel = DEFINITIONS.soldier;
@@ -38,7 +39,8 @@ const produce = (state: GameState, kind = "tank", playerId = 0) =>
 function emptyField(): GameState {
   const state = createGame();
   state.entities = state.entities.filter((e) => e.kind === "headquarters");
-  return state;
+  // Duels measure combat, not scouting.
+  return exploreAll(state);
 }
 
 /** Steps until one side's units in `ids` are all destroyed; returns the tick count. */
