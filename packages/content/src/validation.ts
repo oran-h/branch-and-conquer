@@ -50,7 +50,7 @@ export function validateDefinitions(
       definition.health <= 0 ||
       definition.radius <= 0 ||
       !["unit", "building"].includes(definition.category) ||
-      !["combat", "harvest", "stationary", "defense"].includes(
+      !["combat", "harvest", "stationary", "defense", "intercept"].includes(
         definition.behavior,
       )
     )

@@ -6,6 +6,8 @@ import {
   type GameState,
   type Point,
 } from "@bac/shared";
+import { DEFINITIONS } from "@bac/content";
+import { isAirborne } from "../targeting";
 import { redirectBlockedDestinations } from "../buildings/blocked-destinations";
 import { structureAt, tileOf } from "../buildings/occupancy";
 import { footprintTiles } from "../buildings/placement";
@@ -19,7 +21,11 @@ export function applyMoveOrders(
   command: MoveCommand,
   units: Entity[],
 ): void {
-  const columns = Math.ceil(Math.sqrt(units.length));
+  const moving =
+    command.type === "attack-move"
+      ? units.filter((unit) => DEFINITIONS[unit.kind].behavior !== "intercept")
+      : units;
+  const columns = Math.ceil(Math.sqrt(moving.length));
   const center = tileOf(command.destination);
   const targeted = structureAt(state, center.tileX, center.tileY);
   const blocked = new Map<Entity & { kind: BuildingKind }, Entity[]>();
@@ -29,7 +35,7 @@ export function applyMoveOrders(
     else setOrder(unit, next);
   };
 
-  units.forEach((unit, index) => {
+  moving.forEach((unit, index) => {
     // A click on a building is a shared target. Allocate separate edge tiles
     // instead of snapping overlapping formation offsets to the same tile.
     const destination: Point = targeted
@@ -53,7 +59,7 @@ export function applyMoveOrders(
           ),
         };
     const { tileX, tileY } = tileOf(destination);
-    if (walkable(state, tileX, tileY)) {
+    if (isAirborne(unit) || walkable(state, tileX, tileY)) {
       applyDestination(unit, destination);
       return;
     }

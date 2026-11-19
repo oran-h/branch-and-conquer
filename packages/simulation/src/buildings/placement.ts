@@ -22,7 +22,7 @@ import {
   blockedByStructure,
   footprintCovers,
   isBuilding,
-  isUnit,
+  isGroundUnit,
   tileOf,
 } from "./occupancy";
 
@@ -129,7 +129,7 @@ export function siteCheck(
       return { ok: false, reason: "Crystals are in the way." };
     if (
       state.entities.some((e) => {
-        if (!isUnit(e) || e.health <= 0) return false;
+        if (!isGroundUnit(e) || e.health <= 0) return false;
         const t = tileOf(e);
         return t.tileX === x && t.tileY === y;
       })

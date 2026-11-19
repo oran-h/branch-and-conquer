@@ -1,5 +1,6 @@
 import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
 import { FOOTPRINT, isBuildingKind } from "@bac/content";
+import { isAirborne } from "../targeting";
 import type { BuildingKind } from "@bac/shared";
 
 /** True for stationary entities that occupy tiles (headquarters, turrets, …). */
@@ -12,6 +13,10 @@ export function isBuilding(
 /** True for mobile units: everything that is not a building. */
 export function isUnit(entity: Entity): boolean {
   return !isBuildingKind(entity.kind);
+}
+
+export function isGroundUnit(entity: Entity): boolean {
+  return isUnit(entity) && !isAirborne(entity);
 }
 
 /** The tile containing an entity or a world point. */

@@ -15,7 +15,10 @@ export function selectedUnits(): Entity[] {
 
 export function selectArmy(): void {
   view.selected = view.state.entities
-    .filter((e) => e.owner === 0 && isUnit(e) && DEFINITIONS[e.kind].damage > 0)
+    .filter(
+      (e) =>
+        e.owner === 0 && isUnit(e) && DEFINITIONS[e.kind].behavior === "combat",
+    )
     .map((e) => e.id);
 }
 export function selectHeadquarters(): void {

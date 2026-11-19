@@ -7,6 +7,7 @@ import {
 } from "@bac/shared";
 import {
   DEFINITIONS,
+  canAttack,
   POPULATION_LIMIT,
   QUEUE_LIMIT,
   isUnitKind,
@@ -180,24 +181,28 @@ export function validateCommand(
     )
       return { ok: false, reason: "Destination is outside the battlefield." };
   }
-  const player = c.playerId;
-  if (
-    c.type === "attack" &&
-    // A hidden enemy is refused exactly like a missing id, so ids cannot be
-    // used to probe the shroud.
-    !state.entities.some(
+  if (c.type === "attack") {
+    const player = c.playerId;
+    const target = state.entities.find(
+      // Hidden enemies and missing IDs receive the same rejection.
       (e) =>
         e.id === c.targetId &&
-        e.owner !== player &&
+        e.owner !== c.playerId &&
+        e.health > 0 &&
         canObserve(state, player, e),
+    );
+    if (!target) return { ok: false, reason: "Choose an enemy target." };
+    if (units.some((e) => !canAttack(e!.kind)))
+      return { ok: false, reason: "Selected units cannot attack." };
+    if (
+      target.kind !== "tank" &&
+      units.some((e) => DEFINITIONS[e!.kind].behavior === "intercept")
     )
-  )
-    return { ok: false, reason: "Choose an enemy target." };
-  if (
-    c.type === "attack" &&
-    units.some((e) => DEFINITIONS[e!.kind].damage <= 0)
-  )
-    return { ok: false, reason: "Selected units cannot attack." };
+      return {
+        ok: false,
+        reason: "Anti-tank drones can only target enemy Tanks.",
+      };
+  }
   if (
     c.type === "harvest" &&
     (units.some((e) => DEFINITIONS[e!.kind].behavior !== "harvest") ||

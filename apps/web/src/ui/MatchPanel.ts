@@ -14,7 +14,7 @@ export class MatchPanel {
     $("bloom-time").textContent = formatMatchTime(ticksUntilBloom(state.tick));
     $("population").textContent = `${units.length} / ${POPULATION_LIMIT}`;
     $("army-count").textContent = String(
-      units.filter((e) => DEFINITIONS[e.kind].damage > 0).length,
+      units.filter((e) => DEFINITIONS[e.kind].behavior === "combat").length,
     ).padStart(2, "0");
 
     $("paused-banner").hidden =

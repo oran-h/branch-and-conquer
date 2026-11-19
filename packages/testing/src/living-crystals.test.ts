@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   bloomSites,
+  HIDDEN_SOURCE,
+  observe,
   createGame,
   hashState,
   restore,
@@ -231,6 +233,45 @@ describe("living crystal snapshots", () => {
     Object.assign(snapshot.map.deposits[0]!, patch);
     expect(() => restore(JSON.stringify(snapshot))).toThrow(
       "Invalid crystal field",
+    );
+  });
+});
+
+describe("crystal blooms under fog of war", () => {
+  it.each([0, 1] as const)(
+    "announces a bloom to player %i without revealing an unscouted field",
+    (player) => {
+      // Nobody has explored mid-map: fog starts around each base only.
+      const state = quietGame();
+      runThrough(state, BLOOM_FIRST_TICK);
+      const pair = blooms(state);
+      expect(pair).toHaveLength(2);
+      const view = observe(state, player);
+      for (const field of pair)
+        expect(view.map.deposits.some((d) => d.id === field.id)).toBe(false);
+      const announced = view.events.filter((e) => e.type === "crystal-bloom");
+      expect(announced).toHaveLength(2);
+      for (const event of announced) {
+        expect(event.entityId).toBe(HIDDEN_SOURCE);
+        expect(pair.some((f) => f.x === event.to.x && f.y === event.to.y)).toBe(
+          false,
+        );
+      }
+    },
+  );
+
+  it("shows the field and its exact position once the ground is explored", () => {
+    const state = quietGame();
+    runThrough(state, BLOOM_FIRST_TICK);
+    state.explored = [
+      state.map.terrain.map(() => 1),
+      state.map.terrain.map(() => 1),
+    ];
+    const field = blooms(state)[0]!;
+    const view = observe(state, 0);
+    expect(view.map.deposits.some((d) => d.id === field.id)).toBe(true);
+    expect(view.events).toContainEqual(
+      expect.objectContaining({ type: "crystal-bloom", entityId: field.id }),
     );
   });
 });

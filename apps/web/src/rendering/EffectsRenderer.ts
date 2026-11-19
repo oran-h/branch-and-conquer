@@ -3,6 +3,7 @@ import type { EntityKind, GameState } from "@bac/shared";
 import { PRESENTATION } from "../art/presentation";
 import { view } from "../game/session";
 import { sound } from "../audio";
+import { HIDDEN_SOURCE } from "@bac/simulation";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
 import { muzzle } from "./buildings";
 import { drawArtilleryShot } from "./artillery-shot";
@@ -50,13 +51,16 @@ export class EffectsRenderer {
       const heavy =
         shooter !== undefined && PRESENTATION[shooter]?.tracer === "heavy";
       if (event.type === "crystal-bloom" && age < BLOOM_LIFETIME) {
-        // Expanding sparkle rings mark where a new field has grown.
-        const t = age / BLOOM_LIFETIME;
-        g.lineStyle(2, 0xd4ec8c, 1 - t);
-        g.strokeCircle(x, y, reduced ? 30 : 12 + t * 46);
-        if (!reduced) {
-          g.lineStyle(1.5, 0xf4ffd0, (1 - t) * 0.8);
-          g.strokeCircle(x, y, 6 + t * 26);
+        // Every bloom is announced; the sparkle only marks a field this view
+        // knows (an unscouted bloom arrives without its id, see observe).
+        if (event.entityId !== HIDDEN_SOURCE) {
+          const t = age / BLOOM_LIFETIME;
+          g.lineStyle(2, 0xd4ec8c, 1 - t);
+          g.strokeCircle(x, y, reduced ? 30 : 12 + t * 46);
+          if (!reduced) {
+            g.lineStyle(1.5, 0xf4ffd0, (1 - t) * 0.8);
+            g.strokeCircle(x, y, 6 + t * 26);
+          }
         }
         if (event.tick >= this.nextSoundTick && view.started && !view.paused) {
           view.message = "Crystal bloom! New fields have grown mid-map.";

@@ -223,7 +223,7 @@
   border: 1px solid #61706b;
   border-top: 2px solid #9bb49a;
   background: linear-gradient(170deg, #334644, #233234);
-  padding: 7px 4px 6px;
+  padding: 4px 6px;
   border-radius: 3px;
   text-align: center;
 }
@@ -261,7 +261,8 @@
 }
 .production-detail {
   margin: 8px 0 0;
-  min-height: 2.9em;
+  /* A focus change must not move the queue between pointer-down and click. */
+  min-height: 4.35em;
   font-size: 11px;
   line-height: 1.45;
   color: #9fb0a4;
@@ -277,8 +278,8 @@
   color: #e0c7a1;
 }
 .unit-symbol {
-  width: 46px;
-  height: 46px;
+  width: 40px;
+  height: 40px;
   flex-shrink: 0;
   display: flex;
   align-items: center;

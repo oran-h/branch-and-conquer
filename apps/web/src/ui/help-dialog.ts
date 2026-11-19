@@ -2,10 +2,126 @@ import { TICKS_PER_SECOND, TILE } from "@bac/shared";
 import { AIRSTRIKE_COST, AIRSTRIKE_DAMAGE, DEFINITIONS } from "@bac/content";
 import { BUILD_LABEL, REPOSITORY_URL } from "../build-info";
 import { bugReportUrl } from "../diagnostics";
-import { escapeHtml } from "./dom";
+import { $, escapeHtml } from "./dom";
+import { openPausingDialog } from "./settings-dialog";
 
 const SNIPER = DEFINITIONS["sniper-tower"];
 
 export function helpDialog(): string {
-  return `  <dialog id="help-dialog"><form method="dialog"><div class="section-heading"><h2>Field manual</h2><button class="icon-button" aria-label="Close field manual">×</button></div><div class="support-actions"><a id="report-bug" href="${escapeHtml(bugReportUrl())}" target="_blank" rel="noopener noreferrer">Report a bug</a><a href="${REPOSITORY_URL}/issues/new?template=idea.yml" target="_blank" rel="noopener noreferrer">Suggest an improvement</a><button id="download-diagnostics" type="button" class="text-button">Download diagnostics</button></div><p class="build-information">Build <span id="build-version">${BUILD_LABEL}</span></p><p>Your harvester collects crystals automatically and delivers them to headquarters. Spend credits on more harvesters, Sentinels, or Tanks. Tanks cost more and take longer to build, but hit far harder. Rifles deal only half damage to a Tank's heavy armor, while cannons deal extra; the Almanac lists each piece's weapon and armor.</p><dl><dt>Artillery</dt><dd>Train a mobile siege gun to hit enemy units and buildings across the map, wherever one of your units or buildings currently sees them. Right-click an enemy to prioritize it.</dd><dt>Left click / drag</dt><dd>Select one / many units</dd><dt>Double-click unit</dt><dd>Select all visible units of the same type</dd><dt>Shift + select</dt><dd>Add units to your selection</dd><dt>Place mine</dt><dd>Select one Sentinel to place a visible mine on its tile for 50 credits. Each team can have four. The first enemy unit on the tile takes 45 damage and the mine disappears.</dd><dt>Headquarters → Build Turret</dt><dd>Click open ground within 8 tiles of your headquarters (the ring shows the range; red means the site is blocked). The turret costs 270 credits, takes 12 seconds to build and cannot fire until finished. You can place one building every 20 seconds. Select a site under construction to cancel it for a refund of the unbuilt part. Units walk around buildings.</dd><dt>Headquarters → Build Sniper Tower</dt><dd>Placed the same way. It costs ${SNIPER.cost} credits and takes ${SNIPER.buildTicks / TICKS_PER_SECOND} seconds to build. It fires one heavy shot every ${SNIPER.cooldown / TICKS_PER_SECOND} seconds at enemies up to ${SNIPER.range / TILE} tiles away; the ring on its platform fills until the next shot, and a group that rushes it while it reloads can destroy it.</dd><dt>Building → Repair</dt><dd>Select a damaged building to repair it. The price is proportional to the damage (a full repair costs half the building's price); health returns over 10 seconds while it keeps fighting, and the same building can be repaired again 30 seconds after a repair starts. Headquarters cannot be repaired.</dd><dt>Sell</dt><dd>Sell selected units and buildings within 8 tiles of your headquarters for half their price, scaled by remaining health and shield. Crystals a Harvester carries are lost. The headquarters, sites under construction and buildings being repaired cannot be sold.</dd><dt>Headquarters → Airstrike</dt><dd>Click the center of a row of three tiles to spend ${AIRSTRIKE_COST} credits. A plane flies across the map and drops missiles in sequence. Each hit deals ${AIRSTRIKE_DAMAGE} damage to friendly and enemy units and buildings on that tile (headquarters are not damaged). Right click or Escape cancels targeting.</dd><dt>Headquarters → Sentinel Weapons</dt><dd>Spend 150 credits once to research it in 30 seconds alongside production. When it finishes, your Sentinels and Shielded Sentinels deal 16 damage per shot instead of 13. Select one of your units to see its damage.</dd><dt>Right click ground</dt><dd>Move selected units</dd><dt>Shift + right click ground</dt><dd>Queue additional movement or attack-move waypoints</dd><dt>Right click enemy</dt><dd>Attack with selected combat units</dd><dt>Right click a friendly Harvester</dt><dd>Escort it with selected combat units along its route</dd><dt>Right click crystals</dt><dd>Send selected harvesters to collect</dd><dt>Headquarters + right click</dt><dd>Set where new combat units gather</dd><dt>E, then click</dt><dd>Advance and engage enemies en route</dd><dt>X</dt><dd>Stop selected units</dd><dt>Headquarters + R</dt><dd>Queue a Sentinel (same rules as its production button)</dd><dt>G</dt><dd>Select all combat units</dd><dt>Shift + 1–9</dt><dd>Save selection as a control group (nothing selected clears it)</dd><dt>1–9</dt><dd>Select a control group</dd><dt>WASD / arrows</dt><dd>Pan the camera</dd><dt>Click / drag minimap</dt><dd>Move the camera across the battlefield</dd><dt>Right click minimap</dt><dd>Order selected units (or set rally point) without moving the camera</dd><dt>Mouse wheel / H</dt><dd>Zoom toward the mouse pointer / focus headquarters</dd><dt>B</dt><dd>Return to the view you left with H or the Headquarters button</dd><dt>Camera controls above the minimap</dt><dd>Use minus and plus to zoom around the center of your view; the percentage shows the current zoom. Fit map shows the whole battlefield and keeps it fitted when you resize, until you move or zoom again. Tab between these buttons and press Enter or Space to use them, including while paused or inspecting the final battlefield.</dd><dt>Space / Escape</dt><dd>Pause / clear selection</dd></dl><p>Production is available from the command panel. The computer uses the same economy and unit rules. Destroy its headquarters to win.</p><p>Attach the diagnostic JSON to a bug report when useful. It contains game state, recent orders, and browser information. Review it before sharing.</p></form></dialog>`;
+  return `  <dialog id="help-dialog" aria-labelledby="manual-title">
+    <div class="section-heading"><h2 id="manual-title">Field manual</h2><form method="dialog"><button class="icon-button" aria-label="Close field manual">×</button></form></div>
+    <div class="support-actions"><a id="report-bug" href="${escapeHtml(bugReportUrl())}" target="_blank" rel="noopener noreferrer">Report a bug</a><a href="${REPOSITORY_URL}/issues/new?template=idea.yml" target="_blank" rel="noopener noreferrer">Suggest an improvement</a><button id="download-diagnostics" type="button" class="text-button">Download diagnostics</button></div><p class="build-information">Build <span id="build-version">${BUILD_LABEL}</span></p>
+    <div class="manual-search">
+      <label for="manual-query">Find a control</label>
+      <input id="manual-query" type="text" role="searchbox" aria-controls="manual-controls" placeholder="Action or key" autocomplete="off" />
+      <button id="clear-manual-query" type="button" class="text-button" disabled>Clear</button>
+    </div>
+    <section class="manual-results" aria-labelledby="manual-controls-title">
+      <h3 id="manual-controls-title">Controls</h3>
+      <p id="manual-search-status" role="status"></p>
+      <dl id="manual-controls">
+      <dt>Left click / drag</dt><dd>Select one / many units</dd>
+      <dt>Double-click unit</dt><dd>Select all visible units of the same type</dd>
+      <dt>Shift + select</dt><dd>Add units to your selection</dd>
+      <dt>Tank</dt><dd>A heavy armored unit. It costs more and takes longer to build than a Sentinel, but hits harder.</dd>
+      <dt>Artillery</dt><dd>Train a mobile siege gun to hit enemy units and buildings across the map, wherever one of your units or buildings currently sees them. Right-click an enemy to prioritize it.</dd>
+      <dt>Shielded Sentinel</dt><dd>A heavy combat unit with a one-use energy shield.</dd>
+      <dt>Place mine</dt><dd>Select one Sentinel to place a mine hidden from the enemy on its tile for 50 credits. Each team can have four. The first enemy unit on the tile takes 45 damage and the mine disappears.</dd>
+      <dt>Headquarters → Build Turret</dt><dd>Click open ground within 8 tiles of your headquarters (the ring shows the range; red means the site is blocked). The turret costs 270 credits, takes 12 seconds to build and cannot fire until finished. You can place one building every 20 seconds. Select a site under construction to cancel it for a refund of the unbuilt part. Units walk around buildings.</dd>
+      <dt>Headquarters → Build Sniper Tower</dt><dd>Placed the same way. It costs ${SNIPER.cost} credits and takes ${SNIPER.buildTicks / TICKS_PER_SECOND} seconds to build. It fires one heavy shot every ${SNIPER.cooldown / TICKS_PER_SECOND} seconds at enemies up to ${SNIPER.range / TILE} tiles away; the ring on its platform fills until the next shot, and a group that rushes it while it reloads can destroy it.</dd>
+      <dt>Building → Repair</dt><dd>Select a damaged building to repair it. The price is proportional to the damage (a full repair costs half the building's price); health returns over 10 seconds while it keeps fighting, and the same building can be repaired again 30 seconds after a repair starts. Headquarters cannot be repaired.</dd>
+      <dt>Sell</dt><dd>Sell selected units and buildings within 8 tiles of your headquarters for half their price, scaled by remaining health and shield. Crystals a Harvester carries are lost. The headquarters, sites under construction and buildings being repaired cannot be sold.</dd>
+      <dt>Headquarters → Airstrike</dt><dd>Click the center of a row of three tiles to spend ${AIRSTRIKE_COST} credits. A plane flies across the map and drops missiles in sequence. Each hit deals ${AIRSTRIKE_DAMAGE} damage to friendly and enemy units and buildings on that tile (headquarters are not damaged). Right click or Escape cancels targeting.</dd>
+      <dt>Headquarters → Sentinel Weapons</dt><dd>Spend 150 credits once to research it in 30 seconds alongside production. When it finishes, your Sentinels and Shielded Sentinels deal 16 damage per shot instead of 13. Select one of your units to see its damage.</dd>
+      <dt>Headquarters + R</dt><dd>Queue a Sentinel (same rules as its production button)</dd>
+      <dt>G</dt><dd>Select all combat units</dd>
+      <dt>Right click ground</dt><dd>Move selected units</dd>
+      <dt>Shift + right click ground</dt><dd>Queue additional movement or attack-move waypoints</dd>
+      <dt>Right click enemy</dt><dd>Attack with selected combat units</dd>
+      <dt>Right click a friendly Harvester</dt><dd>Escort it with selected combat units along its route</dd>
+      <dt>Right click crystals</dt><dd>Send selected harvesters to collect</dd>
+      <dt>Headquarters + right click</dt><dd>Set the rally point where new combat units gather</dd>
+      <dt>E, then click</dt><dd>Attack move: advance and engage enemies en route</dd>
+      <dt>X</dt><dd>Stop selected units</dd>
+      <dt>Shift + 1–9</dt><dd>Save selection as a control group (nothing selected clears it)</dd>
+      <dt>1–9</dt><dd>Select a control group</dd>
+      <dt>WASD / arrows</dt><dd>Pan the camera</dd>
+      <dt>Click / drag minimap</dt><dd>Move the camera across the battlefield</dd>
+      <dt>Right click minimap</dt><dd>Order selected units (or set rally point) without moving the camera</dd>
+      <dt>Mouse wheel / H</dt><dd>Zoom toward the mouse pointer / focus headquarters</dd>
+      <dt>B</dt><dd>Return to the view you left with H or the Headquarters button</dd>
+      <dt>Camera controls above the minimap</dt><dd>Use minus and plus to zoom around the center of your view; the percentage shows the current zoom. Fit map shows the whole battlefield and keeps it fitted when you resize, until you move or zoom again. Tab between these buttons and press Enter or Space to use them, including while paused or inspecting the final battlefield.</dd>
+      <dt>Space / Escape</dt><dd>Pause / clear selection</dd>
+      </dl>
+    </section>
+    <p>Your harvester collects crystals automatically and delivers them to headquarters. Spend credits on more harvesters, Sentinels, or Tanks. Tanks cost more and take longer to build, but hit far harder. Rifles deal only half damage to a Tank’s heavy armor, while cannons deal extra; the Almanac lists each piece’s weapon and armor.</p>
+    <p>Production is available from the command panel. The computer uses the same economy and unit rules. Destroy its headquarters to win.</p><p>Attach the diagnostic JSON to a bug report when useful. It contains game state, recent orders, and browser information. Review it before sharing.</p>
+  </dialog>`;
+}
+
+export function bindFieldManual(): void {
+  const dialog = $<HTMLDialogElement>("help-dialog");
+  const input = $<HTMLInputElement>("manual-query");
+  const clear = $<HTMLButtonElement>("clear-manual-query");
+  const terms = $("manual-controls").querySelectorAll<HTMLElement>("dt");
+
+  function filterControls() {
+    const query = input.value.trim().toLowerCase();
+    let matches = 0;
+    for (const term of terms) {
+      const description = term.nextElementSibling as HTMLElement;
+      const visible =
+        term.textContent.toLowerCase().includes(query) ||
+        description.textContent.toLowerCase().includes(query);
+      term.hidden = !visible;
+      description.hidden = !visible;
+      if (visible) matches++;
+    }
+    clear.disabled = input.value.length === 0;
+    $("manual-search-status").textContent = !matches
+      ? "No matching controls. Try another action or key."
+      : query
+        ? `${matches} of ${terms.length} controls`
+        : "";
+  }
+
+  function reset() {
+    input.value = "";
+    filterControls();
+  }
+
+  // The first Escape during IME composition belongs to the text editor.
+  // Let the IME handle it, suppressing both the explicit dialog handler and
+  // any native dialog cancel request generated by that same key.
+  let composingEscape = false;
+  input.addEventListener("keydown", (event) => {
+    composingEscape = event.isComposing && event.key === "Escape";
+    if (composingEscape) event.stopPropagation();
+  });
+  dialog.addEventListener("cancel", (event) => {
+    if (composingEscape) {
+      event.preventDefault();
+      composingEscape = false;
+    }
+  });
+  input.addEventListener("input", filterControls);
+  clear.addEventListener("click", () => {
+    reset();
+    input.focus();
+  });
+
+  // Phaser captures these events on window. Keep native editing and control
+  // activation in the modal, while keyup still releases held camera keys.
+  dialog.addEventListener("keydown", (event) => event.stopPropagation());
+  dialog.addEventListener("keyup", (event) => {
+    if (event.code === "Space") event.stopPropagation();
+  });
+
+  for (const trigger of ["menu-help", "help"]) {
+    $(trigger).addEventListener("click", () => {
+      composingEscape = false;
+      reset();
+      openPausingDialog("help-dialog");
+    });
+  }
 }

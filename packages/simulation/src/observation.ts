@@ -1,4 +1,10 @@
-import type { Entity, GameState, PlayerId, Point } from "@bac/shared";
+import {
+  TILE,
+  type Entity,
+  type GameState,
+  type PlayerId,
+  type Point,
+} from "@bac/shared";
 import { isBuilding, tileOf, footprintCovers } from "./buildings/occupancy";
 import { FOOTPRINT } from "@bac/content";
 import { isExplored } from "./systems/vision";
@@ -104,6 +110,16 @@ export function observe(
     ),
     commands: state.commands.filter((c) => c.playerId === player),
     events: state.events.flatMap((e) => {
+      // A bloom is announced to both sides (#269), but an unscouted field's
+      // id and position stay hidden: the event points at the map centre.
+      // Its owner is only the nearer side, so it gets no exception either.
+      if (e.type === "crystal-bloom" && !seen(e.to)) {
+        const centre = {
+          x: Math.floor((state.map.width * TILE) / 2),
+          y: Math.floor((state.map.height * TILE) / 2),
+        };
+        return [{ ...e, entityId: HIDDEN_SOURCE, from: centre, to: centre }];
+      }
       if (e.owner === player) return [e];
       const from = seen(e.from),
         to = seen(e.to);

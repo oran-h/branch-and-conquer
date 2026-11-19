@@ -14,7 +14,8 @@ import { bindProductionDetail } from "./production-detail";
 import { bindReturnCargoButton } from "./return-cargo-button";
 import { bindResultInspection } from "./result-screen";
 import { bindMainMenu } from "./main-menu";
-import { bindSettings, openPausingDialog } from "./settings-dialog";
+import { bindFieldManual } from "./help-dialog";
+import { bindSettings } from "./settings-dialog";
 import { bindControlHint } from "./control-hint";
 import { bindPersonalBests } from "./personal-bests";
 import { bindResearchButton } from "./research-button";
@@ -25,6 +26,7 @@ export function bindControls(battle: BattleScene): void {
     downloadDiagnostics(view.state),
   );
   bindSettings();
+  bindFieldManual();
   bindControlHint();
   bindMainMenu(battle);
   bindIdleHarvestersButton(() => battle.camera);
@@ -62,7 +64,6 @@ export function bindControls(battle: BattleScene): void {
   bindSellButton();
   bindReturnCargoButton();
   $("attack-move").addEventListener("click", toggleAttackMove);
-  $("help").addEventListener("click", () => openPausingDialog("help-dialog"));
   bindProductionDetail();
   for (const kind of UNIT_KINDS)
     $(`produce-${kind}`).addEventListener("click", () => produceUnit(kind));
