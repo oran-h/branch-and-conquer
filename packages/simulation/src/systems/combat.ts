@@ -8,6 +8,7 @@ import { advanceMoveOrder, setOrder } from "../orders";
 import { move } from "./movement";
 import { releaseHealPulse, treatWounded } from "./healing";
 import { shotDamage } from "../damage";
+import { reloadTicks } from "./rally-cry";
 
 export function inRange(
   entity: Entity,
@@ -39,10 +40,9 @@ export function fireShot(
   target: Entity,
   observer?: DamageObserver,
 ): void {
-  const def = DEFINITIONS[attacker.kind];
   const shield = target.shield;
   applyDamage(target, shotDamage(state, attacker, target), observer);
-  attacker.nextAttack = state.tick + def.cooldown;
+  attacker.nextAttack = state.tick + reloadTicks(state, attacker);
   event(state, "shot", attacker, target, {
     shooterKind: attacker.kind,
     targetId: target.id,

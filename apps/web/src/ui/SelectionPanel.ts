@@ -18,6 +18,7 @@ import { $ } from "./dom";
 import { drawPortrait } from "../art/portraits";
 import { updateControlHint } from "./control-hint";
 import { updateResearchButton } from "./research-button";
+import { updateRallyCryButton } from "./rally-cry-button";
 import { updateDamageStat } from "./selection-damage";
 import { updateClassesStat } from "./selection-classes";
 export class SelectionPanel {
@@ -103,6 +104,7 @@ export class SelectionPanel {
     const placement = placingBuilding();
     updateControlHint(selected, targeting, !!placement);
     updateResearchButton(selected);
+    updateRallyCryButton(selected);
     updateDamageStat(selected);
     updateClassesStat(selected);
     airstrike.setAttribute("aria-pressed", String(targeting));

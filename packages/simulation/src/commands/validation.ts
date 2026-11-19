@@ -23,6 +23,8 @@ import { repairCheck } from "../buildings/repair";
 import { researchCheck } from "../research";
 import { validateSell } from "./sell";
 import { validateReturnCargo } from "./return-cargo";
+import { rallyCryCheck } from "../systems/rally-cry";
+import { unitLimitReached } from "./unit-limit";
 
 export function validateCommand(
   state: GameState,
@@ -36,6 +38,7 @@ export function validateCommand(
   const fields: Record<string, string[]> = {
     produce: ["headquartersId", "kind"],
     "place-mine": ["sentinelId"],
+    "rally-cry": ["commanderId"],
     airstrike: ["headquartersId", "tileX", "tileY"],
     research: ["headquartersId", "upgrade"],
     cancel: ["headquartersId", "productionId"],
@@ -83,6 +86,8 @@ export function validateCommand(
       return { ok: false, reason: "Choose a tile inside the battlefield." };
     return airstrikeAvailability(state, c.playerId, c.headquartersId);
   }
+  if (c.type === "rally-cry")
+    return rallyCryCheck(state, c.playerId, c.commanderId);
   if (c.type === "research")
     return researchCheck(state, c.playerId, c.headquartersId, c.upgrade);
   if (c.type === "set-rally") return validateRally(state, c);
@@ -121,6 +126,11 @@ export function validateCommand(
     );
     if (hq.queue.length + pending.length >= QUEUE_LIMIT)
       return { ok: false, reason: "Production queue is full." };
+    if (unitLimitReached(state, c.playerId, c.kind, true))
+      return {
+        ok: false,
+        reason: `You can have only one ${DEFINITIONS[c.kind].name}.`,
+      };
     if (availableCredits(state, c.playerId) < DEFINITIONS[c.kind].cost)
       return { ok: false, reason: "Not enough credits." };
     if (

@@ -29,7 +29,8 @@ export interface BattleEvent {
     | "crystal-pickup"
     | "airstrike-impact"
     | "heal"
-    | "heal-pulse";
+    | "heal-pulse"
+    | "rally-cry";
   /** Captured on the damage tick. Older snapshots have position-only shots. */
   hit?: {
     shooterKind: EntityKind;

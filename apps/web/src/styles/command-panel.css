@@ -152,6 +152,7 @@
 #place-mine,
 #airstrike,
 #research-sentinel-weapons,
+#rally-cry,
 .build-button,
 #cancel-build,
 #repair,
@@ -211,7 +212,9 @@
 }
 .production-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* Four columns keep up to eight unit kinds in two rows, so the grid and
+     the queue still fit the sidebar on a 1366×768 screen. */
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
 }
 .production-button {

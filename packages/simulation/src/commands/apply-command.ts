@@ -14,11 +14,15 @@ import { startRepair } from "../buildings/repair";
 import { startResearch } from "../research";
 import { sellEntities } from "./sell";
 import { applyReturnCargo } from "./return-cargo";
+import { rallyCry } from "../systems/rally-cry";
+import { unitLimitReached } from "./unit-limit";
 
 export function applyCommand(state: GameState, command: GameCommand): void {
   if (command.type === "place-mine")
     return placeMine(state, command.playerId, command.sentinelId);
   if (command.type === "airstrike") return scheduleAirstrike(state, command);
+  if (command.type === "rally-cry")
+    return rallyCry(state, command.playerId, command.commanderId);
   if (command.type === "research") return startResearch(state, command);
   if (command.type === "set-rally") return applyRally(state, command);
   if (command.type === "build") return placeBuilding(state, command);
@@ -47,6 +51,7 @@ export function applyCommand(state: GameState, command: GameCommand): void {
     if (
       state.players[command.playerId].credits < def.cost ||
       hq.queue.length >= QUEUE_LIMIT ||
+      unitLimitReached(state, command.playerId, command.kind, false) ||
       population + hq.queue.length >= POPULATION_LIMIT
     )
       return;

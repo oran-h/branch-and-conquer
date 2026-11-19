@@ -111,6 +111,13 @@ export function restore(snapshot: string): GameState {
     )
       throw new Error("Unsupported or invalid snapshot");
   }
+  for (const entity of state.entities)
+    for (const field of ["rallyUntilTick", "nextAbilityTick"] as const)
+      if (
+        Object.hasOwn(entity, field) &&
+        (!Number.isSafeInteger(entity[field]) || entity[field]! < 0)
+      )
+        throw new Error("Invalid Rally Cry state");
   restoreProductionIds(state);
   for (const player of state.players) player.nextBuildTick ??= 0;
   restoreResearch(state);

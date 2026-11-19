@@ -9,7 +9,8 @@ export type EntityKind =
   | "harvester"
   | "turret"
   | "sniper-tower"
-  | "medic";
+  | "medic"
+  | "commander";
 
 /** Stationary kinds that occupy tiles and block movement. */
 export type BuildingKind = "headquarters" | "turret" | "sniper-tower";
@@ -97,4 +98,8 @@ export interface Entity extends Point {
   nextRepairTick: number;
   /** First tick at which a healer's pulse may heal this unit again. */
   nextHealTick: number;
+  /** Rallied by a Field Commander: reloads faster before this tick. */
+  rallyUntilTick?: number;
+  /** Field Commanders only: first tick Rally Cry is available again. */
+  nextAbilityTick?: number;
 }

@@ -10,6 +10,7 @@ import { SmokeTracker, drawSmoke } from "./smoke";
 import { RallyRenderer } from "./RallyRenderer";
 import { drawMines } from "./mines";
 import { drawAirstrikes } from "./airstrikes";
+import { drawRallyCry } from "./rally-cry";
 import { TerrainRenderer } from "./TerrainRenderer";
 import { drawPlacementPreview } from "./buildings";
 import { hoveredTile, placingBuilding } from "../input/building";
@@ -80,6 +81,7 @@ export class BattlefieldRenderer {
         3,
       );
     }
+    drawRallyCry(this.groundMarks, state);
     drawMines(g, state.mines);
     const placing = placingBuilding();
     if (placing) drawPlacementPreview(g, state, placing, hoveredTile());

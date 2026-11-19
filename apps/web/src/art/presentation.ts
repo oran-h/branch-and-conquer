@@ -8,6 +8,7 @@ import { drawTurret } from "./units/turret";
 import { drawSniperTower } from "./units/sniper-tower";
 import { drawMedic } from "./units/medic";
 import { drawArtillery } from "./units/artillery";
+import { drawCommander } from "./units/commander";
 
 interface EntityPresentation {
   draw(context: CanvasRenderingContext2D, accent: string): void;
@@ -65,6 +66,14 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     symbol: "◉",
     tracer: "artillery",
     wreckSmoke: true,
+  },
+  commander: {
+    draw: drawCommander,
+    textureSize: 64,
+    displaySize: 54,
+    selectionRadius: 21,
+    hitRadius: 520,
+    symbol: "★",
   },
   medic: {
     draw: drawMedic,

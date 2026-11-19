@@ -7,7 +7,7 @@ import { DEFINITIONS, UNIT_KINDS } from "../../packages/content/src/index";
 
 const PROMPT = "Point or tab to a unit for details.";
 const START_CREDITS = 360;
-const COLUMNS = 3;
+const COLUMNS = 4;
 const name = (kind: (typeof UNIT_KINDS)[number]) => DEFINITIONS[kind].name;
 const describe = (kind: (typeof UNIT_KINDS)[number]) =>
   `${name(kind)} ${DEFINITIONS[kind].description}`;
@@ -73,7 +73,7 @@ test("every production tile and the queue fit in the sidebar without scrolling",
     expect(box.y).toBeGreaterThanOrEqual(frame.y);
     expect(box.y + box.height).toBeLessThanOrEqual(frame.y + frame.height);
   }
-  // Three tiles per row, all the same size, rows and columns aligned.
+  // Four tiles per row, all the same size, rows and columns aligned.
   const first = boxes[0]!;
   boxes.forEach((box, i) => {
     const row = Math.floor(i / COLUMNS),

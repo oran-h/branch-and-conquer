@@ -18,6 +18,7 @@ import { bindSettings, openPausingDialog } from "./settings-dialog";
 import { bindControlHint } from "./control-hint";
 import { bindPersonalBests } from "./personal-bests";
 import { bindResearchButton } from "./research-button";
+import { bindRallyCryButton } from "./rally-cry-button";
 import { bindIdleHarvestersButton } from "./idle-harvesters-button";
 export function bindControls(battle: BattleScene): void {
   guardStaleFocus(document);
@@ -58,6 +59,7 @@ export function bindControls(battle: BattleScene): void {
   });
   $("airstrike").addEventListener("click", toggleAirstrike);
   bindResearchButton();
+  bindRallyCryButton();
   bindBuildButtons();
   bindSellButton();
   bindReturnCargoButton();
