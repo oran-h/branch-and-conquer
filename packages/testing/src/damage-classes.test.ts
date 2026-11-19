@@ -34,6 +34,7 @@ import {
   weaponDamage,
 } from "@bac/simulation";
 import type { DamageObserver } from "@bac/simulation";
+import { exploreAll } from "./explore";
 import { advance } from "./index";
 
 /**
@@ -71,8 +72,12 @@ const EXPECTED_PERCENT: Record<WeaponClass, Record<ArmorClass, number>> = {
 };
 
 /** Only both headquarters remain, far out of every fixture's reach. */
+/**
+ * Only the headquarters, on a battlefield both sides have scouted (fog of war
+ * is not under test here), so units placed directly can see and attack.
+ */
 function emptyField(): GameState {
-  const state = createGame();
+  const state = exploreAll(createGame());
   state.entities = state.entities.filter((e) => e.kind === "headquarters");
   return state;
 }

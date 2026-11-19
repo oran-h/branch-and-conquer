@@ -40,11 +40,17 @@ function deliver(state: GameState, entity: Entity, hq: Entity): boolean {
     move(state, entity, hq);
     return false;
   }
-  state.players[entity.owner].credits += entity.cargo;
-  state.players[entity.owner].gathered += entity.cargo;
+  const amount = entity.cargo;
+  state.players[entity.owner].credits += amount;
+  state.players[entity.owner].gathered += amount;
   entity.cargo = 0;
   entity.pathGoal = "";
-  event(state, "delivered", entity, hq);
+  event(
+    state,
+    { type: "delivered", amount, receiverKind: hq.kind },
+    entity,
+    hq,
+  );
   return true;
 }
 

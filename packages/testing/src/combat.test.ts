@@ -11,13 +11,15 @@ import {
 import { DEFINITIONS, tileCenter } from "@bac/content";
 import { EntityRenderer } from "../../../apps/web/src/rendering/EntityRenderer";
 import { advance } from "./index";
+import { exploreAll } from "./explore";
 
 describe("combat scenarios", () => {
   it.each([0, 1] as const)(
     "uses a Shielded Sentinel shield before health, carries overflow into health, and applies full damage once depleted for owner %i",
     (defenderOwner) => {
       const attackerOwner = defenderOwner === 0 ? 1 : 0;
-      const state = createGame();
+      // Measures shield damage, not scouting.
+      const state = exploreAll(createGame());
       state.entities = state.entities.filter((e) => e.kind === "headquarters");
       const attacker = spawnEntity(
         state,

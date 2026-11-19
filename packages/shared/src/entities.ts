@@ -41,7 +41,18 @@ export interface UnitDefinition {
   damage: number;
   range: number;
   cooldown: number;
+  /**
+   * How far this entity reveals the battlefield for its owner, in world
+   * units. At least its weapon range, so it never needs to shoot at
+   * something it has not revealed.
+   */
+  vision: number;
   shield: number;
+  /**
+   * A long-range weapon whose range exceeds its sight: it fires only at
+   * enemies that one of its owner's units or buildings currently sees.
+   */
+  needsSpotter?: boolean;
   /** Armor class that scales incoming shots. */
   armor: ArmorClass;
   /** Weapon class of each shot; `null` exactly when `damage` is 0. */

@@ -1,5 +1,6 @@
 import { MAX_WAYPOINTS } from "./orders";
 import { TILE, type GameState } from "@bac/shared";
+import { revealVision, unexplored } from "./systems/vision";
 import { DEFINITIONS } from "@bac/content";
 import { restoreResearch } from "./research";
 
@@ -120,6 +121,24 @@ export function restore(snapshot: string): GameState {
         throw new Error("Invalid Rally Cry state");
   restoreProductionIds(state);
   for (const player of state.players) player.nextBuildTick ??= 0;
+  // Version 1 snapshots made before fog of war have no exploration: start
+  // from what each player's entities can see now.
+  if (!Object.hasOwn(state, "explored")) {
+    state.explored = unexplored(state.map);
+    revealVision(state);
+  }
+  const tiles = state.map.width * state.map.height;
+  if (
+    !Array.isArray(state.explored) ||
+    state.explored.length !== 2 ||
+    !state.explored.every(
+      (list) =>
+        Array.isArray(list) &&
+        list.length === tiles &&
+        list.every((t) => t === 0 || t === 1),
+    )
+  )
+    throw new Error("Invalid explored tiles");
   restoreResearch(state);
   return state;
 }

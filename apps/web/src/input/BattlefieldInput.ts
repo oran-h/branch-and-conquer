@@ -9,7 +9,7 @@ import {
   updatePlacementHover,
 } from "./building";
 import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
-import { view, issue } from "../game/session";
+import { view, issue, observed } from "../game/session";
 import { onSilhouette } from "../art/units3d";
 import { pickAt } from "./pick";
 import { sound } from "../audio";
@@ -306,7 +306,8 @@ export class BattlefieldInput {
       return;
     }
     this.box = null;
-    const target = pickAt(view.state.entities, destination, (e) =>
+    // Unexplored ground hides enemies, so a click there cannot pick one.
+    const target = pickAt(observed().entities, destination, (e) =>
       onSilhouette(this.scene, e, destination),
     );
     if (start.button === 0 && !view.attackMode) {
@@ -384,7 +385,7 @@ export class BattlefieldInput {
         targetId: target.id,
       });
     } else {
-      const deposit = view.state.map.deposits.find(
+      const deposit = observed().map.deposits.find(
         (d) => distance(d, destination) < 1600 && d.amount > 0,
       );
       if (

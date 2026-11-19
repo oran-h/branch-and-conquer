@@ -1,10 +1,23 @@
-import type { EntityKind, UnitDefinition } from "@bac/shared";
+import { TILE, type EntityKind, type UnitDefinition } from "@bac/shared";
 import { ARMOR_CLASSES, DAMAGE_PERCENT, WEAPON_CLASSES } from "./damage";
+
+/** The farthest a point can be from the centre of the tile it stands on. */
+const HALF_TILE_DIAGONAL = Math.ceil((TILE * Math.SQRT2) / 2);
 
 export function validateDefinitions(
   definitions: Record<EntityKind, UnitDefinition>,
   table: typeof DAMAGE_PERCENT = DAMAGE_PERCENT,
 ): void {
+  // A target is observed when the tile it stands on is explored, and a
+  // weapon reaches a target's edge. A unit can stand anywhere on its tile, up
+  // to half a tile's diagonal from the tile's centre, so sight of at least
+  // range + the largest unit radius + that half diagonal always covers it.
+  const largestUnit = Math.max(
+    0,
+    ...Object.values(definitions)
+      .filter((d) => d.category === "unit")
+      .map((d) => d.radius),
+  );
   validateDamageTable(table);
   for (const [kind, definition] of Object.entries(definitions)) {
     for (const key of [
@@ -16,6 +29,7 @@ export function validateDefinitions(
       "damage",
       "range",
       "cooldown",
+      "vision",
       "shield",
     ] as const) {
       const value = definition[key];
@@ -58,6 +72,22 @@ export function validateDefinitions(
       (definition.cooldown < 1 || definition.range < 1)
     )
       throw new Error(`Invalid ${kind} weapon`);
+    if (definition.vision < 1)
+      throw new Error(`Invalid ${kind}.vision: expected a positive sight`);
+    const sight = definition.range + largestUnit + HALF_TILE_DIAGONAL;
+    if (
+      definition.needsSpotter !== undefined &&
+      (typeof definition.needsSpotter !== "boolean" || definition.damage <= 0)
+    )
+      throw new Error(`Invalid ${kind}.needsSpotter`);
+    if (
+      definition.damage > 0 &&
+      !definition.needsSpotter &&
+      definition.vision < sight
+    )
+      throw new Error(
+        `Invalid ${kind}.vision: must see any unit its weapon can reach`,
+      );
     validateClasses(kind, definition);
   }
 }

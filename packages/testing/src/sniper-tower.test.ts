@@ -17,6 +17,7 @@ import {
 } from "@bac/simulation";
 import { TILE, type GameState, type PlayerId } from "@bac/shared";
 import { advance } from "./index";
+import { exploreAll } from "./explore";
 
 const SNIPER = DEFINITIONS["sniper-tower"];
 const TURRET = DEFINITIONS.turret;
@@ -42,11 +43,14 @@ const towers = (s: GameState, owner?: PlayerId) =>
       e.kind === "sniper-tower" && (owner === undefined || e.owner === owner),
   );
 
-/** A battlefield with only the two headquarters, for isolated scenarios. */
+/**
+ * A battlefield with only the two headquarters, for isolated scenarios. It is
+ * fully explored: these scenarios measure combat, not scouting.
+ */
 function emptyGame(): GameState {
   const s = createGame();
   s.entities = s.entities.filter((e) => e.kind === "headquarters");
-  return s;
+  return exploreAll(s);
 }
 
 /** Ticks at which `id` fired, from the step's battle events. */

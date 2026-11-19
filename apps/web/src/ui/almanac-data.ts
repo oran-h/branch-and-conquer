@@ -174,6 +174,8 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
       value: `${oneDecimal((def.speed * TICKS_PER_SECOND) / TILE)} tiles / s`,
     });
   }
+  // How far it reveals the battlefield through the fog of war.
+  details.push({ label: "Sight", value: tiles(def.vision) });
   if (def.cost > 0) headline.push({ label: "Cost", value: `◆ ${def.cost}` });
   if (def.buildTicks > 0)
     details.push({ label: "Build time", value: seconds(def.buildTicks) });
