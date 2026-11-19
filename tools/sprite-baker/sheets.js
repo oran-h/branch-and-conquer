@@ -61,6 +61,7 @@ const SOLDIER_WEAPONS = [
  * Sheet fields:
  * - `frame`: frame size in pixels; `half`: half of the visible height in
  *   scene units; `lookAt`: height the camera aims at.
+ * - `columns`: number of frames per row (defaults to all frames in one row).
  * - `teams`: one file per team (`name-0.png`, `name-1.png`) instead of one.
  * - `paint`: material (or list of materials) painted in the team color;
  *   `tint`: how strongly every other material is tinted toward it (0..1);
@@ -85,13 +86,22 @@ export const SHEETS = {
     paint: "Character_Main",
     ring: 17,
     shadow: 19,
-    frames: directions({
-      model: "soldier",
-      fit: "height",
-      size: 1,
-      pose: { clip: "Idle_Shoot", time: 0 },
-      hide: SOLDIER_WEAPONS,
-    }),
+    columns: 16,
+    frames: [
+      { clip: "Idle_Shoot", time: 0 },
+      ...Array.from({ length: 8 }, (_, phase) => ({
+        clip: "Run_Gun",
+        time: phase / 8,
+      })),
+    ].flatMap((pose) =>
+      directions({
+        model: "soldier",
+        fit: "height",
+        size: 1,
+        pose,
+        hide: SOLDIER_WEAPONS,
+      }),
+    ),
   },
   // The Sentinel's model as a field medic: white helmet and vest, team-colored
   // trousers, and a pistol instead of the rifle.

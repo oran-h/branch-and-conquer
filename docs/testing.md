@@ -23,6 +23,12 @@ Scenarios in `packages/testing` exercise harvesting and delivery, production and
 
 Add scenarios for a new rule and its interactions with existing systems. For a repair, reproduce the problem and demonstrate that the scenario detects it before the fix. Preserve deterministic results when changing update order or navigation; explain an intentional compatibility change in the PR.
 
+### Full-skirmish functional deadlines
+
+`pnpm test` still runs every headless case once. The `unit` Vitest project keeps the existing five-second deadline; the `skirmish` project contains only `packages/testing/src/opponent.test.ts` and gives its full-skirmish cases 30 seconds. Both cases retain their 18,000-tick bounds, legal player/opponent commands and outcome/economy assertions. The second case already had an explicit 30-second deadline. Issue #243 reports the first case taking roughly 15–19 seconds on Windows unchanged main; the isolated maintainer run took about three seconds. These host-dependent observations do not establish a cross-host game-performance regression.
+
+The longer functional deadline does not make the simulation faster, delay a successful test, change browser deadlines or replace a benchmark. The combined required browser budget remains 300 seconds. Keep failures and investigate a wrong outcome or an exceeded functional deadline rather than repeating unchanged work until green. A focused diagnostic can use `pnpm exec vitest run --project skirmish`; it does not replace `pnpm check`. Avoid a global `--testTimeout` override when reporting the normal configured checks.
+
 ## Browser requirements
 
 Use a current desktop browser with WebGL graphics available. The battlefield does not fall back to Phaser's Canvas renderer. If context creation returns null, throws or returns an already-lost context, the startup screen explains the requirement and offers a keyboard-accessible full-page Retry. Enable graphics acceleration or update the browser/graphics driver if necessary. Canvas 2D remains in use for text, minimap and artwork utilities.
@@ -101,3 +107,7 @@ Run `pnpm check` and the browser checks relevant to your change. Inspect screens
 | Three rejected/lost context reload variants and duplicate supported startup | Direct factory boundary unit tests; real disabled-WebGL keyboard Retry and production WebGL smoke                                                                                                         |
 
 The standalone real-time movement/production waits and secondary menu return paths are no longer routine regressions. This is an intentional coverage reduction authorized by the instructor. The optional real-time soak can investigate frame/pacing failures. Focused feature tests remain available; they are not represented as having run unless explicitly recorded.
+
+### First-selection performance evidence
+
+The production smoke keeps the 400ms long-task guard for the first portrait selection. It waits for document fonts and two animation frames before opening that observation window; it does not select or warm the portrait first. The existing native journey still exercises immediate startup controls. This guard measures selection after the initial scene settles, not overlapping cold-start performance or a cross-machine benchmark. Each run attaches the raw bounded long-task observations before asserting the unchanged threshold. Startup overlap was previously indistinguishable from portrait work in that measurement. A passing run alone does not explain an earlier failure.

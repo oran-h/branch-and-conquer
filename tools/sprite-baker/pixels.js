@@ -151,12 +151,12 @@ export function outlined(figure, color) {
   return image;
 }
 
-/** Copies `part` into `image` with its left edge at `left`. */
-export function paste(image, part, left) {
+/** Copies `part` into `image` at the given upper-left pixel. */
+export function paste(image, part, left, top = 0) {
   for (let y = 0; y < part.height; y++)
     image.data.set(
       part.data.subarray(y * part.width * 4, (y + 1) * part.width * 4),
-      (y * image.width + left) * 4,
+      ((top + y) * image.width + left) * 4,
     );
 }
 

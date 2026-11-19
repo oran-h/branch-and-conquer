@@ -1,5 +1,5 @@
 import type Phaser from "phaser";
-import type { GameState, Point } from "@bac/shared";
+import type { GameState } from "@bac/shared";
 import { entityTexture } from "../art";
 import { DEFINITIONS } from "@bac/content";
 import { PRESENTATION } from "../art/presentation";
@@ -8,6 +8,7 @@ import { entitySheet, sheetFrame, sheetTexture } from "../art/units3d";
 import { isBuilding } from "@bac/simulation";
 import { drawBarrel, drawConstruction, drawRepair } from "./buildings";
 import { RobotDogGait } from "./robot-dog-gait";
+import { sentinelFrame, type PreviousPosition } from "./sentinel-stride";
 import { HarvesterCargo } from "./harvester-cargo";
 import { drawHealAura, drawHealerBadge } from "./heal-aura";
 import { drawBattlefieldTeamMarker } from "./team-markers";
@@ -53,7 +54,7 @@ export class EntityRenderer {
   render(
     state: GameState,
     selectedIds: readonly number[],
-    previousPositions: ReadonlyMap<number, Point>,
+    previousPositions: ReadonlyMap<number, PreviousPosition>,
     interpolation: number,
     g: Phaser.GameObjects.Graphics,
     ground: Phaser.GameObjects.Graphics = g,
@@ -90,7 +91,12 @@ export class EntityRenderer {
       const x = (previous.x + (entity.x - previous.x) * interpolation) * scale,
         y = (previous.y + (entity.y - previous.y) * interpolation) * scale;
       const size = sheet?.displaySize ?? PRESENTATION[entity.kind].displaySize;
-      if (sheet) sprite.setFrame(sheetFrame(entity.kind, entity.facing));
+      sprite.setPosition(x, y).setDisplaySize(size, size).setDepth(y);
+      if (entity.kind === "soldier") {
+        sprite.setFrame(
+          sentinelFrame(entity.facing, previous, entity, interpolation),
+        );
+      } else if (sheet) sprite.setFrame(sheetFrame(entity.kind, entity.facing));
       else if (entity.kind === "robot-dog") {
         let gait = this.dogGaits.get(entity.id);
         if (!gait) {
@@ -110,7 +116,6 @@ export class EntityRenderer {
         sprite.setFlipX(west);
         sprite.setRotation(Math.sin(entity.facing) * (west ? -0.32 : 0.32));
       } else if (!isBuilding(entity)) sprite.setRotation(entity.facing);
-      sprite.setPosition(x, y).setDisplaySize(size, size).setDepth(y);
       // Sites under construction are drawn faded until they become active.
       sprite.setAlpha(entity.construction > 0 ? 0.55 : 1);
       drawHealAura(ground, state, entity, x, y, interpolation);

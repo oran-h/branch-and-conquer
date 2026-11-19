@@ -35,14 +35,17 @@ async function loadModel(frame) {
     if (node.isMesh)
       for (const material of [node.material].flat()) materials.add(material);
   });
-  if (frame.pose) {
-    const clip = gltf.animations.find((a) => a.name === frame.pose.clip);
-    if (!clip) throw new Error(`no animation named ${frame.pose.clip}`);
-    const mixer = new THREE.AnimationMixer(model);
-    mixer.clipAction(clip).play();
-    mixer.setTime(frame.pose.time * clip.duration);
+  const mixer = new THREE.AnimationMixer(model);
+  function setPose(pose) {
+    const clip = THREE.AnimationClip.findByName(gltf.animations, pose.clip);
+    if (!clip) throw new Error(`no animation named ${pose.clip}`);
+    mixer.stopAllAction();
+    mixer.clipAction(clip).reset().play();
+    mixer.setTime(pose.time * clip.duration);
     model.updateMatrixWorld(true);
   }
+  // Fit every frame against the same standing pose and foot anchor.
+  if (frame.pose) setPose(frame.pose);
   const box = new THREE.Box3().setFromObject(model, true);
   const size = box.getSize(new THREE.Vector3());
   const pivot = new THREE.Group().add(model);
@@ -56,7 +59,7 @@ async function loadModel(frame) {
     model.position.set(-center.x, -box.min.y, -center.z);
     pivot.scale.setScalar(frame.size / Math.max(size.x, size.z));
   }
-  return { pivot, materials: [...materials] };
+  return { pivot, materials: [...materials], setPose };
 }
 
 function createStage(sheet) {
@@ -135,6 +138,9 @@ const toBase64 = (bytes) => {
 window.bake = async (name) => {
   const sheet = SHEETS[name];
   const size = sheet.frame;
+  const columns = sheet.columns ?? sheet.frames.length;
+  const width = columns * size;
+  const height = Math.ceil(sheet.frames.length / columns) * size;
   const { renderer, scene, camera } = createStage(sheet);
 
   // Where the model origin lands inside a frame, as 0..1 fractions.
@@ -147,11 +153,12 @@ window.bake = async (name) => {
   const loaded = new Map();
   const images = [];
   for (const team of sheet.teams ? TEAMS : [null]) {
-    const image = createImage(size * sheet.frames.length, size);
+    const image = createImage(width, height);
     for (const [i, frame] of sheet.frames.entries()) {
       const key = frame.mesh ?? frame.model;
       if (!loaded.has(key)) loaded.set(key, await loadModel(frame));
-      const { pivot, materials } = loaded.get(key);
+      const { pivot, materials, setPose } = loaded.get(key);
+      if (frame.pose) setPose(frame.pose);
       if (team)
         for (const material of materials) {
           material.userData.base ??= material.color.clone();
@@ -186,7 +193,7 @@ window.bake = async (name) => {
         cell,
         sheet.outline === false ? figure : outlined(figure, "#0b1513"),
       );
-      paste(image, cell, i * size);
+      paste(image, cell, (i % columns) * size, Math.floor(i / columns) * size);
     }
     images.push(toBase64(image.data));
   }
@@ -197,8 +204,8 @@ window.bake = async (name) => {
     origin,
     frame: size,
     frames: sheet.frames.length,
-    width: size * sheet.frames.length,
-    height: size,
+    width,
+    height,
     triangles: renderer.info.render.triangles,
     renderer: info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : "unknown",
     images,

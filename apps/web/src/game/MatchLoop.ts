@@ -1,6 +1,10 @@
-import { TICKS_PER_SECOND, type Point } from "@bac/shared";
+import { TICKS_PER_SECOND } from "@bac/shared";
 import { step, submitCommand, type DamageObserver } from "@bac/simulation";
 import { SkirmishOpponent } from "@bac/computer-ai";
+import {
+  capturePositions,
+  type PreviousPosition,
+} from "../rendering/sentinel-stride";
 import { attackAlerts } from "./attack-alerts";
 import { view } from "./session";
 import { recordCommand } from "../diagnostics";
@@ -21,7 +25,7 @@ export class MatchLoop {
     owner: 0,
     hit: (victim) => attackAlerts.record(victim, view.state.tick),
   };
-  previousPositions = new Map<number, Point>();
+  previousPositions = new Map<number, PreviousPosition>();
   get interpolation(): number {
     if (view.paused || view.state.outcome !== "playing") return 1;
     return this.accumulator / (1000 / TICKS_PER_SECOND);
@@ -29,8 +33,9 @@ export class MatchLoop {
 
   /** One simulation tick, shared by real-time play and synthetic stepping. */
   private tick(): void {
-    this.previousPositions = new Map(
-      view.state.entities.map((e) => [e.id, { x: e.x, y: e.y }]),
+    this.previousPositions = capturePositions(
+      view.state.entities,
+      this.previousPositions,
     );
     for (const command of this.opponent.commands(view.state, 1)) {
       if (submitCommand(view.state, command).ok) recordCommand(command);

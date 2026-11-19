@@ -17,8 +17,8 @@ import mossRocks from "./moss-rocks.png";
 
 /**
  * Pre-rendered 3D sprites. Sheets are baked offline by tools/sprite-baker from
- * glTF models. A unit sheet has one row of frames per team, frame 0 facing
- * right and turning clockwise on screen. See tools/sprite-baker/README.md.
+ * glTF models. Each team has a sheet. Row zero holds the default headings,
+ * clockwise from the right. Sentinel run poses occupy the following rows.
  */
 export { DIRECTIONS, directionFrame };
 
