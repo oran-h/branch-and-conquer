@@ -102,6 +102,9 @@ describe("Rally Cry", () => {
     const target = spawnEntity(state, "tank", 1, tileCenter(17, 11));
     target.health = 1e6;
     target.order = { type: "move", destination: { x: target.x, y: target.y } };
+    // Under fog of war, sight is computed by a step before anyone can fire.
+    step(state);
+    sentinel.nextAttack = state.tick;
     rally(state, 0, commander.id);
     step(state);
     const normal = DEFINITIONS.soldier.cooldown;
