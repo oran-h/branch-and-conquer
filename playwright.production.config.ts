@@ -13,6 +13,7 @@ export default defineConfig({
   webServer: process.env.BAC_BASE_URL
     ? undefined
     : {
+        timeout: 120000,
         command: "pnpm preview --host 127.0.0.1 --port 4173 --strictPort",
         url: "http://127.0.0.1:4173",
         reuseExistingServer: !process.env.CI,

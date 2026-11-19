@@ -48,6 +48,7 @@ export function mountLayout(root: HTMLElement): void {
         <div id="shield-track" class="health-track shield-track" hidden><span id="shield-fill"></span></div>
         ${damageStat()}
         ${classesStat()}
+        <p id="selection-ability" class="selection-ability" hidden></p>
         <div class="order-actions"><button id="attack-move">Attack move <kbd>E</kbd></button><button id="stop">Stop <kbd>X</kbd></button><button id="place-mine" hidden><span>Place mine</span><span>◆ ${MINE_COST}</span></button><button id="airstrike" aria-pressed="false" hidden><span>Airstrike</span><span>◆ ${AIRSTRIKE_COST}</span></button>${researchButton()}${buildButtons()}${returnCargoButton()}${sellButton()}</div>
       </section>
       <section class="production-panel">

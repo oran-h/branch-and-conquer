@@ -234,7 +234,7 @@ describe("headquarters airstrikes", () => {
     expect(fullShield.shield).toBe(100 - AIRSTRIKE_DAMAGE);
     expect(fullShield.health).toBe(fullShield.maxHealth);
 
-    // Partial shield (15) absorbs 15, overflowing the remaining 20 into health.
+    // Partial shield (15) absorbs 15 and the rest overflows into health.
     expect(partialShield.shield).toBe(0);
     expect(partialShield.health).toBe(
       partialShield.maxHealth - (AIRSTRIKE_DAMAGE - 15),
@@ -245,5 +245,46 @@ describe("headquarters airstrikes", () => {
     expect(depletedShield.health).toBe(
       depletedShield.maxHealth - AIRSTRIKE_DAMAGE,
     );
+  });
+
+  // Balance from #201: a strike must matter against a squad without
+  // replacing an attack on defenses.
+  function strike(state: GameState, tileX: number, tileY: number) {
+    expect(submitCommand(state, order(state, tileX, tileY)).ok).toBe(true);
+    advance(state, 300);
+  }
+
+  it("leaves every Sentinel in a clump below half health and kills a wounded one", () => {
+    const state = battlefield();
+    const clump = [8, 9, 10].map((x) =>
+      spawnEntity(state, "soldier", 1, tileCenter(x, 10)),
+    );
+    const wounded = spawnEntity(state, "soldier", 1, tileCenter(9, 11));
+    for (const unit of [...clump, wounded]) unit.order = { type: "idle" };
+    wounded.health = AIRSTRIKE_DAMAGE;
+    strike(state, 9, 10);
+    for (const unit of clump) {
+      expect(unit.health).toBe(unit.maxHealth - AIRSTRIKE_DAMAGE);
+      expect(unit.health).toBeLessThan(unit.maxHealth / 2);
+    }
+    // Off the strike row: untouched.
+    expect(wounded.health).toBe(AIRSTRIKE_DAMAGE);
+    state.players[0].credits = AIRSTRIKE_COST;
+    strike(state, 9, 11);
+    expect(wounded.health).toBeLessThanOrEqual(0);
+  });
+
+  it("needs five strikes to destroy a finished Turret", () => {
+    const state = battlefield();
+    const turret = spawnEntity(state, "turret", 1, tileCenter(9, 10));
+    turret.construction = 0;
+    state.players[0].credits = AIRSTRIKE_COST * 5;
+    for (let i = 1; i <= 4; i++) {
+      strike(state, 9, 10);
+      expect(turret.health).toBe(turret.maxHealth - i * AIRSTRIKE_DAMAGE);
+    }
+    expect(turret.health).toBeGreaterThan(0);
+    strike(state, 9, 10);
+    expect(turret.health).toBeLessThanOrEqual(0);
   });
 });

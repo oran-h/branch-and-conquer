@@ -1,3 +1,4 @@
+import { pieceStatsText } from "./piece-stats";
 import {
   TICKS_PER_SECOND,
   type Production,
@@ -49,12 +50,12 @@ export class ProductionPanel {
             : validation.reason;
       const button = $<HTMLButtonElement>(`produce-${kind}`);
       button.disabled = !!reason;
-      button.title = reason || `Produce ${DEFINITIONS[kind].name}`;
-      // The tile shows no description, so assistive technology gets it here.
       const description = DEFINITIONS[kind].description;
+      const stats = pieceStatsText(kind);
+      button.title = reason || `Produce ${DEFINITIONS[kind].name} · ${stats}`;
       button.setAttribute(
         "aria-description",
-        reason ? `${description}. ${reason}` : description,
+        reason ? `${description}. ${reason}` : `${description}. ${stats}`,
       );
       reasons[kind] = reason;
       const feedback = $(`unavailable-${kind}`);

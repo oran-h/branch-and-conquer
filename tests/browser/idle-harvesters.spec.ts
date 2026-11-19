@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test("finds a stopped Harvester and sends it back to a crystal deposit", async ({
   page,
 }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(180000);
   await page.goto("/");
   const idle = page.locator("#idle-harvesters");
   await expect(idle).toBeHidden();

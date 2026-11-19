@@ -78,8 +78,8 @@ test("A: selling a stopped, loaded Harvester shows the lost cargo and refunds ex
   page,
 }, testInfo) => {
   // Two pause/resume round trips, a stop, a sale and layout checks: under
-  // software WebGL on a loaded machine this exceeded the 30 s default.
-  test.setTimeout(60_000);
+  // software WebGL on a loaded machine this exceeded the previous 30 s default.
+  test.setTimeout(120000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const sell = page.locator("#sell");

@@ -231,7 +231,7 @@ test("produces a Tank from the command panel, selects it at three zoom levels, a
   page,
 }) => {
   // Several single clicks, each after a drawn frame and followed by a poll.
-  test.setTimeout(120000);
+  test.setTimeout(240000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
@@ -322,7 +322,7 @@ for (const [name, steps] of [
   test(`a single click on a tank's upper hull selects or targets it, and the ground above does not, at ${name}`, async ({
     page,
   }) => {
-    test.setTimeout(90000);
+    test.setTimeout(180000);
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto("/");

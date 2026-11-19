@@ -132,8 +132,28 @@ test("trains a Robot Dog and right-clicks a visible enemy mine to disarm it", as
     return {
       x: from.x + (position.x - blue.x) * scale,
       y: from.y + (position.y - blue.y) * scale,
+      tileSize: 1000 * scale,
     };
   }, mineCenter);
+  // Shift keeps the current route and queues a move even on a visible mine.
+  await page.mouse.click(minePoint.x - minePoint.tileSize, minePoint.y, {
+    button: "right",
+  });
+  await page.keyboard.down("Shift");
+  await page.mouse.click(minePoint.x, minePoint.y, { button: "right" });
+  await page.keyboard.up("Shift");
+  await expect
+    .poll(() =>
+      page.evaluate((id) => {
+        const dog = window
+          .__BAC__!.snapshot()
+          .state.entities.find((e) => e.id === id)!;
+        return { order: dog.order.type, queued: dog.waypoints?.length };
+      }, dogId),
+    )
+    .toEqual({ order: "move", queued: 1 });
+
+  // A plain right-click replaces those movement orders with disarm.
   await page.mouse.click(minePoint.x, minePoint.y, { button: "right" });
   await expect(page.locator("#message")).toHaveText("Order acknowledged.");
   await pause.click();

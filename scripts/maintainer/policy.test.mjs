@@ -149,11 +149,11 @@ test("the combined required browser budget fails closed on absent, duplicate, in
     "pnpm test:browser",
     "pnpm test:production",
     "pnpm test:match",
-  ].map((command) => ({ command, exitCode: 0, seconds: 100 }));
-  assert.equal(browserTiming(checks, true).seconds, 300);
+  ].map((command) => ({ command, exitCode: 0, seconds: 200 }));
+  assert.equal(browserTiming(checks, true).seconds, 600);
   assert.throws(
     () =>
-      browserTiming([{ ...checks[0], seconds: 101 }, ...checks.slice(1)], true),
+      browserTiming([{ ...checks[0], seconds: 201 }, ...checks.slice(1)], true),
     /budget/,
   );
   assert.throws(() => browserTiming(checks.slice(0, 2), true), /Missing/);
@@ -164,4 +164,25 @@ test("the combined required browser budget fails closed on absent, duplicate, in
         browserTiming([{ ...checks[0], seconds }, ...checks.slice(1)], true),
       /invalid/,
     );
+});
+
+// The instructor requested test-deadline maintenance, including this explicit case.
+test("full-skirmish test maintenance needs control review and a complete match", () => {
+  const path = "packages/testing/src/opponent.test.ts";
+  assert.deepEqual(controlChanges([{ filename: path }]), [path]);
+  assert.equal(maintenanceOnly([{ filename: path }]), true);
+  assert.equal(requirementsFor([{ filename: path }]).fullMatch, true);
+  for (const filename of [
+    "packages/testing/src/index.ts",
+    "packages/computer-ai/src/opponent.ts",
+    "packages/simulation/src/systems/combat.ts",
+  ])
+    assert.equal(maintenanceOnly([{ filename }]), false);
+  const renamed = [
+    {
+      filename: path,
+      previous_filename: "packages/simulation/src/systems/combat.ts",
+    },
+  ];
+  assert.equal(maintenanceOnly(renamed), false);
 });

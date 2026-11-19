@@ -1,3 +1,4 @@
+import { pieceAbilityStat } from "./piece-stats";
 import type Phaser from "phaser";
 import type { Entity } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
@@ -21,6 +22,7 @@ import { updateDamageStat } from "./selection-damage";
 import { updateClassesStat } from "./selection-classes";
 export class SelectionPanel {
   private portraitKey = "";
+  private statsKind?: Entity["kind"];
   constructor(private readonly scene: Phaser.Scene) {}
   update(selected: Entity[]): void {
     const first = selected[0];
@@ -38,6 +40,14 @@ export class SelectionPanel {
           : "Move together. Right click an enemy to engage."
         : describeOrder(first, view.state.tick)
       : "Select a unit on the battlefield, or return to your headquarters.";
+    const kind = selected.length === 1 ? first?.kind : undefined;
+    if (kind !== this.statsKind) {
+      const stat = kind && pieceAbilityStat(kind);
+      const ability = $("selection-ability");
+      ability.hidden = !stat;
+      ability.textContent = stat ? `${stat.label}: ${stat.value}` : "";
+      this.statsKind = kind;
+    }
     const health = selected.reduce((sum, e) => sum + e.health, 0),
       maxHealth = selected.reduce((sum, e) => sum + e.maxHealth, 0);
     $("health-label").textContent = first ? "INTEGRITY" : "NO SELECTION";

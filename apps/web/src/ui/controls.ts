@@ -16,6 +16,7 @@ import { bindResultInspection } from "./result-screen";
 import { bindMainMenu } from "./main-menu";
 import { bindSettings, openPausingDialog } from "./settings-dialog";
 import { bindControlHint } from "./control-hint";
+import { bindPersonalBests } from "./personal-bests";
 import { bindResearchButton } from "./research-button";
 import { bindIdleHarvestersButton } from "./idle-harvesters-button";
 export function bindControls(battle: BattleScene): void {
@@ -28,6 +29,7 @@ export function bindControls(battle: BattleScene): void {
   bindMainMenu(battle);
   bindIdleHarvestersButton(() => battle.camera);
   bindResultInspection();
+  bindPersonalBests();
   $("restart").addEventListener("click", () => {
     $("result-screen").hidden = true;
     battle.restart();

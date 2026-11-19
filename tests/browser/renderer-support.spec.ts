@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 // Recovery cases include two page boots under isolated software WebGL.
-test.setTimeout(60000);
+test.setTimeout(120000);
 
 async function unavailable(page: Page) {
   await expect(page.getByRole("alert")).toBeVisible();
@@ -34,6 +34,7 @@ test("disabled WebGL shows accessible guidance and keyboard retry", async ({
   viewport,
 }, info) => {
   const browser = await playwright.chromium.launch({
+    timeout: 60000,
     args: ["--disable-webgl", "--disable-3d-apis"],
   });
   try {
@@ -41,6 +42,8 @@ test("disabled WebGL shows accessible guidance and keyboard retry", async ({
       baseURL,
       viewport: viewport ?? undefined,
     });
+    page.setDefaultTimeout(60000);
+    page.setDefaultNavigationTimeout(60000);
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto("/");

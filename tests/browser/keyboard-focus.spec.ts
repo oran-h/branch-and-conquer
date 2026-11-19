@@ -108,6 +108,8 @@ test("Space on the page pauses once per press and never scrolls, even when held"
   // A second page in the game's context can stay a background tab whose
   // scrolling never runs, which made this check depend on page order.
   const controlContext = await browser.newContext();
+  controlContext.setDefaultTimeout(60000);
+  controlContext.setDefaultNavigationTimeout(60000);
   const control = await controlContext.newPage();
   await control.setContent(fixture);
   await control.keyboard.press("Space");

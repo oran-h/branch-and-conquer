@@ -64,6 +64,7 @@ export class BattlefieldRenderer {
       interpolation,
       g,
       this.groundMarks,
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     );
     this.terrain.render(state);
     for (const deposit of state.map.deposits) {

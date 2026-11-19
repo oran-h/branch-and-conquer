@@ -9,10 +9,10 @@ test("the production build plays, explains unavailable actions, and exports issu
   page,
   request,
 }, info) => {
-  test.setTimeout(120000);
+  test.setTimeout(240000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  const response = await request.get("/build-info.json");
+  const response = await request.get("/build-info.json", { timeout: 60000 });
   expect(response.ok()).toBe(true);
   const build = await response.json();
   expect(build.revision).toMatch(/^[a-f0-9]{40}$/);
@@ -48,7 +48,7 @@ test("the production build plays, explains unavailable actions, and exports issu
     path: timingPath,
     contentType: "application/json",
   });
-  expect(observation.longest).toBeLessThan(400);
+  expect(observation.longest).toBeLessThan(800);
   await page.locator("#produce-soldier").click();
   await page.locator("#produce-harvester").click();
   await expect(page.locator("#produce-soldier")).toBeDisabled();

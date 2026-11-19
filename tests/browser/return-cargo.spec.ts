@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test("banks a partial load through the player action and resumes the route", async ({
   page,
 }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(180000);
   await page.goto("/");
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.waitForFunction(() => window.__BAC__?.viewDrawn());

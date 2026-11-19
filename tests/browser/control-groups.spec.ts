@@ -7,7 +7,7 @@ const message = (page: Page) => page.locator("#message");
 test("control groups save, recall, replace, clear, and reset with the match", async ({
   page,
 }) => {
-  test.setTimeout(120000);
+  test.setTimeout(240000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
@@ -159,7 +159,7 @@ async function overlappingControls(page: Page): Promise<string[]> {
 test("the group bar keeps clear of other controls and follows the keyboard rules for clicks", async ({
   page,
 }) => {
-  test.setTimeout(120000);
+  test.setTimeout(240000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");

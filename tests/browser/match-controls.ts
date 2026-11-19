@@ -11,7 +11,7 @@ export async function clickMatchControl(
 ): Promise<boolean> {
   if ((await result.isVisible()) || !(await control.isEnabled())) return false;
   try {
-    await control.click({ timeout: 5000 });
+    await control.click({ timeout: 10000 });
     return true;
   } catch (error) {
     if (!(error instanceof errors.TimeoutError)) throw error;

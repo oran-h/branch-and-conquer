@@ -28,6 +28,7 @@ export function spawnEntity(
       def.behavior === "harvest"
         ? { type: "harvest", depositId: null }
         : { type: "idle" },
+    waypoints: [],
     path: [],
     pathGoal: "",
     blockedTicks: 0,

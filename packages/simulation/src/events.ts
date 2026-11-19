@@ -6,10 +6,12 @@ export function event(
   type: BattleEvent["type"],
   entity: Entity,
   to: Point,
+  hit?: BattleEvent["hit"],
 ): void {
   state.events.push({
     tick: state.tick,
     type,
+    ...(hit && { hit }),
     entityId: entity.id,
     from: point(entity),
     to: point(to),

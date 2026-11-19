@@ -8,7 +8,7 @@ test("completes a skirmish through the real interface", async ({
     process.env.RUN_FULL_MATCH !== "1",
     "Opt-in real-time match validation",
   );
-  test.setTimeout(12 * 60 * 1000);
+  test.setTimeout(24 * 60 * 1000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");

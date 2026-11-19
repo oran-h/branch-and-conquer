@@ -164,7 +164,7 @@ async function addedCoveragePixels(
 test("existing defense coverage appears, updates and leaves with placement", async ({
   page,
 }, info) => {
-  test.setTimeout(180_000);
+  test.setTimeout(360000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
 

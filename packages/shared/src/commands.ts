@@ -20,6 +20,7 @@ export type GameCommand =
       type: "move" | "attack-move";
       entityIds: number[];
       destination: Point;
+      queued?: boolean;
     })
   | (CommandBase & { type: "attack"; entityIds: number[]; targetId: number })
   | (CommandBase & { type: "escort"; entityIds: number[]; targetId: number })

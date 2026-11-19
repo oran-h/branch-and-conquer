@@ -446,3 +446,11 @@
 .queue-cancel:hover:not(:disabled) {
   border-color: #b9d38b;
 }
+
+.selection-ability {
+  color: var(--text, #d9e4d7);
+  font-size: 0.8rem;
+  line-height: 1.35;
+  margin: 0.25rem 0;
+  font-variant-numeric: tabular-nums;
+}

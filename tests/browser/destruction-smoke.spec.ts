@@ -43,7 +43,7 @@ async function capture(page: Page, info: TestInfo, name: string) {
 test("a destroyed Tank and airstrike impacts leave smoke that outlasts their events", async ({
   page,
 }, info) => {
-  test.setTimeout(90_000);
+  test.setTimeout(180000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");

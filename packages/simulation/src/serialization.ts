@@ -1,4 +1,5 @@
-import type { GameState } from "@bac/shared";
+import { MAX_WAYPOINTS } from "./orders";
+import { TILE, type GameState } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
 import { restoreResearch } from "./research";
 
@@ -72,6 +73,25 @@ export function restore(snapshot: string): GameState {
     entity.construction ??= 0;
     entity.repair ??= null;
     entity.nextRepairTick ??= 0;
+    if (
+      Object.hasOwn(entity, "waypoints") &&
+      (!Array.isArray(entity.waypoints) ||
+        entity.waypoints.length > MAX_WAYPOINTS ||
+        !entity.waypoints.every(
+          (w) =>
+            w &&
+            (w.type === "move" || w.type === "attack-move") &&
+            w.destination &&
+            Number.isSafeInteger(w.destination.x) &&
+            w.destination.x >= 0 &&
+            w.destination.x < state.map.width * TILE &&
+            Number.isSafeInteger(w.destination.y) &&
+            w.destination.y >= 0 &&
+            w.destination.y < state.map.height * TILE,
+        ))
+    )
+      throw new Error("Invalid unit waypoints");
+    entity.waypoints ??= [];
     const shield = DEFINITIONS[entity.kind].shield;
     if (!Object.hasOwn(entity, "maxShield")) entity.maxShield = shield;
     if (!Object.hasOwn(entity, "shield")) entity.shield = shield;

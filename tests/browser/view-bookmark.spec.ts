@@ -2,8 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 
 const PLAYER_HQ = 1;
 const ENEMY_HQ = 6;
-/** The normal five-second deadline for readiness waits (docs/testing.md). */
-const WAIT = { timeout: 5000 };
+/** The normal ten-second deadline for readiness waits (docs/testing.md). */
+const WAIT = { timeout: 10000 };
 const HINT = "Press B to return to your previous view.";
 const RETURNED = "Returned to your previous view.";
 const NOTHING = "No view to return to. H or the Headquarters button saves one.";

@@ -4,7 +4,7 @@ import type { view as gameView } from "../../apps/web/src/game/session";
 test("a muted player can find a raided Harvester via the minimap and order a retreat", async ({
   page,
 }, info) => {
-  test.setTimeout(75_000);
+  test.setTimeout(150000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.emulateMedia({ reducedMotion: "reduce" });

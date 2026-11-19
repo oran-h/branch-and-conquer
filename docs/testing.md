@@ -25,9 +25,26 @@ Add scenarios for a new rule and its interactions with existing systems. For a r
 
 ### Full-skirmish functional deadlines
 
-`pnpm test` still runs every headless case once. The `unit` Vitest project keeps the existing five-second deadline; the `skirmish` project contains only `packages/testing/src/opponent.test.ts` and gives its full-skirmish cases 30 seconds. Both cases retain their 18,000-tick bounds, legal player/opponent commands and outcome/economy assertions. The second case already had an explicit 30-second deadline. Issue #243 reports the first case taking roughly 15–19 seconds on Windows unchanged main; the isolated maintainer run took about three seconds. These host-dependent observations do not establish a cross-host game-performance regression.
+`pnpm test` still runs every headless case once. The `unit` Vitest project now allows ten seconds (previously five); the `skirmish` project contains only `packages/testing/src/opponent.test.ts` and allows 60 seconds (previously 30), including the second case’s explicit override. Both cases retain their 18,000-tick bounds, legal player/opponent commands and outcome/economy assertions. Issue #243 previously reported roughly 15–19 seconds on Windows unchanged main versus about three seconds in isolation; these measurements are historical observations, not new performance results.
 
-The longer functional deadline does not make the simulation faster, delay a successful test, change browser deadlines or replace a benchmark. The combined required browser budget remains 300 seconds. Keep failures and investigate a wrong outcome or an exceeded functional deadline rather than repeating unchanged work until green. A focused diagnostic can use `pnpm exec vitest run --project skirmish`; it does not replace `pnpm check`. Avoid a global `--testTimeout` override when reporting the normal configured checks.
+The instructor requested doubling finite test deadlines in #257 to tolerate slower school-project machines. Successful checks still finish immediately. Fixed sleeps, polling intervals, retries, deterministic workloads and gameplay durations are unchanged. Unlimited defaults remain unlimited. The combined required browser budget is now 600 seconds. Keep failures and investigate wrong outcomes or exceeded deadlines rather than repeating unchanged work until green. A focused diagnostic can use `pnpm exec vitest run --project skirmish`; it does not replace `pnpm check`.
+
+| Timing ceiling                                             | Previous         | Current      |
+| ---------------------------------------------------------- | ---------------- | ------------ |
+| Unit case / full-skirmish case                             | 5 s / 30 s       | 10 s / 60 s  |
+| Vitest hook / teardown                                     | 10 s / 10 s      | 20 s / 20 s  |
+| Vitest polling assertion default                           | 1 s              | 2 s          |
+| Ordinary browser case / assertion                          | 30 s / 5 s       | 60 s / 10 s  |
+| Browser launch / server startup                            | 30 s / 60 s      | 60 s / 120 s |
+| Explicit browser case and readiness overrides              | Configured limit | ×2           |
+| First-selection longest-task ceiling                       | <400 ms          | <800 ms      |
+| Combined required browser commands                         | 300 s            | 600 s        |
+| Optional real-time soak case                               | 12 min           | 24 min       |
+| Live asset/bootstrap request and readiness deadlines       | 15 s             | 30 s         |
+| Standalone browser/capture action and API-request defaults | 30 s             | 60 s         |
+| GitHub receipt gate job                                    | 5 min            | 10 min       |
+
+Playwright Test action/navigation defaults remain unlimited and bounded by their case deadline; explicit action overrides are doubled. Standalone pages/contexts use explicit 60-second action/navigation defaults. All required commands, assertions, both browser sizes, native input, revision/asset guards and recovery records remain. These more tolerant ceilings do not establish a speedup or turn historical failures into passes.
 
 ## Browser requirements
 
@@ -48,7 +65,7 @@ After a production build, run `pnpm test:production`. This starts Vite preview o
 
 The browser projects and isolated production capture select Chromium's SwiftShader WebGL implementation, so verification exercises WebGL without requiring host GPU access. These launch flags affect test/capture Chromium only; they do not change players' browser settings or container isolation. Both required viewport projects run sequentially in the existing two-CPU container. The routine suite now shares a single game boot across a native journey at each size: menu/help, settings and persistence, fullscreen, canvas selection and orders, production controls, keyboard hint accessibility, pause/dialog selection, zoom/resize and reset. Production checks retain actual WebGL, absence of development hooks, controls, unavailable-action feedback, revision/issue links, diagnostics and restart. The genuine disabled-WebGL path retains keyboard Retry and failure-screen screenshots at both sizes. Redundant development/production startup and three injected context reload variants were removed; rejected/lost context factory branches now have fast unit tests.
 
-The required development, production and accelerated complete-match browser commands together have a 300-second wall-time budget **per verified revision**, including browser/server startup. A slow run fails visibly with all evidence preserved; the budget does not make skipped or truncated checks pass. Independent actual-main and hosted release observations remain additional work. Detailed case timing is available with `--reporter=json`; the maintainer records command timings in its exact-revision result.
+The required development, production and accelerated complete-match browser commands together have a 600-second wall-time budget **per verified revision**, including browser/server startup. A slow run fails visibly with all evidence preserved; the budget does not make skipped or truncated checks pass. Independent actual-main and hosted release observations remain additional work. Detailed case timing is available with `--reporter=json`; the maintainer records command timings in its exact-revision result.
 
 Use `pnpm test:browser:feature tests/browser/sniper-tower.spec.ts` (or another explicit file) for focused rendering/input diagnosis. These remaining feature scenarios are no longer all run on every PR. Add fast unit/simulation tests for rules and boundary cases, and use browser coverage for native input, pixels, integration and accessibility. A new feature still needs relevant play/render evidence at both sizes; a small smoke run alone does not establish feature correctness.
 
@@ -56,7 +73,7 @@ Use `pnpm test:browser:feature tests/browser/sniper-tower.spec.ts` (or another e
 
 Development-only `screenPoint()` measurements describe the last drawn camera.
 After native minimap movement or wheel input, wait for `viewDrawn()` before
-calculating a pointer target. Use the normal five-second assertion deadline;
+calculating a pointer target. Use the normal ten-second assertion deadline;
 an unchanged coordinate read or a fixed sleep does not establish readiness.
 For wheel input, first assert the exact zoom expected from the delivered steps,
 including its clamp, then wait for the completed render. Preserve native clicks,
@@ -77,7 +94,7 @@ Use it for deterministic integration checks; it does not measure real-time pacin
 
 `pnpm test:match` runs the accelerated complete-match browser check. It reaches a real engine outcome using the development hook, then tests the actual result screen and native restart. Gameplay/shared-contract/build changes still require it, with a nonempty passing report. It is not evidence that a human played the match at real-time speed. `pnpm test:soak` retains the longer native real-time autoplay scenario as an explicit diagnostic; allow several minutes when choosing it. Both commands accept `--list`.
 
-The autoplay helper gives each real pointer action up to five seconds to become visible, enabled and stable, including software-rendered frame delays. It returns without a click only when the match result appears or the control becomes unavailable; an unexpected obstruction or other error still fails. Changes or renames to this helper or its regression require additional control review and a complete-match check. A moving-button regression verifies that it waits for a finite layout transition and delivers one trusted click. This functional deadline does not change assertion limits, the twelve-minute match scenario, or performance measurement requirements.
+The autoplay helper gives each real pointer action up to ten seconds to become visible, enabled and stable, including software-rendered frame delays. It returns without a click only when the match result appears or the control becomes unavailable; an unexpected obstruction or other error still fails. Changes or renames to this helper or its regression require additional control review and a complete-match check. A moving-button regression verifies that it waits for a finite layout transition and delivers one trusted click. The instructor also doubled assertion limits and the optional soak deadline to 24 minutes. Its fixed waits, loop bounds and gameplay conditions remain unchanged.
 
 The Field manual shows the build revision and can download a diagnostic JSON with the current snapshot and up to 200 recent accepted commands. Review it before attaching it to a bug report. The file supports investigation and trusted snapshot continuation; it is not a complete match replay or a validated upload format.
 
@@ -110,4 +127,10 @@ The standalone real-time movement/production waits and secondary menu return pat
 
 ### First-selection performance evidence
 
-The production smoke keeps the 400ms long-task guard for the first portrait selection. It waits for document fonts and two animation frames before opening that observation window; it does not select or warm the portrait first. The existing native journey still exercises immediate startup controls. This guard measures selection after the initial scene settles, not overlapping cold-start performance or a cross-machine benchmark. Each run attaches the raw bounded long-task observations before asserting the unchanged threshold. Startup overlap was previously indistinguishable from portrait work in that measurement. A passing run alone does not explain an earlier failure.
+The production smoke uses an instructor-authorized 800ms long-task guard (previously 400ms) for the first portrait selection. It waits for document fonts and two animation frames before opening that observation window; it does not select or warm the portrait first. The existing native journey still exercises immediate startup controls. This guard measures selection after the initial scene settles, not overlapping cold-start performance or a cross-machine benchmark. Each run attaches the raw bounded long-task observations before asserting the current threshold. Startup overlap was previously indistinguishable from portrait work in that measurement. A passing run alone does not explain an earlier failure.
+
+### Portrait and live-capture recovery
+
+Baked portraits prepare one small CPU crop per immutable image/rectangle, shared by production tiles, selection and the Almanac. A different image, source URL or region gets a new crop; mutable canvas sources remain fresh. This avoids re-copying a large animation sheet on a later selection, but is not a claim that it explains every long task. The current <800 ms selection guard, raw timing evidence and required checks remain.
+
+The production gallery waits for at least one second of genuine simulation-clock progress before capture. It still verifies the full live revision, fonts, absence of the development hook and page errors. The former three-second condition exceeded the former 30-second wait on both rejected and previous verified builds under isolated software rendering. The current capture wait is 60 seconds; simulation speed and gameplay are unchanged; no clock, frame, source or rendering hook is used to stage production history.

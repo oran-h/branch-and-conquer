@@ -78,7 +78,7 @@ export async function waitForDeploymentAssets(
     last = "Two consecutive matching observations required";
   for (let attempt = 0; attempt < attempts; attempt++) {
     const failures = [],
-      signal = AbortSignal.timeout(15000);
+      signal = AbortSignal.timeout(30000);
     // Ordinary URLs, including / and /build-info.json: a cache-busted metadata
     // response alone cannot establish what a fresh browser will actually load.
     for (let start = 0; start < manifest.length; start += 6) {

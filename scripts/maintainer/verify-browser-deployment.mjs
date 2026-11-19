@@ -36,6 +36,8 @@ export function browserBootstrapObserver(
       viewport: { width: 1366, height: 768 },
       serviceWorkers: "block",
     });
+    context.setDefaultTimeout(60000);
+    context.setDefaultNavigationTimeout(60000);
     const failures = [],
       pageErrors = [],
       network = [],
@@ -56,8 +58,8 @@ export function browserBootstrapObserver(
           response.body(),
           new Promise((_, reject) => {
             timer = setTimeout(
-              () => reject(new Error("Response body exceeded15 seconds")),
-              15000,
+              () => reject(new Error("Response body exceeded30 seconds")),
+              30000,
             );
           }),
         ]);
@@ -137,7 +139,7 @@ export function browserBootstrapObserver(
       try {
         await page.goto(base.href, {
           waitUntil: "domcontentloaded",
-          timeout: 15000,
+          timeout: 30000,
         });
       } catch (error) {
         if (
@@ -156,7 +158,7 @@ export function browserBootstrapObserver(
       const metadata = page
         .evaluate(async () => {
           const response = await fetch("/build-info.json", {
-            signal: AbortSignal.timeout(15000),
+            signal: AbortSignal.timeout(30000),
           });
           if (!response.ok) throw new Error("Metadata HTTP " + response.status);
           return response.json();
@@ -176,7 +178,7 @@ export function browserBootstrapObserver(
         await expect
           .poll(
             async () => (await start.isVisible()) && (await start.isEnabled()),
-            { timeout: 15000 },
+            { timeout: 30000 },
           )
           .toBeTruthy();
         startReady = true;
@@ -275,6 +277,7 @@ export async function verifyBrowserDeployment(
   const manifest = deploymentManifest(work, revision);
   const started = Date.now();
   const browser = await chromium.launch({
+    timeout: 60000,
     args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
   });
   const observations = [];

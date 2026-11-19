@@ -5,8 +5,8 @@ const ENEMY_HQ = 6;
 const TILE = 1000;
 /** Simulation units to screen pixels at zoom 1 (40 px per 1000-unit tile). */
 const WORLD_TO_SCREEN = 0.04;
-/** The normal five-second deadline for readiness waits (docs/testing.md). */
-const WAIT = { timeout: 5000 };
+/** The normal ten-second deadline for readiness waits (docs/testing.md). */
+const WAIT = { timeout: 10000 };
 
 /**
  * Per-scenario deadline. Each scenario boots the WebGL renderer, which alone
@@ -14,10 +14,10 @@ const WAIT = { timeout: 5000 };
  * scenario reads back three screenshots (6.6 s there). Over three repeats on
  * one CPU the slowest scenario took 16.4 s; the maintainer's isolated pipeline
  * ran the old spec about 1.8 times slower than one CPU here, which leaves too
- * little of a 30 s default. 60 s matches sell.spec.ts and
- * sentinel-targets.spec.ts. Assertions keep `WAIT`.
+ * little of the previous 30 s default. The instructor-doubled scenario
+ * deadline is now 120 s.
  */
-test.describe.configure({ timeout: 60_000 });
+test.describe.configure({ timeout: 120000 });
 
 type Point = { x: number; y: number };
 type Tile = { tileX: number; tileY: number };
@@ -90,7 +90,7 @@ async function startAiming(page: Page, errors: string[]) {
   // Booting the WebGL renderer is startup, not an assertion: like the other
   // specs (smoke, sell, airstrike), wait for it within the test's own
   // deadline. Under software WebGL at 1920×1080 it can take longer than the
-  // five-second assertion deadline, which every wait after startup keeps.
+  // ten-second assertion deadline, which every wait after startup keeps.
   await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());

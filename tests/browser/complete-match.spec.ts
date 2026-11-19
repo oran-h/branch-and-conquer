@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test("native production and actual match end/reset with accelerated engine ticks", async ({
   page,
 }, info) => {
-  test.setTimeout(90_000);
+  test.setTimeout(180000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");

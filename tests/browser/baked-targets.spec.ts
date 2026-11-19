@@ -130,7 +130,7 @@ for (const [name, wheelSteps] of ZOOMS)
     page,
   }) => {
     // Several real clicks, each followed by a polled check.
-    test.setTimeout(60000);
+    test.setTimeout(120000);
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await start(page);
@@ -178,7 +178,7 @@ for (const [name, wheelSteps] of ZOOMS)
 test("a right-click on another deposit's baked crystals orders a harvest there", async ({
   page,
 }) => {
-  test.setTimeout(60000);
+  test.setTimeout(120000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await start(page);
@@ -222,7 +222,7 @@ for (const [name, wheelSteps] of ZOOMS)
     page,
   }, testInfo) => {
     // Several real clicks, each followed by a polled check.
-    test.setTimeout(90000);
+    test.setTimeout(180000);
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await start(page);

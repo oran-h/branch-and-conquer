@@ -12,19 +12,20 @@ import { expect, type CDPSession, type Page } from "@playwright/test";
  *
  * `ui` is only for an interface assertion straight after a first selection
  * (measured waits up to 9.7 s) or for the result screen; other assertions
- * keep the 5 s default.
+ * now use the doubled 10 s default.
  */
-export const ui = expect.configure({ timeout: 15000 });
+export const ui = expect.configure({ timeout: 30000 });
 
 /**
  * For keyboard tests whose longest run exceeded 20 s, all at 1920×1080
  * (longest 31.6 s). The same test varied by up to 20 % between runs, so this
- * is about twice the longest. Tests at or below 20 s keep the 30 s default.
+ * originally allowed about twice the longest. The instructor has since doubled
+ * every deadline: this budget is now 120 s and the ordinary default is 60 s.
  */
-export const KEYBOARD_TEST_BUDGET = 60_000;
+export const KEYBOARD_TEST_BUDGET = 120_000;
 
 /** For the one test with two restarts (longest run 36.8 s). */
-export const TWO_RESTART_BUDGET = 80_000;
+export const TWO_RESTART_BUDGET = 160_000;
 
 /** Opens the page and collects uncaught page errors. */
 export async function openGame(page: Page): Promise<string[]> {

@@ -20,7 +20,7 @@ const pr = {
 const tree = "d".repeat(40);
 const receipt = {
   schema: 1,
-  policyVersion: 3,
+  policyVersion: 4,
   requirementsDigest: requirementsDigest(requirementsFor([])),
   repository: REPOSITORY,
   pr: 20,
@@ -179,7 +179,7 @@ test("missing, failed, or unreviewed checks fail closed", () => {
 });
 
 test("a receipt cannot bypass the combined browser budget or omit timing evidence", () => {
-  for (const seconds of [301, undefined, NaN, -1]) {
+  for (const seconds of [601, undefined, NaN, -1]) {
     const checks = receipt.checks.map((check) =>
       check.command === "pnpm test:browser" ? { ...check, seconds } : check,
     );
@@ -188,4 +188,21 @@ test("a receipt cannot bypass the combined browser budget or omit timing evidenc
       null,
     );
   }
+});
+
+test("the doubled 600-second boundary passes, but 601 seconds and old-policy receipts do not", () => {
+  const timed = (seconds) => ({
+    ...receipt,
+    checks: receipt.checks.map((check) =>
+      check.command === "pnpm test:browser"
+        ? { ...check, seconds: seconds - 1 }
+        : check,
+    ),
+  });
+  assert.ok(matchingReceipt(pr, tree, [comment(timed(600))]));
+  assert.equal(matchingReceipt(pr, tree, [comment(timed(601))]), null);
+  assert.equal(
+    matchingReceipt(pr, tree, [comment({ ...receipt, policyVersion: 3 })]),
+    null,
+  );
 });

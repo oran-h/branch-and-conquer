@@ -122,5 +122,5 @@ describe("opponent scenarios", () => {
     }
     expect(state.outcome).not.toBe("playing");
     expect(state.tick).toBeGreaterThan(1800);
-  }, 30000);
+  }, 60000);
 });

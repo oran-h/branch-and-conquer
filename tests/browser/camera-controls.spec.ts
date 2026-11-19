@@ -70,7 +70,7 @@ async function startPaused(page: Page) {
 test("camera buttons support keyboard use and preserve focus at both limits", async ({
   page,
 }, info) => {
-  test.setTimeout(60_000);
+  test.setTimeout(120000);
   const { zoomIn, zoomOut, fit, level, snapshot, frozen, errors } =
     await startPaused(page);
 
@@ -131,7 +131,7 @@ test("camera buttons support keyboard use and preserve focus at both limits", as
 test("overview follows resize until manual zoom and resets with the match", async ({
   page,
 }, info) => {
-  test.setTimeout(60_000);
+  test.setTimeout(120000);
   const { fit, zoomIn, level, snapshot, frozen, errors } =
     await startPaused(page);
   await fit.click();

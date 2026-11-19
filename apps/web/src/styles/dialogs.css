@@ -156,6 +156,81 @@
   font-weight: 500;
   color: #d5e5b8;
 }
+/* Personal bests: one heading row (count and Clear records) and one row of
+   two labelled values, so the card still fits 1366x768 without scrolling. */
+.result-summary:has(+ .result-bests) {
+  margin-bottom: 8px;
+}
+.result-bests {
+  margin: 0 0 14px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.result-bests-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid #ffffff12;
+  color: #94a785;
+}
+.result-bests h3 {
+  margin: 0 auto 0 0;
+  font-size: 9px;
+  letter-spacing: 2px;
+  font-weight: 600;
+  color: #96d0db;
+  text-transform: uppercase;
+}
+.result-bests-head .text-button {
+  font-size: 11px;
+  padding: 2px 0;
+}
+.result-bests dl {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: 6px 0 0;
+}
+.result-bests dl > div {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.result-bests dt {
+  white-space: nowrap;
+  color: #94a785;
+  font-size: 10px;
+  font-weight: 600;
+}
+.result-bests dd {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 500;
+  color: #d5e5b8;
+  white-space: nowrap;
+}
+.best-new {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #17221b;
+  background: #c8e38d;
+  border-radius: 2px;
+  padding: 2px 5px;
+  vertical-align: 2px;
+}
+.result-bests.unavailable dl,
+.result-bests.unavailable #result-record,
+.result-bests.unavailable #clear-records {
+  display: none;
+}
+.result-bests-unavailable {
+  margin: 6px 0 0;
+  color: #94a785;
+}
 dialog {
   width: 490px;
   max-height: 85dvh;
@@ -211,4 +286,50 @@ dialog dd {
 .build-information {
   font-family: monospace;
   overflow-wrap: anywhere;
+}
+.best-celebration {
+  margin: 6px 0 0;
+  padding: 6px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #17221b;
+  background: #c8e38d;
+  border-radius: 2px;
+}
+/* A short burst over the result card; it never takes pointer input. */
+.confetti {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+}
+.confetti span {
+  position: absolute;
+  top: -12px;
+  left: var(--x);
+  width: 7px;
+  height: 11px;
+  border-radius: 1px;
+  opacity: 0;
+  animation: confetti-fall 3.5s var(--delay) cubic-bezier(0.3, 0.6, 0.5, 1)
+    forwards;
+}
+@keyframes confetti-fall {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0);
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--drift), 100vh) rotate(var(--spin));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .confetti {
+    display: none;
+  }
 }

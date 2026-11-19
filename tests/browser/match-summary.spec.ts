@@ -211,7 +211,7 @@ async function stageHeadquartersLoss(page: Page, owners: number[]) {
 test("result screen summarizes a real defeat, a staged victory and a staged draw without stale values", async ({
   page,
 }, info) => {
-  test.setTimeout(120_000);
+  test.setTimeout(240000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
@@ -317,7 +317,7 @@ async function expectCardTopReachable(page: Page) {
 test("result screen keeps the title and both actions reachable in short viewports", async ({
   page,
 }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(180000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");

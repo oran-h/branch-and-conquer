@@ -12,6 +12,8 @@ import { view } from "./session";
 import { preloadSurface } from "../art/battlefield-surface";
 import { preloadSheets } from "../art/units3d";
 import { resetDiagnostics } from "../diagnostics";
+import { WORLD_TO_SCREEN } from "../rendering/metrics";
+import type { Point } from "@bac/shared";
 export class BattleScene extends Phaser.Scene {
   private markReady!: () => void;
   readonly ready = new Promise<void>((resolve) => {
@@ -41,6 +43,15 @@ export class BattleScene extends Phaser.Scene {
   }
   focusHeadquarters(): void {
     this.cameraController.focusHeadquarters();
+  }
+  /** Flashes an order ping on the battlefield at the given simulation coordinates. */
+  markOrder(destination: Point): void {
+    if (!this.controls) return;
+    this.controls.marker = {
+      x: destination.x * WORLD_TO_SCREEN,
+      y: destination.y * WORLD_TO_SCREEN,
+      tick: view.state.tick,
+    };
   }
   selectedUnits() {
     return selection.selectedUnits();

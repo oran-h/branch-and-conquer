@@ -66,8 +66,8 @@ const ownSentinels = async (page: Page) =>
 
 /**
  * One scenario per zoom level, so each has its own time budget. Every
- * scenario makes seven real clicks, each followed by a polled check; 60 s is
- * several times the 10 s the slowest one took on the large-desktop project.
+ * scenario makes seven real clicks, each followed by a polled check. The doubled
+ * 120 s budget exceeds the historical slowest run (10 s at large-desktop).
  */
 for (const [name, wheelSteps] of [
   ["the starting zoom", 0],
@@ -77,7 +77,7 @@ for (const [name, wheelSteps] of [
   test(`selects each standing Sentinel by its feet or its body at ${name}`, async ({
     page,
   }) => {
-    test.setTimeout(60000);
+    test.setTimeout(120000);
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await start(page);
@@ -127,7 +127,7 @@ test("an attack click on an enemy Sentinel's body targets that enemy", async ({
   page,
 }) => {
   // Up to three right-clicks, each followed by a polled check of the orders.
-  test.setTimeout(60000);
+  test.setTimeout(120000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await start(page);

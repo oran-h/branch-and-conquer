@@ -28,7 +28,7 @@ async function worldAt(page: Page, point: { x: number; y: number }) {
 test("clock stays in the header and wheel zoom follows the mouse across the battlefield", async ({
   page,
 }, info) => {
-  test.setTimeout(60_000);
+  test.setTimeout(120000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");

@@ -81,7 +81,7 @@ const exhaust = (page: Page) =>
   }, DEPOSIT);
 
 test("an exhausted deposit's crystals look exhausted", async ({ page }) => {
-  test.setTimeout(60000);
+  test.setTimeout(120000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
