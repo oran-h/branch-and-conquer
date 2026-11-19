@@ -5,15 +5,18 @@ import { view, issue } from "../game/session";
 import { toggleAirstrike } from "../input/airstrike";
 import { guardStaleFocus } from "../input/focused-control";
 import { toggleAttackMove } from "../input/attack-move";
+import { produceUnit } from "../input/production";
 import { $ } from "./dom";
 import { downloadDiagnostics } from "../diagnostics";
 import { bindBuildButtons } from "./build-buttons";
 import { bindSellButton } from "./sell-button";
+import { bindProductionDetail } from "./production-detail";
 import { bindReturnCargoButton } from "./return-cargo-button";
 import { bindResultInspection } from "./result-screen";
 import { bindMainMenu } from "./main-menu";
 import { bindSettings, openPausingDialog } from "./settings-dialog";
 import { bindControlHint } from "./control-hint";
+import { bindResearchButton } from "./research-button";
 import { bindIdleHarvestersButton } from "./idle-harvesters-button";
 export function bindControls(battle: BattleScene): void {
   guardStaleFocus(document);
@@ -52,16 +55,15 @@ export function bindControls(battle: BattleScene): void {
       view.message = "Mine placement ordered.";
   });
   $("airstrike").addEventListener("click", toggleAirstrike);
+  bindResearchButton();
   bindBuildButtons();
   bindSellButton();
   bindReturnCargoButton();
   $("attack-move").addEventListener("click", toggleAttackMove);
   $("help").addEventListener("click", () => openPausingDialog("help-dialog"));
+  bindProductionDetail();
   for (const kind of UNIT_KINDS)
-    $(`produce-${kind}`).addEventListener("click", () => {
-      const hq = headquarters(view.state, 0);
-      if (hq) issue({ type: "produce", headquartersId: hq.id, kind });
-    });
+    $(`produce-${kind}`).addEventListener("click", () => produceUnit(kind));
   $("queue").addEventListener("click", (event) => {
     const button = (event.target as Element).closest<HTMLButtonElement>(
       "button[data-production-id]",

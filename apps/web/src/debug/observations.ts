@@ -2,6 +2,7 @@ import type { BattleScene } from "../game/BattleScene";
 import type { StepResult } from "../game/MatchLoop";
 import { view } from "../game/session";
 import { drawnAirstrikeAim } from "../rendering/airstrikes";
+import { drawnSmoke, type DrawnSmoke } from "../rendering/smoke";
 import { $ } from "../ui/dom";
 declare global {
   interface Window {
@@ -18,6 +19,8 @@ declare global {
       advance: (ticks: number) => StepResult;
       /** Tiles the airstrike aiming preview outlined in the last rendered frame. */
       airstrikeAim: () => { tileX: number; tileY: number }[];
+      /** Smoke sources drawn in the last rendered frame, in world units. */
+      smoke: () => DrawnSmoke[];
     };
   }
 }
@@ -66,6 +69,7 @@ export function installObservations(battle: BattleScene): void {
       structuredClone({ state: view.state, selected: view.selected }),
     advance: (ticks: number) => battle.stepTicks(ticks),
     airstrikeAim: () => drawnAirstrikeAim().map((tile) => ({ ...tile })),
+    smoke: () => drawnSmoke().map((source) => ({ ...source })),
     screenPoint: (id: number) => {
       const e = view.state.entities.find((e) => e.id === id);
       if (!e || !battle?.cameras?.main) return null;

@@ -1,6 +1,6 @@
 import type Phaser from "phaser";
 import type { Battlefield, GameState } from "@bac/shared";
-import { TERRAIN_SHEET } from "../art/units3d";
+import { ROCK_SHEET, TERRAIN_SHEET } from "../art/units3d";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
 
 /** Crystals drawn on each deposit, spread inside this many screen pixels. */
@@ -49,15 +49,22 @@ export class TerrainRenderer {
     const { frames, displaySize } = TERRAIN_SHEET;
     for (let y = 0; y < map.height; y++)
       for (let x = 0; x < map.width; x++)
-        if (map.terrain[y * map.width + x] === 1)
+        if (map.terrain[y * map.width + x] === 1) {
+          const baseY = (y + 0.6) * TILE_PIXELS;
+          const rockSize = displaySize * ROCK_SCALE;
           this.rocks.push(
-            place(
-              (x + 0.5) * TILE_PIXELS,
-              (y + 0.6) * TILE_PIXELS,
-              pick(frames.rocks),
-              displaySize * ROCK_SCALE,
-            ),
+            this.scene.add
+              .image(
+                (x + 0.5) * TILE_PIXELS,
+                baseY,
+                ROCK_SHEET.texture,
+                pick(ROCK_SHEET.frames),
+              )
+              .setOrigin(ROCK_SHEET.origin.x, ROCK_SHEET.origin.y)
+              .setDisplaySize(rockSize, rockSize)
+              .setDepth(baseY),
           );
+        }
     for (const deposit of map.deposits) {
       const crystals: { image: Phaser.GameObjects.Image; frame: number }[] = [];
       for (let i = 0; i < CRYSTALS_PER_DEPOSIT; i++) {

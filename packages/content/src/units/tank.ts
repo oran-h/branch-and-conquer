@@ -14,4 +14,6 @@ export const tankDefinition: UnitDefinition = {
   range: 3500,
   cooldown: 45,
   shield: 0,
+  armor: "heavy",
+  weapon: "cannon",
 };

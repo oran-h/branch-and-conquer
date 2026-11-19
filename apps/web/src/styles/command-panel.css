@@ -126,6 +126,12 @@
 .shield-track > span {
   background: #5bc0eb;
 }
+.selection-damage {
+  margin-top: 8px;
+}
+.selection-classes {
+  margin-top: 6px;
+}
 .order-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -145,6 +151,7 @@
 }
 #place-mine,
 #airstrike,
+#research-sentinel-weapons,
 .build-button,
 #cancel-build,
 #repair,
@@ -202,38 +209,77 @@
   font-size: 10px;
   color: #8ca082;
 }
-.production-button {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  text-align: left;
-  gap: 10px;
-  margin-bottom: 7px;
-  border: 1px solid #61706b;
-  border-left: 3px solid #9bb49a;
-  background: linear-gradient(110deg, #334644, #233234);
-  padding: 8px;
-  border-radius: 3px;
+.production-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
 }
-.production-button > span:nth-child(2) {
-  flex: 1;
+.production-button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  border: 1px solid #61706b;
+  border-top: 2px solid #9bb49a;
+  background: linear-gradient(170deg, #334644, #233234);
+  padding: 4px 6px;
+  border-radius: 3px;
+  text-align: center;
+}
+.production-button:hover:not(:disabled) {
+  border-color: #b9d38b;
+  background: linear-gradient(170deg, #3c5250, #28393b);
 }
 .production-button strong {
   font:
-    600 18px/1.1 "Barlow Condensed",
+    600 14px/1.05 "Barlow Condensed",
     Arial,
     sans-serif;
-  display: block;
+  /* Two lines reserved, so one-word and two-word names line up. */
+  min-height: 2.1em;
+  display: flex;
+  align-items: center;
 }
-.production-button small {
+.unit-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  white-space: nowrap;
+}
+.unit-time {
+  font-size: 10px;
+  color: #a9b8ad;
+}
+/* The reason is read out and shown in the detail line, not on the tile. */
+.production-button small.production-reason {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.production-detail {
+  margin: 8px 0 0;
+  /* A focus change must not move the queue between pointer-down and click. */
+  min-height: 4.35em;
   font-size: 11px;
-  color: #c3cfc5;
+  line-height: 1.45;
+  color: #9fb0a4;
+}
+.production-detail strong {
+  color: #e2e9df;
+  font-weight: 600;
+  margin-right: 4px;
+}
+.production-detail em {
   display: block;
-  margin-top: 4px;
+  font-style: normal;
+  color: #e0c7a1;
 }
 .unit-symbol {
-  width: 39px;
-  height: 39px;
+  width: 40px;
+  height: 40px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -244,7 +290,7 @@
 }
 .unit-cost {
   font:
-    700 16px/1 "Barlow Condensed",
+    700 14px/1 "Barlow Condensed",
     Arial,
     sans-serif;
   color: #eed591;
@@ -351,6 +397,14 @@
   color: var(--accent);
   font-variant-numeric: tabular-nums;
 }
+/* Keep the shortcut beside the label and the unit count at the right edge. */
+.army-button kbd {
+  margin: 0 auto 0 8px;
+}
+.production-button strong kbd {
+  margin-left: 8px;
+  vertical-align: middle;
+}
 
 .unit-symbol canvas {
   width: 100%;
@@ -378,12 +432,6 @@
 .production-button:disabled .unit-cost {
   color: #b8bdab;
 }
-.production-button small.production-reason {
-  color: #e0c7a1;
-  font-size: 11px;
-  white-space: normal;
-}
-
 .queue-cancel {
   grid-column: 2 / -1;
   justify-self: start;

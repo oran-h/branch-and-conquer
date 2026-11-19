@@ -8,6 +8,7 @@ import {
   createImage,
   downsample,
   ellipse,
+  featheredEllipse,
   outlined,
   paste,
   recolor,
@@ -22,7 +23,12 @@ async function loadModel(frame) {
   const gltf = await new GLTFLoader().loadAsync(
     `/models/${modelFile(frame.model)}`,
   );
-  const model = gltf.scene;
+  let model = gltf.scene;
+  if (frame.mesh) {
+    const mesh = model.getObjectByName(frame.mesh);
+    if (!mesh) throw new Error(`missing mesh ${frame.mesh} in ${frame.model}`);
+    model = new THREE.Group().add(mesh);
+  }
   const materials = new Set();
   model.traverse((node) => {
     if (frame.hide?.includes(node.name)) node.visible = false;
@@ -143,9 +149,9 @@ window.bake = async (name) => {
   for (const team of sheet.teams ? TEAMS : [null]) {
     const image = createImage(size * sheet.frames.length, size);
     for (const [i, frame] of sheet.frames.entries()) {
-      if (!loaded.has(frame.model))
-        loaded.set(frame.model, await loadModel(frame));
-      const { pivot, materials } = loaded.get(frame.model);
+      const key = frame.mesh ?? frame.model;
+      if (!loaded.has(key)) loaded.set(key, await loadModel(frame));
+      const { pivot, materials } = loaded.get(key);
       if (team)
         for (const material of materials) {
           material.userData.base ??= material.color.clone();
@@ -166,17 +172,20 @@ window.bake = async (name) => {
       // Soft contact shadow, then the team ring, then the outlined model.
       const cell = createImage(size);
       if (sheet.shadow)
-        ellipse(
+        (sheet.featherShadow ? featheredEllipse : ellipse)(
           cell,
           x + 3,
           y + 2,
           sheet.shadow,
           sheet.shadow * squash,
-          "#09100e55",
+          sheet.featherShadow ? "#09100e88" : "#09100e55",
         );
       if (team && sheet.ring)
         ellipse(cell, x, y, sheet.ring, sheet.ring * squash, team.ring, 3);
-      composite(cell, outlined(figure, "#0b1513"));
+      composite(
+        cell,
+        sheet.outline === false ? figure : outlined(figure, "#0b1513"),
+      );
       paste(image, cell, i * size);
     }
     images.push(toBase64(image.data));

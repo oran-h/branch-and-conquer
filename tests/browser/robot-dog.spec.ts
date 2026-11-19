@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import type Phaser from "phaser";
+import type { BattleScene } from "../../apps/web/src/game/BattleScene";
 import {
   DEFINITIONS,
   ROBOT_DOG_DISARM_TICKS,
@@ -170,6 +172,26 @@ test("trains a Robot Dog and right-clicks a visible enemy mine to disarm it", as
   await expect(page.locator("#selection-description")).toHaveText(
     "Disarming mine · 3 s remaining",
   );
+  const disarmPose = await page.evaluate(async () => {
+    const source = performance
+      .getEntriesByType("resource")
+      .reverse()
+      .find((entry) =>
+        new URL(entry.name).pathname.endsWith("/src/game/create-renderer.ts"),
+      )!.name;
+    const { battle }: { battle: BattleScene } = await import(
+      /* @vite-ignore */ source
+    );
+    await new Promise<void>((done) =>
+      battle.sys.game.events.once("postrender", done),
+    );
+    const dog = battle.children.list.find(
+      (object) =>
+        (object as Phaser.GameObjects.Image).texture?.key === "robot-dog-0",
+    ) as Phaser.GameObjects.Image;
+    return Number(dog.frame.name);
+  });
+  expect(disarmPose).toBe(0);
   await page.locator("#selection-description").scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath("robot-dog-disarming.png") });
 
@@ -188,5 +210,14 @@ test("trains a Robot Dog and right-clicks a visible enemy mine to disarm it", as
     x: working!.x,
     y: working!.y,
   });
+  await page.getByRole("button", { name: "Main menu", exact: true }).click();
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.waitForFunction(() => window.__BAC__!.viewDrawn());
+  const fresh = await page.evaluate(() => window.__BAC__!.snapshot().state);
+  expect(fresh.entities.some((unit) => unit.kind === "robot-dog")).toBe(false);
+  expect(fresh.mines).toHaveLength(0);
+  await expect(page.locator("#selection-description")).not.toContainText(
+    /disarming/i,
+  );
   expect(errors).toEqual([]);
 });

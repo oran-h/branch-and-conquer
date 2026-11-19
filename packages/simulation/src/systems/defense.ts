@@ -2,6 +2,7 @@ import type { DamageObserver } from "../entities";
 import type { Entity, GameState } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
 import { applyDamage } from "../entities";
+import { shotDamage } from "../damage";
 import { event } from "../events";
 import { inRange, nearestEnemy } from "./combat";
 
@@ -23,7 +24,7 @@ export function updateDefense(
   if (!target || !inRange(building, target, def.range)) return;
   building.facing = Math.atan2(target.y - building.y, target.x - building.x);
   if (building.nextAttack <= state.tick) {
-    applyDamage(target, def.damage, observer);
+    applyDamage(target, shotDamage(state, building, target), observer);
     building.nextAttack = state.tick + def.cooldown;
     event(state, "shot", building, target);
   }

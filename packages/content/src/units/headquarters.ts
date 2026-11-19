@@ -13,4 +13,6 @@ export const headquartersDefinition: UnitDefinition = {
   range: 0,
   cooldown: 0,
   shield: 0,
+  armor: "structure",
+  weapon: null,
 };

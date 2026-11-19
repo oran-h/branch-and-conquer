@@ -21,6 +21,7 @@ import { placementCheck } from "../buildings/placement";
 import { validateCancelBuild } from "../buildings/construction";
 import { isUnit } from "../buildings/occupancy";
 import { repairCheck } from "../buildings/repair";
+import { researchCheck } from "../research";
 import { validateSell } from "./sell";
 import { validateReturnCargo } from "./return-cargo";
 
@@ -38,6 +39,7 @@ export function validateCommand(
     "place-mine": ["sentinelId"],
     "disarm-mine": ["dogId", "mineId"],
     airstrike: ["headquartersId", "tileX", "tileY"],
+    research: ["headquartersId", "upgrade"],
     cancel: ["headquartersId", "productionId"],
     build: ["buildingKind", "tileX", "tileY"],
     "cancel-build": ["buildingId"],
@@ -78,6 +80,8 @@ export function validateCommand(
       return { ok: false, reason: "Choose a tile inside the battlefield." };
     return airstrikeAvailability(state, c.playerId, c.headquartersId);
   }
+  if (c.type === "research")
+    return researchCheck(state, c.playerId, c.headquartersId, c.upgrade);
   if (c.type === "set-rally") return validateRally(state, c);
   if (c.type === "build")
     return placementCheck(state, c.playerId, c.buildingKind, c.tileX, c.tileY);

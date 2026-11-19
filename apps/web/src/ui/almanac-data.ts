@@ -1,6 +1,14 @@
-import { TICKS_PER_SECOND, TILE, type EntityKind } from "@bac/shared";
 import {
+  TICKS_PER_SECOND,
+  TILE,
+  type ArmorClass,
+  type EntityKind,
+  type WeaponClass,
+} from "@bac/shared";
+import {
+  ARMOR_LABELS,
   BUILD_RADIUS_TILES,
+  DAMAGE_PERCENT,
   DEFINITIONS,
   FOOTPRINT,
   HARVEST_AMOUNT,
@@ -11,7 +19,9 @@ import {
   HEALERS,
   isBuildingKind,
   isConstructibleKind,
+  WEAPON_LABELS,
 } from "@bac/content";
+import { weaponNote } from "./damage-class-text";
 
 /**
  * Almanac entries derived from the merged content definitions, so new kinds
@@ -81,6 +91,29 @@ const footprint = (half: number) => {
 const oneDecimal = (value: number) =>
   Number.isInteger(value) ? String(value) : value.toFixed(1);
 
+/**
+ * How weapon classes differ from full damage against `armor`, e.g. "Rifles
+ * deal 50% and cannons deal 125% of their damage against heavy armor.", or
+ * undefined when every weapon deals full damage to it. `except` leaves out
+ * the piece's own weapon, which its weapon note already covers.
+ */
+export function armorNote(
+  armor: ArmorClass,
+  except?: WeaponClass | null,
+): string | undefined {
+  const changed = (Object.keys(DAMAGE_PERCENT) as WeaponClass[])
+    .filter(
+      (weapon) => weapon !== except && DAMAGE_PERCENT[weapon][armor] !== 100,
+    )
+    .map(
+      (weapon) =>
+        `${WEAPON_LABELS[weapon].toLowerCase()}s deal ${DAMAGE_PERCENT[weapon][armor]}%`,
+    );
+  if (!changed.length) return undefined;
+  const text = `${changed.join(" and ")} of their damage against ${ARMOR_LABELS[armor].toLowerCase()} armor.`;
+  return text[0]!.toUpperCase() + text.slice(1);
+}
+
 /** Damage per second for kinds that can fire; undefined otherwise. */
 export function damagePerSecond(kind: EntityKind): number | undefined {
   const def = DEFINITIONS[kind];
@@ -109,6 +142,8 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
       { label: "Damage per shot", value: String(def.damage) },
       { label: "Time between shots", value: seconds(def.cooldown) },
     );
+    if (def.weapon)
+      details.push({ label: "Weapon", value: WEAPON_LABELS[def.weapon] });
     const heal = HEALERS[kind];
     if (heal) {
       details.push(
@@ -146,6 +181,7 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
       "If the dog is destroyed while disarming, the mine explodes without harming nearby units.";
   }
 
+  details.push({ label: "Armor", value: ARMOR_LABELS[def.armor] });
   if (isUnit) {
     details.push({
       label: "Speed",
@@ -164,6 +200,14 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
     });
     note = `Build it on open ground within ${BUILD_RADIUS_TILES} tiles of your headquarters, keeping ${HEADQUARTERS_CLEARANCE_TILES} tiles clear around the headquarters so units can leave it.`;
   }
+
+  // Counter information sits with the class rows it explains: damage per shot
+  // is before armor, from the weapon's side, then the piece's own armor.
+  const counters = [
+    def.weapon ? weaponNote(def.weapon) : undefined,
+    armorNote(def.armor, def.weapon),
+  ].filter((text): text is string => text !== undefined);
+  for (const counter of counters) note = note ? `${note} ${counter}` : counter;
 
   return {
     kind,

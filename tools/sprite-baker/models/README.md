@@ -1,6 +1,6 @@
 # Source models
 
-All models are by Quaternius and released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). They were downloaded on 2026-11-12 from each pack's official download folder, linked from the pack page, except `tank.glb`, which was downloaded the same day from the author's page on Poly Pizza, where Quaternius publishes single models under CC0.
+The following models are by Quaternius and released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). They were downloaded on 2026-11-12 from each pack's official download folder, linked from the pack page, except `tank.glb`, which was downloaded the same day from the author's page on Poly Pizza, where Quaternius publishes single models under CC0.
 
 | File                 | Original file                            | Pack                                                                                            | SHA-256                                                            |
 | -------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
@@ -15,6 +15,12 @@ All models are by Quaternius and released under [CC0 1.0](https://creativecommon
 | `tank.glb`           | `Tank` (binary glTF)                     | Quaternius, https://poly.pizza/m/Dc4k4CooN3                                                     | `54362a8834bf2920a1de44fc9cdbd258730c6498bbe223f3a0d49001b1474a4f` |
 | `crystal-small.gltf` | `Environment/glTF/Crystal_Small.gltf`    | **Cube World Kit** (August 2023), https://quaternius.com/packs/cubeworldkit.html                | `5ba846a8688282c80563c196ffd32f8e4c82f8c0635b1ca708ec065798fa08c0` |
 
-Each file is the author's original, byte for byte: it was only renamed. Each is self-contained (geometry, animations, and any texture are embedded). The same checksums are in `../sheets.js`, and `run.mjs` refuses to bake if a file does not match.
+Each file in the table is the author's original, byte for byte: it was only renamed. Each is self-contained (geometry, animations, and any texture are embedded). The same checksums are in `../sheets.js`, and `run.mjs` refuses to bake if a file does not match.
 
 CC0 places the models in the public domain: they can be copied, changed, and redistributed, including the sprites rendered from them, without permission or credit. Credit is given here by choice.
+
+## Mossy rocks
+
+`rock-moss-set.glb` bundles the geometry and 1K JPEG textures of [Rock Moss Set 01](https://polyhaven.com/a/rock_moss_set_01) by Kless Gyzen under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The 1K glTF and its dependencies were downloaded from Poly Haven, verified against the published checksums, and repackaged into one GLB without changing geometry or texture data.
+
+SHA-256: `451599a92e375059fda4c11fc9265e35dde547df6dbc65a6f0572b4d72ae9e88`.

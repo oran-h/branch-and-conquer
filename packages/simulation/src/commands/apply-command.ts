@@ -12,6 +12,7 @@ import { scheduleAirstrike } from "../systems/airstrikes";
 import { cancelBuilding, placeBuilding } from "../buildings/construction";
 import { isUnit } from "../buildings/occupancy";
 import { startRepair } from "../buildings/repair";
+import { startResearch } from "../research";
 import { sellEntities } from "./sell";
 import { applyReturnCargo } from "./return-cargo";
 
@@ -20,6 +21,7 @@ export function applyCommand(state: GameState, command: GameCommand): void {
     return placeMine(state, command.playerId, command.sentinelId);
   if (command.type === "disarm-mine") return orderDisarm(state, command);
   if (command.type === "airstrike") return scheduleAirstrike(state, command);
+  if (command.type === "research") return startResearch(state, command);
   if (command.type === "set-rally") return applyRally(state, command);
   if (command.type === "build") return placeBuilding(state, command);
   if (command.type === "cancel-build") return cancelBuilding(state, command);

@@ -1,12 +1,16 @@
 import type Phaser from "phaser";
-import meadowUrl from "./verdant-meadow.webp";
+import meadowUrl from "./verdant-meadow.jpg";
+import meadowDetailUrl from "./meadow-detail.jpg";
 import { TILE_PIXELS } from "../rendering/metrics";
 import { TEAM_COLORS } from "./entity-textures";
 
 const MEADOW = "verdant-meadow";
+const MEADOW_DETAIL = "meadow-detail";
+const MEADOW_DETAIL_REPEAT = 256;
 
 export function preloadSurface(scene: Phaser.Scene): void {
   scene.load.image(MEADOW, meadowUrl);
+  scene.load.image(MEADOW_DETAIL, meadowDetailUrl);
 }
 
 function serviceRoad(c: CanvasRenderingContext2D, random: () => number) {
@@ -120,8 +124,9 @@ export function drawSurface(
   scene: Phaser.Scene,
   c: CanvasRenderingContext2D,
   random: () => number,
+  width: number,
+  height: number,
 ): void {
-  const { width, height } = c.canvas;
   c.fillStyle = "#566341";
   c.fillRect(0, 0, width, height);
   if (scene.textures.exists(MEADOW)) {
@@ -134,6 +139,22 @@ export function drawSurface(
     );
     c.fillStyle = "#233d3530";
     c.fillRect(0, 0, width, height);
+  }
+  if (scene.textures.exists(MEADOW_DETAIL)) {
+    const detail = scene.textures
+      .get(MEADOW_DETAIL)
+      .getSourceImage() as HTMLImageElement;
+    const pattern = c.createPattern(detail, "repeat");
+    if (pattern) {
+      const scale = MEADOW_DETAIL_REPEAT / detail.width;
+      pattern.setTransform(new DOMMatrix().scale(scale));
+      c.save();
+      c.globalCompositeOperation = "soft-light";
+      c.globalAlpha = 0.56;
+      c.fillStyle = pattern;
+      c.fillRect(0, 0, width, height);
+      c.restore();
+    }
   }
   serviceRoad(c, random);
   motorPool(c, 5.5 * TILE_PIXELS, 13.5 * TILE_PIXELS, 0);

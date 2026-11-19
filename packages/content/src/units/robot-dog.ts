@@ -17,4 +17,6 @@ export const robotDogDefinition: UnitDefinition = {
   range: 0,
   cooldown: 0,
   shield: 0,
+  armor: "light",
+  weapon: null,
 };

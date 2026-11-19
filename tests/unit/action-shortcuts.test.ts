@@ -1,0 +1,178 @@
+import { describe, expect, test } from "vitest";
+import { DEFINITIONS } from "../../packages/content/src/index";
+import {
+  createGame,
+  headquarters,
+  validateCommand,
+} from "../../packages/simulation/src/index";
+import {
+  KeyPressGuard,
+  PRODUCTION_SHORTCUTS,
+  SELECT_ARMY_SHORTCUT,
+  isTextEntryTarget,
+  productionShortcutDecision,
+  selectArmyShortcutAllowed,
+  shortcutAction,
+  type ShortcutKeyEvent,
+} from "../../apps/web/src/input/action-shortcuts";
+
+/** A minimal key event; `closest` stands in for the DOM ancestor lookup. */
+function key(
+  code: string,
+  options: Partial<Omit<ShortcutKeyEvent, "code">> & {
+    insideTextEntry?: boolean;
+  } = {},
+): ShortcutKeyEvent {
+  const { insideTextEntry, ...rest } = options;
+  const target = {
+    closest: (selector: string) =>
+      insideTextEntry && selector.includes("input") ? {} : null,
+  } as unknown as EventTarget;
+  return {
+    code,
+    ctrlKey: false,
+    metaKey: false,
+    altKey: false,
+    target,
+    ...rest,
+  };
+}
+
+function running() {
+  const state = createGame();
+  const hq = headquarters(state, 0)!;
+  return {
+    state,
+    hq,
+    context: {
+      state,
+      selected: [hq.id] as number[],
+      started: true,
+      paused: false,
+    },
+  };
+}
+
+describe("shortcut keys", () => {
+  test("R produces a Sentinel and G selects the army, by physical key", () => {
+    expect(PRODUCTION_SHORTCUTS.soldier).toBe("R");
+    expect(DEFINITIONS.soldier.name).toBe("Sentinel");
+    expect(SELECT_ARMY_SHORTCUT).toBe("G");
+    expect(shortcutAction(key("KeyR"))).toEqual({
+      type: "produce",
+      kind: "soldier",
+    });
+    expect(shortcutAction(key("KeyG"))).toEqual({ type: "select-army" });
+    expect(shortcutAction(key("KeyT"))).toBeNull();
+    expect(shortcutAction(key("Digit1"))).toBeNull();
+  });
+
+  test.each(["ctrlKey", "metaKey", "altKey"] as const)(
+    "%s + R and + G stay with the browser",
+    (modifier) => {
+      expect(shortcutAction(key("KeyR", { [modifier]: true }))).toBeNull();
+      expect(shortcutAction(key("KeyG", { [modifier]: true }))).toBeNull();
+    },
+  );
+
+  test("typing in a dialog or text field is not a shortcut", () => {
+    expect(shortcutAction(key("KeyR", { insideTextEntry: true }))).toBeNull();
+    expect(shortcutAction(key("KeyG", { insideTextEntry: true }))).toBeNull();
+    expect(isTextEntryTarget(null)).toBe(false);
+    // The page body and battlefield canvas are not text entry.
+    expect(isTextEntryTarget(key("KeyR").target)).toBe(false);
+  });
+});
+
+describe("production shortcut eligibility", () => {
+  test("queues only while the headquarters is the whole selection", () => {
+    const { state, context } = running();
+    expect(productionShortcutDecision(context, "soldier")).toEqual({
+      ok: true,
+    });
+    const sentinel = state.entities.find(
+      (e) => e.owner === 0 && e.kind === "soldier",
+    )!;
+    for (const selected of [
+      [],
+      [sentinel.id],
+      [context.selected[0]!, sentinel.id],
+    ])
+      expect(
+        productionShortcutDecision({ ...context, selected }, "soldier"),
+      ).toEqual({ ok: false });
+    // The enemy headquarters does not count as the player's.
+    const enemyHq = headquarters(state, 1)!;
+    expect(
+      productionShortcutDecision(
+        { ...context, selected: [enemyHq.id] },
+        "soldier",
+      ),
+    ).toEqual({ ok: false });
+  });
+
+  test("insufficient credits blocks with the button's validation reason", () => {
+    const { state, hq, context } = running();
+    state.players[0].credits = DEFINITIONS.soldier.cost - 1;
+    const expected = validateCommand(state, {
+      type: "produce",
+      playerId: 0,
+      tick: state.tick,
+      headquartersId: hq.id,
+      kind: "soldier",
+    });
+    expect(expected.ok).toBe(false);
+    const decision = productionShortcutDecision(context, "soldier");
+    expect(decision.ok).toBe(false);
+    expect(decision).toEqual({
+      ok: false,
+      reason: (expected as { reason: string }).reason,
+    });
+  });
+
+  test("a paused match is blocked with the button's reason", () => {
+    const { context } = running();
+    expect(
+      productionShortcutDecision({ ...context, paused: true }, "soldier"),
+    ).toEqual({ ok: false, reason: "Resume the match to produce units." });
+  });
+
+  test("before the start and after the end the key does nothing", () => {
+    const { state, context } = running();
+    expect(
+      productionShortcutDecision({ ...context, started: false }, "soldier"),
+    ).toEqual({ ok: false });
+    state.outcome = "blue";
+    expect(productionShortcutDecision(context, "soldier")).toEqual({
+      ok: false,
+    });
+  });
+
+  test("Select army follows its button: any time during a running match", () => {
+    const { state } = running();
+    const base = { state, started: true, inspectingResult: false };
+    expect(selectArmyShortcutAllowed(base)).toBe(true);
+    expect(selectArmyShortcutAllowed({ ...base, started: false })).toBe(false);
+    expect(selectArmyShortcutAllowed({ ...base, inspectingResult: true })).toBe(
+      false,
+    );
+    state.outcome = "red";
+    expect(selectArmyShortcutAllowed(base)).toBe(false);
+  });
+});
+
+describe("one press, one command", () => {
+  test("a duplicate delivery of the same event is ignored", () => {
+    const guard = new KeyPressGuard();
+    const press = { repeat: false };
+    expect(guard.acceptsPress(press)).toBe(true);
+    expect(guard.acceptsPress(press)).toBe(false);
+    // A new physical press is a new event and is accepted.
+    expect(guard.acceptsPress({ repeat: false })).toBe(true);
+  });
+
+  test("held-key repeats are ignored", () => {
+    const guard = new KeyPressGuard();
+    expect(guard.acceptsPress({ repeat: true })).toBe(false);
+  });
+});

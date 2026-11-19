@@ -16,4 +16,6 @@ export const turretDefinition: UnitDefinition = {
   range: 4000,
   cooldown: 10,
   shield: 0,
+  armor: "structure",
+  weapon: "rifle",
 };

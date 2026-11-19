@@ -62,6 +62,17 @@ function over(data, o, r, g, b, alpha) {
   data[o + 3] = Math.round(out * 255);
 }
 
+/** Blends a contact shadow from its center to a fully transparent edge. */
+export function featheredEllipse(image, cx, cy, rx, ry, color) {
+  const [r, g, b, a] = hex(color);
+  for (let y = 0; y < image.height; y++)
+    for (let x = 0; x < image.width; x++) {
+      const distance = Math.hypot((x + 0.5 - cx) / rx, (y + 0.5 - cy) / ry);
+      const falloff = Math.max(0, 1 - distance);
+      over(image.data, (y * image.width + x) * 4, r, g, b, (a / 255) * falloff);
+    }
+}
+
 /**
  * Draws an ellipse in `color` ("#rrggbb" or "#rrggbbaa"), filled or as a ring
  * `stroke` pixels wide. Edges are smoothed by testing a 4 × 4 grid of points

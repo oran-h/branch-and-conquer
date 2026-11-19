@@ -5,6 +5,8 @@ import { DEFINITIONS } from "@bac/content";
 import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
 import { TEAM_COLORS } from "../art/entity-textures";
 import { TILE_PIXELS } from "../rendering/metrics";
+import { drawMinimapTeamMarker } from "../rendering/team-markers";
+import { settings } from "../settings";
 
 /** Minimap pixels per battlefield tile. */
 const TILE_SIZE = 4;
@@ -22,6 +24,7 @@ export class Minimap {
   private readonly alerts = new AttackAlertDisplay();
   private lastKey = "";
   private lastDraw = 0;
+  private lastTeamMarkers = false;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -87,9 +90,13 @@ export class Minimap {
    */
   render(state: GameState, now: number): void {
     const area = this.camera()?.visibleArea();
+    const teamMarkers = settings().teamMarkers;
+    const sameMarkers = teamMarkers === this.lastTeamMarkers;
     const key = `${state.tick}|${area ? `${area.x},${area.y},${area.width}` : ""}`;
-    if (key === this.lastKey && this.terrainMap === state.map) return;
+    if (sameMarkers && key === this.lastKey && this.terrainMap === state.map)
+      return;
     if (
+      sameMarkers &&
       this.terrainMap === state.map &&
       now - this.lastDraw < 100 &&
       key.split("|")[1] === this.lastKey.split("|")[1]
@@ -97,6 +104,7 @@ export class Minimap {
       return;
     this.lastKey = key;
     this.lastDraw = now;
+    this.lastTeamMarkers = teamMarkers;
     const map = state.map,
       c = this.context;
     if (this.terrainMap !== map) {
@@ -118,8 +126,13 @@ export class Minimap {
     for (const entity of state.entities) {
       const x = entity.x * toMini,
         y = entity.y * toMini;
+      const building = DEFINITIONS[entity.kind].category === "building";
+      if (teamMarkers) {
+        drawMinimapTeamMarker(c, entity.owner, x, y, building ? 5 : 2.5);
+        continue;
+      }
       c.fillStyle = TEAM_COLORS[entity.owner];
-      if (DEFINITIONS[entity.kind].category === "building") {
+      if (building) {
         c.fillRect(x - 5, y - 5, 10, 10);
         c.strokeStyle = "#0b1410";
         c.lineWidth = 1;

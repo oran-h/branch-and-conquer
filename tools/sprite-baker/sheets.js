@@ -7,8 +7,10 @@ export const TEAMS = [
   { ring: "#f57d68", paint: "#dc4a34" },
 ];
 
-/** SHA-256 of each unmodified source model in models/. */
+/** SHA-256 of each source model in models/. */
 export const MODELS = {
+  "rock-moss-set":
+    "451599a92e375059fda4c11fc9265e35dde547df6dbc65a6f0572b4d72ae9e88",
   soldier: "d1395255f7cfa8f766369e37e724fa44e2895a46a719d17f720c9c78b014a901",
   harvester: "45851ac7cb29e01f68b6d70b1bb14767ba6ea0920c2eae6b4a19fcea57d1f805",
   headquarters:
@@ -26,7 +28,7 @@ export const MODELS = {
 };
 
 /** Models published as binary glTF; they keep the .glb of the original. */
-const BINARY_MODELS = ["tank"];
+const BINARY_MODELS = ["tank", "rock-moss-set"];
 
 /** File name of a model in models/. */
 export const modelFile = (name) =>
@@ -139,6 +141,23 @@ export const SHEETS = {
     ring: 0,
     shadow: 72,
     frames: [{ model: "headquarters", fit: "footprint", size: 1.1, yaw: 0.6 }],
+  },
+  "moss-rocks": {
+    frame: 256,
+    half: 0.72,
+    lookAt: 0.3,
+    teams: false,
+    ring: 0,
+    shadow: 78,
+    featherShadow: true,
+    outline: false,
+    frames: [0.55, 1.3, 0.35, 2.1, 0.65, 1.8].map((yaw, index) => ({
+      model: "rock-moss-set",
+      mesh: `rock_moss_set_01_rock0${index + 1}`,
+      fit: "footprint",
+      size: [0.86, 0.82, 0.92, 0.89, 0.77, 0.9][index],
+      yaw,
+    })),
   },
   terrain: {
     frame: 96,

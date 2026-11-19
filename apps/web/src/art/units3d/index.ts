@@ -13,6 +13,7 @@ import tank1 from "./tank-1.png";
 import medic0 from "./medic-0.png";
 import medic1 from "./medic-1.png";
 import terrain from "./terrain.png";
+import mossRocks from "./moss-rocks.png";
 
 /**
  * Pre-rendered 3D sprites. Sheets are baked offline by tools/sprite-baker from
@@ -113,8 +114,15 @@ export function sheetFrame(kind: EntityKind, facing: number): number {
   return SHEETS[kind]?.directional ? directionFrame(facing) : 0;
 }
 
+export const ROCK_SHEET = {
+  texture: "moss-rocks",
+  frame: 256,
+  origin: { x: 0.5, y: 0.619 },
+  frames: [0, 1, 2, 3, 4, 5],
+} as const;
+
 /**
- * Rocks and crystals share one sheet. `frames` lists where each group is, and
+ * The original terrain sheet supplies crystals. `frames` lists each group, and
  * `origin` is the middle of an object's base inside a frame. Each crystal
  * frame has an exhausted version `depletedOffset` frames later, drawn when its
  * deposit is empty. It is a separate baked image rather than a runtime tint,
@@ -126,7 +134,6 @@ export const TERRAIN_SHEET = {
   displaySize: 84,
   origin: { x: 0.5, y: 0.619 },
   frames: {
-    rocks: [0, 1, 2, 3],
     largeCrystals: [4, 5],
     smallCrystals: [6, 7],
   },
@@ -141,6 +148,10 @@ export function preloadSheets(scene: Phaser.Scene): void {
         sheet.urls[owner],
         { frameWidth: sheet.frame, frameHeight: sheet.frame },
       );
+  scene.load.spritesheet(ROCK_SHEET.texture, mossRocks, {
+    frameWidth: ROCK_SHEET.frame,
+    frameHeight: ROCK_SHEET.frame,
+  });
   scene.load.spritesheet(TERRAIN_SHEET.texture, terrain, {
     frameWidth: TERRAIN_SHEET.frame,
     frameHeight: TERRAIN_SHEET.frame,

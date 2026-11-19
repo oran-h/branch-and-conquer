@@ -14,4 +14,6 @@ export const artilleryDefinition: UnitDefinition = {
   range: 32000,
   cooldown: 160,
   shield: 0,
+  armor: "light",
+  weapon: "cannon",
 };

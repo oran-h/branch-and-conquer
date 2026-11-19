@@ -87,6 +87,7 @@ export function harvesting(state: GameState, entity: Entity): void {
       entity.cargo += amount;
       deposit.amount -= amount;
       entity.harvestProgress = 0;
+      event(state, "crystal-pickup", entity, deposit);
     }
   } else move(state, entity, deposit);
 }

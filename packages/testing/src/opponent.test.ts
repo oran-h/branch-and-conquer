@@ -18,12 +18,14 @@ describe("opponent scenarios", () => {
         submitCommand(state, command);
       if (state.tick % 20 === 0) {
         const hq = headquarters(state, 0)!;
+        // Armor classes (#146) make Sentinel rifles weak against Tanks, so the
+        // scripted player fields the counter too: Tanks alongside Sentinels.
         const army = state.entities.filter(
-          (e) => e.owner === 0 && e.kind === "soldier",
+          (e) => e.owner === 0 && (e.kind === "soldier" || e.kind === "tank"),
         );
-        const harvesters = state.entities.filter(
-          (e) => e.owner === 0 && e.kind === "harvester",
-        );
+        const count = (kind: string) =>
+          state.entities.filter((e) => e.owner === 0 && e.kind === kind)
+            .length + hq.queue.filter((p) => p.kind === kind).length;
         if (hq.queue.length < 2)
           submitCommand(state, {
             type: "produce",
@@ -31,11 +33,11 @@ describe("opponent scenarios", () => {
             tick: state.tick,
             headquartersId: hq.id,
             kind:
-              harvesters.length +
-                hq.queue.filter((p) => p.kind === "harvester").length <
-              3
+              count("harvester") < 3
                 ? "harvester"
-                : "soldier",
+                : count("tank") * 3 < count("soldier")
+                  ? "tank"
+                  : "soldier",
           });
         // Assemble the defenders and focus the nearest approaching Sentinel.
         // Both teams can now leave their rally flag with a full mobile army.

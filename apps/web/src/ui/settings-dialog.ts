@@ -20,7 +20,8 @@ export function settingsDialog(): string {
     (speed) =>
       `<label class="setting-choice"><input type="radio" name="pan-speed" value="${speed}"/><span>${PAN_LABELS[speed]}</span></label>`,
   ).join("");
-  return `<dialog id="settings-dialog" aria-labelledby="settings-title"><form method="dialog"><div class="section-heading"><h2 id="settings-title">Settings</h2><button class="icon-button" aria-label="Close settings">×</button></div><p class="settings-note">Changes apply immediately and are remembered on this device.</p><label class="setting-row"><span>Sound effects</span><input id="setting-sound" type="checkbox"/></label><div class="setting-row setting-volume"><span><label for="setting-volume">Volume</label> <output id="setting-volume-value" for="setting-volume"></output></span><input id="setting-volume" type="range" min="0" max="100" step="5"/></div><fieldset class="setting-row setting-pan"><legend>Camera pan speed</legend><div class="setting-choices">${panOptions}</div></fieldset><button class="primary-button" value="done">Done <span>✓</span></button></form></dialog>`;
+  const teamMarkers = `<label class="setting-row"><span>High-contrast team markers</span><input id="setting-team-markers" type="checkbox" aria-describedby="team-marker-legend"/></label><p class="settings-note" id="team-marker-legend">Circle for your forces. Diamond for the opponent.</p>`;
+  return `<dialog id="settings-dialog" aria-labelledby="settings-title"><form method="dialog"><div class="section-heading"><h2 id="settings-title">Settings</h2><button class="icon-button" aria-label="Close settings">×</button></div><p class="settings-note">Changes apply immediately and are remembered on this device.</p><label class="setting-row"><span>Sound effects</span><input id="setting-sound" type="checkbox"/></label><div class="setting-row setting-volume"><span><label for="setting-volume">Volume</label> <output id="setting-volume-value" for="setting-volume"></output></span><input id="setting-volume" type="range" min="0" max="100" step="5"/></div><fieldset class="setting-row setting-pan"><legend>Camera pan speed</legend><div class="setting-choices">${panOptions}</div></fieldset>${teamMarkers}<button class="primary-button" value="done">Done <span>✓</span></button></form></dialog>`;
 }
 
 /** Opens a modal dialog, pausing the match until it closes. */
@@ -63,6 +64,10 @@ export function bindSettings(): void {
   closeDialogsOnEscape(["settings-dialog", "help-dialog", "almanac-dialog"]);
   const sound = $<HTMLInputElement>("setting-sound");
   const volume = $<HTMLInputElement>("setting-volume");
+  const teamMarkers = $<HTMLInputElement>("setting-team-markers");
+  teamMarkers.addEventListener("change", () =>
+    updateSettings({ teamMarkers: teamMarkers.checked }),
+  );
   sound.addEventListener("change", () =>
     updateSettings({ sound: sound.checked }),
   );
@@ -83,6 +88,7 @@ export function bindSettings(): void {
     enableAudio(current.sound);
     setVolume(current.volume);
     sound.checked = current.sound;
+    teamMarkers.checked = current.teamMarkers;
     volume.value = String(current.volume);
     volume.disabled = !current.sound;
     $("setting-volume-value").textContent = `${current.volume}%`;
