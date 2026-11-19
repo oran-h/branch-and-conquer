@@ -76,6 +76,40 @@ export const crowdMove: Scenario = {
   tick: (state) => step(state),
 };
 
+/**
+ * The same block and order within the normal population limit: 60 Sentinels
+ * per side, alternating owners. Both sides walk to one tile through each
+ * other, and units start fighting as they arrive and stop, so units also die
+ * during the same sequential tick.
+ */
+export const legalCrowd: Scenario = {
+  name: "60 + 60 crowd move",
+  ticks: 600,
+  setup: () => {
+    const state = emptyField();
+    const ids: Record<PlayerId, number[]> = { 0: [], 1: [] };
+    for (let i = 0; i < 120; i++) {
+      const owner: PlayerId = i % 2 === 0 ? 0 : 1;
+      ids[owner].push(
+        spawnEntity(
+          state,
+          "soldier",
+          owner,
+          tileCenter(9 + (i % 12), 5 + Math.floor(i / 12)),
+        ).id,
+      );
+    }
+    for (const owner of [0, 1] as const)
+      order(state, owner, {
+        type: "move",
+        entityIds: ids[owner],
+        destination: tileCenter(30, 20),
+      });
+    return state;
+  },
+  tick: (state) => step(state),
+};
+
 /** The `pnpm benchmark` workload: 200 Sentinels of both owners in melee. */
 export const melee: Scenario = {
   name: "melee",
@@ -151,6 +185,7 @@ export const skirmish: Scenario = {
 
 export const SCENARIOS: readonly Scenario[] = [
   crowdMove,
+  legalCrowd,
   melee,
   attackMove,
   skirmish,

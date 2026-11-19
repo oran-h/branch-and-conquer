@@ -109,7 +109,7 @@ Screenshots, traces, and browser reports are local artifacts under `output/playw
 
 `pnpm benchmark` begins with approximately 200 mobile units and runs 1,000 simulation ticks with active combat. Its JSON output includes elapsed time, runtime version, remaining unit count, and state hash. Combat reduces the population during the workload.
 
-`pnpm benchmark:crowd` gives 120 Sentinels in a 12×10 block one move order and runs 600 ticks, so every unit walks through the others. It reports the median total time and the median worst single tick over five runs, plus the state hash. `crowd-equivalence.test.ts` runs this and three other workloads and checks the state hash of every tick, so a speed-up that changes any result fails.
+`pnpm benchmark:crowd` gives 120 Sentinels in a 12×10 block one move order and runs 600 ticks, so every unit walks through the others: once as a single owner (a stress case above the population limit) and once as 60 per side. For each it reports the median total time, worst single tick and 95th-percentile tick over five runs, plus the state hash. `crowd-equivalence.test.ts` runs this and three other workloads and checks the state hash of every tick, so a speed-up that changes any result fails.
 
 Compare before and after on the same machine, runtime, and workload. Include enough measurements to support the claimed improvement and account for changes in behavior. A timing recorded on another computer is not a universal pass/fail threshold.
 
