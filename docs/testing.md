@@ -13,6 +13,7 @@ Choose checks that demonstrate the behavior you changed, then record the command
 | `pnpm test:browser`    | Run the small native journey at both sizes                                       |
 | `pnpm test:match`      | Run the accelerated complete-match browser check                                 |
 | `pnpm benchmark`       | Measure a fixed simulation workload                                              |
+| `pnpm benchmark:crowd` | Measure a large group walking through a crowd                                    |
 | `pnpm build`           | Build the static game into `apps/web/dist`                                       |
 | `pnpm preview`         | Serve the production build locally after building                                |
 | `pnpm format`          | Format source and documentation                                                  |
@@ -107,6 +108,8 @@ Screenshots, traces, and browser reports are local artifacts under `output/playw
 ## Performance work
 
 `pnpm benchmark` begins with approximately 200 mobile units and runs 1,000 simulation ticks with active combat. Its JSON output includes elapsed time, runtime version, remaining unit count, and state hash. Combat reduces the population during the workload.
+
+`pnpm benchmark:crowd` gives 120 Sentinels in a 12×10 block one move order and runs 600 ticks, so every unit walks through the others. It reports the median total time and the median worst single tick over five runs, plus the state hash. `crowd-equivalence.test.ts` runs this and three other workloads and checks the state hash of every tick, so a speed-up that changes any result fails.
 
 Compare before and after on the same machine, runtime, and workload. Include enough measurements to support the claimed improvement and account for changes in behavior. A timing recorded on another computer is not a universal pass/fail threshold.
 
