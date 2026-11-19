@@ -8,6 +8,7 @@ import { advanceMoveOrder, setOrder } from "../orders";
 import { move } from "./movement";
 import { releaseHealPulse, treatWounded } from "./healing";
 import { shotDamage } from "../damage";
+import { entitiesNear, MAX_RADIUS } from "../spatial-index";
 
 export function inRange(
   entity: Entity,
@@ -22,7 +23,11 @@ export function nearestEnemy(
   entity: Entity,
   range: number,
 ): Entity | undefined {
-  return state.entities
+  // inRange allows the target's radius, so search out to the largest radius.
+  const nearby =
+    entitiesNear(state, entity.x, entity.y, range + MAX_RADIUS) ??
+    state.entities;
+  return nearby
     .filter(
       (e) =>
         e.owner !== entity.owner && e.health > 0 && inRange(entity, e, range),

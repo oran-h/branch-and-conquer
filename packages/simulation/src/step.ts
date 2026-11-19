@@ -7,6 +7,7 @@ import { resolveOutcome } from "./systems/outcome";
 import { resolveMines } from "./systems/mines";
 import { resolveAirstrikes } from "./systems/airstrikes";
 import { resolveRepairs } from "./buildings/repair";
+import { withSpatialIndex } from "./spatial-index";
 
 export function step(state: GameState, observer?: DamageObserver): void {
   if (state.outcome !== "playing") return;
@@ -15,9 +16,11 @@ export function step(state: GameState, observer?: DamageObserver): void {
   for (const command of ready) applyCommand(state, command);
   for (const hq of state.entities.filter((e) => e.kind === "headquarters"))
     production(state, hq);
-  for (const entity of state.entities)
-    if (entity.kind !== "headquarters" && entity.health > 0)
-      updateUnit(state, entity, observer);
+  withSpatialIndex(state, () => {
+    for (const entity of state.entities)
+      if (entity.kind !== "headquarters" && entity.health > 0)
+        updateUnit(state, entity, observer);
+  });
   resolveRepairs(state);
   resolveMines(state, observer);
   resolveAirstrikes(state, observer);

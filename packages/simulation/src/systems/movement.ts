@@ -3,6 +3,7 @@ import { DEFINITIONS } from "@bac/content";
 import { distance } from "../geometry";
 import { findPath, walkable } from "../pathfinding";
 import { isUnit } from "../buildings/occupancy";
+import { entitiesNear, MAX_UNIT_RADIUS, relocated } from "../spatial-index";
 
 export const ARRIVAL_DISTANCE = 160;
 
@@ -58,15 +59,17 @@ export function move(
   const speed = Math.min(DEFINITIONS[entity.kind].speed, length);
   const dx = Math.round(((target.x - entity.x) / Math.max(length, 1)) * speed);
   const dy = Math.round(((target.y - entity.y) / Math.max(length, 1)) * speed);
+  const radius = DEFINITIONS[entity.kind].radius;
   const canOccupy = (x: number, y: number): boolean => {
     if (!walkable(state, Math.floor(x / TILE), Math.floor(y / TILE)))
       return false;
-    return !state.entities.some(
+    const nearby =
+      entitiesNear(state, x, y, radius + MAX_UNIT_RADIUS) ?? state.entities;
+    return !nearby.some(
       (e) =>
         e.id !== entity.id &&
         isUnit(e) &&
-        Math.hypot(e.x - x, e.y - y) <
-          DEFINITIONS[e.kind].radius + DEFINITIONS[entity.kind].radius,
+        Math.hypot(e.x - x, e.y - y) < DEFINITIONS[e.kind].radius + radius,
     );
   };
   let chosen: Point | null = null;
@@ -89,9 +92,12 @@ export function move(
     entity.blockedTicks++;
   }
   if (chosen) {
+    const fromX = entity.x,
+      fromY = entity.y;
     entity.facing = Math.atan2(chosen.y - entity.y, chosen.x - entity.x);
     entity.x = chosen.x;
     entity.y = chosen.y;
+    relocated(state, entity, fromX, fromY);
   }
   if (distance(entity, target) < ARRIVAL_DISTANCE) entity.path.shift();
   return distance(entity, destination) < ARRIVAL_DISTANCE;

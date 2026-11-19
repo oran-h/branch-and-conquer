@@ -1,6 +1,7 @@
 import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
 import { FOOTPRINT, isBuildingKind } from "@bac/content";
 import type { BuildingKind } from "@bac/shared";
+import { indexedStructureAt } from "../spatial-index";
 
 /** True for stationary entities that occupy tiles (headquarters, turrets, …). */
 export function isBuilding(
@@ -63,6 +64,10 @@ export function structureAt(
   x: number,
   y: number,
 ): (Entity & { kind: BuildingKind }) | undefined {
+  const indexed = indexedStructureAt(state as GameState, x, y);
+  if (indexed !== undefined)
+    return (indexed ?? undefined) as
+      (Entity & { kind: BuildingKind }) | undefined;
   return state.entities.find(
     (entity): entity is Entity & { kind: BuildingKind } =>
       isBuilding(entity) && footprintCovers(entity, x, y),
