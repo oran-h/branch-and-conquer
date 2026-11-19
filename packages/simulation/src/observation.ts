@@ -62,15 +62,22 @@ export function canObserveMine(
   player: PlayerId,
   mine: CrystalMine,
 ): boolean {
+  return mine.owner === player || canObserveEnemyMineTile(state, player, mine);
+}
+
+export function canObserveEnemyMineTile(
+  state: Readonly<GameState>,
+  player: PlayerId,
+  { tileX, tileY }: Pick<CrystalMine, "tileX" | "tileY">,
+): boolean {
   return (
-    mine.owner === player ||
-    inBuildArea(state, player, mine.tileX, mine.tileY) ||
+    inBuildArea(state, player, tileX, tileY) ||
     state.entities.some(
       (entity) =>
         entity.owner === player &&
         entity.kind === "robot-dog" &&
         entity.health > 0 &&
-        seesTile(entity, mine.tileX, mine.tileY),
+        seesTile(entity, tileX, tileY),
     )
   );
 }

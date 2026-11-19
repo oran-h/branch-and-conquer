@@ -3,6 +3,7 @@ import {
   MINE_DAMAGE,
   BUILD_RADIUS_TILES,
   CONSTRUCTIBLE_KINDS,
+  ANTI_TANK_DRONE_IMPACT_FRACTION,
   DEFINITIONS,
   FOOTPRINT,
   HARVEST_AMOUNT,
@@ -94,7 +95,14 @@ test("lists every troop and building with stats taken from the game data", async
     else expect(headline).not.toContain("Shield");
     if (def.cost > 0) expect(headline).toContain(`Cost◆ ${def.cost}`);
     else expect(text).not.toContain("Cost");
-    if (def.damage > 0) {
+    if (def.behavior === "intercept") {
+      expect(headline).not.toContain("No attack");
+      expect(headline).toContain(
+        `Impact damage${ANTI_TANK_DRONE_IMPACT_FRACTION * 100}% of Tank max health`,
+      );
+      expect(text).not.toContain("Damage / s");
+      expect(details).not.toContain("Time between shots");
+    } else if (def.damage > 0) {
       expect(headline).toContain(
         `Damage / s${decimal((def.damage * TICKS_PER_SECOND) / def.cooldown)}`,
       );

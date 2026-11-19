@@ -6,7 +6,7 @@ import { event } from "../events";
 import { setOrder } from "../orders";
 import { walkable } from "../pathfinding";
 import { productionExitTiles } from "./spawn-perimeter";
-import { isUnit } from "../buildings/occupancy";
+import { isGroundUnit } from "../buildings/occupancy";
 import { rallyPosition } from "./rally-formation";
 
 export function productionRefund(item: Production): number {
@@ -26,7 +26,7 @@ export function production(state: GameState, hq: Entity): void {
     const candidate = tileCenter(tileX, tileY);
     const occupied = state.entities.some(
       (entity) =>
-        isUnit(entity) &&
+        isGroundUnit(entity) &&
         distance(entity, candidate) <
           DEFINITIONS[entity.kind].radius + DEFINITIONS[item.kind].radius,
     );
@@ -40,6 +40,11 @@ export function production(state: GameState, hq: Entity): void {
   if (DEFINITIONS[item.kind].behavior === "combat")
     setOrder(unit, {
       type: "attack-move",
+      destination: rallyPosition(state, hq, unit),
+    });
+  if (DEFINITIONS[unit.kind].behavior === "intercept")
+    setOrder(unit, {
+      type: "move",
       destination: rallyPosition(state, hq, unit),
     });
   hq.queue.shift();

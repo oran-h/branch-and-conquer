@@ -2,7 +2,7 @@ import { tileCenter } from "@bac/content";
 import type { Entity, GameState } from "@bac/shared";
 import { setOrder } from "../orders";
 import { findPath, walkable } from "../pathfinding";
-import { isUnit, tileOf } from "./occupancy";
+import { isGroundUnit, tileOf } from "./occupancy";
 
 type Tile = ReturnType<typeof tileOf>;
 const edges = [
@@ -26,10 +26,10 @@ export function redirectBlockedDestinations(
   const key = ({ tileX, tileY }: Tile) => tileY * state.map.width + tileX;
   const blocked = new Set(footprint.map(key));
   const units = state.entities.filter(
-    (unit) => unit.health > 0 && isUnit(unit),
+    (unit) => unit.health > 0 && isGroundUnit(unit),
   );
   const affected = orderedUnits.filter((unit) => {
-    if (unit.health <= 0 || !isUnit(unit)) return false;
+    if (unit.health <= 0 || !isGroundUnit(unit)) return false;
     const order = travelOrder(unit);
     return order && blocked.has(key(tileOf(order.destination)));
   });

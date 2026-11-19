@@ -1,4 +1,4 @@
-import { MAX_WAYPOINTS } from "./orders";
+import { MAX_WAYPOINTS, setOrder } from "./orders";
 import { TILE, type GameState } from "@bac/shared";
 import { revealVision, unexplored } from "./systems/vision";
 import { DEFINITIONS } from "@bac/content";
@@ -93,6 +93,31 @@ export function restore(snapshot: string): GameState {
     )
       throw new Error("Invalid unit waypoints");
     entity.waypoints ??= [];
+    const { order } = entity;
+    if (order?.type === "disarm-mine") {
+      // Older Dog orders stored only the target ID. Keep their commitment if
+      // the original target still exists, without binding to a replacement.
+      if (!Object.hasOwn(order, "mineTile")) {
+        const mine = state.mines.find(
+          (mine) => mine.id === order.mineId && mine.owner !== entity.owner,
+        );
+        if (mine) order.mineTile = { tileX: mine.tileX, tileY: mine.tileY };
+        else setOrder(entity, { type: "idle" });
+      }
+      if (entity.order.type === "disarm-mine") {
+        const tile = entity.order.mineTile;
+        if (
+          !tile ||
+          !Number.isSafeInteger(tile.tileX) ||
+          tile.tileX < 0 ||
+          tile.tileX >= state.map.width ||
+          !Number.isSafeInteger(tile.tileY) ||
+          tile.tileY < 0 ||
+          tile.tileY >= state.map.height
+        )
+          throw new Error("Invalid mine destination");
+      }
+    }
     const shield = DEFINITIONS[entity.kind].shield;
     if (!Object.hasOwn(entity, "maxShield")) entity.maxShield = shield;
     if (!Object.hasOwn(entity, "shield")) entity.shield = shield;

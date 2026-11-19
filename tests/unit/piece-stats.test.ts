@@ -1,5 +1,6 @@
 import {
   AIRSTRIKE_DAMAGE,
+  ANTI_TANK_DRONE_IMPACT_FRACTION,
   DEFINITIONS,
   MINE_DAMAGE,
 } from "../../packages/content/src";
@@ -15,10 +16,15 @@ it.each(Object.keys(DEFINITIONS) as EntityKind[])(
     const stats = pieceStats(kind);
     expect(stats.slice(0, 2)).toEqual([
       { label: "Health", value: String(def.health) },
-      {
-        label: "Base damage per shot",
-        value: def.damage ? String(def.damage) : "No attack",
-      },
+      kind === "anti-tank-drone"
+        ? {
+            label: "Impact damage",
+            value: `${ANTI_TANK_DRONE_IMPACT_FRACTION * 100}% of Tank max health`,
+          }
+        : {
+            label: "Base damage per shot",
+            value: def.damage ? String(def.damage) : "No attack",
+          },
     ]);
     expect(almanacEntry(kind).headline.slice(0, stats.length)).toEqual(stats);
     expect(pieceStatsText(kind)).toContain(`Max health: ${def.health}`);

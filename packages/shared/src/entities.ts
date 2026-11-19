@@ -5,6 +5,7 @@ export type EntityKind =
   | "soldier"
   | "artillery"
   | "tank"
+  | "anti-tank-drone"
   | "shielded-sentinel"
   | "harvester"
   | "turret"
@@ -21,6 +22,9 @@ export type UnitKind = Exclude<EntityKind, BuildingKind>;
 /** Buildings players can place on the battlefield. */
 export type ConstructibleKind = Exclude<BuildingKind, "headquarters">;
 
+/** The layer an entity occupies. Ground is the default. */
+export type Layer = "ground" | "air";
+
 /** How a weapon's shots interact with armor (see `DAMAGE_PERCENT`). */
 export type WeaponClass = "rifle" | "cannon";
 
@@ -31,8 +35,10 @@ export interface UnitDefinition {
   name: string;
   description: string;
   category: "unit" | "building";
+  layer?: Layer;
   /** `defense` fires at enemies in range and never moves. */
-  behavior: "combat" | "harvest" | "stationary" | "defense" | "disarm";
+  behavior:
+    "combat" | "harvest" | "stationary" | "defense" | "intercept" | "disarm";
   health: number;
   cost: number;
   buildTicks: number;
@@ -55,7 +61,7 @@ export interface UnitDefinition {
   needsSpotter?: boolean;
   /** Armor class that scales incoming shots. */
   armor: ArmorClass;
-  /** Weapon class of each shot; `null` exactly when `damage` is 0. */
+  /** Weapon class of each shot. Pieces without a conventional shot use null. */
   weapon: WeaponClass | null;
 }
 
@@ -68,7 +74,12 @@ export type Order =
   | { type: "idle" }
   | { type: "move" | "attack-move"; destination: Point }
   | { type: "attack"; targetId: number }
-  | { type: "disarm-mine"; mineId: number; completesAt: number | null }
+  | {
+      type: "disarm-mine";
+      mineId: number;
+      mineTile: { tileX: number; tileY: number };
+      completesAt: number | null;
+    }
   | { type: "escort"; targetId: number }
   | { type: "return-cargo"; depositId: number | null }
   | { type: "harvest"; depositId: number | null };

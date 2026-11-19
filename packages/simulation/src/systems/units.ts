@@ -5,6 +5,7 @@ import { advanceMoveOrder } from "../orders";
 import { harvesting } from "./harvesting";
 import { move } from "./movement";
 import { updateCombatUnit } from "./combat";
+import { updateInterceptor } from "./interceptor";
 import { updateDefense } from "./defense";
 import { updateRobotDog } from "./robot-dog";
 function updateHarvester(state: GameState, entity: Entity): void {
@@ -32,6 +33,7 @@ const behaviors: Record<
   stationary: () => {},
   defense: updateDefense,
   disarm: updateRobotDog,
+  intercept: updateInterceptor,
 };
 export function updateUnit(
   state: GameState,

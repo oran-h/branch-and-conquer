@@ -1,3 +1,5 @@
+import { DEFINITIONS } from "@bac/content";
+import { selectedUnits } from "./selection";
 import { view } from "../game/session";
 import { enterTargeting, registerTargeting } from "./targeting";
 
@@ -13,6 +15,12 @@ export function toggleAttackMove(): void {
     view.attackMode = false;
     return;
   }
+  const units = selectedUnits();
+  if (
+    units.length &&
+    units.every((e) => DEFINITIONS[e.kind].behavior === "intercept")
+  )
+    return;
   enterTargeting("attack-move");
   view.attackMode = true;
 }

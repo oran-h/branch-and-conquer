@@ -84,7 +84,7 @@ function guard(state: GameState, x: number, y: number, suppressFire = true) {
   return sentinel;
 }
 
-function guardedCorridors(exposeDetour = false) {
+function guardedCorridors(exposeDetour = false, lone = false) {
   const state = scenario();
   const { width, terrain } = state.map;
   terrain.fill(1);
@@ -99,10 +99,15 @@ function guardedCorridors(exposeDetour = false) {
     open(12, y);
     open(22, y);
   }
-  const dog = spawnEntity(state, "robot-dog", 0, tileCenter(12, 10));
+  const dog = spawnEntity(
+    state,
+    "robot-dog",
+    0,
+    tileCenter(lone ? 19 : 12, 10),
+  );
   const mine = addMine(state, 1, 22, 10);
-  // A nearby dog scouts the target while the other chooses an approach.
-  spawnEntity(state, "robot-dog", 0, tileCenter(23, 11));
+  // Without a scout, the approaching dog must detect the mine itself.
+  if (!lone) spawnEntity(state, "robot-dog", 0, tileCenter(23, 11));
   open(21, 13);
   const westernGuard = guard(state, 21, 13);
   if (exposeDetour) {
@@ -153,6 +158,81 @@ describe("Robot Dog", () => {
       expect(dog.health).toBe(dog.maxHealth);
     },
   );
+
+  it("completes a lone Dog's safer detour after losing sight of the mine", () => {
+    const { state, dog, mine } = guardedCorridors(false, true);
+    expect(observe(state, dog.owner).mines).toContain(mine);
+    for (
+      let ticks = 0;
+      ticks < 100 && observe(state, dog.owner).mines.includes(mine);
+      ticks++
+    )
+      step(state);
+    expect(observe(state, dog.owner).mines).not.toContain(mine);
+    expect(dog.order).toMatchObject({
+      type: "disarm-mine",
+      mineId: mine.id,
+      completesAt: null,
+    });
+
+    const resumed = restore(serialize(state));
+    const resumedDog = resumed.entities.find((entity) => entity.id === dog.id)!;
+    const finish = waitForDisarm(resumed, resumedDog);
+    expect(tileOf(resumedDog)).toEqual({
+      tileX: mine.tileX,
+      tileY: mine.tileY - 1,
+    });
+    advance(resumed, finish - resumed.tick);
+    expect(resumed.mines).toContainEqual(mine);
+    step(resumed);
+    expect(resumed.mines).toEqual([]);
+    expect(resumedDog.order).toEqual({ type: "idle" });
+    expect(resumedDog.health).toBe(dog.maxHealth);
+  });
+
+  it("cannot tell that an unseen target was replaced until it returns to sight", () => {
+    const { state, dog, mine } = guardedCorridors(false, true);
+    for (
+      let ticks = 0;
+      ticks < 100 && observe(state, dog.owner).mines.includes(mine);
+      ticks++
+    )
+      step(state);
+    expect(observe(state, dog.owner).mines).not.toContain(mine);
+    const changed = restore(serialize(state));
+    changed.mines = [];
+    const replacement = addMine(changed, mine.owner, mine.tileX, mine.tileY);
+    const changedDog = changed.entities.find((entity) => entity.id === dog.id)!;
+    for (let ticks = 0; ticks < 400; ticks++) {
+      step(state);
+      step(changed);
+      if (observe(state, dog.owner).mines.includes(mine)) break;
+      expect(changedDog).toEqual(dog);
+    }
+    expect(observe(state, dog.owner).mines).toContain(mine);
+    expect(observe(changed, dog.owner).mines).toContain(replacement);
+    step(changed);
+    expect(changedDog.order).toEqual({ type: "idle" });
+    expect(changed.mines).toEqual([replacement]);
+  });
+
+  it("restores a legacy approach using the original mine ID", () => {
+    const { state, dog, mine } = guardedCorridors(false, true);
+    step(state);
+    const snapshot = JSON.stringify(state, (key, value) =>
+      key === "mineTile" ? undefined : value,
+    );
+    const resumed = restore(snapshot);
+    const resumedDog = resumed.entities.find((entity) => entity.id === dog.id)!;
+    expect(resumedDog.order).toMatchObject({
+      type: "disarm-mine",
+      mineId: mine.id,
+      mineTile: { tileX: mine.tileX, tileY: mine.tileY },
+    });
+    const finish = waitForDisarm(resumed, resumedDog);
+    advance(resumed, finish - resumed.tick + 1);
+    expect(resumed.mines).toEqual([]);
+  });
 
   it("replans toward the other side of the mine when the guard moves", () => {
     const { state, mine, dog, westernGuard } = guardedCorridors();
@@ -214,6 +294,7 @@ describe("Robot Dog", () => {
       expect(dog.order).toEqual({
         type: "disarm-mine",
         mineId: mine.id,
+        mineTile: { tileX: mine.tileX, tileY: mine.tileY },
         completesAt: start + 5 * TICKS_PER_SECOND,
       });
       const origin = { x: dog.x, y: dog.y };

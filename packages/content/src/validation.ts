@@ -50,9 +50,14 @@ export function validateDefinitions(
       definition.health <= 0 ||
       definition.radius <= 0 ||
       !["unit", "building"].includes(definition.category) ||
-      !["combat", "harvest", "stationary", "defense", "disarm"].includes(
-        definition.behavior,
-      )
+      ![
+        "combat",
+        "harvest",
+        "stationary",
+        "defense",
+        "intercept",
+        "disarm",
+      ].includes(definition.behavior)
     )
       throw new Error(`Invalid ${kind} definition`);
     if (

@@ -54,7 +54,7 @@ export function avoidsEnemyMine(
 export function nextDisarmWaypoint(
   state: GameState,
   dog: Entity,
-  mine: CrystalMine,
+  mine: Pick<CrystalMine, "tileX" | "tileY">,
 ): Point | null {
   const { width, height } = state.map;
   const start = Math.floor(dog.y / TILE) * width + Math.floor(dog.x / TILE);
@@ -130,6 +130,7 @@ export function nextDisarmWaypoint(
       if (
         !walkable(state, nx, ny) ||
         occupied.has(next) ||
+        (nx === mine.tileX && ny === mine.tileY) ||
         !avoidsEnemyMine(state, dog, nx, ny)
       )
         continue;
