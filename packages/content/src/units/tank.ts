@@ -12,6 +12,7 @@ export const tankDefinition: UnitDefinition = {
   radius: 300,
   damage: 60,
   range: 3500,
+  vision: 5000,
   cooldown: 45,
   shield: 0,
   armor: "heavy",

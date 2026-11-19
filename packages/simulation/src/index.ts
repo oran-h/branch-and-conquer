@@ -9,6 +9,14 @@ export { step } from "./step";
 export { airstrikeAvailability } from "./systems/airstrikes";
 export { MAX_WAYPOINTS } from "./orders";
 export { serialize, restore, hashState } from "./serialization";
+export { isExplored, revealVision, seesTile } from "./systems/vision";
+export { siegeStatus, spotted } from "./systems/siege";
+export {
+  canObserve,
+  HIDDEN_SOURCE,
+  observe,
+  pointExplored,
+} from "./observation";
 export {
   researchCheck,
   researchComplete,
@@ -30,6 +38,7 @@ export {
   buildReadiness,
   footprintTiles,
   placementCheck,
+  inBuildArea,
   siteCheck,
   underConstruction,
 } from "./buildings/placement";

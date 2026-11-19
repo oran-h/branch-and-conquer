@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { exploreBattlefield } from "./fog";
 
 const PLAYER_HQ = 1;
 
@@ -182,6 +183,8 @@ test("a right-click on another deposit's baked crystals orders a harvest there",
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await start(page);
+  // Staged: the other crystal fields start unexplored (see `fog.ts`).
+  await exploreBattlefield(page);
   const harvester = (await entities(page)).find(
     (e) => e.owner === 0 && e.kind === "harvester",
   )!;
@@ -226,6 +229,8 @@ for (const [name, wheelSteps] of ZOOMS)
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await start(page);
+    // Staged: the enemy base starts unexplored (see `fog.ts`).
+    await exploreBattlefield(page);
     const all = await entities(page),
       mine = all.filter((e) => e.owner === 0 && e.kind === "soldier"),
       enemyHq = all.find((e) => e.owner === 1 && e.kind === "headquarters")!;

@@ -2,7 +2,8 @@ import { ROBOT_DOG_DISARM_TICKS, tileCenter } from "@bac/content";
 import type { Entity, GameCommand, GameState, PlayerId } from "@bac/shared";
 import { event } from "../events";
 import { distance } from "../geometry";
-import { setOrder } from "../orders";
+import { canObserveMine } from "../observation";
+import { advanceMoveOrder, setOrder } from "../orders";
 import { advanceWaypoint, ARRIVAL_DISTANCE, move } from "./movement";
 import { avoidsEnemyMine, nextDisarmWaypoint } from "./robot-dog-route";
 
@@ -25,10 +26,15 @@ export function disarmTarget(
   if (!dog)
     return { ok: false, reason: "Select one of your Robot Dogs." } as const;
   const mine = Number.isSafeInteger(mineId)
-    ? state.mines.find((m) => m.id === mineId && m.owner !== owner)
+    ? state.mines.find(
+        (m) =>
+          m.id === mineId &&
+          m.owner !== owner &&
+          canObserveMine(state, owner, m),
+      )
     : undefined;
   if (!mine)
-    return { ok: false, reason: "Choose an active enemy mine." } as const;
+    return { ok: false, reason: "Choose a detected enemy mine." } as const;
   return { ok: true, dog, mine } as const;
 }
 
@@ -53,12 +59,12 @@ export function orderDisarm(state: GameState, command: DisarmCommand): void {
 export function updateRobotDog(state: GameState, dog: Entity): void {
   const order = dog.order;
   if (order.type === "move" || order.type === "attack-move") {
-    if (move(state, dog, order.destination)) setOrder(dog, { type: "idle" });
+    if (move(state, dog, order.destination)) advanceMoveOrder(dog);
     return;
   }
   if (order.type !== "disarm-mine" || order.completesAt !== null) return;
   const mine = state.mines.find((m) => m.id === order.mineId);
-  if (!mine) {
+  if (!mine || !canObserveMine(state, dog.owner, mine)) {
     setOrder(dog, { type: "idle" });
     return;
   }

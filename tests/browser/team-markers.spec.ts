@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { exploreBattlefield } from "./fog";
 
 const palette = { friendly: [198, 239, 255], opponent: [255, 221, 171] };
 
@@ -44,6 +45,9 @@ test("the paused minimap and battlefield use the persistent team marker setting"
   await page.goto("/");
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.waitForFunction(() => window.__BAC__?.viewDrawn());
+  // Staged: both teams' markers are counted, so the opponent must be visible
+  // through fog of war (#51), as if already scouted.
+  await exploreBattlefield(page);
   await page.locator("#game").hover();
   for (let i = 0; i < 8; i++) await page.mouse.wheel(0, 100);
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());

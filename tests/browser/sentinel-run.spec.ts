@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { exploreBattlefield } from "./fog";
 import type Phaser from "phaser";
 import { WORLD_TO_SCREEN } from "../../apps/web/src/rendering/metrics";
 import type { Entity } from "../../packages/shared/src";
@@ -11,6 +12,7 @@ test("Sentinels on both teams run only while covering ground", async ({
   await page.goto("/");
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.getByRole("button", { name: /^Pause/ }).click();
+  await exploreBattlefield(page);
 
   const sample = await page.evaluate(async (worldToScreen) => {
     const scenePath = "/src/game/create-renderer.ts";
@@ -22,6 +24,8 @@ test("Sentinels on both teams run only while covering ground", async ({
       /* @vite-ignore */ sessionPath
     );
     const { state } = view;
+    // Keep the opposing scout from taking a new order when its test leg ends.
+    state.explored[1].fill(1);
     const blue = state.entities.find(
       (e) => e.kind === "soldier" && e.owner === 0,
     )!;

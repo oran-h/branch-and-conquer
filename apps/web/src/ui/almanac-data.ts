@@ -65,7 +65,7 @@ const ROLES: Partial<Record<EntityKind, string>> = {
   medic:
     "Keeps your squad alive. It shoots from behind the Sentinels, and every shot heals the most wounded troops in its circle. Between fights it keeps treating the wounded, so your army is back to full strength before the next battle.",
   "robot-dog":
-    "Clear a route for Harvesters. Right-click a visible enemy mine and the dog takes the safest available approach before disarming it.",
+    "Clear a route for Harvesters. The dog detects enemy mines within its five-tile sight. Right-click a detected mine and the dog takes the safest available approach before disarming it.",
   harvester:
     "Your income. Gathers crystals and delivers them automatically, so each extra Harvester raises your credits per minute. It cannot fight, so protect it.",
   headquarters:
@@ -184,6 +184,8 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
       value: `${oneDecimal((def.speed * TICKS_PER_SECOND) / TILE)} tiles / s`,
     });
   }
+  // How far it reveals the battlefield through the fog of war.
+  details.push({ label: "Sight", value: tiles(def.vision) });
   if (def.cost > 0) headline.push({ label: "Cost", value: `◆ ${def.cost}` });
   if (def.buildTicks > 0)
     details.push({ label: "Build time", value: seconds(def.buildTicks) });

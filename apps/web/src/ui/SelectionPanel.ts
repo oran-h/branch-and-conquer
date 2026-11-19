@@ -36,9 +36,9 @@ export class SelectionPanel {
     $("selection-description").textContent = first
       ? selected.length > 1
         ? selected.some((entity) => entity.kind === "robot-dog")
-          ? "Right-click an enemy mine to send a Robot Dog."
+          ? "Right-click a detected enemy mine to send a Robot Dog."
           : "Move together. Right click an enemy to engage."
-        : describeOrder(first, view.state.tick)
+        : describeOrder(first, view.state)
       : "Select a unit on the battlefield, or return to your headquarters.";
     const kind = selected.length === 1 ? first?.kind : undefined;
     if (kind !== this.statsKind) {

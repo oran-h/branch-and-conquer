@@ -13,6 +13,9 @@ const ROCK_SCALE = 0.86;
  * Draws rocks and crystals as baked sprites standing on the ground. Each one
  * is depth-sorted by its base like a unit, so a unit behind a rock is covered
  * by it. This is drawing only: obstacles and deposits come from the map.
+ * Crystals start hidden and appear only for deposits in the state passed to
+ * `render` (the player's observation), because their artwork reaches past
+ * the deposit's tile and would otherwise peek out of the shroud.
  */
 export class TerrainRenderer {
   private rocks: Phaser.GameObjects.Image[] = [];
@@ -22,6 +25,8 @@ export class TerrainRenderer {
     { image: Phaser.GameObjects.Image; frame: number }[]
   >();
   private depleted = new Map<number, boolean>();
+  /** Deposits whose crystals are currently shown. */
+  private shown = new Set<number>();
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -77,15 +82,25 @@ export class TerrainRenderer {
             deposit.y * scale + (random() * 2 - 1) * DEPOSIT_SPREAD.y,
             frame,
             displaySize * (0.7 + random() * 0.25),
-          ),
+          ).setVisible(false),
         });
       }
       this.crystals.set(deposit.id, crystals);
     }
   }
 
-  /** Shows exhausted crystals on deposits that have run out. */
+  /**
+   * Shows the crystals of exactly the deposits in `state`, with exhausted
+   * crystals on those that have run out.
+   */
   render(state: GameState): void {
+    const seen = new Set(state.map.deposits.map((d) => d.id));
+    for (const [id, crystals] of this.crystals) {
+      if (seen.has(id) === this.shown.has(id)) continue;
+      if (seen.has(id)) this.shown.add(id);
+      else this.shown.delete(id);
+      for (const { image } of crystals) image.setVisible(seen.has(id));
+    }
     for (const deposit of state.map.deposits) {
       const depleted = deposit.amount <= 0;
       if (this.depleted.get(deposit.id) === depleted) continue;
@@ -102,6 +117,7 @@ export class TerrainRenderer {
     this.rocks = [];
     this.crystals.clear();
     this.depleted.clear();
+    this.shown.clear();
     this.build(map, seed);
   }
 }

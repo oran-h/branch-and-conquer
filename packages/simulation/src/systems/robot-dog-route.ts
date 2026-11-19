@@ -7,6 +7,7 @@ import {
   type Point,
 } from "@bac/shared";
 import { isUnit } from "../buildings/occupancy";
+import { canObserve, canObserveMine } from "../observation";
 import { walkable } from "../pathfinding";
 import { occupiedTiles } from "./movement";
 
@@ -37,7 +38,11 @@ export function avoidsEnemyMine(
   y: number,
 ): boolean {
   return !state.mines.some(
-    (mine) => mine.owner !== dog.owner && mine.tileX === x && mine.tileY === y,
+    (mine) =>
+      mine.owner !== dog.owner &&
+      mine.tileX === x &&
+      mine.tileY === y &&
+      canObserveMine(state, dog.owner, mine),
   );
 }
 
@@ -61,7 +66,11 @@ export function nextDisarmWaypoint(
   const dogRadius = DEFINITIONS[dog.kind].radius;
   const threats = state.entities
     .filter(
-      (e) => e.owner !== dog.owner && e.health > 0 && e.construction === 0,
+      (e) =>
+        e.owner !== dog.owner &&
+        e.health > 0 &&
+        e.construction === 0 &&
+        canObserve(state, dog.owner, e),
     )
     .map((e) => ({
       x: e.x,

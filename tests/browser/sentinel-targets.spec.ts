@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { exploreBattlefield } from "./fog";
 
 const PLAYER_HQ = 1;
 /**
@@ -131,6 +132,8 @@ test("an attack click on an enemy Sentinel's body targets that enemy", async ({
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await start(page);
+  // Staged: the enemy base starts unexplored (see `fog.ts`).
+  await exploreBattlefield(page);
   const all = await entities(page),
     mine = all.filter((e) => e.owner === 0 && e.kind === "soldier"),
     enemies = all.filter((e) => e.owner === 1 && e.kind === "soldier");

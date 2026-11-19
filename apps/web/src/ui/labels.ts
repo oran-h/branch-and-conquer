@@ -1,6 +1,16 @@
-import { TICKS_PER_SECOND, type Entity } from "@bac/shared";
+import { TICKS_PER_SECOND, type Entity, type GameState } from "@bac/shared";
+import { siegeStatus } from "@bac/simulation";
 import { DEFINITIONS, HARVEST_CAPACITY } from "@bac/content";
-export function describeOrder(entity: Entity, tick?: number): string {
+const SIEGE_LABELS = {
+  firing: "Engaging enemy",
+  "needs-spotter": "Holding fire · needs a spotter",
+} as const;
+
+/**
+ * The selected entity's activity. With `state`, a siege weapon's attack
+ * order also says why it is or is not firing.
+ */
+export function describeOrder(entity: Entity, state?: GameState): string {
   if (entity.construction > 0) {
     const total = DEFINITIONS[entity.kind].buildTicks;
     const done = Math.floor(((total - entity.construction) / total) * 100);
@@ -23,15 +33,18 @@ export function describeOrder(entity: Entity, tick?: number): string {
     return `Escorting Harvester #${entity.order.targetId}`;
   if (entity.order.type === "disarm-mine") {
     if (entity.order.completesAt === null) return "Approaching enemy mine";
-    if (tick === undefined) return "Disarming mine";
+    if (!state) return "Disarming mine";
     const secondsLeft = Math.ceil(
-      (entity.order.completesAt - tick) / TICKS_PER_SECOND,
+      (entity.order.completesAt - state.tick) / TICKS_PER_SECOND,
     );
     return `Disarming mine · ${Math.max(0, secondsLeft)} s remaining`;
   }
   if (entity.kind === "robot-dog" && entity.order.type === "idle")
-    return "Awaiting orders · Right-click an enemy mine";
-  if (entity.order.type === "attack") return "Engaging enemy";
+    return "Awaiting orders · Right-click a detected enemy mine";
+  if (entity.order.type === "attack") {
+    const siege = state && siegeStatus(state, entity);
+    return siege ? SIEGE_LABELS[siege] : "Engaging enemy";
+  }
   if (entity.order.type === "attack-move")
     return entity.kind === "robot-dog"
       ? "Moving to destination"

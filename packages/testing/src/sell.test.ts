@@ -22,6 +22,7 @@ import {
 } from "@bac/simulation";
 import type { EntityKind, GameState, PlayerId } from "@bac/shared";
 import { advance } from "./index";
+import { exploreAll } from "./explore";
 
 // Blue headquarters (id 1) stands on tile (5, 13); red (id 6) on (34, 14).
 const BLUE_HQ = 1;
@@ -34,7 +35,8 @@ const SELLABLE_KINDS = (Object.keys(DEFINITIONS) as EntityKind[]).filter(
 function emptyGame(): GameState {
   const s = createGame();
   s.entities = s.entities.filter((e) => e.kind === "headquarters");
-  return s;
+  // Selling measures refunds, not scouting.
+  return exploreAll(s);
 }
 
 const sell = (

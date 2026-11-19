@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import type { BattleScene } from "../../apps/web/src/game/BattleScene";
 
 test("banks a partial load through the player action and resumes the route", async ({
   page,
@@ -82,5 +83,23 @@ test("banks a partial load through the player action and resumes the route", asy
   await expect(page.locator("#credits")).toHaveText(
     String(staged.credits + 35),
   );
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const renderer = "/src/game/create-renderer.ts";
+        const { battle }: { battle: BattleScene } = await import(
+          /* @vite-ignore */ renderer
+        );
+        return battle.children.list.flatMap((child) =>
+          child.type === "Text" &&
+          "text" in child &&
+          typeof child.text === "string" &&
+          /^\+\d+$/.test(child.text)
+            ? [child.text]
+            : [],
+        );
+      }),
+    )
+    .toEqual(["+35"]);
   await page.screenshot({ path: test.info().outputPath("returned-cargo.png") });
 });

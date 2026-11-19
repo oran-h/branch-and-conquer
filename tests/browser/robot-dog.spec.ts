@@ -135,10 +135,29 @@ test("trains a Robot Dog and right-clicks a visible enemy mine to disarm it", as
       tileSize: 1000 * scale,
     };
   }, mineCenter);
-  // Shift keeps the current route and queues a move even on a visible mine.
+  const mineObserved = (ticks = 0) =>
+    page.evaluate(
+      async ({ mineId, ticks }) => {
+        const path = performance
+          .getEntriesByType("resource")
+          .reverse()
+          .find((entry) =>
+            new URL(entry.name).pathname.endsWith("/src/game/session.ts"),
+          )!.name;
+        const { observed }: typeof import("../../apps/web/src/game/session") =
+          await import(/* @vite-ignore */ path);
+        if (ticks) window.__BAC__!.advance(ticks);
+        return observed().mines.some((mine) => mine.id === mineId);
+      },
+      { mineId: mine.id, ticks },
+    );
+  expect(await mineObserved()).toBe(false);
   await page.mouse.click(minePoint.x - minePoint.tileSize, minePoint.y, {
     button: "right",
   });
+  await expect.poll(() => mineObserved(3)).toBe(true);
+
+  // Shift keeps the current route and queues a move even on a detected mine.
   await page.keyboard.down("Shift");
   await page.mouse.click(minePoint.x, minePoint.y, { button: "right" });
   await page.keyboard.up("Shift");

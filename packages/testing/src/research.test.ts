@@ -22,6 +22,7 @@ import {
   submitCommand,
   weaponDamage,
 } from "@bac/simulation";
+import { exploreAll } from "./explore";
 import { advance } from "./index";
 
 const COST = 150;
@@ -29,9 +30,12 @@ const TICKS = 600;
 const BASE = 13;
 const UPGRADED = 16;
 
-/** Only both headquarters remain, so nothing else fights or earns credits. */
+/**
+ * Only both headquarters remain, so nothing else fights or earns credits, on a
+ * battlefield both sides have scouted (fog of war is not under test here).
+ */
 function battlefield(): GameState {
-  const state = createGame();
+  const state = exploreAll(createGame());
   state.entities = state.entities.filter((e) => e.kind === "headquarters");
   return state;
 }
@@ -281,6 +285,10 @@ describe("Sentinel Weapons research", () => {
         owner,
         tileCenter(11, 22),
       );
+      // Its 32-tile reach covers the measuring spot, and under fog of war
+      // (#51) it fires at whatever another unit spots there: hold its fire
+      // until its own measurement.
+      artillery.nextAttack = Number.MAX_SAFE_INTEGER;
       for (const unit of [tank, medic, turret, sniper, artillery]) {
         expect(weaponDamage(state, unit)).toBe(DEFINITIONS[unit.kind].damage);
         expect(measuredShot(state, unit)).toBe(DEFINITIONS[unit.kind].damage);
