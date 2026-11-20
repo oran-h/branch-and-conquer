@@ -87,8 +87,8 @@ describe("Sniper Tower content", () => {
 
 describe("building a Sniper Tower", () => {
   it.each([
-    [0, 10, 13],
-    [1, 30, 15],
+    [0, 13, 37],
+    [1, 58, 10],
   ] as const)(
     "player %s builds one with the same command, cost and cooldown as a Turret",
     (owner, x, y) => {
@@ -137,7 +137,7 @@ describe("building a Sniper Tower", () => {
   it("refunds the unbuilt part on cancel", () => {
     const s = createGame();
     const credits = s.players[0].credits;
-    build(s, 0, 10, 13);
+    build(s, 0, 13, 37);
     step(s);
     const [site] = towers(s, 0);
     expect(
@@ -180,11 +180,11 @@ describe("building a Sniper Tower", () => {
 describe("Sniper Tower combat", () => {
   it("is silent while under construction, then fires once per reload", () => {
     const s = emptyGame();
-    build(s, 0, 10, 13);
+    build(s, 0, 13, 37);
     step(s);
     const [tower] = towers(s, 0);
     // Six tiles away: beyond a Turret's reach and a Sentinel's, inside its own.
-    const enemy = spawnEntity(s, "soldier", 1, tileCenter(16, 13));
+    const enemy = spawnEntity(s, "soldier", 1, tileCenter(19, 37));
     enemy.health = 100_000;
     expect(shotTicks(s, tower!.id, SNIPER.buildTicks - 2)).toEqual([]);
     expect(tower!.construction).toBe(1);
@@ -194,7 +194,7 @@ describe("Sniper Tower combat", () => {
     for (let i = 1; i < fired.length; i++)
       expect(fired[i]! - fired[i - 1]!).toBe(SNIPER.cooldown);
     expect(enemy.health).toBe(100_000 - SNIPER.damage * 5);
-    expect(tower).toMatchObject(tileCenter(10, 13));
+    expect(tower).toMatchObject(tileCenter(13, 37));
   });
 
   it("reaches targets a Turret on the same tile cannot, and nothing beyond its range", () => {
@@ -219,10 +219,10 @@ describe("Sniper Tower combat", () => {
     // from the tower, past a Turret's reach but well inside the tower's.
     const raid = (kind: "sniper-tower" | "turret") => {
       const s = emptyGame();
-      spawnEntity(s, kind, 0, tileCenter(10, 13));
-      const harvester = spawnEntity(s, "harvester", 0, tileCenter(14, 13));
+      spawnEntity(s, kind, 0, tileCenter(12, 37));
+      const harvester = spawnEntity(s, "harvester", 0, tileCenter(16, 37));
       harvester.order = { type: "idle" };
-      const raider = spawnEntity(s, "soldier", 1, tileCenter(14, 21));
+      const raider = spawnEntity(s, "soldier", 1, tileCenter(16, 29));
       submitCommand(s, {
         type: "attack",
         playerId: 1,
@@ -243,10 +243,10 @@ describe("Sniper Tower combat", () => {
   it("kills a lone attacker on the approach but falls to a group of three", () => {
     const results = [1, 2, 3, 4].map((count) => {
       const s = emptyGame();
-      const tower = spawnEntity(s, "sniper-tower", 0, tileCenter(12, 13));
+      const tower = spawnEntity(s, "sniper-tower", 0, tileCenter(12, 37));
       const ids = Array.from(
         { length: count },
-        (_, i) => spawnEntity(s, "soldier", 1, tileCenter(21, 11 + i)).id,
+        (_, i) => spawnEntity(s, "soldier", 1, tileCenter(21, 35 + i)).id,
       );
       submitCommand(s, {
         type: "attack",

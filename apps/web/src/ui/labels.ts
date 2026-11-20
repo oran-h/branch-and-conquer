@@ -49,6 +49,10 @@ export function describeOrder(entity: Entity, state?: GameState): string {
     return entity.kind === "robot-dog"
       ? "Moving to destination"
       : "Advancing · engage on contact";
+  if (entity.order.type === "patrol")
+    return entity.order.returning
+      ? "Patrolling · returning"
+      : "Patrolling · outbound";
   if (entity.order.type === "move") return "Moving to destination";
   if (DEFINITIONS[entity.kind].behavior === "intercept")
     return "Awaiting orders · Right click an enemy Tank";

@@ -97,11 +97,21 @@ export class Minimap {
     const c = layer.getContext("2d")!;
     c.fillStyle = "#3d5638";
     c.fillRect(0, 0, layer.width, layer.height);
-    c.fillStyle = "#8b9686";
+    const colors: Record<number, string> = {
+      1: "#8b9686",
+      2: "#225a75",
+      3: "#b79e76",
+      4: "#244222",
+    };
     for (let y = 0; y < map.height; y++)
-      for (let x = 0; x < map.width; x++)
-        if (map.terrain[y * map.width + x] !== 0)
+      for (let x = 0; x < map.width; x++) {
+        const tile = map.terrain[y * map.width + x]!;
+        const color = colors[tile];
+        if (color) {
+          c.fillStyle = color;
           c.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+        }
+      }
     return layer;
   }
 

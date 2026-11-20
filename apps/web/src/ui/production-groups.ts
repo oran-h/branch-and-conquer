@@ -1,0 +1,63 @@
+import type { UnitDefinition, UnitKind } from "@bac/shared";
+import { DEFINITIONS, HEALERS, UNIT_KINDS } from "@bac/content";
+
+export type ProductionGroupId = "infantry" | "vehicles" | "support";
+
+export interface ProductionGroup {
+  id: ProductionGroupId;
+  label: string;
+  kinds: UnitKind[];
+  defaultExpanded: boolean;
+}
+
+const GROUP_ORDER: readonly { id: ProductionGroupId; label: string }[] = [
+  { id: "infantry", label: "Infantry" },
+  { id: "vehicles", label: "Vehicles & Siege" },
+  { id: "support", label: "Support & Economy" },
+];
+
+/** Classifies a trainable unit into its sidebar production category. */
+export function productionGroupOf(
+  kind: UnitKind,
+  definition: Pick<
+    UnitDefinition,
+    "behavior" | "armor" | "weapon" | "layer"
+  > = DEFINITIONS[kind],
+): ProductionGroupId {
+  if (definition.behavior === "harvest" || kind in HEALERS) return "support";
+  if (
+    definition.layer === "air" ||
+    definition.armor === "heavy" ||
+    definition.weapon === "cannon"
+  )
+    return "vehicles";
+  return "infantry";
+}
+
+/**
+ * Groups trainable units into sidebar categories in a stable display order.
+ * Only the category containing Sentinel (`soldier`) starts expanded so the
+ * initial sidebar stays compact while keeping core infantry one click away.
+ */
+export function groupProductionUnits(
+  kinds: readonly UnitKind[] = UNIT_KINDS,
+): ProductionGroup[] {
+  const buckets = new Map<ProductionGroupId, UnitKind[]>(
+    GROUP_ORDER.map(({ id }) => [id, []]),
+  );
+  for (const kind of kinds) {
+    buckets.get(productionGroupOf(kind))!.push(kind);
+  }
+  return GROUP_ORDER.flatMap(({ id, label }) => {
+    const groupKinds = buckets.get(id)!;
+    if (groupKinds.length === 0) return [];
+    return [
+      {
+        id,
+        label,
+        kinds: groupKinds,
+        defaultExpanded: groupKinds.includes("soldier"),
+      },
+    ];
+  });
+}

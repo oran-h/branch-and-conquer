@@ -1,0 +1,68 @@
+import { DEFINITIONS } from "@bac/content";
+import type { CommandResult, Entity, GameState, Point } from "@bac/shared";
+import { tileOf } from "../buildings/occupancy";
+import { setOrder } from "../orders";
+import { findPath, walkable } from "../pathfinding";
+
+function patrolUnits(units: (Entity | undefined)[]): Entity[] {
+  return units.filter(
+    (unit): unit is Entity =>
+      !!unit && unit.health > 0 && DEFINITIONS[unit.kind].behavior === "combat",
+  );
+}
+
+function needsPatrol(unit: Entity, destination: Point): boolean {
+  const origin = tileOf(unit);
+  const end = tileOf(destination);
+  return origin.tileX !== end.tileX || origin.tileY !== end.tileY;
+}
+
+function canReach(
+  state: GameState,
+  units: Entity[],
+  destination: Point,
+): boolean {
+  const { tileX, tileY } = tileOf(destination);
+  return (
+    walkable(state, tileX, tileY) &&
+    units.every((unit) => findPath(state, unit, destination).length > 0)
+  );
+}
+
+export function validatePatrol(
+  state: GameState,
+  selected: (Entity | undefined)[],
+  destination: Point,
+): CommandResult {
+  const units = patrolUnits(selected);
+  if (!units.length)
+    return { ok: false, reason: "Select combat units to patrol." };
+  const travelers = units.filter((unit) => needsPatrol(unit, destination));
+  if (!travelers.length)
+    return { ok: false, reason: "Choose a different tile to patrol." };
+  if (!canReach(state, travelers, destination))
+    return { ok: false, reason: "Choose a reachable patrol destination." };
+  return { ok: true };
+}
+
+export function applyPatrol(
+  state: GameState,
+  selected: Entity[],
+  destination: Point,
+): void {
+  const units = patrolUnits(selected);
+  const travelers = units.filter((unit) => needsPatrol(unit, destination));
+  if (!travelers.length || !canReach(state, travelers, destination)) return;
+  for (const unit of units) {
+    if (!needsPatrol(unit, destination)) {
+      setOrder(unit, { type: "idle" });
+      continue;
+    }
+    setOrder(unit, {
+      type: "patrol",
+      origin: { x: unit.x, y: unit.y },
+      destination,
+      returning: false,
+    });
+  }
+}

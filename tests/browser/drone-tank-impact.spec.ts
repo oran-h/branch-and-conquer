@@ -19,11 +19,17 @@ test("a selected drone shows no repeating shot damage and intercepts the marked 
     const { spawnEntity }: { spawnEntity: typeof SpawnEntity } = await import(
       /* @vite-ignore */ path
     );
+    const home = view.state.entities.find(
+      (e) => e.kind === "headquarters" && e.owner === 0,
+    )!;
     const drone = spawnEntity(view.state, "anti-tank-drone", 0, {
-      x: 7500,
-      y: 9500,
+      x: home.x + 2000,
+      y: home.y - 3000,
     });
-    const tank = spawnEntity(view.state, "tank", 1, { x: 10500, y: 9500 });
+    const tank = spawnEntity(view.state, "tank", 1, {
+      x: home.x + 5000,
+      y: home.y - 3000,
+    });
     for (const entity of view.state.entities)
       entity.nextAttack = view.state.tick + 5000;
     return { drone: drone.id, tank: tank.id, maxHealth: tank.maxHealth };

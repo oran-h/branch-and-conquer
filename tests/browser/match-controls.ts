@@ -1,4 +1,14 @@
-import { errors, type Locator } from "@playwright/test";
+import { errors, type Locator, type Page } from "@playwright/test";
+
+/**
+ * Restarts a paused match from the pause banner. Restart skirmish only arms
+ * on its first click; Confirm restart then restarts (#191). The banner must
+ * already be showing.
+ */
+export async function restartFromPause(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Restart skirmish" }).click();
+  await page.getByRole("button", { name: "Confirm restart" }).click();
+}
 
 /**
  * Autoplay controls can become unavailable between observation and a real

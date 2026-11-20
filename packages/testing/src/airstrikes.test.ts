@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { AIRSTRIKE_DAMAGE, AIRSTRIKE_COST, tileCenter } from "@bac/content";
+import {
+  AIRSTRIKE_DAMAGE,
+  AIRSTRIKE_COST,
+  airstrikeDuration,
+  tileCenter,
+} from "@bac/content";
 import { type GameState, type PlayerId, TILE } from "@bac/shared";
 import {
   createGame,
@@ -116,7 +121,7 @@ describe("headquarters airstrikes", () => {
       expect(state.players[owner].credits).toBe(360 - AIRSTRIKE_COST);
       expect(submitCommand(state, order(state, 5, 8, owner)).ok).toBe(false);
     }
-    advance(state, 300);
+    advance(state, airstrikeDuration(state.map.width));
     expect(state.airstrikes).toEqual([]);
     expect(submitCommand(state, order(state, 5, 8)).ok).toBe(true);
   });
@@ -128,7 +133,7 @@ describe("headquarters airstrikes", () => {
       const x = owner === 0 ? state.map.width - 1 : 0;
       expect(submitCommand(state, order(state, x, 0, owner)).ok).toBe(true);
       const hits = [];
-      for (let i = 0; i < 300; i++) {
+      for (let i = 0; i < airstrikeDuration(state.map.width); i++) {
         step(state);
         for (const event of state.events.filter(
           (e) => e.tick === state.tick - 1 && e.type === "airstrike-impact",
@@ -189,13 +194,25 @@ describe("headquarters airstrikes", () => {
   it("leaves headquarters standing at full health on a direct hit", () => {
     const state = battlefield();
     const hq = headquarters(state, 1)!;
-    expect(
-      submitCommand(
-        state,
-        order(state, Math.floor(hq.x / TILE), Math.floor(hq.y / TILE)),
-      ).ok,
-    ).toBe(true);
-    advance(state, 300);
+    const hqTileX = Math.floor(hq.x / TILE);
+    const hqTileY = Math.floor(hq.y / TILE);
+    expect(submitCommand(state, order(state, hqTileX, hqTileY)).ok).toBe(true);
+    let directImpact = false;
+    for (let i = 0; i < airstrikeDuration(state.map.width); i++) {
+      step(state);
+      if (
+        state.events.some(
+          (e) =>
+            e.tick === state.tick - 1 &&
+            e.type === "airstrike-impact" &&
+            Math.floor(e.to.x / TILE) === hqTileX &&
+            Math.floor(e.to.y / TILE) === hqTileY,
+        )
+      )
+        directImpact = true;
+    }
+    expect(directImpact).toBe(true);
+    expect(state.airstrikes).toEqual([]);
     expect(hq.health).toBe(hq.maxHealth);
   });
 
@@ -251,7 +268,8 @@ describe("headquarters airstrikes", () => {
   // replacing an attack on defenses.
   function strike(state: GameState, tileX: number, tileY: number) {
     expect(submitCommand(state, order(state, tileX, tileY)).ok).toBe(true);
-    advance(state, 300);
+    advance(state, airstrikeDuration(state.map.width));
+    expect(state.airstrikes).toEqual([]);
   }
 
   it("leaves every Sentinel in a clump below half health and kills a wounded one", () => {

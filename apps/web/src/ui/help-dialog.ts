@@ -48,6 +48,7 @@ export function helpDialog(): string {
       <dt>Right click crystals</dt><dd>Send selected harvesters to collect</dd>
       <dt>Headquarters + right click</dt><dd>Set the rally point where new combat units gather</dd>
       <dt>E, then click</dt><dd>Attack move: advance and engage enemies en route</dd>
+      <dt>Patrol, then click</dt><dd>Combat units repeat a route from their starting tile. In a group, units already on the destination hold position. Combat takes priority, so Artillery can stay put while it has a target. Stop or give a new order to end the patrol. An obstructed endpoint ends the patrol.</dd>
       <dt>X</dt><dd>Stop selected units</dd>
       <dt>Shift + 1–9</dt><dd>Save selection as a control group (nothing selected clears it)</dd>
       <dt>1–9</dt><dd>Select a control group</dd>

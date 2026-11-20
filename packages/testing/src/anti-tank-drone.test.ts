@@ -71,6 +71,7 @@ describe("Anti-Tank Drone", () => {
 
   it("costs 500 and completes exactly halfway through a Tank's training time", () => {
     const state = createGame();
+    state.entities = state.entities.filter((e) => e.kind === "headquarters");
     const request = {
       type: "produce",
       kind: "anti-tank-drone",
@@ -226,7 +227,7 @@ describe("flight and group order boundaries", () => {
     parkedUnit.order = { type: "idle" };
     state.mines.push({ owner: 1, tileX: 16, tileY: 11 });
     const destination = tileCenter(17, 11);
-    expect(state.map.terrain[11 * state.map.width + 17]).toBe(1);
+    state.map.terrain[11 * state.map.width + 17] = 1;
     expect(
       submitCommand(state, {
         type: "move",
@@ -247,14 +248,17 @@ describe("flight and group order boundaries", () => {
 
   it("allows a turret below a hovering drone without redirecting the drone's move", () => {
     const { state, drone } = setup();
-    drone.x = 10500;
-    drone.y = 14500;
+    const home = tileOf(headquarters(state, 0)!);
+    const tileX = home.tileX + 4,
+      tileY = home.tileY;
+    const site = tileCenter(tileX, tileY);
+    Object.assign(drone, site);
     const order = {
       type: "move",
       playerId: 0,
       tick: state.tick,
       entityIds: [drone.id],
-      destination: tileCenter(10, 14),
+      destination: site,
     };
     expect(submitCommand(state, order).ok).toBe(true);
     expect(
@@ -263,15 +267,14 @@ describe("flight and group order boundaries", () => {
         playerId: 0,
         tick: state.tick,
         buildingKind: "turret",
-        tileX: 10,
-        tileY: 14,
+        tileX,
+        tileY,
       }).ok,
     ).toBe(true);
     step(state);
     expect(state.entities.some((e) => e.kind === "turret")).toBe(true);
     expect(drone).toMatchObject({
-      x: 10500,
-      y: 14500,
+      ...site,
       order: { type: "idle" },
     });
   });
@@ -279,7 +282,10 @@ describe("flight and group order boundaries", () => {
   it("uses the same first ground exit even with a drone above it", () => {
     const state = createGame();
     state.entities = state.entities.filter((e) => e.kind === "headquarters");
-    const first = tileCenter(7, 11);
+    const baseline = restore(serialize(state));
+    queueUnit(baseline, "soldier");
+    advance(baseline, DEFINITIONS.soldier.buildTicks);
+    const first = baseline.events.find((e) => e.type === "produced")!.from;
     spawnEntity(state, "anti-tank-drone", 0, first);
     queueUnit(state, "soldier");
     advance(state, DEFINITIONS.soldier.buildTicks);

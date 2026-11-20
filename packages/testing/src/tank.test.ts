@@ -247,7 +247,7 @@ describe("tank", () => {
         (e) => e.owner === 0 && e.kind === "harvester",
       )!;
       // Beside the headquarters, where a produced unit leaves it.
-      const unit = spawnEntity(state, kind, 0, tileCenter(8, 13));
+      const unit = spawnEntity(state, kind, 0, tileCenter(9, 36));
       expect(
         submitCommand(state, {
           type: "escort",

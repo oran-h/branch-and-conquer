@@ -31,14 +31,14 @@ export function createGame(seed = 2026): GameState {
     explored: unexplored(map),
   };
   for (const owner of [0, 1] as const) {
-    const x = owner === 0 ? 5 : 34,
-      y = owner === 0 ? 13 : 14;
+    const x = owner === 0 ? 8 : 63,
+      y = owner === 0 ? 37 : 10;
     spawnEntity(state, "headquarters", owner, tileCenter(x, y));
     spawnEntity(
       state,
       "harvester",
       owner,
-      tileCenter(x + (owner === 0 ? 2 : -2), y - 2),
+      tileCenter(x + (owner === 0 ? 2 : -2), owner === 0 ? y - 2 : y + 2),
     );
     for (let i = 0; i < 3; i++)
       spawnEntity(

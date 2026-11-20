@@ -8,7 +8,7 @@ import {
 } from "../../packages/content/src";
 import { TILE } from "../../packages/shared/src";
 
-const mineTile = { tileX: 13, tileY: 10 };
+const mineTile = { tileX: 16, tileY: 34 };
 const mineCenter = tileCenter(mineTile.tileX, mineTile.tileY);
 const dogDefinition = DEFINITIONS["robot-dog"];
 

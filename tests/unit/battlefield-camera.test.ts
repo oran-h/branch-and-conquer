@@ -155,6 +155,26 @@ describe("whole-map camera overview", () => {
     },
   );
 
+  it("ignores the arrow keys, but not WASD, while a form field has focus (#281)", () => {
+    const held = (key: string) =>
+      Object.fromEntries(
+        ["A", "D", "W", "S", "LEFT", "RIGHT", "UP", "DOWN"].map((k) => [
+          k,
+          { isDown: k === key },
+        ]),
+      ) as unknown as Record<string, Phaser.Input.Keyboard.Key>;
+    const { raw, controller } = setup();
+    controller.focusHeadquarters();
+    const start = raw.scrollX;
+    controller.pan(held("RIGHT"), 16, false);
+    expect(raw.scrollX).toBe(start);
+    controller.pan(held("D"), 16, false);
+    expect(raw.scrollX).toBeGreaterThan(start);
+    const afterD = raw.scrollX;
+    controller.pan(held("RIGHT"), 16);
+    expect(raw.scrollX).toBeGreaterThan(afterD);
+  });
+
   it("keeps fit mode during idle frames and resets to the starting base view", () => {
     const { raw, controller } = setup();
     controller.fitMap();

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { restartFromPause } from "./match-controls";
 
 const PLAYER_HQ = 1;
 const ENEMY_HQ = 6;
@@ -328,7 +329,7 @@ test("the Headquarters button saves the view too, and restart clears it", async 
   await pressAndSettle(page, "h", home);
   await expect(message(page)).toHaveText(HINT);
   await page.getByRole("button", { name: /^Pause/ }).click();
-  await page.locator("#restart-match").click();
+  await restartFromPause(page);
   await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
   await drawn(page);
   const fresh = await currentView(page);

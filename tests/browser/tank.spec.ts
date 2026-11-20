@@ -248,6 +248,7 @@ test("produces a Tank from the command panel, selects it at three zoom levels, a
 
   // The button shows the tank's cost and build time, and is affordable at the
   // start (360 credits).
+  await page.locator("#production-group-toggle-vehicles").click();
   const button = page.locator("#produce-tank");
   await expect(button).toContainText("Tank");
   await expect(button).toContainText("15 sec");
@@ -351,6 +352,7 @@ for (const [name, steps] of [
       view.state.players[0].credits = 1000;
     });
     await page.getByRole("button", { name: /^Resume/ }).click();
+    await page.locator("#production-group-toggle-vehicles").click();
     await page.locator("#produce-tank").click();
     await page.getByRole("button", { name: /^Pause/ }).click();
     await advance(page, 320);

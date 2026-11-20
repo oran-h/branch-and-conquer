@@ -82,6 +82,20 @@ for (const [name, wheelSteps] of [
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await start(page);
+    // Labelled fixture: the blue Harvester's diagonal route to its field
+    // (#221) crosses the open ground checked above the first Sentinel, so
+    // it waits at the far edge of the base. Selection rules are unchanged.
+    await page.evaluate(async () => {
+      const session = "/src/game/session.ts";
+      const { view } = await import(/* @vite-ignore */ session);
+      const harvester = view.state.entities.find(
+        (e: { owner: number; kind: string }) =>
+          e.owner === 0 && e.kind === "harvester",
+      );
+      Object.assign(harvester, { x: 2500, y: 20500, path: [] });
+      harvester.order = { type: "idle" };
+    });
+    await page.waitForFunction(() => window.__BAC__!.viewDrawn());
     const sentinels = await ownSentinels(page);
     expect(sentinels.length).toBeGreaterThanOrEqual(3);
 

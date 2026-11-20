@@ -535,7 +535,8 @@ describe("Sentinel Weapons research", () => {
     /** A live match plus passive enemy Tanks that player 0's Sentinels shoot through completion. */
     function match(): GameState {
       const state = createGame();
-      for (let i = 0; i < 8; i++) dummy(state, "tank", 1, 10, 10 + i);
+      for (let i = 0; i < 8; i++)
+        dummy(state, "tank", 1, 13 + Math.floor(i / 4), 34 + (i % 4));
       state.players[0].credits = 1000;
       return state;
     }

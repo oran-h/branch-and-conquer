@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { restartFromPause } from "./match-controls";
 
 /** Read the drawn camera transform using the fixed headquarters positions. */
 async function transform(page: Page) {
@@ -179,7 +180,7 @@ test("clock stays in the header and wheel zoom follows the mouse across the batt
     .toEqual(clickedTile);
   await page.screenshot({ path: info.outputPath("placement-after-zoom.png") });
   await page.getByRole("button", { name: /^Pause/ }).click();
-  await page.getByRole("button", { name: "Restart skirmish" }).click();
+  await restartFromPause(page);
   await expect(clock).toHaveText("00:00");
   expect(errors).toEqual([]);
 });

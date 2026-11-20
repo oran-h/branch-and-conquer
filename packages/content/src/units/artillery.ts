@@ -2,7 +2,7 @@ import type { UnitDefinition } from "@bac/shared";
 
 export const artilleryDefinition: UnitDefinition = {
   name: "Artillery",
-  description: "Cross-map siege fire",
+  description: "Long-range siege fire",
   category: "unit",
   behavior: "combat",
   health: 240,

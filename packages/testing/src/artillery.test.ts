@@ -35,7 +35,7 @@ describe("Artillery", () => {
   });
 
   it.each([0, 1] as const)(
-    "shells the opposing headquarters from friendly territory, with a spotter near it, for owner %i",
+    "shells the opposing headquarters from forward range, with a spotter near it, for owner %i",
     (owner) => {
       // Fog of war: the headquarters must be seen now by one of the owner's
       // units (see artillery-fog.test.ts), here a Sentinel five tiles away,
@@ -43,13 +43,16 @@ describe("Artillery", () => {
       const state = exploreAll(createGame());
       const target = headquarters(state, owner === 0 ? 1 : 0)!;
       state.entities = state.entities.filter((e) => e.kind === "headquarters");
-      const position = owner === 0 ? tileCenter(8, 13) : tileCenter(31, 14);
+      // Within 32-tile Artillery range of the target HQ (~27 tiles across mid-map).
+      const position = owner === 0 ? tileCenter(38, 22) : tileCenter(33, 25);
       const artillery = spawnEntity(state, "artillery", owner, position);
+      const targetX = Math.floor(target.x / 1000);
+      const targetY = Math.floor(target.y / 1000);
       spawnEntity(
         state,
         "soldier",
         owner,
-        owner === 0 ? tileCenter(29, 14) : tileCenter(10, 13),
+        tileCenter(targetX + (owner === 0 ? -5 : 5), targetY),
       );
       expect(
         submitCommand(state, {

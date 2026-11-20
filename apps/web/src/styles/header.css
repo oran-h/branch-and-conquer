@@ -112,6 +112,12 @@
   color: #e1ecbf;
   font-variant-numeric: tabular-nums;
 }
+/* Shown only when the game speed is not Normal. */
+.game-speed-badge {
+  font-size: 11px;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
 .top-actions {
   display: flex;
   align-items: center;

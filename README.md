@@ -103,6 +103,7 @@ Harvesters collect crystals and deliver them automatically. Use the command pane
 | Headquarters → Airstrike → left click  | Call a three-missile flyover (150 credits)         |
 | Headquarters → Sentinel Weapons        | Research +3 Sentinel damage (150 credits, 30 s)    |
 | Headquarters selected + right click    | Set the rally point for new combat units           |
+| Patrol, then click                     | Patrol between the starting tile and destination   |
 | E, then click / X                      | Attack move / stop                                 |
 | Headquarters selected + R              | Queue a Sentinel                                   |
 | G                                      | Select all combat units                            |

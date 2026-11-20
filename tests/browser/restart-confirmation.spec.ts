@@ -1,0 +1,282 @@
+import { expect, test, type Page } from "@playwright/test";
+import {
+  clickCounts,
+  countClicks,
+  focusBody,
+  focusedTag,
+  KEYBOARD_TEST_BUDGET,
+  startMatch,
+  ui,
+  viewFlags,
+} from "./keyboard-match";
+
+/**
+ * The pause banner's Restart skirmish needs a second, deliberate activation
+ * before it discards a running match (#191). These checks hold the paused
+ * match fixed and compare it exactly, so "nothing happened" means the same
+ * state object with the same contents and the same selection.
+ */
+
+const restart = (page: Page) => page.locator("#restart-match");
+const note = (page: Page) => page.locator("#restart-note");
+const banner = (page: Page) => page.locator("#paused-banner");
+
+async function pauseFromButton(page: Page) {
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await expect(banner(page)).toBeVisible();
+}
+
+/** Remembers the current match object, and returns its full contents. */
+function markMatch(page: Page): Promise<string> {
+  return page.evaluate(async () => {
+    const session = "/src/game/session.ts";
+    const { view } = await import(/* @vite-ignore */ session);
+    (window as unknown as { __match: unknown }).__match = view.state;
+    return JSON.stringify(window.__BAC__!.snapshot());
+  });
+}
+
+/** Whether the marked match is still current, and its contents now. */
+function currentMatch(page: Page) {
+  return page.evaluate(async () => {
+    const session = "/src/game/session.ts";
+    const { view } = await import(/* @vite-ignore */ session);
+    return {
+      same: (window as unknown as { __match: unknown }).__match === view.state,
+      contents: JSON.stringify(window.__BAC__!.snapshot()),
+    };
+  });
+}
+
+function setPaused(page: Page, paused: boolean) {
+  return page.evaluate(async (paused) => {
+    const session = "/src/game/session.ts";
+    const { view } = await import(/* @vite-ignore */ session);
+    view.paused = paused;
+  }, paused);
+}
+
+async function expectUnchanged(page: Page, before: string) {
+  expect(await currentMatch(page)).toEqual({ same: true, contents: before });
+}
+
+async function expectArmed(page: Page) {
+  await expect(restart(page)).toHaveText("Confirm restart");
+  await expect(note(page)).toContainText("Restarting discards this match");
+}
+
+async function expectDisarmed(page: Page) {
+  await expect(restart(page)).toHaveText("Restart skirmish");
+  await expect(note(page)).toHaveText("");
+}
+
+/**
+ * Waits until the restarted match has replaced the marked one and runs. A
+ * restart can block the main thread for seconds (see `keyboard-match.ts`),
+ * so these use the longer interface deadline.
+ */
+async function expectRestarted(page: Page) {
+  await ui(banner(page)).toBeHidden();
+  await ui.poll(async () => (await currentMatch(page)).same).toBe(false);
+  await ui(page.locator("#credits")).toHaveText("360");
+  expect((await viewFlags(page)).paused).toBe(false);
+}
+
+/** Resolves after the browser has drawn `count` more frames. */
+function nextFrames(page: Page, count: number) {
+  return page.evaluate(
+    (count) =>
+      new Promise<void>((resolve) => {
+        const step = (left: number) =>
+          left === 0 ? resolve() : requestAnimationFrame(() => step(left - 1));
+        step(count);
+      }),
+    count,
+  );
+}
+
+test("one click only arms Restart skirmish; a second click restarts", async ({
+  page,
+}) => {
+  test.setTimeout(KEYBOARD_TEST_BUDGET);
+  const errors = await startMatch(page);
+  await pauseFromButton(page);
+  await countClicks(page, ["restart-match"]);
+  const before = await markMatch(page);
+
+  await restart(page).click();
+  await expectArmed(page);
+  expect(await viewFlags(page)).toEqual({ paused: true, attackMode: false });
+  await expectUnchanged(page, before);
+
+  await page.getByRole("button", { name: "Confirm restart" }).click();
+  await expectRestarted(page);
+  expect(await clickCounts(page)).toEqual({ "restart-match": 2 });
+  // The next pause starts from the first step again.
+  await pauseFromButton(page);
+  await expectDisarmed(page);
+  expect(errors).toEqual([]);
+});
+
+test("Escape, Space, a press or focus elsewhere, a double-click and a resumed match never restart", async ({
+  page,
+}) => {
+  test.setTimeout(KEYBOARD_TEST_BUDGET);
+  const errors = await startMatch(page);
+  await pauseFromButton(page);
+  const before = await markMatch(page);
+
+  // Escape disarms, keeps focus on the button and the three selected units.
+  await restart(page).click();
+  await expectArmed(page);
+  await page.keyboard.press("Escape");
+  await expectDisarmed(page);
+  expect(await focusedTag(page)).toBe("BUTTON");
+  await expectUnchanged(page, before);
+
+  // A held Escape: its repeats must not clear the selection either.
+  await restart(page).click();
+  await expectArmed(page);
+  await page.keyboard.down("Escape");
+  await page.keyboard.down("Escape");
+  await page.keyboard.down("Escape");
+  await page.keyboard.up("Escape");
+  await expectDisarmed(page);
+  await expectUnchanged(page, before);
+
+  // A pointer press anywhere else disarms, even when focus stays on the
+  // button (as in browsers that do not focus a clicked button).
+  await restart(page).click();
+  await expectArmed(page);
+  await banner(page).dispatchEvent("pointerdown");
+  await expectDisarmed(page);
+  expect(await focusedTag(page)).toBe("BUTTON");
+  await expectUnchanged(page, before);
+
+  // Moving keyboard focus away, with no pointer press, disarms.
+  await restart(page).click();
+  await expectArmed(page);
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#pause-settings")).toBeFocused();
+  await expectDisarmed(page);
+  await expectUnchanged(page, before);
+
+  // An accidental double-click only arms.
+  await restart(page).dblclick();
+  await expectArmed(page);
+  await expectUnchanged(page, before);
+
+  // Resuming and pausing again between two banner refreshes (100 ms) leaves
+  // the label armed, but the match has moved on: the click arms afresh.
+  await page.evaluate(async () => {
+    const session = "/src/game/session.ts";
+    const { view } = await import(/* @vite-ignore */ session);
+    view.paused = false;
+    window.__BAC__!.advance(1);
+    view.paused = true;
+  });
+  const advanced = (await currentMatch(page)).contents;
+  await restart(page).click();
+  await expectArmed(page);
+  await expectUnchanged(page, advanced);
+
+  // Resuming hides the banner, which resets the button even with no pointer
+  // press or focus change: armed without focus (as in browsers that do not
+  // focus a clicked button), then the match is resumed directly.
+  await focusBody(page);
+  await restart(page).dispatchEvent("click");
+  await expectArmed(page);
+  expect(await focusedTag(page)).toBe("BODY");
+  await setPaused(page, false);
+  await expect(banner(page)).toBeHidden();
+  await setPaused(page, true);
+  await expect(banner(page)).toBeVisible();
+  await expectDisarmed(page);
+
+  // Space on the armed, focused button is the banner's resume key: it resumes
+  // the same match instead of confirming.
+  await restart(page).click();
+  await expectArmed(page);
+  await restart(page).focus();
+  await page.keyboard.press("Space");
+  await expect(banner(page)).toBeHidden();
+  expect((await viewFlags(page)).paused).toBe(false);
+  expect((await currentMatch(page)).same).toBe(true);
+  await pauseFromButton(page);
+  await expectDisarmed(page);
+  expect(errors).toEqual([]);
+});
+
+test("one held or repeated key press never both arms and confirms", async ({
+  page,
+}) => {
+  test.setTimeout(KEYBOARD_TEST_BUDGET);
+  const errors = await startMatch(page);
+  await pauseFromButton(page);
+  await countClicks(page, ["restart-match"]);
+  const before = await markMatch(page);
+
+  // Held Space activates once, on release: armed only.
+  await restart(page).focus();
+  await page.keyboard.down("Space");
+  await page.keyboard.down("Space");
+  await page.keyboard.up("Space");
+  await expectArmed(page);
+  await expectUnchanged(page, before);
+  await page.keyboard.press("Escape");
+  await expectDisarmed(page);
+
+  // Space activation with more keys in the same frame: Phaser later replays
+  // the queued Space keydown while the button is still focused and visible.
+  // Synthetic events do not activate, so the click stands in for the browser.
+  await page.evaluate(() => {
+    const send = (
+      target: EventTarget,
+      type: string,
+      key: string,
+      code: string,
+      keyCode: number,
+    ) => {
+      const event = new KeyboardEvent(type, {
+        key,
+        code,
+        bubbles: true,
+        cancelable: true,
+      });
+      Object.defineProperty(event, "keyCode", { get: () => keyCode });
+      Object.defineProperty(event, "which", { get: () => keyCode });
+      target.dispatchEvent(event);
+    };
+    const control = document.getElementById("restart-match")!;
+    control.focus();
+    send(control, "keydown", " ", "Space", 32);
+    send(control, "keyup", " ", "Space", 32);
+    control.click();
+    send(control, "keydown", "q", "KeyQ", 81);
+    send(control, "keyup", "q", "KeyQ", 81);
+  });
+  // Phaser handles its key queue in its frame update, so the replay has run
+  // once a few frames have been drawn, however slow the machine.
+  await nextFrames(page, 3);
+  await expectArmed(page);
+  expect((await viewFlags(page)).paused).toBe(true);
+  await expectUnchanged(page, before);
+  await page.keyboard.press("Escape");
+  await expectDisarmed(page);
+
+  // Held Enter: Chromium activates a button on every repeated keydown.
+  await restart(page).focus();
+  await page.keyboard.down("Enter");
+  await page.keyboard.down("Enter");
+  await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  await expectArmed(page);
+  await expectUnchanged(page, before);
+
+  // A new, deliberate Enter restarts exactly once.
+  await page.keyboard.press("Enter");
+  await expectRestarted(page);
+  // Space activations: 1 (held) + 1 (scripted click); Enter: 1 + 1.
+  expect(await clickCounts(page)).toEqual({ "restart-match": 4 });
+  expect(errors).toEqual([]);
+});

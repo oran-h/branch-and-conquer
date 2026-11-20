@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { restartFromPause } from "./match-controls";
 test("places a mine from the Sentinel panel, spends once, and clears it on restart", async ({
   page,
 }) => {
@@ -23,7 +24,7 @@ test("places a mine from the Sentinel panel, spends once, and clears it on resta
     { id: expect.any(Number), owner: 0, tileX: 8, tileY: 12 },
   ]);
   await page.getByRole("button", { name: /^Pause/ }).click();
-  await page.getByRole("button", { name: "Restart skirmish" }).click();
+  await restartFromPause(page);
   expect(
     await page.evaluate(() => window.__BAC__!.snapshot().state.mines),
   ).toEqual([]);

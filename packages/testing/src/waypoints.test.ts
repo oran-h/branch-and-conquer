@@ -16,8 +16,8 @@ describe("queued movement waypoints", () => {
   it("queues additional move and attack-move waypoints and advances cleanly through each leg", () => {
     const state = createGame();
     const leg1 = tileCenter(12, 12);
-    const leg2 = tileCenter(12, 16);
-    const leg3 = tileCenter(15, 16);
+    const leg2 = tileCenter(12, 15);
+    const leg3 = tileCenter(13, 14);
 
     expect(
       submitCommand(state, {

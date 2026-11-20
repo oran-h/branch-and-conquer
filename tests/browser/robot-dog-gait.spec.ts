@@ -47,16 +47,16 @@ for (const reduced of [false, true]) {
       const frame = () => Number(image.frame.name);
 
       // A quiet open lane keeps the movement sample independent of other units.
-      for (let column = 5; column <= 10; column++)
-        state.map.terrain[5 * state.map.width + column] = 0;
-      dog.x = 9500;
-      dog.y = 5500;
+      for (let column = 8; column <= 13; column++)
+        state.map.terrain[32 * state.map.width + column] = 0;
+      dog.x = 12500;
+      dog.y = 32500;
       await step(1);
       view.paused = false;
       const moving = issue({
         type: "move",
         entityIds: [dog.id],
-        destination: { x: 5500, y: 5500 },
+        destination: { x: 8500, y: 32500 },
       });
       view.paused = true;
       const frames = [];
@@ -95,7 +95,7 @@ for (const reduced of [false, true]) {
     }, DEFINITIONS["robot-dog"].buildTicks);
     expect(sample.moving).toBeTruthy();
     expect(sample.stopped).toBeTruthy();
-    expect(sample.x).toBeLessThan(9500);
+    expect(sample.x).toBeLessThan(12500);
     expect(sample.west).toBe(true);
     expect(sample.headings[0]).toEqual({ flipped: false, tilt: 0 });
     expect(sample.headings[1]!.tilt).toBeLessThan(0);

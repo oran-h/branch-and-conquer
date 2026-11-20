@@ -235,7 +235,7 @@ test("result screen summarizes a real defeat, a staged victory and a staged draw
   const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
   await page.mouse.click(hq.x, hq.y);
   await expect(page.locator("#selection-title")).toHaveText("Headquarters");
-  await page.locator("#produce-soldier").click();
+  for (let i = 0; i < 3; i++) await page.locator("#produce-soldier").click();
   await page.getByRole("button", { name: /^Pause/ }).click();
   await page.evaluate(() => window.__BAC__!.advance(900));
   // Red also loses one more unit than in match 1 (its scout can fall to

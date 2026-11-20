@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { restartFromPause } from "./match-controls";
 
 const selected = (page: Page) =>
   page.evaluate(() => [...window.__BAC__!.snapshot().selected].sort());
@@ -110,7 +111,7 @@ test("control groups save, recall, replace, clear, and reset with the match", as
   await expect.poll(() => selected(page)).toEqual([]);
 
   // Restarting removes every group.
-  await page.locator("#restart-match").click();
+  await restartFromPause(page);
   await expect(page.locator("#control-groups")).toBeHidden();
   await page.keyboard.press("Digit1");
   await expect.poll(() => selected(page)).toEqual([]);

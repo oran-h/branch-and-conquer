@@ -24,6 +24,7 @@ import {
   CONSTRUCTIBLE_KINDS,
   DEFINITIONS,
   FOOTPRINT,
+  HARVEST_TICKS,
   tileCenter,
   validateDefinitions,
 } from "@bac/content";
@@ -66,6 +67,7 @@ describe("fog of war: exploration", () => {
     const scout = state.entities.find(
       (e) => e.owner === 0 && e.kind === "soldier",
     )!;
+    const start = tileOf(scout);
     expect(isExplored(state, 0, 20, 14)).toBe(false);
     moveTo(state, scout.id, 20, 14);
     expect(isExplored(state, 0, 20, 14)).toBe(true);
@@ -74,7 +76,7 @@ describe("fog of war: exploration", () => {
     expect(isExplored(state, 0, 20 + reach, 14)).toBe(true);
     expect(isExplored(state, 0, 20 + reach + 1, 14)).toBe(false);
     const before = explored(state, 0);
-    moveTo(state, scout.id, 6, 14);
+    moveTo(state, scout.id, start.tileX, start.tileY);
     expect(isExplored(state, 0, 20, 14)).toBe(true);
     expect(explored(state, 0)).toBe(before);
     // The other side learns nothing from blue's scouting.
@@ -186,7 +188,8 @@ describe("fog of war: what each player may know", () => {
     const scout = state.entities.find(
       (e) => e.owner === 0 && e.kind === "soldier",
     )!;
-    moveTo(state, scout.id, 29, 14);
+    const { tileX, tileY } = tileOf(enemyHq);
+    moveTo(state, scout.id, tileX - 2, tileY);
     expect(canObserve(state, 0, enemyHq)).toBe(true);
     expect(observe(state, 0).entities).toContain(enemyHq);
   });
@@ -286,9 +289,9 @@ describe("fog of war: what each player may know", () => {
     expect(isExplored(state, 0, tileX - 3, tileY + 3)).toBe(false);
     const red = (type: string) =>
       state.events.some((e) => e.owner === 1 && e.type === type);
-    // Run until red's Harvester picks up crystals and its strike lands.
+    // Let the strike land before staging the pickup and destruction together.
     let impact = false;
-    for (let t = 0; t < 3000 && !(impact && red("crystal-pickup")); t++) {
+    for (let t = 0; t < 3000 && !impact; t++) {
       step(state);
       if (!impact && red("airstrike-impact")) {
         impact = true;
@@ -304,11 +307,19 @@ describe("fog of war: what each player may know", () => {
       }
     }
     expect(impact).toBe(true);
-    tank.health = 0;
-    step(state);
     const harvester = state.entities.find(
       (e) => e.owner === 1 && e.kind === "harvester",
     )!;
+    const deposit = state.map.deposits.find((d) => d.id === 2)!;
+    Object.assign(harvester, {
+      x: deposit.x,
+      y: deposit.y,
+      cargo: 0,
+      harvestProgress: HARVEST_TICKS - 1,
+      order: { type: "harvest", depositId: deposit.id },
+    });
+    tank.health = 0;
+    step(state);
     expect(harvester.cargo).toBeGreaterThan(0);
     for (const e of [enemyHq, harvester])
       expect(isExplored(state, 0, tileOf(e).tileX, tileOf(e).tileY)).toBe(
@@ -602,7 +613,12 @@ describe("fog of war: snapshots and replays", () => {
     // snapshot still loads with every mine kept; the one inside blue's build
     // area is shown to blue, since building placement would find it anyway.
     const state = createGame();
-    const legacy = { owner: 1 as const, tileX: 9, tileY: 15 },
+    const home = tileOf(headquarters(state, 0)!);
+    const legacy = {
+        owner: 1 as const,
+        tileX: home.tileX + 4,
+        tileY: home.tileY + 1,
+      },
       far = { owner: 1 as const, tileX: 20, tileY: 14 };
     expect(siteCheck(state, 0, "turret", legacy.tileX, legacy.tileY)).toEqual({
       ok: true,

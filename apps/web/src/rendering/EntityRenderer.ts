@@ -14,6 +14,7 @@ import { HarvesterCargo } from "./harvester-cargo";
 import { drawHealAura, drawHealerBadge } from "./heal-aura";
 import { drawBattlefieldTeamMarker } from "./team-markers";
 import { settings } from "../settings";
+import { orient } from "./orientation";
 
 const SHIELD_BREAK_TICKS = 10;
 
@@ -131,7 +132,8 @@ export class EntityRenderer {
         const west = Math.cos(entity.facing) < 0;
         sprite.setFlipX(west);
         sprite.setRotation(Math.sin(entity.facing) * (west ? -0.32 : 0.32));
-      } else if (!isBuilding(entity)) sprite.setRotation(entity.facing);
+      } else if (!isBuilding(entity))
+        orient(sprite, entity.kind, entity.facing);
       // Sites under construction are drawn faded until they become active.
       sprite.setAlpha(entity.construction > 0 ? 0.55 : 1);
       drawHealAura(ground, state, entity, x, y, interpolation);
