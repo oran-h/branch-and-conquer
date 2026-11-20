@@ -107,6 +107,21 @@ test("trains a Robot Dog and right-clicks a visible enemy mine to disarm it", as
   expect(dog).toBeDefined();
   const dogId = dog!.id;
 
+  // Start the native input journey away from the crowded production exit.
+  await page.evaluate(async (dogId) => {
+    const session = performance
+      .getEntriesByType("resource")
+      .reverse()
+      .find((entry) =>
+        new URL(entry.name).pathname.endsWith("/src/game/session.ts"),
+      )!.name;
+    const { view }: typeof import("../../apps/web/src/game/session") =
+      await import(/* @vite-ignore */ session);
+    const dog = view.state.entities.find((entity) => entity.id === dogId)!;
+    dog.x = 10500;
+    dog.y = 32500;
+    window.__BAC__!.advance(1);
+  }, dogId);
   await resume.click();
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());
   const dogPoint = await page.evaluate(
