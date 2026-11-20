@@ -85,10 +85,18 @@
   font-weight: 500;
   color: #e1ecbf;
 }
-.resources > span:last-child {
+.credit-label {
   font-size: 9px;
   letter-spacing: 1.4px;
   color: #869a88;
+}
+#crystal-income {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: #a6b990;
+}
+#crystal-income.income-falling {
+  color: #f1ad70;
 }
 .credit-icon {
   font-size: 18px;
