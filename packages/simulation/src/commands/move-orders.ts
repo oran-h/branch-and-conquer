@@ -6,10 +6,12 @@ import {
   type GameState,
   type Point,
 } from "@bac/shared";
+import { DEFINITIONS } from "@bac/content";
+import { isAirborne } from "../targeting";
 import { redirectBlockedDestinations } from "../buildings/blocked-destinations";
 import { structureAt, tileOf } from "../buildings/occupancy";
 import { footprintTiles } from "../buildings/placement";
-import { setOrder } from "../orders";
+import { queueWaypoint, setOrder } from "../orders";
 import { nearestWalkable, walkable } from "../pathfinding";
 
 type MoveCommand = Extract<GameCommand, { type: "move" | "attack-move" }>;
@@ -19,12 +21,21 @@ export function applyMoveOrders(
   command: MoveCommand,
   units: Entity[],
 ): void {
-  const columns = Math.ceil(Math.sqrt(units.length));
+  const moving =
+    command.type === "attack-move"
+      ? units.filter((unit) => DEFINITIONS[unit.kind].behavior !== "intercept")
+      : units;
+  const columns = Math.ceil(Math.sqrt(moving.length));
   const center = tileOf(command.destination);
   const targeted = structureAt(state, center.tileX, center.tileY);
   const blocked = new Map<Entity & { kind: BuildingKind }, Entity[]>();
+  const applyDestination = (unit: Entity, destination: Point) => {
+    const next = { type: command.type, destination };
+    if (command.queued) queueWaypoint(unit, next);
+    else setOrder(unit, next);
+  };
 
-  units.forEach((unit, index) => {
+  moving.forEach((unit, index) => {
     // A click on a building is a shared target. Allocate separate edge tiles
     // instead of snapping overlapping formation offsets to the same tile.
     const destination: Point = targeted
@@ -48,12 +59,15 @@ export function applyMoveOrders(
           ),
         };
     const { tileX, tileY } = tileOf(destination);
-    if (walkable(state, tileX, tileY)) {
-      setOrder(unit, { type: command.type, destination });
+    if (isAirborne(unit) || walkable(state, tileX, tileY)) {
+      applyDestination(unit, destination);
       return;
     }
     const structure = targeted ?? structureAt(state, tileX, tileY);
-    if (structure) {
+    const activeOrder =
+      !command.queued ||
+      (unit.order.type !== "move" && unit.order.type !== "attack-move");
+    if (structure && activeOrder) {
       setOrder(unit, { type: command.type, destination });
       const group = blocked.get(structure);
       if (group) group.push(unit);
@@ -61,7 +75,7 @@ export function applyMoveOrders(
       return;
     }
     const goal = nearestWalkable(state, destination);
-    if (goal) setOrder(unit, { type: command.type, destination: goal });
+    if (goal) applyDestination(unit, goal);
   });
 
   for (const [structure, group] of blocked) {

@@ -9,6 +9,7 @@ import {
 } from "@bac/shared";
 import {
   BUILD_RADIUS_TILES,
+  CONSTRUCTIBLE_KINDS,
   DEFINITIONS,
   FOOTPRINT,
   HEADQUARTERS_CLEARANCE_TILES,
@@ -21,7 +22,7 @@ import {
   blockedByStructure,
   footprintCovers,
   isBuilding,
-  isUnit,
+  isGroundUnit,
   tileOf,
 } from "./occupancy";
 
@@ -52,6 +53,27 @@ export function footprintTiles(
 }
 
 /**
+ * Whether `owner` may build on any tile covering (tileX, tileY): a site's
+ * centre lies within the build radius of their headquarters, and its
+ * footprint may reach a little further. Nobody may lay a mine here, so the
+ * only mines on a buildable tile are the builder's own.
+ */
+export function inBuildArea(
+  state: Readonly<GameState>,
+  owner: PlayerId,
+  tileX: number,
+  tileY: number,
+): boolean {
+  const hq = headquarters(state, owner);
+  if (!hq) return false;
+  const home = tileOf(hq),
+    reach =
+      BUILD_RADIUS_TILES +
+      Math.max(...CONSTRUCTIBLE_KINDS.map((kind) => FOOTPRINT[kind]));
+  return Math.hypot(tileX - home.tileX, tileY - home.tileY) <= reach;
+}
+
+/**
  * Whether the tile itself is a legal site, independent of credits and the
  * cooldown. The placement preview uses this to colour the ghost.
  */
@@ -65,15 +87,18 @@ export function siteCheck(
   const { width, height, terrain } = state.map;
   const hq = headquarters(state, owner);
   if (!hq) return { ok: false, reason: "Your headquarters is required." };
+  const tiles = footprintTiles(kind, tileX, tileY);
+  for (const { x, y } of tiles) {
+    if (x < 0 || y < 0 || x >= width || y >= height)
+      return { ok: false, reason: "Choose a tile inside the battlefield." };
+  }
   const home = tileOf(hq);
   if (Math.hypot(tileX - home.tileX, tileY - home.tileY) > BUILD_RADIUS_TILES)
     return { ok: false, reason: "Too far from your headquarters." };
   // New recruits are ordered to the rally tile; a building there would leave
   // them pushing against it forever.
   const rally = tileOf(hq.rally);
-  for (const { x, y } of footprintTiles(kind, tileX, tileY)) {
-    if (x < 0 || y < 0 || x >= width || y >= height)
-      return { ok: false, reason: "Choose a tile inside the battlefield." };
+  for (const { x, y } of tiles) {
     if (terrain[y * width + x] !== 0)
       return { ok: false, reason: "Terrain blocks construction there." };
     for (const entity of state.entities) {
@@ -107,7 +132,7 @@ export function siteCheck(
       return { ok: false, reason: "Crystals are in the way." };
     if (
       state.entities.some((e) => {
-        if (!isUnit(e) || e.health <= 0) return false;
+        if (!isGroundUnit(e) || e.health <= 0) return false;
         const t = tileOf(e);
         return t.tileX === x && t.tileY === y;
       })

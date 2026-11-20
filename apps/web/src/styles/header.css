@@ -94,6 +94,30 @@
   font-size: 18px;
   color: var(--accent);
 }
+.match-clock {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+  white-space: nowrap;
+}
+.match-clock > span:first-child {
+  font-size: 9px;
+  letter-spacing: 1.4px;
+  color: #a5b5a2;
+}
+#match-time {
+  min-width: 5ch;
+  font-size: 18px;
+  color: #e1ecbf;
+  font-variant-numeric: tabular-nums;
+}
+/* Shown only when the game speed is not Normal. */
+.game-speed-badge {
+  font-size: 11px;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
 .top-actions {
   display: flex;
   align-items: center;
@@ -117,6 +141,14 @@
 }
 .small-button kbd {
   margin-left: 12px;
+}
+#idle-harvesters {
+  white-space: nowrap;
+}
+#idle-harvester-count {
+  margin-left: 4px;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
 }
 kbd {
   font:

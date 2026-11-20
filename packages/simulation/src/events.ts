@@ -1,15 +1,25 @@
-import type { BattleEvent, Entity, GameState, Point } from "@bac/shared";
+import type {
+  BattleEvent,
+  Entity,
+  EntityKind,
+  GameState,
+  Point,
+} from "@bac/shared";
 import { point } from "./geometry";
 
 export function event(
   state: GameState,
-  type: BattleEvent["type"],
+  detail:
+    | Exclude<BattleEvent["type"], "delivered">
+    | { type: "delivered"; amount: number; receiverKind: EntityKind },
   entity: Entity,
   to: Point,
+  hit?: BattleEvent["hit"],
 ): void {
   state.events.push({
     tick: state.tick,
-    type,
+    ...(typeof detail === "string" ? { type: detail } : detail),
+    ...(hit && { hit }),
     entityId: entity.id,
     from: point(entity),
     to: point(to),

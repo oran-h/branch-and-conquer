@@ -3,6 +3,9 @@ import type { EntityKind, PlayerId } from "@bac/shared";
 import { TEAM_COLORS } from "./entity-textures";
 import { PRESENTATION } from "./presentation";
 import { portraitFrame } from "./units3d";
+import { PortraitFrameCache } from "./portrait-frame-cache";
+
+const portraitFrames = new PortraitFrameCache();
 
 /**
  * Portraits for HTML views such as the command panel and the Almanac.
@@ -34,10 +37,11 @@ export function drawPortrait(
 ): boolean {
   const frame = portraitFrame(scene, kind, owner);
   if (frame) {
-    const { image, x, y, width, height } = frame;
+    const { width, height } = frame;
+    const crop = portraitFrames.get(frame);
     canvas.width = width;
     canvas.height = height;
-    context(canvas).drawImage(image, x, y, width, height, 0, 0, width, height);
+    context(canvas).drawImage(crop, 0, 0);
     return true;
   }
   const painted = PRESENTATION[kind];

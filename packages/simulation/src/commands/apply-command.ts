@@ -1,5 +1,5 @@
 import { type Entity, type GameCommand, type GameState } from "@bac/shared";
-import { DEFINITIONS } from "@bac/content";
+import { canAttack, DEFINITIONS } from "@bac/content";
 import { escortTarget, headquarters } from "../entities";
 import { setOrder } from "../orders";
 import { applyMoveOrders } from "./move-orders";
@@ -12,17 +12,22 @@ import { scheduleAirstrike } from "../systems/airstrikes";
 import { cancelBuilding, placeBuilding } from "../buildings/construction";
 import { isUnit } from "../buildings/occupancy";
 import { startRepair } from "../buildings/repair";
+import { startResearch } from "../research";
 import { sellEntities } from "./sell";
+import { applyReturnCargo } from "./return-cargo";
 
 export function applyCommand(state: GameState, command: GameCommand): void {
   if (command.type === "place-mine")
     return placeMine(state, command.playerId, command.sentinelId);
   if (command.type === "airstrike") return scheduleAirstrike(state, command);
+  if (command.type === "research") return startResearch(state, command);
   if (command.type === "set-rally") return applyRally(state, command);
   if (command.type === "build") return placeBuilding(state, command);
   if (command.type === "cancel-build") return cancelBuilding(state, command);
   if (command.type === "repair") return startRepair(state, command);
   if (command.type === "sell") return sellEntities(state, command);
+  if (command.type === "return-cargo")
+    return applyReturnCargo(state, command.playerId, command.harvesterId);
   if (
     command.type === "produce" ||
     command.type === "cancel" ||
@@ -36,10 +41,14 @@ export function applyCommand(state: GameState, command: GameCommand): void {
       return;
     }
     if (command.type === "cancel") {
+      const index =
+        command.productionId === undefined
+          ? hq.queue.length - 1
+          : hq.queue.findIndex((item) => item.id === command.productionId);
+      if (index < 0) return;
       delete hq.repeat;
-      const last = hq.queue.pop();
-      if (last)
-        state.players[command.playerId].credits += productionRefund(last);
+      const [item] = hq.queue.splice(index, 1);
+      state.players[command.playerId].credits += productionRefund(item!);
       return;
     }
     enqueueProduction(state, hq, command.kind, false);
@@ -63,7 +72,7 @@ export function applyCommand(state: GameState, command: GameCommand): void {
         setOrder(entity, { type: "idle" });
         break;
       case "attack":
-        if (DEFINITIONS[entity.kind].damage > 0)
+        if (canAttack(entity.kind))
           setOrder(entity, { type: "attack", targetId: command.targetId });
         break;
       case "escort":

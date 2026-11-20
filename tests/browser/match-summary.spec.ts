@@ -83,6 +83,92 @@ async function expectSummary(page: Page, title: string): Promise<Final> {
   return final;
 }
 
+async function inspectFinalBattlefield(page: Page, keyboard = false) {
+  const snapshot = () => page.evaluate(() => window.__BAC__!.snapshot());
+  const before = await snapshot();
+  const card = page.locator("#result-screen");
+  const summary = await card.locator(".result-summary").innerText();
+  const sidebar = page.locator(".sidebar");
+  const inspect = card.getByRole("button", { name: "Inspect battlefield" });
+  if (keyboard) {
+    await inspect.focus();
+    await page.keyboard.press("Enter");
+  } else await inspect.click();
+  await expect(card).toBeHidden();
+  const cameraControls = page.getByRole("group", { name: "Camera controls" });
+  await expect(cameraControls).toBeVisible();
+  const back = page.getByRole("button", { name: "Return to results" });
+  await expect(back).toBeVisible();
+  await expect(back).toBeFocused();
+  const backBox = (await back.boundingBox())!;
+  const home = page.locator("#home");
+  await expect(home).toBeVisible();
+  await expect(home).toBeEnabled();
+  const homeBox = (await home.boundingBox())!;
+  expect(backBox.y + backBox.height).toBeLessThan(homeBox.y);
+  const viewportSize = page.viewportSize()!;
+  expect(backBox.x).toBeGreaterThanOrEqual(0);
+  expect(backBox.y).toBeGreaterThanOrEqual(0);
+  expect(backBox.x + backBox.width).toBeLessThanOrEqual(viewportSize.width);
+  expect(backBox.y + backBox.height).toBeLessThanOrEqual(viewportSize.height);
+  expect(
+    await page.evaluate(
+      ({ x, y }) =>
+        document.elementFromPoint(x, y)?.id ??
+        document.elementFromPoint(x, y)?.parentElement?.id,
+      { x: backBox.x + backBox.width / 2, y: backBox.y + backBox.height / 2 },
+    ),
+  ).toBe("return-to-results");
+  expect(await sidebar.evaluate((el) => (el as HTMLElement).inert)).toBe(true);
+  const unit = before.state.entities[0];
+  if (!unit)
+    throw new Error("Expected a surviving entity as a camera reference");
+  const point = () =>
+    page.evaluate((id) => window.__BAC__!.screenPoint(id), unit.id);
+  const start = await point();
+  expect(start).not.toBeNull();
+  await page.locator("#minimap").click({ position: { x: 20, y: 20 } });
+  await expect.poll(point).not.toEqual(start);
+  const panned = await point();
+  const field = page.locator("#game");
+  await field.hover();
+  await page.mouse.wheel(0, 150);
+  await expect.poll(point).not.toEqual(panned);
+  if (
+    before.state.entities.some(
+      (e) => e.owner === 0 && e.kind === "headquarters",
+    )
+  ) {
+    const awayFromHome = await point();
+    await home.click();
+    await expect.poll(point).not.toEqual(awayFromHome);
+    expect(await snapshot()).toEqual(before);
+  } else {
+    await home.click({ trial: true });
+  }
+  await field.click({ button: "right" });
+  const fitMap = cameraControls.getByRole("button", { name: "Fit map" });
+  if (keyboard) {
+    await fitMap.focus();
+    await page.keyboard.press("Space");
+  } else await fitMap.click();
+  await cameraControls
+    .getByRole("button", { name: "Zoom in", exact: true })
+    .click();
+  await page.keyboard.press("e");
+  await page.keyboard.press("x");
+  expect(await snapshot()).toEqual(before);
+  await page.screenshot({ path: test.info().outputPath("inspect-view.png") });
+  if (keyboard) await page.keyboard.press("Escape");
+  else await back.click();
+  await expect(card).toBeVisible();
+  await expect(page.locator("#camera-controls")).toBeHidden();
+  await expect(inspect).toBeFocused();
+  expect(await sidebar.evaluate((el) => (el as HTMLElement).inert)).toBe(false);
+  expect(await card.locator(".result-summary").innerText()).toBe(summary);
+  await expect(back).toBeHidden();
+}
+
 /** The whole card, its actions included, fits the current viewport. */
 async function expectCardFits(page: Page, info: TestInfo, name: string) {
   const card = page.locator("#result-screen .start-card");
@@ -125,7 +211,7 @@ async function stageHeadquartersLoss(page: Page, owners: number[]) {
 test("result screen summarizes a real defeat, a staged victory and a staged draw without stale values", async ({
   page,
 }, info) => {
-  test.setTimeout(120_000);
+  test.setTimeout(240000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
@@ -139,6 +225,7 @@ test("result screen summarizes a real defeat, a staged victory and a staged draw
   const defeat = await expectSummary(page, "Command lost.");
   expect(defeat.you.lost).toBeGreaterThanOrEqual(1);
   await expectCardFits(page, info, "match-summary-defeat.png");
+  await inspectFinalBattlefield(page);
 
   // Match 2: Play again resets the match; Blue produces through the real UI,
   // then a staged victory (Red's headquarters set to zero health).
@@ -148,13 +235,28 @@ test("result screen summarizes a real defeat, a staged victory and a staged draw
   const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
   await page.mouse.click(hq.x, hq.y);
   await expect(page.locator("#selection-title")).toHaveText("Headquarters");
-  await page.locator("#produce-soldier").click();
+  for (let i = 0; i < 3; i++) await page.locator("#produce-soldier").click();
   await page.getByRole("button", { name: /^Pause/ }).click();
   await page.evaluate(() => window.__BAC__!.advance(900));
+  // Red also loses one more unit than in match 1 (its scout can fall to
+  // Blue's Sentinels there), so the stale-value guard below cannot pass or
+  // fail by coincidence.
+  await page.evaluate(
+    async ({ count }) => {
+      const path = "/src/game/session.ts";
+      const { view } = await import(/* @vite-ignore */ path);
+      const units = view.state.entities.filter(
+        (e: { owner: number; kind: string }) =>
+          e.owner === 1 && e.kind !== "headquarters",
+      );
+      for (const unit of units.slice(0, count)) unit.health = 0;
+    },
+    { count: defeat.red.lost },
+  );
   await stageHeadquartersLoss(page, [1]);
   const victory = await expectSummary(page, "Victory.");
   expect(victory.you.produced).toBeGreaterThanOrEqual(1);
-  expect(victory.red.lost).toBeGreaterThanOrEqual(1);
+  expect(victory.red.lost).toBeGreaterThan(defeat.red.lost);
   // Guard: every counter and the time differ from match 1, so a summary that
   // kept match 1 values would fail above rather than pass by coincidence.
   expect(victory.tick).not.toBe(defeat.tick);
@@ -164,6 +266,7 @@ test("result screen summarizes a real defeat, a staged victory and a staged draw
     expect(victory.red[key], `red ${key}`).not.toBe(defeat.red[key]);
   }
   await expectCardFits(page, info, "match-summary-victory.png");
+  await inspectFinalBattlefield(page, true);
 
   // Match 3: staged draw, both headquarters fall on the same tick.
   await page.getByRole("button", { name: /Play again/ }).click();
@@ -177,6 +280,7 @@ test("result screen summarizes a real defeat, a staged victory and a staged draw
   expect(draw.red.lost).toBeGreaterThanOrEqual(1);
   expect(clock(draw.tick)).not.toBe(clock(victory.tick));
   await expectCardFits(page, info, "match-summary-draw.png");
+  await inspectFinalBattlefield(page);
 
   expect(errors).toEqual([]);
 });
@@ -228,7 +332,7 @@ async function expectCardTopReachable(page: Page) {
 test("result screen keeps the title and both actions reachable in short viewports", async ({
   page,
 }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(180000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");

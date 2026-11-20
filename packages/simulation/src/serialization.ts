@@ -1,8 +1,50 @@
-import type { GameState } from "@bac/shared";
+import { MAX_WAYPOINTS } from "./orders";
+import { TILE, type GameState } from "@bac/shared";
+import { revealVision, unexplored } from "./systems/vision";
 import { DEFINITIONS, isUnitKind } from "@bac/content";
+import { restoreResearch } from "./research";
 
 export function serialize(state: GameState): string {
   return JSON.stringify(state);
+}
+
+const validProductionId = (value: unknown): value is number =>
+  typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+
+/** Migrate wholly legacy queues and reject IDs that could alias another item. */
+function restoreProductionIds(state: GameState): void {
+  const legacy = !Object.hasOwn(state, "nextProductionId");
+  const invalid = () => new Error("Invalid production identity in snapshot");
+  if (legacy) state.nextProductionId = 1;
+  else if (!validProductionId(state.nextProductionId)) throw invalid();
+
+  const seen = new Set<number>();
+  for (const entity of state.entities) {
+    if (!Array.isArray(entity.queue)) throw invalid();
+    for (const item of entity.queue) {
+      if (!item || typeof item !== "object") throw invalid();
+      if (legacy) {
+        if (Object.hasOwn(item, "id")) throw invalid();
+        item.id = state.nextProductionId++;
+      } else if (
+        !validProductionId(item.id) ||
+        item.id >= state.nextProductionId ||
+        seen.has(item.id)
+      )
+        throw invalid();
+      seen.add(item.id);
+    }
+  }
+
+  for (const command of state.commands) {
+    if (command?.type !== "cancel" || !Object.hasOwn(command, "productionId"))
+      continue;
+    // Cancellations can legitimately refer to an already completed item, but
+    // must never refer to an ID that could be assigned to a future item.
+    const id = command.productionId;
+    if (legacy || !validProductionId(id) || id >= state.nextProductionId)
+      throw invalid();
+  }
 }
 
 export function restore(snapshot: string): GameState {
@@ -36,6 +78,25 @@ export function restore(snapshot: string): GameState {
     entity.construction ??= 0;
     entity.repair ??= null;
     entity.nextRepairTick ??= 0;
+    if (
+      Object.hasOwn(entity, "waypoints") &&
+      (!Array.isArray(entity.waypoints) ||
+        entity.waypoints.length > MAX_WAYPOINTS ||
+        !entity.waypoints.every(
+          (w) =>
+            w &&
+            (w.type === "move" || w.type === "attack-move") &&
+            w.destination &&
+            Number.isSafeInteger(w.destination.x) &&
+            w.destination.x >= 0 &&
+            w.destination.x < state.map.width * TILE &&
+            Number.isSafeInteger(w.destination.y) &&
+            w.destination.y >= 0 &&
+            w.destination.y < state.map.height * TILE,
+        ))
+    )
+      throw new Error("Invalid unit waypoints");
+    entity.waypoints ??= [];
     const shield = DEFINITIONS[entity.kind].shield;
     if (!Object.hasOwn(entity, "maxShield")) entity.maxShield = shield;
     if (!Object.hasOwn(entity, "shield")) entity.shield = shield;
@@ -56,6 +117,7 @@ export function restore(snapshot: string): GameState {
     )
       throw new Error("Unsupported or invalid snapshot");
   }
+  restoreProductionIds(state);
   for (const command of state.commands)
     if (
       command?.type === "set-repeat" &&
@@ -64,6 +126,25 @@ export function restore(snapshot: string): GameState {
     )
       throw new Error("Invalid repeat production command");
   for (const player of state.players) player.nextBuildTick ??= 0;
+  // Version 1 snapshots made before fog of war have no exploration: start
+  // from what each player's entities can see now.
+  if (!Object.hasOwn(state, "explored")) {
+    state.explored = unexplored(state.map);
+    revealVision(state);
+  }
+  const tiles = state.map.width * state.map.height;
+  if (
+    !Array.isArray(state.explored) ||
+    state.explored.length !== 2 ||
+    !state.explored.every(
+      (list) =>
+        Array.isArray(list) &&
+        list.length === tiles &&
+        list.every((t) => t === 0 || t === 1),
+    )
+  )
+    throw new Error("Invalid explored tiles");
+  restoreResearch(state);
   return state;
 }
 

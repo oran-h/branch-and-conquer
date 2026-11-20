@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { restartFromPause } from "./match-controls";
 
 // A deposit's crystals must look exhausted once it is empty, and full again
 // after a restart. Measured from the pixels the game actually draws.
@@ -81,7 +82,7 @@ const exhaust = (page: Page) =>
   }, DEPOSIT);
 
 test("an exhausted deposit's crystals look exhausted", async ({ page }) => {
-  test.setTimeout(60000);
+  test.setTimeout(120000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
@@ -105,7 +106,7 @@ test("an exhausted deposit's crystals look exhausted", async ({ page }) => {
     .toBeLessThan(full / 10);
 
   // A restart brings back full deposits, and their full crystals.
-  await page.getByRole("button", { name: "Restart skirmish" }).click();
+  await restartFromPause(page);
   await expect
     .poll(
       async () =>

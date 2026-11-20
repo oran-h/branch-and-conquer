@@ -16,10 +16,10 @@ test("an Almanac opened while the artwork loads fills its portraits when ready",
   // The whole flow (held-back load, open, close, reopen, released load and
   // the portraits filling in) took 9.4–16.3 s at both sizes in a 2-CPU
   // Node 24 container built from the maintainer Dockerfile, which is about
-  // twice as fast as the maintainer's run. So it gets a bounded 60 s budget.
+  // twice as fast as the maintainer's run. So it gets a bounded 120 s budget.
   // The wait for the released load is the scene's full startup, not an
-  // ordinary assertion, so it gets 30 s instead of the default 5 s.
-  test.setTimeout(60_000);
+  // ordinary assertion, so it gets 60 s instead of the default 10 s.
+  test.setTimeout(120000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   // Hold back the Sentinel sheet so the scene cannot become ready yet.
@@ -68,7 +68,7 @@ test("an Almanac opened while the artwork loads fills its portraits when ready",
   await expect(dialog(page)).toBeVisible();
   await expect(shownPortraits(page)).toHaveCount(0);
   release();
-  await expect(start).toBeEnabled({ timeout: 30_000 });
+  await expect(start).toBeEnabled({ timeout: 60000 });
   await expect(shownPortraits(page)).toHaveCount(cards);
   await expect(placeholders(page)).toHaveCount(0);
   // The Sentinel shows its 96 px 3D sheet frame, not the 64 px painted

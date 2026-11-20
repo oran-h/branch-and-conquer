@@ -2,7 +2,7 @@ import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
 import { distance } from "../geometry";
 import { findPath, walkable } from "../pathfinding";
-import { isUnit } from "../buildings/occupancy";
+import { isGroundUnit } from "../buildings/occupancy";
 import { ARRIVAL_DISTANCE } from "./movement";
 import { productionExits } from "./production-exits";
 
@@ -66,7 +66,10 @@ export function rallyPosition(
   unit: Entity,
 ): Point {
   const others = state.entities.filter(
-    (e) => e.id !== unit.id && isUnit(e) && e.health > 0,
+    (e) =>
+      e.id !== unit.id &&
+      (isGroundUnit(e) || e.kind === unit.kind) &&
+      e.health > 0,
   );
   const exits = productionExits(hq);
   const radius = DEFINITIONS[unit.kind].radius;

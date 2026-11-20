@@ -1,6 +1,7 @@
 @import "./styles/base.css";
 @import "./styles/header.css";
 @import "./styles/battlefield.css";
+@import "./styles/camera-controls.css";
 @import "./styles/control-groups.css";
 @import "./styles/command-panel.css";
 @import "./styles/statusbar.css";

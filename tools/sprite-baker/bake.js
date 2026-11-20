@@ -8,6 +8,7 @@ import {
   createImage,
   downsample,
   ellipse,
+  featheredEllipse,
   outlined,
   paste,
   recolor,
@@ -22,21 +23,29 @@ async function loadModel(frame) {
   const gltf = await new GLTFLoader().loadAsync(
     `/models/${modelFile(frame.model)}`,
   );
-  const model = gltf.scene;
+  let model = gltf.scene;
+  if (frame.mesh) {
+    const mesh = model.getObjectByName(frame.mesh);
+    if (!mesh) throw new Error(`missing mesh ${frame.mesh} in ${frame.model}`);
+    model = new THREE.Group().add(mesh);
+  }
   const materials = new Set();
   model.traverse((node) => {
     if (frame.hide?.includes(node.name)) node.visible = false;
     if (node.isMesh)
       for (const material of [node.material].flat()) materials.add(material);
   });
-  if (frame.pose) {
-    const clip = gltf.animations.find((a) => a.name === frame.pose.clip);
-    if (!clip) throw new Error(`no animation named ${frame.pose.clip}`);
-    const mixer = new THREE.AnimationMixer(model);
-    mixer.clipAction(clip).play();
-    mixer.setTime(frame.pose.time * clip.duration);
+  const mixer = new THREE.AnimationMixer(model);
+  function setPose(pose) {
+    const clip = THREE.AnimationClip.findByName(gltf.animations, pose.clip);
+    if (!clip) throw new Error(`no animation named ${pose.clip}`);
+    mixer.stopAllAction();
+    mixer.clipAction(clip).reset().play();
+    mixer.setTime(pose.time * clip.duration);
     model.updateMatrixWorld(true);
   }
+  // Fit every frame against the same standing pose and foot anchor.
+  if (frame.pose) setPose(frame.pose);
   const box = new THREE.Box3().setFromObject(model, true);
   const size = box.getSize(new THREE.Vector3());
   const pivot = new THREE.Group().add(model);
@@ -50,7 +59,7 @@ async function loadModel(frame) {
     model.position.set(-center.x, -box.min.y, -center.z);
     pivot.scale.setScalar(frame.size / Math.max(size.x, size.z));
   }
-  return { pivot, materials: [...materials] };
+  return { pivot, materials: [...materials], setPose };
 }
 
 function createStage(sheet) {
@@ -129,6 +138,9 @@ const toBase64 = (bytes) => {
 window.bake = async (name) => {
   const sheet = SHEETS[name];
   const size = sheet.frame;
+  const columns = sheet.columns ?? sheet.frames.length;
+  const width = columns * size;
+  const height = Math.ceil(sheet.frames.length / columns) * size;
   const { renderer, scene, camera } = createStage(sheet);
 
   // Where the model origin lands inside a frame, as 0..1 fractions.
@@ -141,11 +153,12 @@ window.bake = async (name) => {
   const loaded = new Map();
   const images = [];
   for (const team of sheet.teams ? TEAMS : [null]) {
-    const image = createImage(size * sheet.frames.length, size);
+    const image = createImage(width, height);
     for (const [i, frame] of sheet.frames.entries()) {
-      if (!loaded.has(frame.model))
-        loaded.set(frame.model, await loadModel(frame));
-      const { pivot, materials } = loaded.get(frame.model);
+      const key = frame.mesh ?? frame.model;
+      if (!loaded.has(key)) loaded.set(key, await loadModel(frame));
+      const { pivot, materials, setPose } = loaded.get(key);
+      if (frame.pose) setPose(frame.pose);
       if (team)
         for (const material of materials) {
           material.userData.base ??= material.color.clone();
@@ -166,18 +179,21 @@ window.bake = async (name) => {
       // Soft contact shadow, then the team ring, then the outlined model.
       const cell = createImage(size);
       if (sheet.shadow)
-        ellipse(
+        (sheet.featherShadow ? featheredEllipse : ellipse)(
           cell,
           x + 3,
           y + 2,
           sheet.shadow,
           sheet.shadow * squash,
-          "#09100e55",
+          sheet.featherShadow ? "#09100e88" : "#09100e55",
         );
       if (team && sheet.ring)
         ellipse(cell, x, y, sheet.ring, sheet.ring * squash, team.ring, 3);
-      composite(cell, outlined(figure, "#0b1513"));
-      paste(image, cell, i * size);
+      composite(
+        cell,
+        sheet.outline === false ? figure : outlined(figure, "#0b1513"),
+      );
+      paste(image, cell, (i % columns) * size, Math.floor(i / columns) * size);
     }
     images.push(toBase64(image.data));
   }
@@ -188,8 +204,8 @@ window.bake = async (name) => {
     origin,
     frame: size,
     frames: sheet.frames.length,
-    width: size * sheet.frames.length,
-    height: size,
+    width,
+    height,
     triangles: renderer.info.render.triangles,
     renderer: info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : "unknown",
     images,

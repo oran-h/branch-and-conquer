@@ -13,7 +13,7 @@ async function selectIds(page: Page, ids: number[]): Promise<void> {
 test("trains a Shielded Sentinel, updates single/mixed selection shield UI, places a mine, and selects across zoom levels", async ({
   page,
 }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(180000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
 

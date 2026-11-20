@@ -8,13 +8,14 @@ import { enterTargeting, registerTargeting } from "./targeting";
 let placing: ConstructibleKind | undefined;
 /** Tile under the pointer while placing, for the preview. */
 let hover: { tileX: number; tileY: number } | undefined;
+let hoverMessage: string | undefined;
 
 function canPlaceNow(): boolean {
   return view.started && !view.paused && view.state.outcome === "playing";
 }
 
 export function placingBuilding(): ConstructibleKind | undefined {
-  if (placing && !canPlaceNow()) placing = undefined;
+  if (placing && !canPlaceNow()) cancelPlacement();
   return placing;
 }
 
@@ -24,6 +25,8 @@ export function hoveredTile(): { tileX: number; tileY: number } | undefined {
 
 export function cancelPlacement(): void {
   placing = undefined;
+  hover = undefined;
+  hoverMessage = undefined;
 }
 registerTargeting("placement", cancelPlacement);
 
@@ -47,17 +50,30 @@ export function togglePlacement(kind: ConstructibleKind): void {
 }
 
 /** Tracks the pointer so the preview and status line follow it. */
-export function updatePlacementHover(world: Point): void {
+export function updatePlacementHover(world: Point | undefined): void {
+  if (!world) {
+    if (hover && placingBuilding())
+      view.message = `Choose a site for the ${DEFINITIONS[placing!].name} near your headquarters. Escape or right click cancels.`;
+    hover = undefined;
+    hoverMessage = undefined;
+    return;
+  }
   const tileX = Math.floor(world.x / TILE),
     tileY = Math.floor(world.y / TILE);
-  if (hover?.tileX === tileX && hover.tileY === tileY) return;
-  hover = { tileX, tileY };
   const kind = placingBuilding();
   if (!kind) return;
   const site = siteCheck(view.state, 0, kind, tileX, tileY);
-  view.message = site.ok
+  const message = site.ok
     ? `Left click to build the ${DEFINITIONS[kind].name}.`
     : site.reason;
+  if (
+    hover?.tileX !== tileX ||
+    hover.tileY !== tileY ||
+    hoverMessage !== message
+  )
+    view.message = message;
+  hover = { tileX, tileY };
+  hoverMessage = message;
 }
 
 /** Handles a battlefield click while placing; returns whether it was consumed. */

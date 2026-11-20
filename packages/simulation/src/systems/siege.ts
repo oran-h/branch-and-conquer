@@ -1,0 +1,56 @@
+import type { Entity, GameState } from "@bac/shared";
+import { DEFINITIONS, FOOTPRINT } from "@bac/content";
+import { footprintCovers, isBuilding, tileOf } from "../buildings/occupancy";
+import { canObserve } from "../observation";
+import { seesTile } from "./vision";
+
+/**
+ * Whether one of `owner`'s living units or buildings currently sees
+ * `target`: the tile it stands on (a building: any tile of its footprint)
+ * is within that entity's sight, measured as exploration measures it. Each
+ * spotter uses its sight, never its weapon range, so long-range weapons
+ * cannot spot for each other across the map. Ground explored earlier does
+ * not count.
+ */
+export function spotted(
+  state: Readonly<GameState>,
+  owner: Entity["owner"],
+  target: Entity,
+): boolean {
+  const tiles: [number, number][] = [];
+  const { tileX, tileY } = tileOf(target);
+  if (!isBuilding(target)) tiles.push([tileX, tileY]);
+  else {
+    const half = FOOTPRINT[target.kind];
+    for (let y = tileY - half; y <= tileY + half; y++)
+      for (let x = tileX - half; x <= tileX + half; x++)
+        if (footprintCovers(target, x, y)) tiles.push([x, y]);
+  }
+  return state.entities.some(
+    (e) =>
+      e.owner === owner &&
+      e.health > 0 &&
+      tiles.some(([x, y]) => seesTile(e, x, y)),
+  );
+}
+
+/**
+ * For a weapon that needs a spotter and has an attack order: whether it may
+ * fire on its target now ("firing") or is holding fire because nobody of
+ * its side currently sees the target ("needs-spotter"). Undefined otherwise.
+ * It reads only what the owner knows: its own units and an observed target.
+ */
+export function siegeStatus(
+  state: Readonly<GameState>,
+  entity: Entity,
+): "firing" | "needs-spotter" | undefined {
+  if (!DEFINITIONS[entity.kind].needsSpotter) return undefined;
+  if (entity.order.type !== "attack") return undefined;
+  const targetId = entity.order.targetId;
+  const target = state.entities.find(
+    (e) =>
+      e.id === targetId && e.health > 0 && canObserve(state, entity.owner, e),
+  );
+  if (!target) return undefined;
+  return spotted(state, entity.owner, target) ? "firing" : "needs-spotter";
+}

@@ -21,11 +21,40 @@ type Graphics = Phaser.GameObjects.Graphics;
 
 const VALID = 0xbad787;
 const INVALID = 0xf2735e;
+const EXISTING_COVERAGE = 0x87c9ef;
+const COVERAGE_DASHES = 32;
+const COVERAGE_DASH_STEP = (Math.PI * 2) / COVERAGE_DASHES;
+
+function drawExistingCoverage(g: Graphics, state: GameState): void {
+  g.lineStyle(1.5, EXISTING_COVERAGE, 0.68);
+  for (const entity of state.entities) {
+    const definition = DEFINITIONS[entity.kind];
+    if (
+      entity.owner !== 0 ||
+      entity.health <= 0 ||
+      entity.construction > 0 ||
+      definition.behavior !== "defense"
+    )
+      continue;
+
+    const x = entity.x * scale;
+    const y = entity.y * scale;
+    const radius = definition.range * scale;
+    g.beginPath();
+    for (let dash = 0; dash < COVERAGE_DASHES; dash++) {
+      const start = dash * COVERAGE_DASH_STEP;
+      g.moveTo(x + Math.cos(start) * radius, y + Math.sin(start) * radius);
+      g.arc(x, y, radius, start, start + COVERAGE_DASH_STEP * 0.6);
+    }
+    g.strokePath();
+  }
+}
 
 /**
  * Placement preview: the build range around the headquarters, the footprint
  * under the pointer (green when legal, red otherwise) and the building's
- * weapon range. Uses the simulation's own site rules.
+ * weapon range. Blue dashed rings show the nominal range of existing defenses.
+ * Uses the simulation's own site rules.
  */
 export function drawPlacementPreview(
   g: Graphics,
@@ -35,6 +64,7 @@ export function drawPlacementPreview(
 ): void {
   const hq = headquarters(state, 0);
   if (!hq) return;
+  drawExistingCoverage(g, state);
   const home = tileOf(hq);
   const cx = (home.tileX + 0.5) * TILE_PIXELS,
     cy = (home.tileY + 0.5) * TILE_PIXELS;

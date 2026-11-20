@@ -64,7 +64,7 @@ function inside(p: Point, v: Rect) {
 test("starts near the base, navigates by minimap, zooms out to the whole map, and keeps the view on resize", async ({
   page,
 }) => {
-  test.setTimeout(150000);
+  test.setTimeout(300000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");

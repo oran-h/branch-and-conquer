@@ -1,3 +1,4 @@
+import { pieceStatsText } from "./piece-stats";
 import { TICKS_PER_SECOND, type Entity } from "@bac/shared";
 import {
   BUILD_COOLDOWN_TICKS,
@@ -95,7 +96,7 @@ export function updateBuildButtons(selected: Entity[]): void {
     button.title = view.paused
       ? "Resume the match to build."
       : ready.ok
-        ? `${DEFINITIONS[kind].description}. Builds in ${DEFINITIONS[kind].buildTicks / TICKS_PER_SECOND} s; next building ${BUILD_COOLDOWN_TICKS / TICKS_PER_SECOND} s after placing.`
+        ? `${DEFINITIONS[kind].description}. ${pieceStatsText(kind)}. Builds in ${DEFINITIONS[kind].buildTicks / TICKS_PER_SECOND} s; next building ${BUILD_COOLDOWN_TICKS / TICKS_PER_SECOND} s after placing.`
         : ready.reason;
     button.setAttribute("aria-description", button.title);
   }

@@ -1,0 +1,73 @@
+import type Phaser from "phaser";
+import type { Entity, Point } from "@bac/shared";
+import { DEFINITIONS } from "@bac/content";
+import { WORLD_TO_SCREEN as scale } from "./metrics";
+
+/**
+ * Attack range rings for the player's selection (issue #181). Presentation
+ * only: radii come from the same definitions the simulation uses, and nothing
+ * here affects the match.
+ */
+
+/** One ring to draw, in simulation units. */
+export interface RangeRing {
+  range: number;
+  x: number;
+  y: number;
+}
+
+export interface RangeRingOptions {
+  /** True while aiming an airstrike or placing a building. */
+  hidden: boolean;
+  /** Where each entity is drawn this frame; defaults to its tick position. */
+  position?: (entity: Entity) => Point;
+}
+
+/**
+ * One faint ring around each of the player's selected, living entities that
+ * has a range, smallest first. Each ring is centered on its own entity, so a
+ * ring never suggests reach that no selected unit has (a shared ring at the
+ * group's center would, once units spread out). Rings that would be drawn
+ * exactly on top of each other (same range, same rounded position) are drawn
+ * once. Entities without a range (Harvesters, headquarters) add none.
+ * Artillery reaches across most of the map, so its ring appears only when
+ * every selected entity is Artillery.
+ */
+export function rangeRings(
+  selected: readonly Entity[],
+  options: RangeRingOptions,
+): RangeRing[] {
+  if (options.hidden) return [];
+  const own = selected.filter((e) => e.owner === 0 && e.health > 0);
+  const onlyArtillery =
+    own.length > 0 && own.every((e) => e.kind === "artillery");
+  const rings = new Map<string, RangeRing>();
+  for (const entity of own) {
+    const range = DEFINITIONS[entity.kind].range;
+    if (range <= 0) continue;
+    if (entity.kind === "artillery" && !onlyArtillery) continue;
+    const at = options.position?.(entity) ?? { x: entity.x, y: entity.y };
+    const ring = { range, x: Math.round(at.x), y: Math.round(at.y) };
+    rings.set(`${ring.range}:${ring.x}:${ring.y}`, ring);
+  }
+  return [...rings.values()].sort(
+    (a, b) => a.range - b.range || a.x - b.x || a.y - b.y,
+  );
+}
+
+/** The rings drawn on the last frame, for development checks and tests. */
+let drawn: readonly RangeRing[] = [];
+export const drawnRangeRings = (): readonly RangeRing[] => drawn;
+
+/** Faint rings in the selection color, like the placement range preview. */
+export function drawRangeRings(
+  g: Phaser.GameObjects.Graphics,
+  rings: readonly RangeRing[],
+): void {
+  drawn = rings;
+  for (const ring of rings) {
+    // Low alpha: where several rings overlap the line stays readable.
+    g.lineStyle(1.5, 0xbad787, 0.45);
+    g.strokeCircle(ring.x * scale, ring.y * scale, ring.range * scale);
+  }
+}

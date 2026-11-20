@@ -5,13 +5,17 @@ import { DEFINITIONS } from "@bac/content";
 import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
 import { TEAM_COLORS } from "../art/entity-textures";
 import { TILE_PIXELS } from "../rendering/metrics";
+import { SHROUD_COLOR } from "../rendering/ShroudRenderer";
+import { drawMinimapTeamMarker } from "../rendering/team-markers";
+import { settings } from "../settings";
 
 /** Minimap pixels per battlefield tile. */
 const TILE_SIZE = 4;
 
 /**
- * Overview of the whole battlefield: terrain, crystals, both armies, and the
- * current camera view. Clicking or dragging moves the camera; it never
+ * Overview of the battlefield as the player knows it: terrain, crystals and
+ * both armies on explored ground, unexplored ground dark, and the current
+ * camera view. Clicking or dragging moves the camera; it never
  * issues orders or changes the selection.
  */
 export class Minimap {
@@ -22,18 +26,23 @@ export class Minimap {
   private readonly alerts = new AttackAlertDisplay();
   private lastKey = "";
   private lastDraw = 0;
+  private lastTeamMarkers = false;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
     private readonly camera: () => BattlefieldCamera | undefined,
+    private readonly onOrder?: (destination: Point, queued: boolean) => void,
   ) {
     this.context = canvas.getContext("2d")!;
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
     canvas.addEventListener("pointerdown", (e) => {
-      if (e.button !== 0) return;
-      this.dragging = true;
-      canvas.setPointerCapture(e.pointerId);
-      this.moveCamera(e);
+      if (e.button === 0) {
+        this.dragging = true;
+        canvas.setPointerCapture(e.pointerId);
+        this.moveCamera(e);
+      } else if (e.button === 2 && this.terrainMap && this.onOrder) {
+        this.onOrder(this.toWorld(e, this.terrainMap), e.shiftKey);
+      }
     });
     canvas.addEventListener("pointermove", (e) => {
       if (this.dragging) this.moveCamera(e);
@@ -47,14 +56,29 @@ export class Minimap {
     canvas.addEventListener("pointercancel", stop);
   }
 
+  private pointerFraction(e: PointerEvent): Point {
+    const rect = this.canvas.getBoundingClientRect();
+    return {
+      x: Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)),
+      y: Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height)),
+    };
+  }
+
   /** Converts a pointer position on the minimap to a battlefield position in screen pixels at zoom 1. */
   private toBattlefield(e: PointerEvent, map: Battlefield): Point {
-    const rect = this.canvas.getBoundingClientRect();
-    const fx = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-    const fy = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+    const f = this.pointerFraction(e);
     return {
-      x: fx * map.width * TILE_PIXELS,
-      y: fy * map.height * TILE_PIXELS,
+      x: f.x * map.width * TILE_PIXELS,
+      y: f.y * map.height * TILE_PIXELS,
+    };
+  }
+
+  /** Converts a pointer position on the minimap to an integer simulation world point. */
+  private toWorld(e: PointerEvent, map: Battlefield): Point {
+    const f = this.pointerFraction(e);
+    return {
+      x: Math.min(map.width * TILE - 1, Math.round(f.x * map.width * TILE)),
+      y: Math.min(map.height * TILE - 1, Math.round(f.y * map.height * TILE)),
     };
   }
 
@@ -73,11 +97,21 @@ export class Minimap {
     const c = layer.getContext("2d")!;
     c.fillStyle = "#3d5638";
     c.fillRect(0, 0, layer.width, layer.height);
-    c.fillStyle = "#8b9686";
+    const colors: Record<number, string> = {
+      1: "#8b9686",
+      2: "#225a75",
+      3: "#b79e76",
+      4: "#244222",
+    };
     for (let y = 0; y < map.height; y++)
-      for (let x = 0; x < map.width; x++)
-        if (map.terrain[y * map.width + x] !== 0)
+      for (let x = 0; x < map.width; x++) {
+        const tile = map.terrain[y * map.width + x]!;
+        const color = colors[tile];
+        if (color) {
+          c.fillStyle = color;
           c.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+        }
+      }
     return layer;
   }
 
@@ -87,19 +121,30 @@ export class Minimap {
    */
   render(state: GameState, now: number): void {
     const area = this.camera()?.visibleArea();
-    const key = `${state.tick}|${area ? `${area.x},${area.y},${area.width}` : ""}`;
-    if (key === this.lastKey && this.terrainMap === state.map) return;
+    const view = area ? `${area.x},${area.y},${area.width}` : "";
+    const teamMarkers = settings().teamMarkers;
+    const sameMarkers = teamMarkers === this.lastTeamMarkers;
+    // The observed state is a fresh object each frame, so compare stable
+    // parts: the terrain array, the tick and how much has been explored
+    // (exploration can change without a tick, as staged in tests).
+    let discovered = 0;
+    for (const tile of state.explored[0]) discovered += tile;
+    const key = `${state.tick}|${discovered}|${view}`;
+    const sameMap = this.terrainMap?.terrain === state.map.terrain;
+    if (sameMarkers && key === this.lastKey && sameMap) return;
     if (
-      this.terrainMap === state.map &&
+      sameMarkers &&
+      sameMap &&
       now - this.lastDraw < 100 &&
-      key.split("|")[1] === this.lastKey.split("|")[1]
+      view === this.lastKey.split("|")[2]
     )
       return;
     this.lastKey = key;
     this.lastDraw = now;
+    this.lastTeamMarkers = teamMarkers;
     const map = state.map,
       c = this.context;
-    if (this.terrainMap !== map) {
+    if (this.terrainMap?.terrain !== map.terrain) {
       this.terrain = this.drawTerrain(map);
       this.terrainMap = map;
       this.canvas.width = this.terrain.width;
@@ -118,14 +163,27 @@ export class Minimap {
     for (const entity of state.entities) {
       const x = entity.x * toMini,
         y = entity.y * toMini;
+      const building = DEFINITIONS[entity.kind].category === "building";
+      if (teamMarkers) {
+        drawMinimapTeamMarker(c, entity.owner, x, y, building ? 5 : 2.5);
+        continue;
+      }
       c.fillStyle = TEAM_COLORS[entity.owner];
-      if (DEFINITIONS[entity.kind].category === "building") {
+      if (building) {
         c.fillRect(x - 5, y - 5, 10, 10);
         c.strokeStyle = "#0b1410";
         c.lineWidth = 1;
         c.strokeRect(x - 5, y - 5, 10, 10);
       } else c.fillRect(x - 1.5, y - 1.5, 3, 3);
     }
+
+    // Unexplored ground: the minimap follows the same shroud as the field.
+    c.fillStyle = SHROUD_COLOR;
+    const explored = state.explored[0];
+    for (let y = 0; y < map.height; y++)
+      for (let x = 0; x < map.width; x++)
+        if (explored[y * map.width + x] !== 1)
+          c.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
 
     const camera = this.camera();
     if (camera) {

@@ -13,7 +13,10 @@ import { CommandPanel } from "./ui/CommandPanel";
 import { installObservations } from "./debug/observations";
 import { Minimap } from "./ui/Minimap";
 import type { BattlefieldCamera } from "./camera/BattlefieldCamera";
-import { view } from "./game/session";
+import { cancelAirstrike, targetingAirstrike } from "./input/airstrike";
+import { cancelPlacement, placingBuilding } from "./input/building";
+import { issueGroundOrder } from "./input/ground-order";
+import { observed, view } from "./game/session";
 import { $ } from "./ui/dom";
 import { initSettings } from "./settings";
 initSettings();
@@ -27,15 +30,31 @@ if (game) {
   });
   $("game").querySelector("canvas")?.setAttribute("aria-label", "Battlefield");
   bindControls(battle);
-  const panel = new CommandPanel(battle);
+  const panel = new CommandPanel(battle, () => battle.camera);
   const uiTimer = window.setInterval(() => panel.update(), 100);
   const minimap = new Minimap(
     $<HTMLCanvasElement>("minimap"),
     () => battle.camera as BattlefieldCamera | undefined,
+    (destination, queued) => {
+      if (!view.started || view.paused || view.state.outcome !== "playing")
+        return;
+      if (placingBuilding() || targetingAirstrike()) {
+        if (placingBuilding()) {
+          cancelPlacement();
+          view.message = "Construction cancelled.";
+        }
+        if (targetingAirstrike()) {
+          cancelAirstrike();
+          view.message = "Airstrike cancelled.";
+        }
+        return;
+      }
+      if (issueGroundOrder(destination, queued)) battle.markOrder(destination);
+    },
   );
   let minimapFrame = 0;
   const drawMinimap = (now: number) => {
-    minimap.render(view.state, now);
+    minimap.render(observed(), now);
     minimapFrame = window.requestAnimationFrame(drawMinimap);
   };
   minimapFrame = window.requestAnimationFrame(drawMinimap);

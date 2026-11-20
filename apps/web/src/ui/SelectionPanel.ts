@@ -1,3 +1,4 @@
+import { pieceAbilityStat } from "./piece-stats";
 import type Phaser from "phaser";
 import type { Entity } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
@@ -8,6 +9,7 @@ import {
 } from "@bac/simulation";
 import { updateBuildButtons } from "./build-buttons";
 import { updateSellButton } from "./sell-button";
+import { updateReturnCargoButton } from "./return-cargo-button";
 import { placingBuilding } from "../input/building";
 import { targetingAirstrike } from "../input/airstrike";
 import { view } from "../game/session";
@@ -15,8 +17,12 @@ import { describeOrder, unitName } from "./labels";
 import { $ } from "./dom";
 import { drawPortrait } from "../art/portraits";
 import { updateControlHint } from "./control-hint";
+import { updateResearchButton } from "./research-button";
+import { updateDamageStat } from "./selection-damage";
+import { updateClassesStat } from "./selection-classes";
 export class SelectionPanel {
   private portraitKey = "";
+  private statsKind?: Entity["kind"];
   constructor(private readonly scene: Phaser.Scene) {}
   update(selected: Entity[]): void {
     const first = selected[0];
@@ -30,8 +36,16 @@ export class SelectionPanel {
     $("selection-description").textContent = first
       ? selected.length > 1
         ? "Move together. Right click an enemy to engage."
-        : describeOrder(first)
+        : describeOrder(first, view.state)
       : "Select a unit on the battlefield, or return to your headquarters.";
+    const kind = selected.length === 1 ? first?.kind : undefined;
+    if (kind !== this.statsKind) {
+      const stat = kind && pieceAbilityStat(kind);
+      const ability = $("selection-ability");
+      ability.hidden = !stat;
+      ability.textContent = stat ? `${stat.label}: ${stat.value}` : "";
+      this.statsKind = kind;
+    }
     const health = selected.reduce((sum, e) => sum + e.health, 0),
       maxHealth = selected.reduce((sum, e) => sum + e.maxHealth, 0);
     $("health-label").textContent = first ? "INTEGRITY" : "NO SELECTION";
@@ -88,6 +102,9 @@ export class SelectionPanel {
     const targeting = targetingAirstrike();
     const placement = placingBuilding();
     updateControlHint(selected, targeting, !!placement);
+    updateResearchButton(selected);
+    updateDamageStat(selected);
+    updateClassesStat(selected);
     airstrike.setAttribute("aria-pressed", String(targeting));
     airstrike.classList.toggle("active", targeting);
     if (!airstrike.hidden && first) {
@@ -104,10 +121,13 @@ export class SelectionPanel {
     }
     updateBuildButtons(selected);
     updateSellButton(selected);
+    updateReturnCargoButton(selected);
     $("portrait").hidden = !first;
     $("portrait-placeholder").hidden = !!first;
     $<HTMLButtonElement>("attack-move").disabled =
-      !selected.some((e) => isUnit(e) && DEFINITIONS[e.kind].damage > 0) ||
+      !selected.some(
+        (e) => isUnit(e) && DEFINITIONS[e.kind].behavior === "combat",
+      ) ||
       view.paused ||
       !view.started;
     $<HTMLButtonElement>("stop").disabled =

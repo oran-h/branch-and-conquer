@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { exploreBattlefield } from "./fog";
 
 const PLAYER_HQ = 1;
 
@@ -179,6 +180,9 @@ async function standOnOpenGround(
           health: 450,
           maxHealth: 450,
           nextAttack: 0,
+          // spawnEntity's starting facing, not the template's: red's first
+          // Sentinel may be out scouting and facing any direction.
+          facing: template.owner === 0 ? 0 : Math.PI,
         };
         s.entities.push(entity);
       }
@@ -231,16 +235,20 @@ test("produces a Tank from the command panel, selects it at three zoom levels, a
   page,
 }) => {
   // Several single clicks, each after a drawn frame and followed by a poll.
-  test.setTimeout(120000);
+  test.setTimeout(240000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
   await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
+  // The attack below targets the enemy headquarters by id, which is refused
+  // on unexplored ground; this case tests the Tank, not scouting (see fog.ts).
+  await exploreBattlefield(page);
 
   // The button shows the tank's cost and build time, and is affordable at the
   // start (360 credits).
+  await page.locator("#production-group-toggle-vehicles").click();
   const button = page.locator("#produce-tank");
   await expect(button).toContainText("Tank");
   await expect(button).toContainText("15 sec");
@@ -322,13 +330,16 @@ for (const [name, steps] of [
   test(`a single click on a tank's upper hull selects or targets it, and the ground above does not, at ${name}`, async ({
     page,
   }) => {
-    test.setTimeout(90000);
+    test.setTimeout(180000);
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto("/");
     await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
     await page.getByRole("button", { name: "Start skirmish" }).click();
     await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
+    // The red tank stands on ground blue has not explored, where the shroud
+    // would cover the measured pixels; this case tests clicks (see fog.ts).
+    await exploreBattlefield(page);
     await page.getByRole("button", { name: /^Pause/ }).click();
 
     // Labelled fixture: a blue tank and a red tank standing idle on open
@@ -341,6 +352,7 @@ for (const [name, steps] of [
       view.state.players[0].credits = 1000;
     });
     await page.getByRole("button", { name: /^Resume/ }).click();
+    await page.locator("#production-group-toggle-vehicles").click();
     await page.locator("#produce-tank").click();
     await page.getByRole("button", { name: /^Pause/ }).click();
     await advance(page, 320);

@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import type { Point } from "@bac/shared";
-import { DEFINITIONS } from "@bac/content";
+import { canAttack, DEFINITIONS } from "@bac/content";
 import { distance, isBuilding, isUnit } from "@bac/simulation";
 import {
   cancelPlacement,
@@ -9,15 +9,22 @@ import {
   updatePlacementHover,
 } from "./building";
 import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
-import { view, issue } from "../game/session";
+import { view, issue, observed } from "../game/session";
 import { onSilhouette } from "../art/units3d";
 import { pickAt } from "./pick";
 import { sound } from "../audio";
 import { WORLD_TO_SCREEN as scale } from "../rendering/metrics";
-import { selectedUnits, stopSelected } from "./selection";
-import { rallySelectedHeadquarters } from "./rally";
-import { focusedControl, isUsable } from "./focused-control";
+import { selectArmy, selectedUnits, stopSelected } from "./selection";
+import { issueGroundOrder } from "./ground-order";
+import { focusedControl, isUsable, usesArrowKeys } from "./focused-control";
 import { toggleAttackMove } from "./attack-move";
+import { jumpToHeadquarters, returnToPreviousView } from "./view-return";
+import {
+  KeyPressGuard,
+  selectArmyShortcutAllowed,
+  shortcutAction,
+} from "./action-shortcuts";
+import { produceFromShortcut } from "./production";
 import {
   assignControlGroup,
   controlGroupSlot,
@@ -28,6 +35,8 @@ import {
   handleAirstrikeClick,
   targetingAirstrike,
 } from "./airstrike";
+
+const DOUBLE_CLICK_MS = 400;
 export class BattlefieldInput {
   keys!: Record<string, Phaser.Input.Keyboard.Key>;
   pointerStart: {
@@ -38,11 +47,15 @@ export class BattlefieldInput {
   } | null = null;
   box: { x: number; y: number; width: number; height: number } | null = null;
   marker: { x: number; y: number; tick: number } | null = null;
+  private lastUnitClick: { id: number; time: number } | null = null;
+  private pointerClient: { x: number; y: number } | undefined;
+  private readonly placementMatrix =
+    new Phaser.GameObjects.Components.TransformMatrix();
   /**
    * Phaser re-dispatches every queued key event on each key press or release
    * until its next frame, so one physical press can arrive more than once.
    */
-  private readonly handledKeys = new WeakSet<KeyboardEvent>();
+  private readonly keyGuard = new KeyPressGuard();
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly camera: BattlefieldCamera,
@@ -50,13 +63,52 @@ export class BattlefieldInput {
     this.bind();
   }
   private bind(): void {
+    const trackPointer = (event: PointerEvent) => {
+      this.pointerClient = { x: event.clientX, y: event.clientY };
+    };
+    const clearPointer = () => {
+      this.pointerClient = undefined;
+    };
+    const interruptClick = (event: PointerEvent) => {
+      if (event.button !== 0 || event.target !== this.scene.game.canvas)
+        this.lastUnitClick = null;
+    };
+    // The arrow keys are not captured, so a focused radio group or slider
+    // still gets them; anywhere else they pan the camera and must not scroll.
+    // This runs after Phaser's own window listener, which ignores a key event
+    // that is already prevented. Like a capture, it leaves modified presses
+    // (such as Alt + Left) to the browser.
+    const blockArrowScroll = (event: KeyboardEvent) => {
+      if (event.altKey || event.ctrlKey || event.shiftKey || event.metaKey)
+        return;
+      if (event.key.startsWith("Arrow") && !usesArrowKeys(event.target))
+        event.preventDefault();
+    };
+    window.addEventListener("pointerdown", interruptClick, true);
+    window.addEventListener("keydown", blockArrowScroll);
+    window.addEventListener("pointermove", trackPointer);
+    window.addEventListener("blur", clearPointer);
+    document.documentElement.addEventListener("pointerleave", clearPointer);
+    this.scene.events.once("shutdown", () => {
+      window.removeEventListener("pointerdown", interruptClick, true);
+      window.removeEventListener("keydown", blockArrowScroll);
+      window.removeEventListener("pointermove", trackPointer);
+      window.removeEventListener("blur", clearPointer);
+      document.documentElement.removeEventListener(
+        "pointerleave",
+        clearPointer,
+      );
+    });
     this.scene.input.mouse?.disableContextMenu();
     // Space is deliberately not a Phaser Key: a Key captures it, so a focused
     // button or dialog could never receive it, and a Key also hides held-key
     // repeats from the handler below, which must prevent each one's scroll.
-    this.keys = this.scene.input.keyboard!.addKeys(
-      "W,A,S,D,UP,DOWN,LEFT,RIGHT,ESC,Q,H,F",
-    ) as Record<string, Phaser.Input.Keyboard.Key>;
+    // The arrow keys are Keys without capture, so a focused form field still
+    // receives them; blockArrowScroll prevents their scroll everywhere else.
+    this.keys = {
+      ...this.scene.input.keyboard!.addKeys("W,A,S,D,ESC,Q,H,F"),
+      ...this.scene.input.keyboard!.addKeys("UP,DOWN,LEFT,RIGHT", false),
+    } as Record<string, Phaser.Input.Keyboard.Key>;
     this.scene.input.keyboard!.on("keydown-SPACE", (event: KeyboardEvent) => {
       // Decide each press once. Phaser may deliver it again later in the frame,
       // after a native activation has hidden or closed the control it targeted.
@@ -74,18 +126,30 @@ export class BattlefieldInput {
     });
     this.scene.input.keyboard!.on("keydown-E", (event: KeyboardEvent) => {
       if (event.repeat || !this.firstDelivery(event)) return;
-      toggleAttackMove();
+      if (view.state.outcome === "playing") toggleAttackMove();
     });
     this.scene.input.keyboard!.on("keydown-X", (event: KeyboardEvent) => {
       if (event.repeat || !this.firstDelivery(event)) return;
       stopSelected();
     });
-    this.scene.input.keyboard!.on("keydown-H", () =>
-      this.camera.focusHeadquarters(),
-    );
+    this.scene.input.keyboard!.on("keydown-H", (event: KeyboardEvent) => {
+      // A second delivery of the same press would jump home again after B and
+      // save a new bookmark. (As a Key, H already hides held-key repeats;
+      // the repeat check keeps that if it stops being one.)
+      if (event.repeat || !this.firstDelivery(event)) return;
+      jumpToHeadquarters(this.camera);
+    });
+    this.scene.input.keyboard!.on("keydown-B", (event: KeyboardEvent) => {
+      // Leave Ctrl/Cmd/Alt + B to the browser, as control groups do.
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      // A second delivery of the same press would report "no view" right after returning.
+      if (event.repeat || !this.firstDelivery(event)) return;
+      returnToPreviousView(this.camera);
+    });
     this.scene.input.keyboard!.on("keydown-ESC", (event: KeyboardEvent) => {
       // A repeated delivery must not clear a group selected just afterwards.
-      if (!this.firstDelivery(event)) return;
+      if (!this.firstDelivery(event) || view.state.outcome !== "playing")
+        return;
       if (targetingAirstrike()) {
         cancelAirstrike();
         view.message = "Airstrike cancelled.";
@@ -102,6 +166,9 @@ export class BattlefieldInput {
     this.scene.input.keyboard!.on("keydown", (event: KeyboardEvent) =>
       this.controlGroupKey(event),
     );
+    this.scene.input.keyboard!.on("keydown", (event: KeyboardEvent) =>
+      this.actionShortcutKey(event),
+    );
     this.scene.input.on("pointerdown", (p: Phaser.Input.Pointer) => {
       if (!view.started || view.paused || view.state.outcome !== "playing")
         return;
@@ -114,8 +181,6 @@ export class BattlefieldInput {
       };
     });
     this.scene.input.on("pointermove", (p: Phaser.Input.Pointer) => {
-      const hover = this.scene.cameras.main.getWorldPoint(p.x, p.y);
-      updatePlacementHover({ x: hover.x / scale, y: hover.y / scale });
       const start = this.pointerStart;
       if (
         !start ||
@@ -136,13 +201,9 @@ export class BattlefieldInput {
     );
     this.scene.input.on(
       "wheel",
-      (
-        _p: Phaser.Input.Pointer,
-        _objects: unknown,
-        _dx: number,
-        dy: number,
-      ) => {
-        this.camera.zoomBy(dy > 0 ? 0.9 : 1.1);
+      (p: Phaser.Input.Pointer, _objects: unknown, _dx: number, dy: number) => {
+        if (!dy || p.event.target !== this.scene.game.canvas) return;
+        this.camera.zoomBy(dy > 0 ? 0.9 : 1.1, p);
       },
     );
   }
@@ -151,9 +212,17 @@ export class BattlefieldInput {
    * The record is shared, so guard at most one handler per key.
    */
   private firstDelivery(event: KeyboardEvent): boolean {
-    if (this.handledKeys.has(event)) return false;
-    this.handledKeys.add(event);
-    return true;
+    return this.keyGuard.firstDelivery(event);
+  }
+  /**
+   * R queues a Sentinel while the headquarters is selected; G selects combat
+   * units. Each calls the same function as its button, once per press.
+   */
+  private actionShortcutKey(event: KeyboardEvent): void {
+    const action = shortcutAction(event);
+    if (!action || !this.keyGuard.acceptsPress(event)) return;
+    if (action.type === "produce") produceFromShortcut(action.kind);
+    else if (selectArmyShortcutAllowed(view)) selectArmy();
   }
   /** Shift+1–9 saves the selection as a group; 1–9 selects that group. */
   private controlGroupKey(event: KeyboardEvent): void {
@@ -173,9 +242,47 @@ export class BattlefieldInput {
     this.pointerStart = null;
     this.box = null;
     this.marker = null;
+    this.lastUnitClick = null;
+  }
+  /** Recalculate after camera changes even when the mouse has not moved. */
+  updatePlacement(): void {
+    if (!placingBuilding()) return;
+    const pointer = this.pointerClient;
+    const canvas = this.scene.game.canvas;
+    if (
+      !pointer ||
+      document.elementFromPoint(pointer.x, pointer.y) !== canvas
+    ) {
+      updatePlacementHover(undefined);
+      return;
+    }
+    const camera = this.scene.cameras.main;
+    const originX = camera.width * camera.originX;
+    const originY = camera.height * camera.originY;
+    const scrollX = camera.useBounds
+      ? camera.clampX(camera.scrollX)
+      : camera.scrollX;
+    const scrollY = camera.useBounds
+      ? camera.clampY(camera.scrollY)
+      : camera.scrollY;
+    // Scene updates run before Camera.preRender. Build the upcoming transform
+    // with Phaser's Float32 matrix operations so it rounds like the native click.
+    const matrix = this.placementMatrix
+      .applyITRS(originX, originY, 0, camera.zoomX, camera.zoomY)
+      .translate(-scrollX - originX, -scrollY - originY);
+    matrix.e += camera.x;
+    matrix.f += camera.y;
+    const x = this.scene.scale.transformX(pointer.x + window.scrollX);
+    const y = this.scene.scale.transformY(pointer.y + window.scrollY);
+    updatePlacementHover(this.roundWorld(matrix.applyInverse(x, y)));
+  }
+  private roundWorld(world: Point): Point {
+    return { x: Math.round(world.x / scale), y: Math.round(world.y / scale) };
   }
   private pointerUp(p: Phaser.Input.Pointer): void {
     const start = this.pointerStart;
+    const previousClick = this.lastUnitClick;
+    this.lastUnitClick = null;
     this.pointerStart = null;
     if (
       !start ||
@@ -187,10 +294,7 @@ export class BattlefieldInput {
       return;
     }
     const world = this.scene.cameras.main.getWorldPoint(p.x, p.y);
-    const destination = {
-      x: Math.round(world.x / scale),
-      y: Math.round(world.y / scale),
-    };
+    const destination = this.roundWorld(world);
     if (
       handlePlacementClick(start.button, Boolean(this.box), destination) ||
       handleAirstrikeClick(start.button, Boolean(this.box), destination)
@@ -218,58 +322,106 @@ export class BattlefieldInput {
       return;
     }
     this.box = null;
-    const target = pickAt(view.state.entities, destination, (e) =>
+    // Unexplored ground hides enemies, so a click there cannot pick one.
+    const target = pickAt(observed().entities, destination, (e) =>
       onSilhouette(this.scene, e, destination),
     );
     if (start.button === 0 && !view.attackMode) {
       if (target?.owner === 0) {
-        view.selected = p.event.shiftKey
-          ? [...new Set([...view.selected, target.id])]
-          : [target.id];
+        const now = performance.now();
+        const isDoubleClick =
+          isUnit(target) &&
+          previousClick !== null &&
+          previousClick.id === target.id &&
+          now - previousClick.time <= DOUBLE_CLICK_MS;
+        if (isDoubleClick) {
+          const camView = this.scene.cameras.main.worldView;
+          const visibleIds = view.state.entities
+            .filter(
+              (e) =>
+                e.owner === 0 &&
+                e.kind === target.kind &&
+                e.x * scale >= camView.x &&
+                e.x * scale <= camView.right &&
+                e.y * scale >= camView.y &&
+                e.y * scale <= camView.bottom,
+            )
+            .map((e) => e.id);
+          view.selected = p.event.shiftKey
+            ? [...new Set([...view.selected, ...visibleIds])]
+            : visibleIds.length
+              ? visibleIds
+              : [target.id];
+        } else {
+          view.selected = p.event.shiftKey
+            ? [...new Set([...view.selected, target.id])]
+            : [target.id];
+          this.lastUnitClick = isUnit(target)
+            ? { id: target.id, time: now }
+            : null;
+        }
         sound("order");
-      } else view.selected = [];
+      } else {
+        view.selected = [];
+      }
       return;
     }
-    const units = selectedUnits(),
-      soldiers = units.filter((e) => DEFINITIONS[e.kind].damage > 0),
+    const units = selectedUnits().filter(
+        (e) => !view.attackMode || DEFINITIONS[e.kind].behavior !== "intercept",
+      ),
+      soldiers = units.filter((e) => canAttack(e.kind)),
+      escorts = soldiers.filter(
+        (e) => DEFINITIONS[e.kind].behavior === "combat",
+      ),
       harvesters = units.filter(
         (e) => DEFINITIONS[e.kind].behavior === "harvest",
       );
     if (!units.length) {
-      const rally = view.attackMode
-        ? undefined
-        : rallySelectedHeadquarters(destination);
-      if (rally !== undefined) {
-        if (rally)
-          this.marker = { x: world.x, y: world.y, tick: view.state.tick };
-        return;
-      }
-      view.message = "Select units before issuing an order.";
+      if (issueGroundOrder(destination, p.event.shiftKey))
+        this.marker = { x: world.x, y: world.y, tick: view.state.tick };
       return;
     }
     if (
       start.button === 2 &&
       !view.attackMode &&
+      !p.event.shiftKey &&
       target?.owner === 0 &&
       target.kind === "harvester" &&
-      soldiers.length
+      escorts.length
     ) {
       issue({
         type: "escort",
-        entityIds: soldiers.map((e) => e.id),
+        entityIds: escorts.map((e) => e.id),
         targetId: target.id,
       });
-    } else if (target && target.owner !== 0 && soldiers.length) {
-      issue({
-        type: "attack",
-        entityIds: soldiers.map((e) => e.id),
-        targetId: target.id,
-      });
+    } else if (
+      !p.event.shiftKey &&
+      target &&
+      target.owner !== 0 &&
+      soldiers.length
+    ) {
+      const attackers = soldiers.filter(
+        (e) =>
+          DEFINITIONS[e.kind].behavior !== "intercept" ||
+          target.kind === "tank",
+      );
+      if (attackers.length)
+        issue({
+          type: "attack",
+          entityIds: attackers.map((e) => e.id),
+          targetId: target.id,
+        });
+      else view.message = "Anti-tank drones can only target enemy Tanks.";
     } else {
-      const deposit = view.state.map.deposits.find(
+      const deposit = observed().map.deposits.find(
         (d) => distance(d, destination) < 1600 && d.amount > 0,
       );
-      if (deposit && harvesters.length && !view.attackMode) {
+      if (
+        deposit &&
+        harvesters.length &&
+        !view.attackMode &&
+        !p.event.shiftKey
+      ) {
         issue({
           type: "harvest",
           entityIds: harvesters.map((e) => e.id),
@@ -282,14 +434,12 @@ export class BattlefieldInput {
             destination,
           });
       } else
-        issue({
-          type: view.attackMode ? "attack-move" : "move",
-          entityIds: units.map((e) => e.id),
-          destination:
-            target && isBuilding(target)
-              ? { x: target.x, y: target.y }
-              : destination,
-        });
+        issueGroundOrder(
+          target && isBuilding(target)
+            ? { x: target.x, y: target.y }
+            : destination,
+          p.event.shiftKey,
+        );
     }
     this.marker = { x: world.x, y: world.y, tick: view.state.tick };
     view.attackMode = false;

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { exploreBattlefield } from "./fog";
 
 const PLAYER_HQ = 1;
 
@@ -130,7 +131,7 @@ for (const [name, wheelSteps] of ZOOMS)
     page,
   }) => {
     // Several real clicks, each followed by a polled check.
-    test.setTimeout(60000);
+    test.setTimeout(120000);
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await start(page);
@@ -178,10 +179,12 @@ for (const [name, wheelSteps] of ZOOMS)
 test("a right-click on another deposit's baked crystals orders a harvest there", async ({
   page,
 }) => {
-  test.setTimeout(60000);
+  test.setTimeout(120000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await start(page);
+  // Staged: the other crystal fields start unexplored (see `fog.ts`).
+  await exploreBattlefield(page);
   const harvester = (await entities(page)).find(
     (e) => e.owner === 0 && e.kind === "harvester",
   )!;
@@ -222,10 +225,12 @@ for (const [name, wheelSteps] of ZOOMS)
     page,
   }, testInfo) => {
     // Several real clicks, each followed by a polled check.
-    test.setTimeout(90000);
+    test.setTimeout(180000);
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await start(page);
+    // Staged: the enemy base starts unexplored (see `fog.ts`).
+    await exploreBattlefield(page);
     const all = await entities(page),
       mine = all.filter((e) => e.owner === 0 && e.kind === "soldier"),
       enemyHq = all.find((e) => e.owner === 1 && e.kind === "headquarters")!;

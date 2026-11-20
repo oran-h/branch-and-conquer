@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { exploreBattlefield } from "./fog";
 
 const PLAYER_HQ = 1;
 /**
@@ -66,8 +67,8 @@ const ownSentinels = async (page: Page) =>
 
 /**
  * One scenario per zoom level, so each has its own time budget. Every
- * scenario makes seven real clicks, each followed by a polled check; 60 s is
- * several times the 10 s the slowest one took on the large-desktop project.
+ * scenario makes seven real clicks, each followed by a polled check. The doubled
+ * 120 s budget exceeds the historical slowest run (10 s at large-desktop).
  */
 for (const [name, wheelSteps] of [
   ["the starting zoom", 0],
@@ -77,10 +78,24 @@ for (const [name, wheelSteps] of [
   test(`selects each standing Sentinel by its feet or its body at ${name}`, async ({
     page,
   }) => {
-    test.setTimeout(60000);
+    test.setTimeout(120000);
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await start(page);
+    // Labelled fixture: the blue Harvester's diagonal route to its field
+    // (#221) crosses the open ground checked above the first Sentinel, so
+    // it waits at the far edge of the base. Selection rules are unchanged.
+    await page.evaluate(async () => {
+      const session = "/src/game/session.ts";
+      const { view } = await import(/* @vite-ignore */ session);
+      const harvester = view.state.entities.find(
+        (e: { owner: number; kind: string }) =>
+          e.owner === 0 && e.kind === "harvester",
+      );
+      Object.assign(harvester, { x: 2500, y: 20500, path: [] });
+      harvester.order = { type: "idle" };
+    });
+    await page.waitForFunction(() => window.__BAC__!.viewDrawn());
     const sentinels = await ownSentinels(page);
     expect(sentinels.length).toBeGreaterThanOrEqual(3);
 
@@ -127,10 +142,12 @@ test("an attack click on an enemy Sentinel's body targets that enemy", async ({
   page,
 }) => {
   // Up to three right-clicks, each followed by a polled check of the orders.
-  test.setTimeout(60000);
+  test.setTimeout(120000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await start(page);
+  // Staged: the enemy base starts unexplored (see `fog.ts`).
+  await exploreBattlefield(page);
   const all = await entities(page),
     mine = all.filter((e) => e.owner === 0 && e.kind === "soldier"),
     enemies = all.filter((e) => e.owner === 1 && e.kind === "soldier");

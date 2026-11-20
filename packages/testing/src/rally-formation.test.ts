@@ -29,7 +29,7 @@ it.each([0, 1] as const)(
   (owner) => {
     const state = createGame();
     const initialIds = new Set(state.entities.map((e) => e.id));
-    const anchor = tileCenter(owner === 0 ? 11 : 28, owner === 0 ? 7 : 20);
+    const anchor = tileCenter(owner === 0 ? 13 : 58, owner === 0 ? 39 : 8);
     headquarters(state, owner)!.rally = anchor;
     state.players[owner].credits = 2000;
     for (let i = 0; i < 9; i++) {
@@ -67,7 +67,7 @@ it("reserves in-flight destinations, skips a blocked slot at a new edge flag, an
   const state = createGame();
   state.players[0].credits = 2000;
   const initialIds = new Set(state.entities.map((e) => e.id));
-  const target = tileCenter(0, 0);
+  const target = tileCenter(30, 0);
   expect(
     submitCommand(state, {
       type: "set-rally",
@@ -77,14 +77,14 @@ it("reserves in-flight destinations, skips a blocked slot at a new edge flag, an
       destination: target,
     }).ok,
   ).toBe(true);
-  state.map.terrain[1] = 1;
+  state.map.terrain[31] = 1;
   for (let i = 0; i < 3; i++) queueSentinel(state, 0);
   advance(state, 200);
   const recruits = state.entities.filter((e) => !initialIds.has(e.id));
   expect(recruits).toHaveLength(2);
   expect(recruits.map((e) => e.order)).toEqual([
     { type: "attack-move", destination: target },
-    { type: "attack-move", destination: tileCenter(2, 0) },
+    { type: "attack-move", destination: tileCenter(32, 0) },
   ]);
   const resumed = restore(serialize(state));
   advance(state, 1000);
@@ -96,7 +96,7 @@ it("reserves in-flight destinations, skips a blocked slot at a new edge flag, an
       .every((e) => e.order.type === "idle"),
   ).toBe(true);
   const first = recruits[0]!;
-  const destination = tileCenter(3, 4);
+  const destination = tileCenter(33, 4);
   expect(
     submitCommand(state, {
       type: "move",

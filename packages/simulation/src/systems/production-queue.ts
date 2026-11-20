@@ -3,6 +3,9 @@ import { DEFINITIONS, POPULATION_LIMIT, QUEUE_LIMIT } from "@bac/content";
 import { isUnit } from "../buildings/occupancy";
 import { availableCredits } from "../commands/available-credits";
 
+export const PRODUCTION_CREDIT_REASON = "Not enough credits.";
+export const PRODUCTION_CAPACITY_REASON = "Unit capacity reached.";
+
 export function productionCheck(
   state: GameState,
   hq: Entity,
@@ -22,12 +25,12 @@ export function productionCheck(
     ? availableCredits(state, hq.owner)
     : state.players[hq.owner].credits;
   if (credits < DEFINITIONS[kind].cost)
-    return { ok: false, reason: "Not enough credits." };
+    return { ok: false, reason: PRODUCTION_CREDIT_REASON };
   const population = state.entities.filter(
     (entity) => entity.owner === hq.owner && isUnit(entity),
   ).length;
   if (population + queued >= POPULATION_LIMIT)
-    return { ok: false, reason: "Unit capacity reached." };
+    return { ok: false, reason: PRODUCTION_CAPACITY_REASON };
   return { ok: true };
 }
 
@@ -40,5 +43,10 @@ export function enqueueProduction(
   if (!productionCheck(state, hq, kind, reservePending).ok) return;
   const { cost, buildTicks } = DEFINITIONS[kind];
   state.players[hq.owner].credits -= cost;
-  hq.queue.push({ kind, total: buildTicks, remaining: buildTicks });
+  hq.queue.push({
+    id: state.nextProductionId++,
+    kind,
+    total: buildTicks,
+    remaining: buildTicks,
+  });
 }

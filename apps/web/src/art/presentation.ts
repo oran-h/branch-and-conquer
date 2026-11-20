@@ -2,6 +2,7 @@ import type { EntityKind } from "@bac/shared";
 import { drawShieldedSentinel } from "./units/shielded-sentinel";
 import { drawSoldier } from "./units/soldier";
 import { drawHarvester } from "./units/harvester";
+import { drawAntiTankDrone } from "./units/anti-tank-drone";
 import { drawTank } from "./units/tank";
 import { drawHeadquarters } from "./units/headquarters";
 import { drawTurret } from "./units/turret";
@@ -25,6 +26,13 @@ interface EntityPresentation {
   reloadRing?: boolean;
   /** `heavy` shots draw a thicker tracer and play a lower sound. */
   tracer?: "light" | "heavy" | "artillery";
+  /** Its destruction leaves a rising plume of smoke (vehicles and buildings). */
+  wreckSmoke?: boolean;
+  /**
+   * Drawn from the side, facing right: kept upright and mirrored to face west
+   * instead of rotated by its facing (see `rendering/orientation.ts`).
+   */
+  sideView?: true;
 }
 
 export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
@@ -44,6 +52,15 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     hitRadius: 700,
     symbol: "▣",
     tracer: "heavy",
+    wreckSmoke: true,
+  },
+  "anti-tank-drone": {
+    draw: drawAntiTankDrone,
+    textureSize: 64,
+    displaySize: 45,
+    selectionRadius: 18,
+    hitRadius: 550,
+    symbol: "✦",
   },
   "shielded-sentinel": {
     draw: drawShieldedSentinel,
@@ -61,6 +78,8 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     hitRadius: 750,
     symbol: "◉",
     tracer: "artillery",
+    wreckSmoke: true,
+    sideView: true,
   },
   medic: {
     draw: drawMedic,
@@ -77,6 +96,7 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     selectionRadius: 25,
     hitRadius: 650,
     symbol: "▱",
+    wreckSmoke: true,
   },
   headquarters: {
     draw: drawHeadquarters,
@@ -85,6 +105,7 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     selectionRadius: 64,
     hitRadius: 1650,
     symbol: "⌖",
+    wreckSmoke: true,
   },
   turret: {
     draw: drawTurret,
@@ -94,6 +115,7 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     hitRadius: 600,
     symbol: "◈",
     barrel: { pivotY: 10, length: 22, width: 6 },
+    wreckSmoke: true,
   },
   "sniper-tower": {
     draw: drawSniperTower,
@@ -105,5 +127,6 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     barrel: { pivotY: 13, length: 30, width: 4 },
     reloadRing: true,
     tracer: "heavy",
+    wreckSmoke: true,
   },
 };

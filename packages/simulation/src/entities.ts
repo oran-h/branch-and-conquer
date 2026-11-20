@@ -28,6 +28,7 @@ export function spawnEntity(
       def.behavior === "harvest"
         ? { type: "harvest", depositId: null }
         : { type: "idle" },
+    waypoints: [],
     path: [],
     pathGoal: "",
     blockedTicks: 0,
@@ -36,7 +37,7 @@ export function spawnEntity(
     cargo: 0,
     harvestProgress: 0,
     queue: [],
-    rally: tileCenter(owner === 0 ? 9 : 30, 14),
+    rally: tileCenter(owner === 0 ? 12 : 59, owner === 0 ? 36 : 11),
     construction: 0,
     repair: null,
     nextRepairTick: 0,

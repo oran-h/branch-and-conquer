@@ -67,12 +67,12 @@ describe("crystal mines", () => {
       playerId: 0,
       tick: 0,
       entityIds: [3],
-      destination: tileCenter(14, 12),
+      destination: tileCenter(16, 30),
     });
     expect(place(s).ok).toBe(true);
     expect(place(s).ok).toBe(false);
     step(s);
-    expect(s.mines).toEqual([{ owner: 0, tileX: 8, tileY: 12 }]);
+    expect(s.mines).toEqual([{ owner: 0, tileX: 11, tileY: 36 }]);
     expect(s.players[0].credits).toBe(credits - MINE_COST);
     expect(s.entities.find((e) => e.id === 3)!.order.type).toBe("move");
     expect(place(s).ok).toBe(false);
@@ -117,7 +117,7 @@ describe("crystal mines", () => {
     expect(place(other, 5, 0, 1).ok).toBe(true);
     // Two queued placements can end up on the same tile; a third unit is lost.
     const second = other.entities.find((e) => e.id === 4)!;
-    Object.assign(second, tileCenter(8, 12));
+    Object.assign(second, tileCenter(11, 36));
     other.entities.find((e) => e.id === 5)!.health = 0;
     advance(other, 2);
     expect(other.mines).toHaveLength(1);
@@ -130,8 +130,8 @@ describe("crystal mines", () => {
     step(s);
     // Keep the real movement system, with no nearby Sentinel fire during the crossing.
     s.entities = s.entities.filter((e) => e.kind === "headquarters");
-    const origin = tileCenter(9, 12),
-      destination = tileCenter(8, 12);
+    const origin = tileCenter(12, 36),
+      destination = tileCenter(11, 36);
     const send = (owner: PlayerId) => {
       const unit = spawnEntity(s, "harvester", owner, origin);
       submitCommand(s, {

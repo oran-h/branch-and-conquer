@@ -1,7 +1,9 @@
 import type { AirstrikeFlight, PlayerId } from "@bac/shared";
 
 export const AIRSTRIKE_COST = 150;
-export const AIRSTRIKE_DAMAGE = 35;
+// Balanced so one strike leaves a full Sentinel (110) below half health and a
+// wounded one dead, while a Turret (400) survives four strikes: see #201.
+export const AIRSTRIKE_DAMAGE = 80;
 const TICKS_PER_COLUMN = 6;
 const FALL_TICKS = 10;
 

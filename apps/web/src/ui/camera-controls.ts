@@ -1,0 +1,66 @@
+import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
+import { view } from "../game/session";
+import { $ } from "./dom";
+
+type Camera = Pick<BattlefieldCamera, "zoomBy" | "fitMap" | "zoomState">;
+
+export function cameraControlsMarkup(): string {
+  return `<div id="camera-controls" class="camera-controls" role="group" aria-label="Camera controls" hidden>
+    <button id="zoom-out" type="button" aria-label="Zoom out" title="Zoom out around the center of the view" aria-disabled="true">−</button>
+    <output id="zoom-level" aria-label="Zoom level" aria-live="polite" aria-atomic="true">100%</output>
+    <button id="zoom-in" type="button" aria-label="Zoom in" title="Zoom in around the center of the view" aria-disabled="true">+</button>
+    <button id="fit-map" class="fit-map" type="button" title="Show the entire battlefield">Fit map</button>
+  </div>`;
+}
+
+/** Native controls: buttons keep keyboard focus even when a zoom limit is reached. */
+export class CameraControls {
+  private readonly element = $("camera-controls");
+  private readonly zoomIn = $("zoom-in");
+  private readonly zoomOut = $("zoom-out");
+  private readonly level = $("zoom-level");
+
+  constructor(private readonly camera: () => Camera | undefined) {
+    for (const [button, factor] of [
+      [this.zoomIn, 1.1],
+      [this.zoomOut, 0.9],
+    ] as const) {
+      button.addEventListener("click", () => {
+        const camera = this.activeCamera();
+        if (!camera) return;
+        const state = camera.zoomState();
+        if (factor > 1 ? state.canZoomIn : state.canZoomOut)
+          camera.zoomBy(factor);
+        this.update();
+      });
+    }
+    $("fit-map").addEventListener("click", () => {
+      this.activeCamera()?.fitMap();
+      this.update();
+    });
+    this.update();
+  }
+
+  private activeCamera(): Camera | undefined {
+    return view.started &&
+      (view.state.outcome === "playing" || view.inspectingResult)
+      ? this.camera()
+      : undefined;
+  }
+
+  update(): void {
+    const camera = this.activeCamera();
+    if (this.element.hidden !== !camera) this.element.hidden = !camera;
+    if (!camera) return;
+    const { percent, canZoomIn, canZoomOut } = camera.zoomState();
+    const label = `${percent}%`;
+    if (this.level.textContent !== label) this.level.textContent = label;
+    // Leave accessibility attributes alone when the camera has not changed.
+    const inDisabled = String(!canZoomIn);
+    const outDisabled = String(!canZoomOut);
+    if (this.zoomIn.getAttribute("aria-disabled") !== inDisabled)
+      this.zoomIn.setAttribute("aria-disabled", inDisabled);
+    if (this.zoomOut.getAttribute("aria-disabled") !== outDisabled)
+      this.zoomOut.setAttribute("aria-disabled", outDisabled);
+  }
+}

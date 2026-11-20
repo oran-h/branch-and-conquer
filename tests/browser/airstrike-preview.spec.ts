@@ -5,8 +5,8 @@ const ENEMY_HQ = 6;
 const TILE = 1000;
 /** Simulation units to screen pixels at zoom 1 (40 px per 1000-unit tile). */
 const WORLD_TO_SCREEN = 0.04;
-/** The normal five-second deadline for readiness waits (docs/testing.md). */
-const WAIT = { timeout: 5000 };
+/** The normal ten-second deadline for readiness waits (docs/testing.md). */
+const WAIT = { timeout: 10000 };
 
 /**
  * Per-scenario deadline. Each scenario boots the WebGL renderer, which alone
@@ -14,10 +14,10 @@ const WAIT = { timeout: 5000 };
  * scenario reads back three screenshots (6.6 s there). Over three repeats on
  * one CPU the slowest scenario took 16.4 s; the maintainer's isolated pipeline
  * ran the old spec about 1.8 times slower than one CPU here, which leaves too
- * little of a 30 s default. 60 s matches sell.spec.ts and
- * sentinel-targets.spec.ts. Assertions keep `WAIT`.
+ * little of the previous 30 s default. The instructor-doubled scenario
+ * deadline is now 120 s.
  */
-test.describe.configure({ timeout: 60_000 });
+test.describe.configure({ timeout: 120000 });
 
 type Point = { x: number; y: number };
 type Tile = { tileX: number; tileY: number };
@@ -90,7 +90,7 @@ async function startAiming(page: Page, errors: string[]) {
   // Booting the WebGL renderer is startup, not an assertion: like the other
   // specs (smoke, sell, airstrike), wait for it within the test's own
   // deadline. Under software WebGL at 1920×1080 it can take longer than the
-  // five-second assertion deadline, which every wait after startup keeps.
+  // ten-second assertion deadline, which every wait after startup keeps.
   await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());
@@ -148,23 +148,32 @@ async function sampleWhilePanning(
   );
 }
 
-/** The closest wheel zoom-out limit (`MIN_ZOOM` in BattlefieldCamera.ts). */
-const MIN_ZOOM = 0.42;
+/** Camera zoom-out limit (`fitZoom` in BattlefieldCamera.ts): entire map fits with margin. */
+async function minZoom(page: Page) {
+  return page.evaluate(() => {
+    const rect = document.getElementById("game")!.getBoundingClientRect();
+    const { width, height } = window.__BAC__!.snapshot().state.map;
+    return Math.min(
+      rect.width / (width * 40 + 24),
+      rect.height / (height * 40 + 24),
+    );
+  });
+}
 
 /**
- * Zooms out with native wheel steps until the camera's zoom-out limit, one
- * step at a time: each step must reach the exact expected zoom (0.9 times the
- * previous one, clamped to the limit) before the next is sent, and no step is
- * sent once the limit is reached. The whole map fits at `MIN_ZOOM` at both
- * supported sizes, so the limit is `MIN_ZOOM`, not a smaller fit zoom.
+ * Zooms out with native wheel steps until the camera's fit-to-map zoom limit,
+ * one step at a time: each step must reach the exact expected zoom (0.9 times
+ * the previous one, clamped to the limit) before the next is sent, and no step
+ * is sent once the limit is reached.
  */
 async function zoomOutToLimit(page: Page) {
   await page.locator("#game").hover();
+  const limit = await minZoom(page);
   let zoom = (await cameraTransform(page)).zoom;
   let steps = 0;
-  while (zoom > MIN_ZOOM + 1e-3) {
+  while (zoom > limit + 1e-3) {
     expect(steps++, "wheel steps to the zoom-out limit").toBeLessThan(20);
-    const expected = Math.max(MIN_ZOOM, zoom * 0.9);
+    const expected = Math.max(limit, zoom * 0.9);
     await page.mouse.wheel(0, 200);
     await expect
       .poll(async () => (await cameraTransform(page)).zoom, WAIT)

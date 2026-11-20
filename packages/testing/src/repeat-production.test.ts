@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { DEFINITIONS, POPULATION_LIMIT, tileCenter } from "@bac/content";
+import { DEFINITIONS, POPULATION_LIMIT } from "@bac/content";
 import type { GameState, PlayerCommand, PlayerId } from "@bac/shared";
 import {
   createGame,
   hashState,
   headquarters,
+  productionRefund,
   restore,
   serialize,
   spawnEntity,
@@ -83,6 +84,7 @@ describe("repeat production", () => {
     issue(state, produceHarvester);
     step(state);
     expect(hq.queue.map((item) => item.kind)).toEqual(["harvester"]);
+    expect(hq.repeat).toBe("soldier");
     expect(state.players[0].credits).toBe(0);
 
     const future = scenario();
@@ -100,7 +102,7 @@ describe("repeat production", () => {
     const state = scenario();
     const hq = headquarters(state, 0)!;
     const units = Array.from({ length: POPULATION_LIMIT }, () =>
-      spawnEntity(state, "soldier", 0, tileCenter(10, 10)),
+      spawnEntity(state, "soldier", 0, { x: hq.x + 3000, y: hq.y }),
     );
     state.players[0].credits = sentinel.cost;
     issue(state, repeat);
@@ -157,10 +159,43 @@ describe("repeat production", () => {
     step(state);
     expect(hq.repeat).toBe("soldier");
     expect(hq.queue).toHaveLength(0);
-    issue(state, cancel);
+    issue(state, { ...repeat, kind: null });
     step(state);
     expect(hq.repeat).toBeUndefined();
     expect(state.players[0].credits).toBe(0);
+  });
+
+  it("restores and cancels a repeated order by ID without touching other orders", () => {
+    const state = scenario();
+    issue(state, repeat);
+    step(state);
+    issue(state, produceHarvester);
+    step(state);
+
+    const restored = restore(serialize(state));
+    expect(hashState(restored)).toBe(hashState(state));
+    const hq = headquarters(restored, 0)!;
+    const [repeated, manual] = hq.queue;
+    expect(repeated?.kind).toBe("soldier");
+    expect(repeated?.id).not.toBe(manual?.id);
+    const targetedCancel = { ...cancel, productionId: repeated!.id };
+    const expectedCredits =
+      restored.players[0].credits + productionRefund(repeated!);
+    issue(restored, targetedCancel);
+    // This delayed duplicate must not affect the other item or a new loop.
+    issue(restored, targetedCancel, 0, restored.tick + 1);
+    step(restored);
+    expect(hq.repeat).toBeUndefined();
+    expect(hq.queue.map((item) => item.id)).toEqual([manual!.id]);
+    expect(restored.players[0].credits).toBe(expectedCredits);
+
+    issue(restored, repeat);
+    step(restored);
+    expect(hq.repeat).toBe("soldier");
+    expect(hq.queue.map((item) => item.id)).toEqual([manual!.id]);
+    expect(restored.players[0].credits).toBe(expectedCredits);
+    advance(restored, manual!.remaining + 1);
+    expect(hq.queue[0]).toMatchObject({ kind: "soldier", id: manual!.id + 1 });
   });
 
   it("uses the same rules for the red headquarters, including Harvesters", () => {

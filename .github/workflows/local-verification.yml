@@ -31,7 +31,7 @@ jobs:
     name: Verify maintainer receipt
     if: github.event_name == 'pull_request_target' || (github.event_name == 'workflow_dispatch' && github.actor_id == '121302433' && github.ref == 'refs/heads/main') || (github.event.issue.pull_request && github.event.comment.user.id == 121302433 && startsWith(github.event.comment.body, '<!-- bac-local-verification:v1 -->'))
     runs-on: ubuntu-slim
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       # The base branch's gate is trusted. Never check out or execute PR code.
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6

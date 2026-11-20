@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test("native desktop journey: menu, settings, orders, pause, camera and reset", async ({
   page,
 }, info) => {
-  test.setTimeout(100_000);
+  test.setTimeout(200000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");

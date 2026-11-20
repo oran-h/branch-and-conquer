@@ -1,0 +1,119 @@
+import { describe, expect, it } from "vitest";
+import type { Entity, GameState, PlayerId } from "@bac/shared";
+import {
+  createGame,
+  restore,
+  serialize,
+  step,
+  submitCommand,
+} from "@bac/simulation";
+
+function setup(owner: PlayerId = 0) {
+  const state = createGame();
+  const worker = state.entities.find(
+    (unit) => unit.owner === owner && unit.kind === "harvester",
+  )!;
+  state.entities = state.entities.filter(
+    (unit) => unit.kind === "headquarters" || unit.id === worker.id,
+  );
+  const deposit = state.map.deposits.find((d) => d.id === worker.owner + 1)!;
+  worker.x = deposit.x;
+  worker.y = deposit.y;
+  worker.cargo = 35;
+  worker.order = { type: "harvest", depositId: deposit.id };
+  return { state, worker, deposit };
+}
+
+function order(state: GameState, worker: Entity, playerId = worker.owner) {
+  return submitCommand(state, {
+    type: "return-cargo",
+    playerId,
+    tick: state.tick,
+    harvesterId: worker.id,
+  });
+}
+
+describe("early return of Harvester cargo", () => {
+  it.each([0, 1] as const)(
+    "delivers and resumes with deterministic continuation for player %i",
+    (owner) => {
+      const { state, worker, deposit } = setup(owner);
+      const credits = state.players[owner].credits;
+      expect(order(state, worker).ok).toBe(true);
+      expect(order(state, worker).ok).toBe(true);
+      step(state);
+      expect(worker.order).toEqual({
+        type: "return-cargo",
+        depositId: deposit.id,
+      });
+      expect(order(state, worker).ok).toBe(false);
+      const resumed = restore(serialize(state));
+      for (let i = 0; i < 500 && worker.order.type === "return-cargo"; i++) {
+        step(state);
+        step(resumed);
+      }
+      expect(worker.cargo).toBe(0);
+      expect(state.players[owner].credits).toBe(credits + 35);
+      expect(state.players[owner].gathered).toBe(35);
+      expect(worker.order).toEqual({ type: "harvest", depositId: deposit.id });
+      expect(serialize(resumed)).toBe(serialize(state));
+      step(state);
+      expect(state.players[owner].credits).toBe(credits + 35);
+    },
+  );
+
+  it("uses normal deposit selection if the previous route is exhausted", () => {
+    const { state, worker, deposit } = setup();
+    expect(order(state, worker).ok).toBe(true);
+    step(state);
+    deposit.amount = 0;
+    for (let i = 0; i < 500 && worker.cargo > 0; i++) step(state);
+    step(state);
+    expect(worker.cargo).toBe(0);
+    expect(worker.order.type).toBe("harvest");
+    if (worker.order.type === "harvest") {
+      const id = worker.order.depositId;
+      expect(id).not.toBe(deposit.id);
+      expect(state.map.deposits.some((d) => d.id === id && d.amount > 0)).toBe(
+        true,
+      );
+    }
+  });
+
+  it("rejects other owners, empty workers, and dead workers", () => {
+    const { state, worker } = setup();
+    expect(order(state, worker, 1).ok).toBe(false);
+    worker.cargo = 0;
+    expect(order(state, worker)).toEqual({
+      ok: false,
+      reason: "Harvester is empty.",
+    });
+    worker.cargo = 35;
+    worker.health = 0;
+    expect(order(state, worker).ok).toBe(false);
+  });
+
+  it.each(["stop", "destroy"] as const)(
+    "does not pay after %s interrupts the trip",
+    (action) => {
+      const { state, worker } = setup();
+      const credits = state.players[0].credits;
+      expect(order(state, worker).ok).toBe(true);
+      step(state);
+      if (action === "destroy") worker.health = 0;
+      else {
+        expect(
+          submitCommand(state, {
+            type: "stop",
+            playerId: 0,
+            tick: state.tick,
+            entityIds: [worker.id],
+          }).ok,
+        ).toBe(true);
+      }
+      for (let i = 0; i < 500; i++) step(state);
+      expect(state.players[0].credits).toBe(credits);
+      expect(state.players[0].gathered).toBe(0);
+    },
+  );
+});

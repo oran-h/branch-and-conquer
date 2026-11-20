@@ -36,6 +36,28 @@
   font-size: 11px;
   letter-spacing: 0.3px;
 }
+/* Restart skirmish waiting for its confirming second activation (#191). Only
+   the colour changes, so the centred row does not shift under the pointer. */
+.pause-actions .text-button.armed {
+  color: #f0d68a;
+}
+/* Shown just below the banner, outside its box: the banner is centred on its
+   own size, so a note inside it would move the buttons under the pointer. */
+.paused-banner .restart-note {
+  position: absolute;
+  top: 100%;
+  left: -1px;
+  right: -1px;
+  margin-top: 6px;
+  padding: 8px 14px;
+  background: #121d15ed;
+  border: 1px solid #f0d68a55;
+  color: #f0d68a;
+}
+/* The note stays in the document (it is a live region) but shows nothing when empty. */
+.paused-banner .restart-note:empty {
+  visibility: hidden;
+}
 
 #settings-dialog {
   width: 420px;

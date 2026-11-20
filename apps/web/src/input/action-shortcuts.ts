@@ -1,0 +1,132 @@
+import type { GameState, UnitKind } from "@bac/shared";
+import { headquarters, validateCommand } from "@bac/simulation";
+
+/**
+ * Single-key shortcuts for command panel buttons (issue #127). The decisions
+ * here are pure so they can be unit tested without Phaser or the DOM; the
+ * battlefield input calls the same functions the buttons call.
+ */
+
+/** Production shortcuts by unit kind; the letter is shown on the button. */
+export const PRODUCTION_SHORTCUTS: Partial<Record<UnitKind, string>> = {
+  soldier: "R",
+};
+
+/** Letter for the Select combat units button. */
+export const SELECT_ARMY_SHORTCUT = "G";
+
+export type ShortcutAction =
+  { type: "produce"; kind: UnitKind } | { type: "select-army" };
+
+const ACTIONS = new Map<string, ShortcutAction>([
+  ...Object.entries(PRODUCTION_SHORTCUTS).map(
+    ([kind, key]): [string, ShortcutAction] => [
+      `Key${key}`,
+      { type: "produce", kind: kind as UnitKind },
+    ],
+  ),
+  [`Key${SELECT_ARMY_SHORTCUT}`, { type: "select-army" }],
+]);
+
+/** Where typing belongs to the page rather than to battlefield shortcuts. */
+export function isTextEntryTarget(target: EventTarget | null): boolean {
+  return Boolean(
+    (target as HTMLElement | null)?.closest?.(
+      "dialog,input,textarea,select,[contenteditable]",
+    ),
+  );
+}
+
+export type ShortcutKeyEvent = Pick<
+  KeyboardEvent,
+  "code" | "ctrlKey" | "metaKey" | "altKey" | "target"
+>;
+
+/**
+ * The action a key press asks for, by physical key (independent of keyboard
+ * layout), or null. Ctrl/Cmd/Alt combinations stay with the browser, and keys
+ * typed into a dialog or text field are not shortcuts.
+ */
+export function shortcutAction(event: ShortcutKeyEvent): ShortcutAction | null {
+  const action = ACTIONS.get(event.code);
+  if (!action || event.ctrlKey || event.metaKey || event.altKey) return null;
+  if (isTextEntryTarget(event.target)) return null;
+  return action;
+}
+
+export interface ShortcutContext {
+  state: GameState;
+  selected: readonly number[];
+  started: boolean;
+  paused: boolean;
+}
+
+export type ProductionShortcutDecision =
+  | { ok: true }
+  /** `reason` is shown to the player; it is omitted when the key should do nothing. */
+  | { ok: false; reason?: string };
+
+/**
+ * Whether a production shortcut may queue `kind`. It applies only while the
+ * player's headquarters is the whole selection, and then only when the
+ * production button would be enabled: the same started, paused and command
+ * validation rules as the production panel.
+ */
+export function productionShortcutDecision(
+  context: ShortcutContext,
+  kind: UnitKind,
+): ProductionShortcutDecision {
+  const { state, selected } = context;
+  const hq = headquarters(state, 0);
+  if (!hq || selected.length !== 1 || selected[0] !== hq.id)
+    return { ok: false };
+  if (!context.started || state.outcome !== "playing") return { ok: false };
+  if (context.paused)
+    return { ok: false, reason: "Resume the match to produce units." };
+  const validation = validateCommand(state, {
+    type: "produce",
+    playerId: 0,
+    tick: state.tick,
+    headquartersId: hq.id,
+    kind,
+  });
+  return validation.ok
+    ? { ok: true }
+    : { ok: false, reason: validation.reason };
+}
+
+/**
+ * Whether Select combat units may run from the keyboard: whenever its button
+ * is usable, which is during a match that has started and not ended
+ * (pausing does not disable the button).
+ */
+export function selectArmyShortcutAllowed(
+  context: Pick<ShortcutContext, "state" | "started"> & {
+    inspectingResult: boolean;
+  },
+): boolean {
+  return (
+    context.started &&
+    context.state.outcome === "playing" &&
+    !context.inspectingResult
+  );
+}
+
+/**
+ * Accepts each physical press once. Phaser can deliver one keydown event more
+ * than once, and holding a key produces repeats; neither may issue a second
+ * command.
+ */
+export class KeyPressGuard {
+  private readonly handled = new WeakSet<object>();
+  /** True only the first time this event object is seen. */
+  firstDelivery(event: object): boolean {
+    if (this.handled.has(event)) return false;
+    this.handled.add(event);
+    return true;
+  }
+  /** True for the first delivery of a press that is not a held-key repeat. */
+  acceptsPress(event: { repeat: boolean }): boolean {
+    return !event.repeat && this.firstDelivery(event);
+  }
+}

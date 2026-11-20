@@ -1,0 +1,186 @@
+import { expect, test, type Page } from "@playwright/test";
+import { restartFromPause } from "./match-controls";
+
+/** Read the drawn camera transform using the fixed headquarters positions. */
+async function transform(page: Page) {
+  return page.evaluate(() => {
+    const game = window.__BAC__!;
+    const entities = game.snapshot().state.entities;
+    const a = entities.find((e) => e.id === 1)!;
+    const b = entities.find((e) => e.id === 6)!;
+    const pa = game.screenPoint(a.id)!;
+    const pb = game.screenPoint(b.id)!;
+    return {
+      origin: pa,
+      world: { x: a.x, y: a.y },
+      scale: (pb.x - pa.x) / (b.x - a.x),
+    };
+  });
+}
+
+async function worldAt(page: Page, point: { x: number; y: number }) {
+  const t = await transform(page);
+  return {
+    x: t.world.x + (point.x - t.origin.x) / t.scale,
+    y: t.world.y + (point.y - t.origin.y) / t.scale,
+  };
+}
+
+test("clock stays in the header and wheel zoom follows the mouse across the battlefield", async ({
+  page,
+}, info) => {
+  test.setTimeout(120000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.waitForFunction(() => window.__BAC__?.viewDrawn());
+
+  const clock = page.locator(".topbar #match-time");
+  await expect(clock).toBeVisible();
+  await expect(page.locator("#match-time")).toHaveCount(1);
+  const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
+  await page.mouse.click(hq.x, hq.y);
+  const clockBox = (await clock.boundingBox())!;
+  await page.locator(".sidebar").evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  const sidebar = (await page.locator(".sidebar").boundingBox())!;
+  const beforeUiWheel = (await transform(page)).scale;
+  await page.mouse.move(
+    sidebar.x + sidebar.width / 2,
+    sidebar.y + sidebar.height / 2,
+  );
+  await page.mouse.wheel(0, 300);
+  expect((await transform(page)).scale).toBe(beforeUiWheel);
+  await expect(clock).toBeVisible();
+  expect((await clock.boundingBox())!.y).toBe(clockBox.y);
+
+  await page.screenshot({ path: info.outputPath("persistent-clock.png") });
+
+  await page.evaluate(() => window.__BAC__!.advance(40));
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  const pausedTick = await page.evaluate(
+    () => window.__BAC__!.snapshot().state.tick,
+  );
+  const seconds = Math.floor(pausedTick / 20);
+  const formatted = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+  await expect(clock).toHaveText(formatted);
+  await page.waitForTimeout(250);
+  await expect(clock).toHaveText(formatted);
+  expect(await page.evaluate(() => window.__BAC__!.snapshot().state.tick)).toBe(
+    pausedTick,
+  );
+  await page.getByRole("button", { name: /^Resume/ }).click();
+  await expect(page.locator("#paused-banner")).toBeHidden();
+
+  const minimap = page.locator("#minimap");
+  const mini = (await minimap.boundingBox())!;
+  await minimap.click({ position: { x: mini.width / 2, y: mini.height / 2 } });
+  await page.waitForFunction(() => window.__BAC__!.viewDrawn());
+  const canvas = (await page.locator("#game canvas").boundingBox())!;
+  const points = [
+    { x: canvas.x + 100, y: canvas.y + 100 },
+    { x: canvas.x + canvas.width - 100, y: canvas.y + 100 },
+    { x: canvas.x + 170, y: canvas.y + canvas.height - 170 },
+    { x: canvas.x + canvas.width - 210, y: canvas.y + canvas.height - 170 },
+  ];
+  for (const point of points) {
+    await page.mouse.move(point.x, point.y);
+    const anchor = await worldAt(page, point);
+    const before = (await transform(page)).scale;
+    await page.mouse.wheel(0, -200);
+    await expect
+      .poll(async () => (await transform(page)).scale)
+      .toBeCloseTo(before * 1.1, 7);
+    await page.waitForFunction(() => window.__BAC__!.viewDrawn());
+    const after = await worldAt(page, point);
+    expect(Math.abs(after.x - anchor.x)).toBeLessThan(2);
+    expect(Math.abs(after.y - anchor.y)).toBeLessThan(2);
+  }
+
+  // A corner is reachable through the minimap at close zoom; H still returns home.
+  await minimap.click({ position: { x: mini.width - 2, y: mini.height - 2 } });
+  await page.waitForFunction(() => window.__BAC__!.viewDrawn());
+  const cornerTransform = await transform(page);
+  const map = await page.evaluate(() => window.__BAC__!.snapshot().state.map);
+  const corner = {
+    x:
+      cornerTransform.origin.x +
+      ((map.width - 0.5) * 1000 - cornerTransform.world.x) *
+        cornerTransform.scale,
+    y:
+      cornerTransform.origin.y +
+      ((map.height - 0.5) * 1000 - cornerTransform.world.y) *
+        cornerTransform.scale,
+  };
+  expect(corner.x).toBeGreaterThanOrEqual(canvas.x);
+  expect(corner.x).toBeLessThanOrEqual(canvas.x + canvas.width);
+  expect(corner.y).toBeGreaterThanOrEqual(canvas.y);
+  expect(corner.y).toBeLessThanOrEqual(canvas.y + canvas.height);
+  await page.keyboard.press("h");
+  await page.waitForFunction(() => window.__BAC__!.viewDrawn());
+  const home = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
+  expect(home.x).toBeGreaterThanOrEqual(canvas.x);
+  expect(home.x).toBeLessThanOrEqual(canvas.x + canvas.width);
+  await page.screenshot({ path: info.outputPath("mouse-centered-zoom.png") });
+
+  // Zooming out at the left camera bound may move the world under the mouse.
+  // The wheel handler must update the preview and the native click together.
+  await page.mouse.click(home.x, home.y);
+  await page.locator("#build-turret").click();
+  const beforePlacement = await transform(page);
+  const pointer = {
+    x:
+      beforePlacement.origin.x +
+      (10500 - beforePlacement.world.x) * beforePlacement.scale,
+    y:
+      beforePlacement.origin.y +
+      (13500 - beforePlacement.world.y) * beforePlacement.scale,
+  };
+  await page.mouse.move(pointer.x, pointer.y);
+  await expect(page.locator("#message")).toHaveText(
+    "Left click to build the Turret.",
+  );
+  await page.mouse.wheel(0, 200);
+  await expect
+    .poll(async () => (await transform(page)).scale)
+    .toBeCloseTo(beforePlacement.scale * 0.9, 7);
+  await page.waitForFunction(() => window.__BAC__!.viewDrawn());
+  const clickedWorld = await worldAt(page, pointer);
+  const clickedTile = {
+    tileX: Math.floor(Math.round(clickedWorld.x) / 1000),
+    tileY: Math.floor(Math.round(clickedWorld.y) / 1000),
+  };
+  expect(clickedTile).not.toEqual({ tileX: 10, tileY: 13 });
+  const preview = await page.evaluate(async () => {
+    const path = "/src/input/building.ts";
+    const { hoveredTile } = await import(/* @vite-ignore */ path);
+    return hoveredTile();
+  });
+  expect(preview).toEqual(clickedTile);
+  await expect(page.locator("#message")).toHaveText(
+    "Left click to build the Turret.",
+  );
+  await page.mouse.click(pointer.x, pointer.y);
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const turret = window
+          .__BAC__!.snapshot()
+          .state.entities.find((e) => e.kind === "turret");
+        return turret
+          ? {
+              tileX: Math.floor(turret.x / 1000),
+              tileY: Math.floor(turret.y / 1000),
+            }
+          : null;
+      }),
+    )
+    .toEqual(clickedTile);
+  await page.screenshot({ path: info.outputPath("placement-after-zoom.png") });
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await restartFromPause(page);
+  await expect(clock).toHaveText("00:00");
+  expect(errors).toEqual([]);
+});

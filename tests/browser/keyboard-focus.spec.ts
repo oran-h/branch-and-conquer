@@ -108,6 +108,8 @@ test("Space on the page pauses once per press and never scrolls, even when held"
   // A second page in the game's context can stay a background tab whose
   // scrolling never runs, which made this check depend on page order.
   const controlContext = await browser.newContext();
+  controlContext.setDefaultTimeout(60000);
+  controlContext.setDefaultNavigationTimeout(60000);
   const control = await controlContext.newPage();
   await control.setContent(fixture);
   await control.keyboard.press("Space");
@@ -336,10 +338,13 @@ test("Start and Restart buttons hidden by their own activation are never activat
   expect(await paused(page)).toBe(true);
   expect((await clickCounts(page)).start).toBe(1);
 
-  // Space activates the pause banner's Restart skirmish, which then hides.
+  // Space activates the pause banner's Restart skirmish, which only arms it
+  // (#191; Space again would resume). Enter confirms it, and it hides.
   await expect(banner).toBeVisible();
   await page.locator("#restart-match").focus();
   await page.keyboard.press("Space");
+  await expect(page.locator("#restart-match")).toHaveText("Confirm restart");
+  await page.keyboard.press("Enter");
   await expect(banner).toBeHidden();
   expect(await paused(page)).toBe(false);
   await expect.poll(() => focusedTag(page)).toBe("BODY");
@@ -348,7 +353,7 @@ test("Start and Restart buttons hidden by their own activation are never activat
   expect(await paused(page)).toBe(true);
   await page.keyboard.press("Space");
   expect(await paused(page)).toBe(false);
-  expect((await clickCounts(page))["restart-match"]).toBe(1);
+  expect((await clickCounts(page))["restart-match"]).toBe(2);
 
   // Enter activates the result screen's Restart, which then hides.
   await page.evaluate(async () => {
@@ -371,7 +376,7 @@ test("Start and Restart buttons hidden by their own activation are never activat
   expect(await clickCounts(page)).toEqual({
     start: 1,
     restart: 1,
-    "restart-match": 1,
+    "restart-match": 2,
   });
   expect(errors).toEqual([]);
 });
@@ -420,8 +425,10 @@ for (const [first, second] of BACK_TO_BACK)
 
 // Activation by Space is covered above and by the Start cases; each Restart
 // case costs a full restart, so these use Enter first, then each second key.
+// Restart skirmish is armed first (#191), so the Enter tested here is the
+// confirming one that hides the banner.
 for (const second of ["Enter", "Space"] as const) {
-  test(`Restart skirmish activated by Enter ignores ${second} pressed straight after it`, async ({
+  test(`Restart skirmish confirmed by Enter ignores ${second} pressed straight after it`, async ({
     page,
   }) => {
     test.setTimeout(KEYBOARD_TEST_BUDGET);
@@ -430,9 +437,11 @@ for (const second of ["Enter", "Space"] as const) {
     await expect(page.locator("#paused-banner")).toBeVisible();
     await countClicks(page, ["restart-match"]);
     await page.locator("#restart-match").focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#restart-match")).toHaveText("Confirm restart");
     const keys = await pressBackToBack(page, "Enter", second);
     expect(keys.secondTarget, STALE).toBe("BUTTON#restart-match");
-    expect((await clickCounts(page))["restart-match"]).toBe(1);
+    expect((await clickCounts(page))["restart-match"]).toBe(2);
     expect(await paused(page)).toBe(pausedAfter(second));
     expect(errors).toEqual([]);
   });

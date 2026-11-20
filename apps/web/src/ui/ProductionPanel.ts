@@ -1,20 +1,46 @@
-import { TICKS_PER_SECOND, type GameState, type Entity } from "@bac/shared";
+import { pieceStatsText } from "./piece-stats";
+import {
+  TICKS_PER_SECOND,
+  type Production,
+  type GameState,
+  type Entity,
+} from "@bac/shared";
 import {
   productionCheck,
   productionRefund,
   validateCommand,
+  PRODUCTION_CREDIT_REASON,
+  PRODUCTION_CAPACITY_REASON,
 } from "@bac/simulation";
 import { DEFINITIONS, UNIT_KINDS, QUEUE_LIMIT } from "@bac/content";
 import { view } from "../game/session";
-import { $, escapeHtml } from "./dom";
+import { $ } from "./dom";
+import { updateProductionDetail } from "./production-detail";
+function createQueueRow(id: number) {
+  const element = document.createElement("div");
+  element.className = "queue-item";
+  element.innerHTML =
+    '<span></span><strong></strong><small></small><button type="button" class="queue-cancel"></button><div aria-hidden="true"></div>';
+  const [number, name, status, cancel, progress] = [...element.children] as [
+    HTMLElement,
+    HTMLElement,
+    HTMLElement,
+    HTMLButtonElement,
+    HTMLElement,
+  ];
+  cancel.dataset.productionId = String(id);
+  cancel.title =
+    "The refund is based on progress when the cancellation is processed.";
+  return { element, number, name, status, cancel, progress };
+}
+
 export class ProductionPanel {
+  private readonly rows = new Map<number, ReturnType<typeof createQueueRow>>();
+
   update(state: GameState, hq: Entity | undefined): void {
-    const canControl =
-      view.started &&
-      !view.paused &&
-      state.outcome === "playing" &&
-      !!hq &&
-      hq.health > 0;
+    const disabled =
+      view.paused || !view.started || state.outcome !== "playing";
+    const reasons: Record<string, string> = {};
     for (const kind of UNIT_KINDS) {
       const validation = validateCommand(state, {
         type: "produce",
@@ -32,50 +58,94 @@ export class ProductionPanel {
             : validation.reason;
       const button = $<HTMLButtonElement>(`produce-${kind}`);
       button.disabled = !!reason;
-      button.title = reason || `Produce ${DEFINITIONS[kind].name}`;
+      const description = DEFINITIONS[kind].description;
+      const stats = pieceStatsText(kind);
+      button.title = reason || `Produce ${DEFINITIONS[kind].name} · ${stats}`;
       button.setAttribute(
         "aria-description",
-        reason || `Produce ${DEFINITIONS[kind].name}`,
+        reason ? `${description}. ${reason}` : `${description}. ${stats}`,
       );
       const repeat = $<HTMLButtonElement>(`repeat-${kind}`);
-      repeat.disabled = !canControl;
-      repeat.setAttribute("aria-pressed", String(hq?.repeat === kind));
+      const active = hq?.repeat === kind;
+      repeat.disabled = disabled || !hq || hq.health <= 0;
+      repeat.setAttribute("aria-pressed", String(active));
+      repeat.title = active
+        ? "Stop repeat production"
+        : `Repeat ${DEFINITIONS[kind].name}`;
+      reasons[kind] = reason;
       const feedback = $(`unavailable-${kind}`);
       feedback.textContent = reason;
       feedback.hidden = !reason;
     }
-    const repeatStatus = $("repeat-status");
+    updateProductionDetail(reasons);
+    $("queue-count").textContent = `${hq?.queue.length ?? 0} / ${QUEUE_LIMIT}`;
+    this.updateRepeatStatus(state, hq);
+    this.updateQueue(hq?.queue ?? [], disabled, !!hq?.repeat);
+  }
+
+  private updateRepeatStatus(state: GameState, hq: Entity | undefined): void {
+    const element = $("repeat-status");
     let status = "";
     if (hq?.repeat) {
       status = `Repeating ${DEFINITIONS[hq.repeat].name}`;
       if (hq.queue.length === 0) {
         const check = productionCheck(state, hq, hq.repeat);
-        if (!check.ok && check.reason === "Not enough credits.")
+        if (!check.ok && check.reason === PRODUCTION_CREDIT_REASON)
           status += ": waiting for credits";
-        if (!check.ok && check.reason === "Unit capacity reached.")
+        if (!check.ok && check.reason === PRODUCTION_CAPACITY_REASON)
           status += ": waiting for unit capacity";
       }
     }
-    repeatStatus.hidden = !status;
-    if (repeatStatus.textContent !== status) repeatStatus.textContent = status;
-    $("queue-count").textContent = `${hq?.queue.length ?? 0} / ${QUEUE_LIMIT}`;
-    $("queue").innerHTML = hq?.queue.length
-      ? hq.queue
-          .map(
-            (p, i) =>
-              `<div class="queue-item"><span>${String(i + 1).padStart(2, "0")}</span><strong>${escapeHtml(DEFINITIONS[p.kind].name)}</strong><small>${i === 0 ? (p.remaining === 0 ? "Exit blocked" : `${Math.ceil(p.remaining / TICKS_PER_SECOND)}s`) : "Queued"}</small><div style="width:${(1 - p.remaining / p.total) * 100}%"></div></div>`,
-          )
-          .join("")
-      : '<p class="empty-queue">Queue a unit to reinforce your base.</p>';
-    const last = hq?.queue.at(-1);
-    const cancel = $<HTMLButtonElement>("cancel-production");
-    cancel.hidden = !last && !hq?.repeat;
-    cancel.disabled = !canControl;
-    if (last)
-      cancel.textContent = `Cancel ${DEFINITIONS[last.kind].name} · Refund ${productionRefund(last)} credits`;
-    else cancel.textContent = "Stop repeat production";
-    cancel.title = hq?.repeat
-      ? "Stop repeat production. If a unit is queued, cancel the last one."
-      : "Refund for the last unit at its current progress. Training continues until the cancellation is processed.";
+    element.hidden = !status;
+    if (element.textContent !== status) element.textContent = status;
+  }
+
+  private updateQueue(
+    items: Production[],
+    disabled: boolean,
+    repeating: boolean,
+  ): void {
+    const queue = $("queue");
+    const ids = new Set(items.map((item) => item.id));
+    for (const [id, row] of this.rows) {
+      if (!ids.has(id)) {
+        row.element.remove();
+        this.rows.delete(id);
+      }
+    }
+    if (!items.length) {
+      if (!queue.firstElementChild)
+        queue.innerHTML =
+          '<p class="empty-queue">Queue a unit to reinforce your base.</p>';
+      return;
+    }
+    queue.querySelector(".empty-queue")?.remove();
+    items.forEach((item, index) => {
+      let row = this.rows.get(item.id);
+      if (!row) {
+        row = createQueueRow(item.id);
+        this.rows.set(item.id, row);
+        queue.append(row.element);
+      }
+      const name = DEFINITIONS[item.kind].name;
+      const refund = productionRefund(item);
+      row.number.textContent = String(index + 1).padStart(2, "0");
+      row.name.textContent = name;
+      row.status.textContent =
+        index > 0
+          ? "Queued"
+          : item.remaining === 0
+            ? "Exit blocked"
+            : `${Math.ceil(item.remaining / TICKS_PER_SECOND)}s`;
+      row.cancel.textContent = repeating
+        ? `Cancel + stop repeat · Refund ${refund}`
+        : `Cancel · Refund ${refund}`;
+      row.cancel.setAttribute(
+        "aria-label",
+        `Cancel ${name}${repeating ? " and stop repeat" : ""} · Refund ${refund} credits`,
+      );
+      row.cancel.disabled = disabled;
+      row.progress.style.width = `${(1 - item.remaining / item.total) * 100}%`;
+    });
   }
 }
