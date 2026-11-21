@@ -60,7 +60,8 @@ export function orderDisarm(state: GameState, command: DisarmCommand): void {
 export function updateRobotDog(state: GameState, dog: Entity): void {
   const order = dog.order;
   if (order.type === "move" || order.type === "attack-move") {
-    if (move(state, dog, order.destination)) advanceMoveOrder(dog);
+    const result = move(state, dog, order.destination);
+    if (result === "arrived" || result === "unreachable") advanceMoveOrder(dog);
     return;
   }
   if (order.type !== "disarm-mine" || order.completesAt !== null) return;

@@ -6,6 +6,9 @@ import {
   tileCenter,
 } from "@bac/content";
 import {
+  ELEVATION_HIGH_GROUND,
+  ELEVATION_PLAIN,
+  TERRAIN_RAMP,
   TICKS_PER_SECOND,
   type Entity,
   type GameState,
@@ -28,6 +31,8 @@ function scenario() {
   const state = createGame();
   state.entities = state.entities.filter((e) => e.kind === "headquarters");
   state.map.terrain.fill(0);
+  state.map.elevation?.fill(ELEVATION_PLAIN);
+  state.map.vantagePoints = [];
   for (const explored of state.explored) explored.fill(1);
   return state;
 }
@@ -188,6 +193,33 @@ describe("Robot Dog", () => {
     expect(resumed.mines).toEqual([]);
     expect(resumedDog.order).toEqual({ type: "idle" });
     expect(resumedDog.health).toBe(dog.maxHealth);
+  });
+
+  it("approaches a high-ground mine through the ramp instead of its cliff", () => {
+    const state = scenario();
+    const { elevation, width, terrain } = state.map;
+    const mine = addMine(state, 1, 23, 22);
+    const dog = spawnEntity(state, "robot-dog", 0, tileCenter(19, 22));
+    for (let y = 0; y < state.map.height; y++)
+      for (let x = 21; x < width; x++)
+        elevation![y * width + x] = ELEVATION_HIGH_GROUND;
+    terrain[24 * width + 21] = TERRAIN_RAMP;
+    expect(orderDisarm(state, dog, mine.id).ok).toBe(true);
+    let crossedThroughRamp = false;
+    for (let ticks = 0; ticks < 150; ticks++) {
+      step(state);
+      const location = tileOf(dog);
+      if (location.tileX === 21 && location.tileY === 24)
+        crossedThroughRamp = true;
+      if (dog.order.type === "disarm-mine" && dog.order.completesAt !== null)
+        break;
+    }
+    expect(crossedThroughRamp).toBe(true);
+    expect(dog.order).toMatchObject({
+      type: "disarm-mine",
+      mineId: mine.id,
+      completesAt: expect.any(Number),
+    });
   });
 
   it("cannot tell that an unseen target was replaced until it returns to sight", () => {

@@ -9,6 +9,7 @@ import {
 import { isUnit } from "../buildings/occupancy";
 import { canObserve, canObserveMine } from "../observation";
 import { walkable } from "../pathfinding";
+import { canTraverseElevation } from "../topography";
 import { occupiedTiles } from "./movement";
 
 const directions = [
@@ -129,6 +130,7 @@ export function nextDisarmWaypoint(
       const next = ny * width + nx;
       if (
         !walkable(state, nx, ny) ||
+        !canTraverseElevation(state, x, y, nx, ny) ||
         occupied.has(next) ||
         (nx === mine.tileX && ny === mine.tileY) ||
         !avoidsEnemyMine(state, dog, nx, ny)

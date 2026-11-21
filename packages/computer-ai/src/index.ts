@@ -7,16 +7,21 @@ import {
   type PlayerId,
   type Point,
 } from "@bac/shared";
-import { DEFINITIONS } from "@bac/content";
+import { DEFINITIONS, domainOf } from "@bac/content";
 import {
   headquarters,
   distance,
+  vantageOwner,
   isExplored,
   observe,
   other,
   walkable,
 } from "@bac/simulation";
+import { supplyDropCommands } from "./supply-drops";
 
+import { navyPlan } from "./navy";
+
+export { firingPosition, shipOrders } from "./navy";
 import {
   planDefense,
   desiredTankCount,
@@ -121,9 +126,13 @@ export class SkirmishOpponent implements OpponentStrategy {
       (e) => e.owner === playerId && e.health > 0,
     );
     const harvesters = units.filter((e) => e.kind === "harvester");
+    // Ships fight on the water, so they are not part of the ground army.
     const fighters = units.filter(
-      (e) => DEFINITIONS[e.kind].behavior === "combat",
+      (e) =>
+        DEFINITIONS[e.kind].behavior === "combat" &&
+        domainOf(e.kind) === "ground",
     );
+    const navy = navyPlan(seen, playerId, hq, units, fighters.length, enemy);
     const queued = (kind: string) =>
       hq.queue.filter((p) => p.kind === kind).length;
     const tanks =
@@ -139,11 +148,15 @@ export class SkirmishOpponent implements OpponentStrategy {
         : tanks < desiredTankCount(fighters.length, enemies)
           ? "tank"
           : "soldier";
+    // While it saves for a port or its first ship, ground units wait (a
+    // Harvester never does).
     if (
       hq.queue.length < 2 &&
+      (kind === "harvester" || !navy.saving) &&
       seen.players[playerId].credits >= DEFINITIONS[kind].cost
     )
       result.push({ ...base, type: "produce", headquartersId: hq.id, kind });
+    result.push(...navy.commands);
     const threat = threatenedAsset(hq, harvesters, enemies);
     const defense =
       threat && planDefense(threat, fighters, playerId, state.tick);
@@ -170,6 +183,7 @@ export class SkirmishOpponent implements OpponentStrategy {
     const attackers = defense
       ? fighters.filter((unit) => !defense.guards.includes(unit))
       : fighters;
+    const idle = attackers.filter((unit) => unit.order.type === "idle");
     const normalAssault =
       state.tick >= FIRST_ASSAULT &&
       state.tick % 600 === 0 &&
@@ -182,6 +196,31 @@ export class SkirmishOpponent implements OpponentStrategy {
         entityIds: attackers.map((e) => e.id),
         destination: { x: destination.x, y: destination.y },
       });
+    else if (
+      !threat &&
+      state.tick >= 600 &&
+      state.tick % 300 === 0 &&
+      idle.length >= 2
+    ) {
+      const responder = idle.find(
+        (unit) =>
+          unit.id !==
+          fighters.find((fighter) => fighter.kind === "soldier")?.id,
+      );
+      const targetVantage = (state.map.vantagePoints ?? [])
+        .filter(
+          (vp) =>
+            vantageOwner(seen, vp) !== playerId && distance(vp, hq) <= 22000,
+        )
+        .sort((a, b) => distance(a, hq) - distance(b, hq))[0];
+      if (targetVantage && responder)
+        result.push({
+          ...base,
+          type: "attack-move",
+          entityIds: [responder.id],
+          destination: { x: targetVantage.x, y: targetVantage.y },
+        });
+    }
     // The oldest Sentinel keeps scouting until the next defensive or offensive plan.
     const target =
       !threat &&
@@ -197,6 +236,7 @@ export class SkirmishOpponent implements OpponentStrategy {
         entityIds: [scout.id],
         destination: target,
       });
+    if (!threat) result.push(...supplyDropCommands(seen, playerId, fighters));
     for (const harvester of harvesters.filter((e) => e.order.type === "idle")) {
       const deposit = seen.map.deposits
         .filter((d) => d.amount > 0)
@@ -212,3 +252,5 @@ export class SkirmishOpponent implements OpponentStrategy {
     return result;
   }
 }
+export { SurvivalOpponent } from "./survival";
+export * from "./tutorial";

@@ -1,17 +1,28 @@
 import type Phaser from "phaser";
 import type { EntityKind, PlayerId, Point } from "@bac/shared";
 import { WORLD_TO_SCREEN } from "../../rendering/metrics";
+import { altitudeOf } from "../presentation";
 import { DIRECTIONS, directionFrame } from "./direction";
 import harvester0 from "./harvester-0.png";
 import harvester1 from "./harvester-1.png";
+import heavyHarvester0 from "./heavy-harvester-0.png";
+import heavyHarvester1 from "./heavy-harvester-1.png";
 import headquarters0 from "./headquarters-0.png";
 import headquarters1 from "./headquarters-1.png";
 import soldier0 from "./soldier-0.png";
 import soldier1 from "./soldier-1.png";
+import drone0 from "./anti-tank-drone-0.png";
+import drone1 from "./anti-tank-drone-1.png";
 import tank0 from "./tank-0.png";
 import tank1 from "./tank-1.png";
 import medic0 from "./medic-0.png";
 import medic1 from "./medic-1.png";
+import rpgSoldier0 from "./rpg-soldier-0.png";
+import rpgSoldier1 from "./rpg-soldier-1.png";
+import gunboat0 from "./gunboat-0.png";
+import gunboat1 from "./gunboat-1.png";
+import port0 from "./port-0.png";
+import port1 from "./port-1.png";
 import terrain from "./terrain.png";
 import mossRocks from "./moss-rocks.png";
 
@@ -48,6 +59,16 @@ interface EntitySheet {
 }
 
 const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
+  "anti-tank-drone": {
+    urls: { 0: drone0, 1: drone1 },
+    frame: 64,
+    directional: true,
+    standing: false,
+    displaySize: 60,
+    origin: { x: 0.5, y: 0.5 },
+    height: 19,
+    silhouette: true,
+  },
   soldier: {
     urls: { 0: soldier0, 1: soldier1 },
     frame: 96,
@@ -78,6 +99,16 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
     origin: { x: 0.5, y: 0.699 },
     height: 37,
   },
+  // The Sentinel's model carrying the rocket launcher; same camera and pose.
+  "rpg-soldier": {
+    urls: { 0: rpgSoldier0, 1: rpgSoldier1 },
+    frame: 96,
+    directional: true,
+    standing: true,
+    displaySize: 80,
+    origin: { x: 0.5, y: 0.699 },
+    height: 37,
+  },
   harvester: {
     urls: { 0: harvester0, 1: harvester1 },
     frame: 80,
@@ -86,6 +117,36 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
     displaySize: 84,
     origin: { x: 0.5, y: 0.619 },
     height: 30,
+  },
+  // A ship is drawn from 16 headings and sits on the water at its position.
+  gunboat: {
+    urls: { 0: gunboat0, 1: gunboat1 },
+    frame: 96,
+    directional: true,
+    standing: false,
+    displaySize: 104,
+    origin: { x: 0.5, y: 0.592 },
+    height: 30,
+  },
+  port: {
+    urls: { 0: port0, 1: port1 },
+    frame: 256,
+    directional: false,
+    standing: false,
+    displaySize: 176,
+    origin: { x: 0.5, y: 0.659 },
+    height: 80,
+    // The crane rises well above the position, so clicks on it use the sprite.
+    silhouette: true,
+  },
+  "heavy-harvester": {
+    urls: { 0: heavyHarvester0, 1: heavyHarvester1 },
+    frame: 96,
+    directional: true,
+    standing: false,
+    displaySize: 100,
+    origin: { x: 0.5, y: 0.619 },
+    height: 36,
   },
   headquarters: {
     urls: { 0: headquarters0, 1: headquarters1 },
@@ -134,6 +195,7 @@ export const TERRAIN_SHEET = {
   displaySize: 84,
   origin: { x: 0.5, y: 0.619 },
   frames: {
+    rocks: [0, 1, 2, 3],
     largeCrystals: [4, 5],
     smallCrystals: [6, 7],
   },
@@ -171,6 +233,10 @@ export function clickDistance(
   entity: Point & { kind: EntityKind },
   point: Point,
 ): number {
+  // A flyer's body is drawn above its position: measure to the body.
+  const lift = altitudeOf(entity.kind) / WORLD_TO_SCREEN;
+  if (lift > 0)
+    return Math.hypot(point.x - entity.x, point.y - (entity.y - lift));
   const sheet = SHEETS[entity.kind];
   const body = sheet?.standing
     ? (sheet.height * BODY_SHARE) / WORLD_TO_SCREEN
@@ -180,33 +246,26 @@ export function clickDistance(
 }
 
 /**
- * True when a clicked point lands on a visible pixel of an entity's drawn
- * sprite, for sheets marked `silhouette`. The point and the entity are in
- * simulation units; the test is independent of the camera zoom.
+ * Test the pixels of the image as it was last drawn, including its facing,
+ * in-between position, altitude and bank. The pointer is in simulation units.
  */
 export function onSilhouette(
-  scene: Phaser.Scene,
-  entity: Point & { kind: EntityKind; owner: PlayerId; facing: number },
+  kind: EntityKind,
+  sprite: Phaser.GameObjects.Image | undefined,
   point: Point,
 ): boolean {
-  const sheet = SHEETS[entity.kind],
-    key = sheetTexture(entity.kind, entity.owner);
-  if (!sheet?.silhouette || !scene.textures.exists(key)) return false;
-  const pixels = sheet.frame / sheet.displaySize;
-  const x = Math.floor(
-      sheet.origin.x * sheet.frame +
-        (point.x - entity.x) * WORLD_TO_SCREEN * pixels,
-    ),
-    y = Math.floor(
-      sheet.origin.y * sheet.frame +
-        (point.y - entity.y) * WORLD_TO_SCREEN * pixels,
-    );
-  if (x < 0 || y < 0 || x >= sheet.frame || y >= sheet.frame) return false;
-  const alpha = scene.textures.getPixelAlpha(
+  if (!sprite || !SHEETS[kind]?.silhouette) return false;
+  const local = sprite
+    .getWorldTransformMatrix()
+    .applyInverse(point.x * WORLD_TO_SCREEN, point.y * WORLD_TO_SCREEN);
+  const x = Math.floor(local.x + sprite.displayOriginX),
+    y = Math.floor(local.y + sprite.displayOriginY);
+  if (x < 0 || y < 0 || x >= sprite.width || y >= sprite.height) return false;
+  const alpha = sprite.scene.textures.getPixelAlpha(
     x,
     y,
-    key,
-    sheetFrame(entity.kind, entity.facing),
+    sprite.texture.key,
+    sprite.frame.name,
   );
   return (alpha ?? 0) > 128;
 }

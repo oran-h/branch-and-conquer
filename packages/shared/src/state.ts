@@ -2,6 +2,9 @@ import type { PlayerId, Point, Battlefield } from "./world";
 import type { Entity, EntityKind } from "./entities";
 import type { GameCommand } from "./commands";
 
+/** How a match is played; a skirmish is the default. */
+export type GameMode = "skirmish" | "survival";
+
 /** One-time research a player can buy at its headquarters. */
 export type UpgradeKind = "sentinel-weapons";
 
@@ -47,6 +50,8 @@ export type BattleEvent = {
         | "crystal-pickup"
         | "airstrike-impact"
         | "mine-disarm-blast"
+        | "drone-impact"
+        | "drone-splash-hit"
         | "heal"
         | "heal-pulse";
     }
@@ -68,6 +73,19 @@ export interface AirstrikeFlight {
   startTick: number;
 }
 
+/**
+ * An announced or landed supply crate. `holder` is the side that alone has
+ * combat units within the capture radius, and `progress` counts its
+ * consecutive holding ticks.
+ */
+export interface SupplyDrop {
+  tileX: number;
+  tileY: number;
+  landTick: number;
+  holder: PlayerId | null;
+  progress: number;
+}
+
 export interface GameState {
   airstrikes: AirstrikeFlight[];
   mines: CrystalMine[];
@@ -76,6 +94,7 @@ export interface GameState {
    * the player's entities has seen the tile. Exploration is permanent.
    */
   explored: [number[], number[]];
+  supplyDrop: SupplyDrop | null;
   version: 1;
   seed: number;
   randomState: number;
@@ -88,6 +107,36 @@ export interface GameState {
   commands: GameCommand[];
   events: BattleEvent[];
   outcome: "playing" | "blue" | "red" | "draw";
+  /**
+   * Game mode. Absent means a skirmish, so skirmish states and snapshots made
+   * before modes existed are unchanged.
+   */
+  mode?: "survival";
+  /** Survival progress (issue #230); present exactly when `mode` is set. */
+  survival?: SurvivalState;
+}
+
+/** One survival wave whose budget has been credited to red. */
+export interface CreditedWave {
+  /** The simulation tick on which the budget was credited. */
+  tick: number;
+  /** Credits granted: exactly the price of the wave's units. */
+  budget: number;
+}
+
+/**
+ * Wave-controller progress, serialized with the match. Upcoming deadlines are
+ * the fixed wave table in content; queued wave production is the red
+ * headquarters' queue (with production ids) and red's pending commands.
+ */
+export interface SurvivalState {
+  /** Waves credited so far, in order. */
+  credited: CreditedWave[];
+  /**
+   * Ids of every red wave unit produced so far, in production order, so each
+   * unit's wave is known even after other units die.
+   */
+  units: number[];
 }
 
 export interface OpponentStrategy {

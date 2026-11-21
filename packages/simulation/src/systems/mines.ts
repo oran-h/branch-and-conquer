@@ -11,6 +11,7 @@ import { availableCredits } from "../commands/available-credits";
 import { isGroundUnit } from "../buildings/occupancy";
 import { inBuildArea } from "../buildings/placement";
 import { applyDamage } from "../entities";
+import { inVantageBuildRadius } from "../topography";
 
 function sameTile(position: Point, tileX: number, tileY: number): boolean {
   return (
@@ -36,6 +37,8 @@ function placement(
     return { ok: false, reason: "Select one of your Sentinels." } as const;
   const tileX = Math.floor(sentinel.x / TILE),
     tileY = Math.floor(sentinel.y / TILE);
+  if (inVantageBuildRadius(state, tileX, tileY))
+    return { ok: false, reason: "Too close to a vantage point." } as const;
   // A mine inside the enemy's build area could only be found by their build
   // preview refusing the tile, so none may be laid there (see #102).
   if (inBuildArea(state, owner === 0 ? 1 : 0, tileX, tileY))

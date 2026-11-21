@@ -120,11 +120,17 @@ describe("Anti-Tank Drone", () => {
     },
   );
 
-  it("rejects friendly Tanks and enemy non-Tanks", () => {
+  it("rejects friendly Tanks, friendly infantry and enemy support vehicles", () => {
     const { state, drone, tank } = setup();
     const friendly = spawnEntity(state, "tank", 0, tileCenter(16, 10));
-    const enemy = spawnEntity(state, "soldier", tank.owner, tileCenter(18, 10));
-    for (const target of [friendly, enemy])
+    const ally = spawnEntity(state, "soldier", 0, tileCenter(16, 11));
+    const enemy = spawnEntity(
+      state,
+      "harvester",
+      tank.owner,
+      tileCenter(18, 10),
+    );
+    for (const target of [friendly, ally, enemy])
       expect(attack(state, drone, target).ok).toBe(false);
     advance(state, 20);
     expect(drone.order.type).toBe("idle");

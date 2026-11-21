@@ -53,7 +53,10 @@ async function screenOf(page: Page, world: Point): Promise<Point> {
   );
 }
 
-/** Whether the shroud's near-black is drawn at a screen point. */
+/**
+ * Whether the shroud's clouds are drawn at a screen point: their blue-grey,
+ * which neither grass (green), rock (warm grey) nor water (strong blue) has.
+ */
 async function shroudAt(page: Page, point: Point): Promise<boolean> {
   const png = await page.screenshot({
     clip: {
@@ -71,7 +74,9 @@ async function shroudAt(page: Page, point: Point): Promise<boolean> {
       const context = new OffscreenCanvas(1, 1).getContext("2d")!;
       context.drawImage(image, 0, 0);
       const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
-      return r! < 16 && g! < 20 && b! < 16;
+      return (
+        b! > r! + 8 && b! >= g! && b! - g! < 25 && b! - r! < 40 && g! < 175
+      );
     },
     [...png],
   );
@@ -86,7 +91,12 @@ async function minimapShroud(page: Page, tileX: number, tileY: number) {
       const [r, g, b] = canvas
         .getContext("2d")!
         .getImageData((x! + 0.5) * perTile, (y! + 0.5) * perTile, 1, 1).data;
-      return r! < 16 && g! < 20 && b! < 16;
+      // The minimap's shroud is the clouds' darkest shade, #3e4652.
+      return (
+        Math.abs(r! - 0x3e) < 6 &&
+        Math.abs(g! - 0x46) < 6 &&
+        Math.abs(b! - 0x52) < 6
+      );
     },
     [tileX, tileY] as const,
   );
@@ -205,7 +215,8 @@ test("scouting reveals ground on the field and the minimap, and it stays reveale
 });
 
 /** The far crystal field north of the map's centre, unexplored at start. */
-const FIELD = { id: 3, tileX: 20, tileY: 7 };
+// Crystal field 3 on the 72×48 map (#137); the test checks it is there.
+const FIELD = { id: 3, tileX: 32, tileY: 24 };
 
 /**
  * Staged exploration, not gameplay: marks blue's explored tiles around the
@@ -291,19 +302,29 @@ async function selectHarvester(page: Page): Promise<number> {
   return harvester.id;
 }
 
-/** Right-clicks the field's centre; returns the Harvester's new order. */
-async function rightClickField(page: Page, harvesterId: number) {
+/** The Harvester's current order. */
+const orderOf = async (page: Page, harvesterId: number) =>
+  (await snapshot(page)).state.entities.find((e) => e.id === harvesterId)!
+    .order;
+
+/**
+ * Right-clicks the field's centre and waits until the Harvester's order is
+ * `expected`'s type: the match keeps running, so a fixed tick count could
+ * read the order before the click's command has been applied.
+ */
+async function rightClickField(
+  page: Page,
+  harvesterId: number,
+  expected: "move" | "harvest",
+) {
   const field = tileCentre(FIELD.tileX, FIELD.tileY);
   await focus(page, field);
   const at = await screenOf(page, field);
-  const before = (await snapshot(page)).state.tick;
   await page.mouse.click(at.x, at.y, { button: "right" });
   await expect
-    .poll(async () => (await snapshot(page)).state.tick)
-    .toBeGreaterThan(before + 1);
-  return (await snapshot(page)).state.entities.find(
-    (e) => e.id === harvesterId,
-  )!.order;
+    .poll(async () => (await orderOf(page, harvesterId)).type)
+    .toBe(expected);
+  return orderOf(page, harvesterId);
 }
 
 test("a crystal field at the shroud edge stays wholly hidden until discovered", async ({
@@ -327,7 +348,12 @@ test("a crystal field at the shroud edge stays wholly hidden until discovered", 
   expect(await minimapShroud(page, FIELD.tileX, FIELD.tileY)).toBe(true);
   // A Harvester's right-click there is a move, not a harvest order.
   const harvester = await selectHarvester(page);
-  expect((await rightClickField(page, harvester)).type).toBe("move");
+  expect((await rightClickField(page, harvester, "move")).type).toBe("move");
+  // Stop it at once, so it is not standing on the field by the next click.
+  await page.keyboard.press("x");
+  await expect
+    .poll(async () => (await orderOf(page, harvester)).type)
+    .toBe("idle");
 
   // Discovered: the whole field appears on the battlefield and the minimap,
   // and the same right-click now sends the Harvester to harvest it.
@@ -339,7 +365,7 @@ test("a crystal field at the shroud edge stays wholly hidden until discovered", 
   await expect
     .poll(() => minimapShroud(page, FIELD.tileX, FIELD.tileY))
     .toBe(false);
-  expect(await rightClickField(page, harvester)).toMatchObject({
+  expect(await rightClickField(page, harvester, "harvest")).toMatchObject({
     type: "harvest",
     depositId: FIELD.id,
   });
@@ -386,4 +412,36 @@ test("the whole battlefield is revealed once the match ends", async ({
   await expect.poll(() => shroudAt(page, at)).toBe(false);
   await expect.poll(() => minimapShroud(page, hqTile.x, hqTile.y)).toBe(false);
   expect(errors).toEqual([]);
+});
+
+test("both battlefields draw the same clouds over unexplored ground", async ({
+  page,
+}) => {
+  for (const id of ["verdant-divide", "copper-spring"]) {
+    await page.goto("/");
+    await page
+      .getByRole("combobox", { name: "Battlefield", exact: true })
+      .selectOption(id);
+    await page.getByRole("button", { name: /^Start skirmish/ }).click();
+    await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
+    await page.waitForFunction(() => window.__BAC__!.viewDrawn());
+    const { state } = await snapshot(page);
+    expect(state.map.id ?? "verdant-divide").toBe(id);
+    const at = (owner: number) => {
+      const hq = state.entities.find(
+        (e) => e.owner === owner && e.kind === "headquarters",
+      )!;
+      return { x: Math.floor(hq.x / TILE), y: Math.floor(hq.y / TILE) };
+    };
+    // The enemy base lies deep under clouds, on the field and the minimap.
+    const enemy = at(1);
+    await focus(page, tileCentre(enemy.x, enemy.y));
+    expect(
+      await shroudAt(page, await screenOf(page, tileCentre(enemy.x, enemy.y))),
+    ).toBe(true);
+    expect(await minimapShroud(page, enemy.x, enemy.y)).toBe(true);
+    // The home base is explored and clear.
+    const home = at(0);
+    expect(await minimapShroud(page, home.x, home.y)).toBe(false);
+  }
 });

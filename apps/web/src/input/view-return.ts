@@ -1,4 +1,5 @@
 import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
+import type { Point } from "@bac/shared";
 import { view } from "../game/session";
 import { targetingAirstrike } from "./airstrike";
 import { placingBuilding } from "./building";
@@ -19,6 +20,11 @@ function say(message: string): void {
 /** H and the Headquarters button: centre on headquarters, remembering the view left. */
 export function jumpToHeadquarters(camera: BattlefieldCamera): void {
   if (camera.jumpToHeadquarters()) say(RETURN_HINT);
+}
+
+/** An event-feed line: centre on where it happened, remembering the view left. */
+export function jumpToPoint(camera: BattlefieldCamera, at: Point): void {
+  if (camera.jumpToPoint(at)) say(RETURN_HINT);
 }
 
 /** B: return to the view left by the last jump to headquarters (#130). */

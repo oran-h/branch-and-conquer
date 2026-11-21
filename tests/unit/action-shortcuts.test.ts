@@ -54,30 +54,44 @@ function running() {
 }
 
 describe("shortcut keys", () => {
-  test("R produces a Sentinel and G selects the army, by physical key", () => {
+  test("production keys and G select army by physical key", () => {
     expect(PRODUCTION_SHORTCUTS.soldier).toBe("R");
+    expect(PRODUCTION_SHORTCUTS.tank).toBe("T");
+    expect(PRODUCTION_SHORTCUTS.harvester).toBe("C");
     expect(DEFINITIONS.soldier.name).toBe("Sentinel");
     expect(SELECT_ARMY_SHORTCUT).toBe("G");
     expect(shortcutAction(key("KeyR"))).toEqual({
       type: "produce",
       kind: "soldier",
     });
+    expect(shortcutAction(key("KeyT"))).toEqual({
+      type: "produce",
+      kind: "tank",
+    });
+    expect(shortcutAction(key("KeyC"))).toEqual({
+      type: "produce",
+      kind: "harvester",
+    });
     expect(shortcutAction(key("KeyG"))).toEqual({ type: "select-army" });
-    expect(shortcutAction(key("KeyT"))).toBeNull();
+    expect(shortcutAction(key("KeyY"))).toBeNull();
     expect(shortcutAction(key("Digit1"))).toBeNull();
   });
 
   test.each(["ctrlKey", "metaKey", "altKey"] as const)(
-    "%s + R and + G stay with the browser",
+    "%s keeps production and army shortcuts with the browser",
     (modifier) => {
       expect(shortcutAction(key("KeyR", { [modifier]: true }))).toBeNull();
       expect(shortcutAction(key("KeyG", { [modifier]: true }))).toBeNull();
+      expect(shortcutAction(key("KeyT", { [modifier]: true }))).toBeNull();
+      expect(shortcutAction(key("KeyC", { [modifier]: true }))).toBeNull();
     },
   );
 
   test("typing in a dialog or text field is not a shortcut", () => {
     expect(shortcutAction(key("KeyR", { insideTextEntry: true }))).toBeNull();
     expect(shortcutAction(key("KeyG", { insideTextEntry: true }))).toBeNull();
+    expect(shortcutAction(key("KeyT", { insideTextEntry: true }))).toBeNull();
+    expect(shortcutAction(key("KeyC", { insideTextEntry: true }))).toBeNull();
     expect(isTextEntryTarget(null)).toBe(false);
     // The page body and battlefield canvas are not text entry.
     expect(isTextEntryTarget(key("KeyR").target)).toBe(false);
@@ -110,6 +124,36 @@ describe("production shortcut eligibility", () => {
       ),
     ).toEqual({ ok: false });
   });
+
+  test.each(["tank", "harvester"] as const)(
+    "%s uses the same validation as its production button",
+    (kind) => {
+      const { state, hq, context } = running();
+      expect(productionShortcutDecision(context, kind)).toEqual({ ok: true });
+      state.players[0].credits = DEFINITIONS[kind].cost - 1;
+      const expected = validateCommand(state, {
+        type: "produce",
+        playerId: 0,
+        tick: state.tick,
+        headquartersId: hq.id,
+        kind,
+      });
+      expect(expected.ok).toBe(false);
+      expect(productionShortcutDecision(context, kind)).toEqual({
+        ok: false,
+        reason: (expected as { reason: string }).reason,
+      });
+      expect(
+        productionShortcutDecision({ ...context, selected: [] }, kind),
+      ).toEqual({ ok: false });
+      expect(
+        productionShortcutDecision({ ...context, paused: true }, kind),
+      ).toEqual({
+        ok: false,
+        reason: "Resume the match to produce units.",
+      });
+    },
+  );
 
   test("insufficient credits blocks with the button's validation reason", () => {
     const { state, hq, context } = running();

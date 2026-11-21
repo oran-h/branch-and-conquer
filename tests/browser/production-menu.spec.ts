@@ -255,9 +255,12 @@ test("keyboard focus takes over from a parked pointer, and Enter queues", async 
   // A real pointer move takes the line back, here onto the first tile.
   await page.mouse.move(parked.x + 10, parked.y + 10);
   await expect(detail).toHaveText(describe(first!));
-  // Tabbing past the category header onto the next unit lets focus take over again.
+  // Tabbing onto the next unit (past a category header when the third unit
+  // starts the next category) lets focus take over again.
   await page.keyboard.press("Tab");
-  await page.keyboard.press("Tab");
+  const group = (kind: string) =>
+    GROUPS.findIndex((g) => g.kinds.includes(kind as never));
+  if (group(third!) !== group(second!)) await page.keyboard.press("Tab");
   await expect(page.locator(`#produce-${third}`)).toBeFocused();
   await settled(page);
   await expect(detail).toHaveText(describe(third!));

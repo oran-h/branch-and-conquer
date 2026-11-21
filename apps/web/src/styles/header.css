@@ -166,3 +166,22 @@ kbd {
   color: #8b9d8a;
   letter-spacing: 0.6px;
 }
+
+/* Survival wave counter (#230); hidden in a skirmish. */
+.survival-hud {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.survival-hud > span {
+  font-size: 9px;
+  letter-spacing: 1.4px;
+  color: #a5b5a2;
+}
+.survival-hud strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: #f1b89f;
+  font-variant-numeric: tabular-nums;
+}

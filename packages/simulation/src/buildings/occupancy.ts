@@ -1,7 +1,7 @@
 import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
 import { FOOTPRINT, isBuildingKind } from "@bac/content";
-import { isAirborne } from "../targeting";
 import type { BuildingKind } from "@bac/shared";
+import { isAirborne } from "../targeting";
 
 /** True for stationary entities that occupy tiles (headquarters, turrets, …). */
 export function isBuilding(
@@ -15,6 +15,11 @@ export function isUnit(entity: Entity): boolean {
   return !isBuildingKind(entity.kind);
 }
 
+/**
+ * Mobile units that are on the ground. Only these block each other, block
+ * building sites and spawn exits, and trigger mines; aircraft pass over all of
+ * it.
+ */
 export function isGroundUnit(entity: Entity): boolean {
   return isUnit(entity) && !isAirborne(entity);
 }

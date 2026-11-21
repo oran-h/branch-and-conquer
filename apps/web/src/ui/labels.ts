@@ -1,6 +1,6 @@
 import { TICKS_PER_SECOND, type Entity, type GameState } from "@bac/shared";
 import { siegeStatus } from "@bac/simulation";
-import { DEFINITIONS, HARVEST_CAPACITY } from "@bac/content";
+import { DEFINITIONS, cargoCapacity } from "@bac/content";
 const SIEGE_LABELS = {
   firing: "Engaging enemy",
   "needs-spotter": "Holding fire · needs a spotter",
@@ -23,10 +23,12 @@ export function describeOrder(entity: Entity, state?: GameState): string {
     return entity.queue.length
       ? "Production active · Right click ground to set rally"
       : "Awaiting production orders · Right click ground to set rally";
-  if (entity.order.type === "harvest")
-    return entity.cargo >= HARVEST_CAPACITY
+  if (entity.order.type === "harvest") {
+    const capacity = cargoCapacity(entity.kind);
+    return entity.cargo >= capacity
       ? "Returning resources"
-      : `Harvesting · ${entity.cargo}/${HARVEST_CAPACITY} carried`;
+      : `Harvesting · ${entity.cargo}/${capacity} carried`;
+  }
   if (entity.order.type === "return-cargo")
     return `Returning to headquarters · ${entity.cargo} carried`;
   if (entity.order.type === "escort")
@@ -55,7 +57,7 @@ export function describeOrder(entity: Entity, state?: GameState): string {
       : "Patrolling · outbound";
   if (entity.order.type === "move") return "Moving to destination";
   if (DEFINITIONS[entity.kind].behavior === "intercept")
-    return "Awaiting orders · Right click an enemy Tank";
+    return "Awaiting orders · Right-click an enemy Tank or infantry unit";
   return DEFINITIONS[entity.kind].damage > 0
     ? "Holding position · weapons ready"
     : "Awaiting orders";

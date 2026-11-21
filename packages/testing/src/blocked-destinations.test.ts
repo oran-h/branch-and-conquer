@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { DEFINITIONS, UNIT_KINDS, tileCenter } from "@bac/content";
+import { DEFINITIONS, UNIT_KINDS, domainOf, tileCenter } from "@bac/content";
 import {
   createGame,
   headquarters,
+  layerOf,
   restore,
   serialize,
   spawnEntity,
@@ -13,6 +14,19 @@ import { TILE, type Entity, type PlayerId } from "@bac/shared";
 import { advance } from "./index";
 
 const tile = ({ x, y }: Entity) => [Math.floor(x / TILE), Math.floor(y / TILE)];
+
+/**
+ * Ground combat units settle on free edge tiles around a structure. A flyer
+ * hovers over or beside it with its formation spread instead, so it is left
+ * out here and covered in aircraft.test.ts.
+ */
+// Ships sail on water and never meet a building on land.
+const GROUND_COMBAT_KINDS = UNIT_KINDS.filter(
+  (kind) =>
+    DEFINITIONS[kind].behavior === "combat" &&
+    layerOf(kind) === "ground" &&
+    domainOf(kind) === "ground",
+);
 
 function scenario(owner: PlayerId = 0) {
   const state = createGame();
@@ -134,7 +148,7 @@ describe("destinations blocked by construction", () => {
     expect(sentinel.order.type).toBe("idle");
     expect(unrelated.order).toEqual({ type: "move", destination });
   });
-  it.each(UNIT_KINDS.filter((kind) => DEFINITIONS[kind].behavior === "combat"))(
+  it.each(GROUND_COMBAT_KINDS)(
     "settles three %s units on distinct adjacent tiles when ordered toward an existing Turret",
     (kind) => {
       const { state, x, y, build } = scenario();
@@ -167,10 +181,7 @@ describe("destinations blocked by construction", () => {
     const state = createGame();
     state.entities = state.entities.filter((e) => e.kind === "headquarters");
     const base = headquarters(state, 0)!;
-    const kinds = UNIT_KINDS.filter(
-      (kind) => DEFINITIONS[kind].behavior === "combat",
-    );
-    const units = kinds.map((kind, index) =>
+    const units = GROUND_COMBAT_KINDS.map((kind, index) =>
       spawnEntity(state, kind, 0, tileCenter(6 + index, 33)),
     );
     const destination = { x: base.x, y: base.y };

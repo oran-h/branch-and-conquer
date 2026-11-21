@@ -28,7 +28,7 @@ import {
   tileCenter,
   validateDefinitions,
 } from "@bac/content";
-import type { Entity, EntityKind, GameState, PlayerId } from "@bac/shared";
+import type { EntityKind, GameState, PlayerId } from "@bac/shared";
 import { advance } from "./index";
 
 const explored = (state: GameState, player: PlayerId) =>
@@ -100,16 +100,6 @@ describe("fog of war: exploration", () => {
     // exactly at the edge of the weapon's reach in 256 directions, and a target
     // building on every tile centre in reach. Its owner must observe each one.
     const state = createGame();
-    const tiles = state.map.width * state.map.height;
-    const sees = (attacker: Entity, target: Entity) => {
-      state.entities = [attacker, target];
-      state.explored = [
-        Array<number>(tiles).fill(0),
-        Array<number>(tiles).fill(0),
-      ];
-      revealVision(state);
-      return canObserve(state, attacker.owner, target);
-    };
     const centre = tileCenter(20, 14);
     const kinds = Object.keys(DEFINITIONS) as EntityKind[];
     let checked = 0;
@@ -128,6 +118,10 @@ describe("fog of war: exploration", () => {
       for (const offset of offsets) {
         const at = { x: centre.x + offset.x, y: centre.y + offset.y };
         const attacker = spawnEntity(state, kind, 0, at);
+        // The attacker's explored tiles are identical for every enemy position.
+        state.entities = [attacker];
+        state.explored[0].fill(0);
+        revealVision(state);
         for (const targetKind of kinds) {
           const target = DEFINITIONS[targetKind];
           const reach = def.range + target.radius;
@@ -141,9 +135,10 @@ describe("fog of war: exploration", () => {
                   tileCenter(10 + (i % 21), 4 + Math.floor(i / 21)),
                 ).filter((p) => Math.hypot(p.x - at.x, p.y - at.y) <= reach);
           for (const spot of spots) {
+            state.entities = [attacker];
             const enemy = spawnEntity(state, targetKind, 1, spot);
             expect(
-              sees(attacker, enemy),
+              canObserve(state, attacker.owner, enemy),
               `${kind} at ${at.x},${at.y} sees ${targetKind} at ${spot.x},${spot.y}`,
             ).toBe(true);
             checked++;

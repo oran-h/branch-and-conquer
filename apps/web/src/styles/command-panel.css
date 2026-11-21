@@ -80,6 +80,23 @@
   letter-spacing: 1.5px;
   color: #8d9e86;
 }
+.terrain-badge {
+  position: absolute;
+  right: 8px;
+  top: 6px;
+  padding: 2px 5px;
+  border-radius: 2px;
+  font-size: 8px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  color: #e4f2c3;
+  background: #1a2c22d8;
+  border: 1px solid #86a86888;
+}
+.terrain-badge.valley {
+  color: #c8d8e4;
+  border-color: #5b829688;
+}
 #portrait-placeholder {
   font-size: 40px;
   color: #5d73566b;
@@ -259,10 +276,12 @@
   font-size: 11px;
   line-height: 1;
 }
+/* Three tiles per row: a category of up to three units (the infantry with the
+   Grenadier) takes one row, so the queue stays inside the panel at 1366x768. */
 .production-group-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
   padding: 6px;
 }
 .production-group-grid[hidden] {
@@ -507,4 +526,39 @@
   line-height: 1.35;
   margin: 0.25rem 0;
   font-variant-numeric: tabular-nums;
+}
+
+/* The first time, the Build Port button stands out until it is pressed. */
+.build-button.new-hint {
+  position: relative;
+  border-color: #e8c66a;
+  box-shadow:
+    0 0 0 1px #e8c66a66,
+    0 0 12px #e8c66a55;
+  animation: new-hint-pulse 1.8s ease-in-out infinite;
+}
+.build-button.new-hint::after {
+  content: "NEW";
+  position: absolute;
+  top: -7px;
+  right: 8px;
+  padding: 1px 5px;
+  border-radius: 2px;
+  background: #e8c66a;
+  color: #1a2114;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+@keyframes new-hint-pulse {
+  50% {
+    box-shadow:
+      0 0 0 1px #e8c66a99,
+      0 0 18px #e8c66a88;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .build-button.new-hint {
+    animation: none;
+  }
 }

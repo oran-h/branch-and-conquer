@@ -1,16 +1,58 @@
-import { TILE, type GameState, type Point } from "@bac/shared";
+import {
+  TERRAIN_RAMP,
+  TILE,
+  type Domain,
+  type GameState,
+  type Point,
+} from "@bac/shared";
 import { FOOTPRINT, tileCenter } from "@bac/content";
 import { blockedByStructure, isBuilding, tileOf } from "./buildings/occupancy";
+import { canTraverseElevation } from "./topography";
 
+/** Terrain codes (see `content/src/maps/terrain.ts`). */
+const OPEN = 0,
+  WATER = 2,
+  BRIDGE = 3;
+
+/**
+ * Whether a terrain tile can be entered by a unit of `domain`: ground units
+ * walk on open and bridge tiles, ships sail on water and under bridge tiles
+ * (a bridge is painted over water, so the river stays one connected channel).
+ */
+function enterable(tile: number | undefined, domain: Domain): boolean {
+  return domain === "water"
+    ? tile === WATER || tile === BRIDGE
+    : tile === OPEN || tile === BRIDGE || tile === TERRAIN_RAMP;
+}
+
+/** Whether a ground unit can stand on tile (x, y). */
 export function walkable(state: GameState, x: number, y: number): boolean {
+  return canStand(state, "ground", x, y);
+}
+
+/** Whether a ship can sail on tile (x, y): water, or water under a bridge. */
+export function navigable(state: GameState, x: number, y: number): boolean {
+  return canStand(state, "water", x, y);
+}
+
+/** Whether a unit of `domain` can stand on tile (x, y). */
+export function canStand(
+  state: GameState,
+  domain: Domain,
+  x: number,
+  y: number,
+): boolean {
   const { width, height, terrain } = state.map;
   if (x < 0 || y < 0 || x >= width || y >= height) return false;
-  const tile = terrain[y * width + x];
-  if (tile !== 0 && tile !== 3) return false;
+  if (!enterable(terrain[y * width + x], domain)) return false;
   return !blockedByStructure(state, x, y);
 }
 
-export function nearestWalkable(state: GameState, point: Point): Point | null {
+export function nearestWalkable(
+  state: GameState,
+  point: Point,
+  domain: Domain = "ground",
+): Point | null {
   const x = Math.max(
     0,
     Math.min(state.map.width - 1, Math.floor(point.x / TILE)),
@@ -30,7 +72,7 @@ export function nearestWalkable(state: GameState, point: Point): Point | null {
       for (let dx = -radius; dx <= radius; dx++) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) !== radius) continue;
         const distSq = dx * dx + dy * dy;
-        if (distSq < bestDistSq && walkable(state, x + dx, y + dy)) {
+        if (distSq < bestDistSq && canStand(state, domain, x + dx, y + dy)) {
           bestDistSq = distSq;
           best = tileCenter(x + dx, y + dy);
         }
@@ -160,15 +202,47 @@ export function findPath(
   from: Point,
   destination: Point,
   occupied = new Set<number>(),
+  domain: Domain = "ground",
 ): Point[] {
-  const goal = nearestWalkable(state, destination);
+  const goal = nearestWalkable(state, destination, domain);
   if (!goal) return [];
+  const { width } = state.map;
+  const endX = Math.floor(goal.x / TILE),
+    endY = Math.floor(goal.y / TILE);
+  const end = endY * width + endX;
+  return searchPath(state, from, (tile) => tile === end, occupied, domain, end);
+}
+
+/** Find the lowest-cost reachable tile center that satisfies the action. */
+export function findPathTo(
+  state: GameState,
+  from: Point,
+  accepts: (point: Point) => boolean,
+  occupied = new Set<number>(),
+  domain: Domain = "ground",
+): Point[] {
+  const { width } = state.map;
+  return searchPath(
+    state,
+    from,
+    (index) => accepts(tileCenter(index % width, Math.floor(index / width))),
+    occupied,
+    domain,
+  );
+}
+
+function searchPath(
+  state: GameState,
+  from: Point,
+  accepts: (index: number) => boolean,
+  occupied: ReadonlySet<number>,
+  domain: Domain,
+  end?: number,
+): Point[] {
   const { width, height, terrain } = state.map;
   const start = Math.floor(from.y / TILE) * width + Math.floor(from.x / TILE);
-  const end = Math.floor(goal.y / TILE) * width + Math.floor(goal.x / TILE);
-  if (start === end) return [goal];
-  const endX = end % width,
-    endY = Math.floor(end / width);
+  const heuristic = (x: number, y: number) =>
+    end === undefined ? 0 : octile(x, y, end % width, Math.floor(end / width));
   const total = width * height;
   ensureScratch(total);
   // Building footprints, marked once: the same tiles `walkable` refuses.
@@ -193,26 +267,27 @@ export function findPath(
   const passable = (x: number, y: number): boolean => {
     if (x < 0 || y < 0 || x >= width || y >= height) return false;
     const i = y * width + x;
-    const tile = terrain[i];
-    return (tile === 0 || tile === 3) && blocked[i] === 0;
+    return enterable(terrain[i], domain) && blocked[i] === 0;
   };
   const cost = costBuf.fill(-1, 0, total);
   const parents = parentsBuf.fill(-1, 0, total);
   const done = closedBuf.fill(0, 0, total);
   const frontier = new OpenTiles();
   cost[start] = 0;
-  frontier.push(
-    octile(start % width, Math.floor(start / width), endX, endY),
-    0,
-    start,
-  );
+  frontier.push(heuristic(start % width, Math.floor(start / width)), 0, start);
   while (frontier.size) {
     const current = frontier.pop();
     if (done[current]) continue;
     done[current] = 1;
-    if (current === end) {
+    if (
+      (current !== start ||
+        passable(start % width, Math.floor(start / width))) &&
+      accepts(current)
+    ) {
+      if (current === start)
+        return [tileCenter(start % width, Math.floor(start / width))];
       const path: Point[] = [];
-      for (let cursor = end; cursor !== start; cursor = parents[cursor]!)
+      for (let cursor = current; cursor !== start; cursor = parents[cursor]!)
         path.push(tileCenter(cursor % width, Math.floor(cursor / width)));
       return path.reverse();
     }
@@ -234,12 +309,23 @@ export function findPath(
           occupied.has((y + dy) * width + x))
       )
         continue;
+      if (domain === "ground" && !canTraverseElevation(state, x, y, nx, ny))
+        continue;
+      if (
+        diagonal &&
+        domain === "ground" &&
+        (!canTraverseElevation(state, x, y, nx, y) ||
+          !canTraverseElevation(state, nx, y, nx, ny) ||
+          !canTraverseElevation(state, x, y, x, ny) ||
+          !canTraverseElevation(state, x, ny, nx, ny))
+      )
+        continue;
       if (next !== end && occupied.has(next)) continue;
       const step = cost[current]! + (diagonal ? DIAGONAL : STRAIGHT);
       if (cost[next] !== -1 && cost[next]! <= step) continue;
       cost[next] = step;
       parents[next] = current;
-      const h = octile(nx, ny, endX, endY);
+      const h = heuristic(nx, ny);
       frontier.push(step + h, h, next);
     }
   }
