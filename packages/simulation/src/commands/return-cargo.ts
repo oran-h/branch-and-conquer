@@ -1,3 +1,4 @@
+import { isHarvester } from "@bac/content";
 import type { Entity, GameState, PlayerId } from "@bac/shared";
 import { headquarters } from "../entities";
 import { setOrder } from "../orders";
@@ -11,7 +12,7 @@ function cargoHarvester(
     (unit) =>
       unit.id === id &&
       unit.owner === owner &&
-      unit.kind === "harvester" &&
+      isHarvester(unit.kind) &&
       unit.health > 0,
   );
 }

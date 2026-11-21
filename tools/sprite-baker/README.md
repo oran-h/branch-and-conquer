@@ -15,15 +15,20 @@ The source models in `models/` are committed. Their origin, license, and SHA-256
 
 The tool starts a local Vite server for this folder, opens `index.html` in headless Chromium, and writes one PNG per sheet into `apps/web/src/art/units3d/`:
 
-| Sheet          | Files                                      | Frames                                                         |
-| -------------- | ------------------------------------------ | -------------------------------------------------------------- |
-| `soldier`      | `soldier-0.png`, `soldier-1.png`           | 16 directions × 9 poses, 96 px                                 |
-| `tank`         | `tank-0.png`, `tank-1.png`                 | 16 directions, 96 px                                           |
-| `medic`        | `medic-0.png`, `medic-1.png`               | 16 directions, 96 px                                           |
-| `harvester`    | `harvester-0.png`, `harvester-1.png`       | 16 directions, 80 px                                           |
-| `headquarters` | `headquarters-0.png`, `headquarters-1.png` | 1 frame, 256 px                                                |
-| `moss-rocks`   | `moss-rocks.png`                           | 6 weathered rock models, 256 px                                |
-| `terrain`      | `terrain.png`                              | 4 rocks, 4 crystals, then the same 4 crystals exhausted, 96 px |
+| Sheet             | Files                                            | Frames                                                         |
+| ----------------- | ------------------------------------------------ | -------------------------------------------------------------- |
+| `soldier`         | `soldier-0.png`, `soldier-1.png`                 | 16 directions × 9 poses, 96 px                                 |
+| `anti-tank-drone` | `anti-tank-drone-0.png`, `anti-tank-drone-1.png` | 16 directions per rotor phase, 2 phases, 64 px                 |
+| `tank`            | `tank-0.png`, `tank-1.png`                       | 16 directions, 96 px                                           |
+| `medic`           | `medic-0.png`, `medic-1.png`                     | 16 directions, 96 px                                           |
+| `rpg-soldier`     | `rpg-soldier-0.png`, `rpg-soldier-1.png`         | 16 directions, 96 px                                           |
+| `harvester`       | `harvester-0.png`, `harvester-1.png`             | 16 directions, 80 px                                           |
+| `heavy-harvester` | `heavy-harvester-0.png`, `heavy-harvester-1.png` | 16 directions, 96 px                                           |
+| `headquarters`    | `headquarters-0.png`, `headquarters-1.png`       | 1 frame, 256 px                                                |
+| `gunboat`         | `gunboat-0.png`, `gunboat-1.png`                 | 16 directions, 96 px                                           |
+| `port`            | `port-0.png`, `port-1.png`                       | 1 frame, 256 px                                                |
+| `moss-rocks`      | `moss-rocks.png`                                 | 6 weathered rock models, 256 px                                |
+| `terrain`         | `terrain.png`                                    | 4 rocks, 4 crystals, then the same 4 crystals exhausted, 96 px |
 
 It also writes `output/sprite-baker/<sheet>-contact.png` (ignored by git): each team's grid on the game's ground color, for review.
 
@@ -62,10 +67,12 @@ For each row of a directional sheet, column `i` shows the unit facing the screen
 
 - **Sentinel.** Row 0 holds the standing pose from the first moment of `Idle_Shoot`. Rows 1–8 sample `Run_Gun` at eighths of a full cycle in each of the same 16 directions. Every row uses the standing pose’s scale and foot anchor. The renderer selects a run row from ground distance traveled and uses row 0 when stationary and for portraits. The model carries every weapon of its kit, and all but one are hidden. Its helmet and vest share one material, `Character_Main`, which is painted in a deep shade of the team color.
 - **Medic.** The Sentinel's model and pose, holding the pistol instead of the rifle. `colors` paints `Character_Main` (helmet and vest) white for both teams, and `Pants` carries the team color. The game draws a red-cross badge beside the head at runtime.
+- **RPG soldier.** The Sentinel's model, pose and team colors, holding the kit's `RocketLauncher` instead of the rifle.
 - **Headquarters.** The main container's material, `Blue`, is painted in the team color.
 - **Harvester.** The rover has one textured material and no separate part for a team color, so the whole model is tinted toward the team color and stands on a team ring.
 - **Rocks and crystals.** The rendered pixels are recolored (`recolor` in `pixels.js`): rocks to a grey-green stone and crystals to a muted green, to match the map's earlier look. The crystals are baked a second time in a dark, dull green (`depleted`) for empty deposits. The game switches to those frames rather than tinting the sprites at runtime.
-- Every figure gets a one-pixel dark outline. Units also get a ground shadow and, where set, a ring in the game's team color.
+- **Anti-tank drone.** The body and rotors are baked from an original rigged mesh. Frames 0–15 show the first blade phase and 16–31 the second. Its ground shadow is drawn separately in the game, with a fixed light direction.
+- Every figure gets a one-pixel dark outline. Ground units also get a baked ground shadow and, where set, a ring in the game's team color.
 
 ## Adding another sprite
 

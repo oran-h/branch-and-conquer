@@ -1,10 +1,5 @@
 import { pieceStatsText } from "./piece-stats";
-import {
-  TICKS_PER_SECOND,
-  type Production,
-  type GameState,
-  type Entity,
-} from "@bac/shared";
+import { type Production, type GameState, type Entity } from "@bac/shared";
 import {
   productionCheck,
   productionRefund,
@@ -16,6 +11,7 @@ import { DEFINITIONS, UNIT_KINDS, QUEUE_LIMIT } from "@bac/content";
 import { view } from "../game/session";
 import { $ } from "./dom";
 import { updateProductionDetail } from "./production-detail";
+import { productionQueueStatuses } from "./production-queue-eta";
 function createQueueRow(id: number) {
   const element = document.createElement("div");
   element.className = "queue-item";
@@ -37,9 +33,22 @@ function createQueueRow(id: number) {
 export class ProductionPanel {
   private readonly rows = new Map<number, ReturnType<typeof createQueueRow>>();
 
+  /**
+   * `hq` is the building that trains units now: the headquarters, or the
+   * Port that is selected. A port lists only ships, the headquarters
+   * everything else.
+   */
   update(state: GameState, hq: Entity | undefined): void {
     const disabled =
       view.paused || !view.started || state.outcome !== "playing";
+    const atPort = hq?.kind === "port";
+    for (const section of document.querySelectorAll<HTMLElement>(
+      ".production-group",
+    ))
+      section.hidden = (section.dataset.group === "ships") !== atPort;
+    $("production-title").textContent = atPort
+      ? "Port production"
+      : "Base production";
     const reasons: Record<string, string> = {};
     for (const kind of UNIT_KINDS) {
       const validation = validateCommand(state, {
@@ -65,13 +74,18 @@ export class ProductionPanel {
         "aria-description",
         reason ? `${description}. ${reason}` : `${description}. ${stats}`,
       );
-      const repeat = $<HTMLButtonElement>(`repeat-${kind}`);
-      const active = hq?.repeat === kind;
-      repeat.disabled = disabled || !hq || hq.health <= 0;
-      repeat.setAttribute("aria-pressed", String(active));
-      repeat.title = active
-        ? "Stop repeat production"
-        : `Repeat ${DEFINITIONS[kind].name}`;
+      const repeat = document.querySelector<HTMLButtonElement>(
+        `#repeat-${kind}`,
+      );
+      if (repeat) {
+        const active = hq?.repeat === kind;
+        repeat.disabled =
+          disabled || hq?.kind !== "headquarters" || hq.health <= 0;
+        repeat.setAttribute("aria-pressed", String(active));
+        repeat.title = active
+          ? "Stop repeat production"
+          : `Repeat ${DEFINITIONS[kind].name}`;
+      }
       reasons[kind] = reason;
       const feedback = $(`unavailable-${kind}`);
       feedback.textContent = reason;
@@ -120,23 +134,21 @@ export class ProductionPanel {
       return;
     }
     queue.querySelector(".empty-queue")?.remove();
+    const statuses = productionQueueStatuses(items);
     items.forEach((item, index) => {
       let row = this.rows.get(item.id);
       if (!row) {
         row = createQueueRow(item.id);
         this.rows.set(item.id, row);
-        queue.append(row.element);
       }
+      // Preserve queue order without moving unchanged DOM rows every frame.
+      if (queue.children[index] !== row.element)
+        queue.insertBefore(row.element, queue.children[index] ?? null);
       const name = DEFINITIONS[item.kind].name;
       const refund = productionRefund(item);
       row.number.textContent = String(index + 1).padStart(2, "0");
       row.name.textContent = name;
-      row.status.textContent =
-        index > 0
-          ? "Queued"
-          : item.remaining === 0
-            ? "Exit blocked"
-            : `${Math.ceil(item.remaining / TICKS_PER_SECOND)}s`;
+      row.status.textContent = statuses[index]!;
       row.cancel.textContent = repeating
         ? `Cancel + stop repeat · Refund ${refund}`
         : `Cancel · Refund ${refund}`;

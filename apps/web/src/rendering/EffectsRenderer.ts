@@ -1,11 +1,16 @@
 import type Phaser from "phaser";
 import type { EntityKind, GameState } from "@bac/shared";
-import { PRESENTATION } from "../art/presentation";
+import { altitudeOf, PRESENTATION } from "../art/presentation";
 import { view } from "../game/session";
 import { sound } from "../audio";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
 import { muzzle } from "./buildings";
 import { drawArtilleryShot } from "./artillery-shot";
+import { shooterLiftOf, targetLiftOf } from "./shot-height";
+import { drawDroneImpact } from "./drone-impact";
+import { drawRocketShot, ROCKET_LAUNCH_HEIGHT } from "./rocket-shot";
+import { drawGrenadeShot } from "./grenade-shot";
+import { SPLASH } from "@bac/content";
 
 const SHOT_LIFETIME = 8;
 const IMPACT_LIFETIME = 12;
@@ -28,7 +33,15 @@ export class EffectsRenderer {
    */
   private readonly kinds = new Map<number, EntityKind>();
 
-  render(state: GameState, g: Phaser.GameObjects.Graphics): void {
+  /**
+   * `interpolation` is how far the view is between the previous tick and this
+   * one (0..1), as for unit positions, so a moving effect does not jump.
+   */
+  render(
+    state: GameState,
+    g: Phaser.GameObjects.Graphics,
+    interpolation = 1,
+  ): void {
     const reduced = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
@@ -36,17 +49,28 @@ export class EffectsRenderer {
     // Tower and the Tank), so a balance change to damage does not change how a
     // unit's shots look or sound.
     for (const e of state.entities) this.kinds.set(e.id, e.kind);
+    const flyers = state.entities.some((e) => altitudeOf(e.kind) > 0);
     for (const event of state.events) {
       const age = state.tick - event.tick;
       const x = event.to.x * scale,
-        y = event.to.y * scale;
+        y =
+          event.to.y * scale -
+          targetLiftOf(event, this.kinds, state.entities, flyers);
       const shooter =
         event.type === "shot" ? this.kinds.get(event.entityId) : undefined;
+      const shooterLift = shooterLiftOf(event, this.kinds);
       const rifle = event.hit && !PRESENTATION[event.hit.shooterKind].tracer;
       const artillery =
         shooter !== undefined && PRESENTATION[shooter]?.tracer === "artillery";
       const heavy =
         shooter !== undefined && PRESENTATION[shooter]?.tracer === "heavy";
+      const rocket =
+        shooter !== undefined && PRESENTATION[shooter]?.tracer === "rocket";
+      const grenade =
+        shooter !== undefined && PRESENTATION[shooter]?.tracer === "grenade";
+      if (event.type === "drone-impact" || event.type === "drone-splash-hit") {
+        drawDroneImpact(g, event.type, x, y, age, reduced);
+      }
       if (event.type === "airstrike-impact" && age < 12) {
         g.fillStyle(0xffcf72, (12 - age) / 16);
         g.fillCircle(x, y, reduced ? 13 : 8 + age);
@@ -56,14 +80,37 @@ export class EffectsRenderer {
           ? muzzle(
               shooter,
               event.from.x * scale,
-              event.from.y * scale,
+              event.from.y * scale - shooterLift,
               Math.atan2(event.to.y - event.from.y, event.to.x - event.from.x),
             )
-          : null) ?? { x: event.from.x * scale, y: event.from.y * scale };
+          : null) ?? {
+          x: event.from.x * scale,
+          y: event.from.y * scale - shooterLift,
+        };
         const fromX = start.x,
           fromY = start.y;
         if (artillery) {
           drawArtilleryShot(g, { x: fromX, y: fromY }, { x, y }, age, reduced);
+        } else if (rocket) {
+          // The missile leaves the launcher on the soldier's shoulder. A shot
+          // is first drawn one tick after it fires, so the flight starts there.
+          drawRocketShot(
+            g,
+            { x: fromX, y: fromY - ROCKET_LAUNCH_HEIGHT },
+            { x, y },
+            age - 1 + interpolation,
+            reduced,
+          );
+        } else if (grenade) {
+          drawGrenadeShot(
+            g,
+            { x: fromX, y: fromY },
+            { x, y },
+            age,
+            (SPLASH[shooter]?.radius ?? 0) * scale,
+            event.owner,
+            reduced,
+          );
         } else if (heavy && age < SHOT_LIFETIME) {
           // A slow, heavy shot: a thick team-tinted trail with a bright core
           // that lingers, and a larger hit, so it reads apart from rifle fire.
@@ -115,6 +162,8 @@ export class EffectsRenderer {
         }
         if (
           !artillery &&
+          !rocket &&
+          !grenade &&
           !rifle &&
           !reduced &&
           age >= SHOT_LIFETIME &&
@@ -177,7 +226,7 @@ export class EffectsRenderer {
           event.type === "produced")
       )
         sound(
-          event.type === "shot" && (heavy || artillery)
+          event.type === "shot" && (heavy || artillery || rocket || grenade)
             ? "heavy-shot"
             : event.type,
         );

@@ -1,8 +1,11 @@
 import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
-import { DEFINITIONS } from "@bac/content";
+import { DEFINITIONS, domainOf, isHarvester } from "@bac/content";
 import { distance } from "../geometry";
-import { findPath, walkable } from "../pathfinding";
+import { canStand, findPath, findPathTo } from "../pathfinding";
 import { isGroundUnit, isUnit } from "../buildings/occupancy";
+import { canTraverseElevation, elevationAdjustedSpeed } from "../topography";
+import { isAirborne } from "../targeting";
+import { fly } from "./flight";
 
 export const ARRIVAL_DISTANCE = 160;
 
@@ -35,23 +38,27 @@ export const HARVESTER_UNSTICK_TICKS = 10;
  */
 export function passesThrough(mover: Entity, other: Entity): boolean {
   if (
-    mover.kind !== "harvester" ||
+    !isHarvester(mover.kind) ||
     other.owner !== mover.owner ||
     other.id === mover.id ||
     !isUnit(other)
   )
     return false;
   return (
-    other.kind === "harvester" || mover.blockedTicks >= HARVESTER_UNSTICK_TICKS
+    isHarvester(other.kind) || mover.blockedTicks >= HARVESTER_UNSTICK_TICKS
   );
 }
 
 export function occupiedTiles(state: GameState, entity: Entity): Set<number> {
+  const domain = domainOf(entity.kind);
   return new Set(
     state.entities
       .filter(
         (e) =>
-          e.id !== entity.id && isGroundUnit(e) && !passesThrough(entity, e),
+          e.id !== entity.id &&
+          isGroundUnit(e) &&
+          domainOf(e.kind) === domain &&
+          !passesThrough(entity, e),
       )
       .map(
         (e) =>
@@ -60,55 +67,165 @@ export function occupiedTiles(state: GameState, entity: Entity): Set<number> {
   );
 }
 
+export type MovementResult = "arrived" | "moving" | "blocked" | "unreachable";
+
+type MovementGoal =
+  | { kind: "point"; destination: Point }
+  | {
+      kind: "area";
+      key: string;
+      accepts: (point: Point) => boolean;
+      preferredApproach?: Point;
+    };
+
+const REPLAN_TICKS = 20;
+
 export function move(
   state: GameState,
   entity: Entity,
   destination: Point,
-): boolean {
-  if (distance(entity, destination) < ARRIVAL_DISTANCE) {
-    entity.path = [];
-    return true;
+): MovementResult {
+  return navigate(state, entity, { kind: "point", destination });
+}
+
+export function moveIntoArea(
+  state: GameState,
+  entity: Entity,
+  key: string,
+  accepts: (point: Point) => boolean,
+  preferredApproach?: Point,
+): MovementResult {
+  return navigate(state, entity, {
+    kind: "area",
+    key,
+    accepts,
+    preferredApproach,
+  });
+}
+
+function navigate(
+  state: GameState,
+  entity: Entity,
+  goal: MovementGoal,
+): MovementResult {
+  const accepts =
+    goal.kind === "area"
+      ? goal.accepts
+      : (point: Point) => distance(point, goal.destination) < ARRIVAL_DISTANCE;
+  // A flyer keeps no path: it goes straight to the goal over anything, to the
+  // exact point or, for an area goal, toward its approach point until it is
+  // inside the area.
+  if (isAirborne(entity)) {
+    const destination =
+      goal.kind === "point" ? goal.destination : goal.preferredApproach;
+    if (accepts(entity) || (destination && fly(state, entity, destination))) {
+      entity.path = [];
+      entity.pathGoal = "";
+      return "arrived";
+    }
+    return destination ? "moving" : "unreachable";
   }
-  const goal = `${Math.floor(destination.x / TILE)},${Math.floor(destination.y / TILE)}`;
+  if (accepts(entity)) {
+    entity.path = [];
+    entity.pathGoal = "";
+    return "arrived";
+  }
+  const domain = domainOf(entity.kind);
+  const key =
+    goal.kind === "area"
+      ? goal.key
+      : `${Math.floor(goal.destination.x / TILE)},${Math.floor(goal.destination.y / TILE)}`;
+  const last = entity.path.at(-1);
+  // Keep pursuing moving goals, but stagger retries for disconnected areas.
   if (
-    entity.pathGoal !== goal ||
-    entity.path.length === 0 ||
-    entity.blockedTicks >= 20
+    goal.kind === "area" &&
+    !last &&
+    entity.pathGoal === key &&
+    (state.tick + entity.id) % REPLAN_TICKS !== 0
+  )
+    return "unreachable";
+
+  if (
+    entity.pathGoal !== key ||
+    !last ||
+    (goal.kind === "area" && !accepts(last)) ||
+    entity.blockedTicks >= REPLAN_TICKS
   ) {
-    entity.path = findPath(
-      state,
-      entity,
-      destination,
-      entity.blockedTicks >= 20 ? occupiedTiles(state, entity) : undefined,
-    );
-    entity.pathGoal = goal;
-    if (entity.blockedTicks >= 20 && entity.path.length === 0)
-      entity.path = findPath(state, entity, destination);
+    const crowded = entity.blockedTicks >= REPLAN_TICKS;
+    const point =
+      goal.kind === "point" ? goal.destination : goal.preferredApproach;
+    const occupied =
+      crowded || (goal.kind === "area" && !point)
+        ? occupiedTiles(state, entity)
+        : undefined;
+    let path = point ? findPath(state, entity, point, occupied, domain) : [];
+    if (point && occupied && !path.length)
+      path = findPath(state, entity, point, undefined, domain);
+    if (goal.kind === "area") {
+      const end = path.at(-1);
+      if (!end || !goal.accepts(end)) {
+        const traffic = occupied ?? occupiedTiles(state, entity);
+        path = findPathTo(state, entity, goal.accepts, traffic, domain);
+        if (!path.length)
+          path = findPathTo(state, entity, goal.accepts, undefined, domain);
+      }
+    }
+    entity.path = path;
+    entity.pathGoal = key;
     entity.blockedTicks = 0;
   }
   let target = entity.path[0];
-  if (!target) return false;
+  if (!target) return "unreachable";
+  const curTileX = Math.floor(entity.x / TILE);
+  const curTileY = Math.floor(entity.y / TILE);
   if (
+    goal.kind === "point" &&
     entity.path.length === 1 &&
-    walkable(
+    canStand(
       state,
-      Math.floor(destination.x / TILE),
-      Math.floor(destination.y / TILE),
-    )
+      domain,
+      Math.floor(goal.destination.x / TILE),
+      Math.floor(goal.destination.y / TILE),
+    ) &&
+    (domain === "water" ||
+      canTraverseElevation(
+        state,
+        curTileX,
+        curTileY,
+        Math.floor(goal.destination.x / TILE),
+        Math.floor(goal.destination.y / TILE),
+      ))
   )
-    target = destination;
+    target = goal.destination;
   const length = distance(entity, target);
-  const speed = Math.min(DEFINITIONS[entity.kind].speed, length);
+  const stepSpeed =
+    domain === "water"
+      ? DEFINITIONS[entity.kind].speed
+      : elevationAdjustedSpeed(
+          state,
+          entity,
+          target,
+          DEFINITIONS[entity.kind].speed,
+        );
+  const speed = Math.min(stepSpeed, length);
   const dx = Math.round(((target.x - entity.x) / Math.max(length, 1)) * speed);
   const dy = Math.round(((target.y - entity.y) / Math.max(length, 1)) * speed);
-  // Airborne units fly over: only ground units collide.
+  // Airborne units fly over, and ground units and ships (on the water or
+  // under a bridge) do not touch each other: only units of one domain collide.
   const overlaps = (x: number, y: number, e: Entity): boolean =>
     e.id !== entity.id &&
     isGroundUnit(e) &&
+    domainOf(e.kind) === domain &&
     Math.hypot(e.x - x, e.y - y) <
       DEFINITIONS[e.kind].radius + DEFINITIONS[entity.kind].radius;
   const canOccupy = (x: number, y: number): boolean => {
-    if (!walkable(state, Math.floor(x / TILE), Math.floor(y / TILE)))
+    const nextTileX = Math.floor(x / TILE);
+    const nextTileY = Math.floor(y / TILE);
+    if (!canStand(state, domain, nextTileX, nextTileY)) return false;
+    if (
+      domain === "ground" &&
+      !canTraverseElevation(state, curTileX, curTileY, nextTileX, nextTileY)
+    )
       return false;
     return !state.entities.some(
       (e) =>
@@ -122,14 +239,15 @@ export function move(
     overlaps(entity.x, entity.y, e) &&
     Math.hypot(e.x - x, e.y - y) > Math.hypot(e.x - entity.x, e.y - entity.y);
   let chosen: Point | null = null;
-  if (canOccupy(entity.x + dx, entity.y + dy)) {
+  const direct = canOccupy(entity.x + dx, entity.y + dy);
+  if (direct) {
     chosen = { x: entity.x + dx, y: entity.y + dy };
     // Clear of the units it slipped through: walk around them again.
     if (
-      entity.kind === "harvester" &&
+      isHarvester(entity.kind) &&
       entity.blockedTicks >= HARVESTER_UNSTICK_TICKS &&
       !state.entities.some(
-        (e) => e.kind !== "harvester" && overlaps(chosen!.x, chosen!.y, e),
+        (e) => !isHarvester(e.kind) && overlaps(chosen!.x, chosen!.y, e),
       )
     )
       entity.blockedTicks = 0;
@@ -154,6 +272,16 @@ export function move(
     entity.x = chosen.x;
     entity.y = chosen.y;
   }
-  if (distance(entity, target) < ARRIVAL_DISTANCE) entity.path.shift();
-  return distance(entity, destination) < ARRIVAL_DISTANCE;
+  if (accepts(entity)) {
+    entity.path = [];
+    entity.pathGoal = "";
+    return "arrived";
+  }
+  // An area route must enter the actual action range at its final waypoint.
+  if (
+    (goal.kind === "point" || entity.path.length > 1) &&
+    distance(entity, target) < ARRIVAL_DISTANCE
+  )
+    entity.path.shift();
+  return direct ? "moving" : "blocked";
 }

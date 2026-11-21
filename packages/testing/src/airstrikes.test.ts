@@ -121,7 +121,7 @@ describe("headquarters airstrikes", () => {
       expect(state.players[owner].credits).toBe(360 - AIRSTRIKE_COST);
       expect(submitCommand(state, order(state, 5, 8, owner)).ok).toBe(false);
     }
-    advance(state, airstrikeDuration(state.map.width));
+    advance(state, airstrikeDuration(state.map.width) + 1);
     expect(state.airstrikes).toEqual([]);
     expect(submitCommand(state, order(state, 5, 8)).ok).toBe(true);
   });
@@ -133,7 +133,7 @@ describe("headquarters airstrikes", () => {
       const x = owner === 0 ? state.map.width - 1 : 0;
       expect(submitCommand(state, order(state, x, 0, owner)).ok).toBe(true);
       const hits = [];
-      for (let i = 0; i < airstrikeDuration(state.map.width); i++) {
+      for (let i = 0; i < airstrikeDuration(state.map.width) + 1; i++) {
         step(state);
         for (const event of state.events.filter(
           (e) => e.tick === state.tick - 1 && e.type === "airstrike-impact",
@@ -198,7 +198,7 @@ describe("headquarters airstrikes", () => {
     const hqTileY = Math.floor(hq.y / TILE);
     expect(submitCommand(state, order(state, hqTileX, hqTileY)).ok).toBe(true);
     let directImpact = false;
-    for (let i = 0; i < airstrikeDuration(state.map.width); i++) {
+    for (let i = 0; i < airstrikeDuration(state.map.width) + 1; i++) {
       step(state);
       if (
         state.events.some(
@@ -268,7 +268,7 @@ describe("headquarters airstrikes", () => {
   // replacing an attack on defenses.
   function strike(state: GameState, tileX: number, tileY: number) {
     expect(submitCommand(state, order(state, tileX, tileY)).ok).toBe(true);
-    advance(state, airstrikeDuration(state.map.width));
+    advance(state, airstrikeDuration(state.map.width) + 1);
     expect(state.airstrikes).toEqual([]);
   }
 

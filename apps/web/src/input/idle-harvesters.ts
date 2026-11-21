@@ -1,11 +1,12 @@
 import type { Entity } from "@bac/shared";
+import { isHarvester } from "@bac/content";
 
 export function idleHarvesters(entities: readonly Entity[]): Entity[] {
   return entities
     .filter(
       (entity) =>
         entity.owner === 0 &&
-        entity.kind === "harvester" &&
+        isHarvester(entity.kind) &&
         entity.health > 0 &&
         entity.order.type === "idle",
     )

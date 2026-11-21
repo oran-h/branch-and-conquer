@@ -1,7 +1,7 @@
 import type { UnitDefinition, UnitKind } from "@bac/shared";
 import { DEFINITIONS, HEALERS, UNIT_KINDS } from "@bac/content";
 
-export type ProductionGroupId = "infantry" | "vehicles" | "support";
+export type ProductionGroupId = "infantry" | "vehicles" | "support" | "ships";
 
 export interface ProductionGroup {
   id: ProductionGroupId;
@@ -14,6 +14,7 @@ const GROUP_ORDER: readonly { id: ProductionGroupId; label: string }[] = [
   { id: "infantry", label: "Infantry" },
   { id: "vehicles", label: "Vehicles & Siege" },
   { id: "support", label: "Support & Economy" },
+  { id: "ships", label: "Ships" },
 ];
 
 /** Classifies a trainable unit into its sidebar production category. */
@@ -21,9 +22,11 @@ export function productionGroupOf(
   kind: UnitKind,
   definition: Pick<
     UnitDefinition,
-    "behavior" | "armor" | "weapon" | "layer"
+    "behavior" | "armor" | "weapon" | "layer" | "domain"
   > = DEFINITIONS[kind],
 ): ProductionGroupId {
+  // Ships are trained at a port, so they have their own group.
+  if (definition.domain === "water") return "ships";
   if (definition.behavior === "harvest" || kind in HEALERS) return "support";
   if (
     definition.layer === "air" ||
@@ -56,7 +59,8 @@ export function groupProductionUnits(
         id,
         label,
         kinds: groupKinds,
-        defaultExpanded: groupKinds.includes("soldier"),
+        // The ships are only listed while a port is selected: show them open.
+        defaultExpanded: groupKinds.includes("soldier") || id === "ships",
       },
     ];
   });

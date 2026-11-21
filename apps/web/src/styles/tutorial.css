@@ -1,0 +1,166 @@
+/* The guided first match's step card (#182), over the battlefield's free
+   top-right corner. */
+.tutorial-card {
+  position: absolute;
+  top: 22px;
+  right: 22px;
+  width: min(340px, calc(100% - 44px));
+  padding: 18px 20px 12px;
+  background: #121d15f2;
+  border: 1px solid #b6c99540;
+  border-left: 3px solid var(--accent);
+  border-radius: 4px;
+  box-shadow: 0 10px 30px #0008;
+  z-index: 2;
+}
+.tutorial-card[data-waiting="true"] {
+  border-left-color: #f2c94c;
+}
+.tutorial-card.tutorial-advanced {
+  animation: tutorial-in 0.35s ease-out;
+}
+@keyframes tutorial-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+.tutorial-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.tutorial-status {
+  font-size: 9px;
+  letter-spacing: 1.5px;
+  font-weight: 700;
+  padding: 3px 7px;
+  border-radius: 2px;
+  color: #c1cdb8;
+  background: #ffffff10;
+}
+.tutorial-card[data-waiting="true"] .tutorial-status {
+  color: #1d1906;
+  background: #f2c94c;
+  animation: tutorial-pulse 1.6s ease-in-out infinite;
+}
+@keyframes tutorial-pulse {
+  50% {
+    opacity: 0.6;
+  }
+}
+.tutorial-card h2 {
+  margin: 10px 0 6px;
+  font-family: "Barlow Condensed", "Barlow", sans-serif;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  color: #eef3e6;
+}
+.tutorial-why {
+  margin: 0 0 12px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #a8b996;
+}
+.tutorial-how {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #e3ead9;
+  background: #ffffff0a;
+  border-radius: 3px;
+}
+.tutorial-how b {
+  color: var(--accent);
+  font-weight: 600;
+}
+.tutorial-how kbd {
+  font:
+    600 11px "Barlow",
+    sans-serif;
+  padding: 1px 5px;
+  border: 1px solid #c1d99066;
+  border-radius: 3px;
+}
+.tutorial-checklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+}
+.tutorial-checklist li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #7f8f78;
+}
+.tutorial-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid #ffffff26;
+  font-size: 10px;
+  font-weight: 700;
+}
+.tutorial-checklist li[data-state="current"] {
+  color: #eef3e6;
+  font-weight: 600;
+}
+.tutorial-checklist li[data-state="current"] .tutorial-mark {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.tutorial-checklist li[data-state="done"] {
+  color: #a8b996;
+  text-decoration: line-through;
+  text-decoration-color: #a8b99666;
+}
+.tutorial-checklist li[data-state="done"] .tutorial-mark {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: transparent;
+  position: relative;
+}
+.tutorial-checklist li[data-state="done"] .tutorial-mark::after {
+  content: "✓";
+  position: absolute;
+  color: #192616;
+}
+.tutorial-actions {
+  display: grid;
+  gap: 4px;
+}
+.tutorial-actions .text-button,
+.tutorial-end {
+  font-size: 11px;
+}
+.tutorial-end {
+  display: block;
+  margin: 10px 0 0 auto;
+}
+.tutorial-button {
+  width: 100%;
+  margin-top: 8px;
+  padding: 12px 14px;
+  font-size: 13px;
+}
+.tutorial-why b {
+  color: #eef3e6;
+  font-weight: 600;
+}
+.tutorial-intro {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #d9e8bf;
+  background: #c1d9901a;
+  border-radius: 3px;
+}

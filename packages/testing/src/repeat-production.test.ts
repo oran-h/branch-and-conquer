@@ -53,6 +53,48 @@ function expectContinuation(state: GameState, ticks: number) {
 }
 
 describe("repeat production", () => {
+  it("reserves capacity across HQ and Port queues and keeps repeat at the HQ", () => {
+    const state = scenario();
+    const hq = headquarters(state, 0)!;
+    const port = spawnEntity(state, "port", 0, { x: hq.x + 3000, y: hq.y });
+    port.construction = 0;
+    state.players[0].credits = DEFINITIONS.gunboat.cost + sentinel.cost;
+    for (let i = 0; i < POPULATION_LIMIT - 1; i++)
+      spawnEntity(state, "soldier", 0, { x: hq.x, y: hq.y });
+
+    for (const invalid of [
+      { ...repeat, headquartersId: port.id },
+      { ...repeat, kind: "gunboat" },
+    ])
+      expect(
+        submitCommand(state, { ...invalid, playerId: 0, tick: state.tick }).ok,
+      ).toBe(false);
+
+    issue(state, repeat);
+    issue(
+      state,
+      { type: "produce", headquartersId: port.id, kind: "gunboat" },
+      0,
+      1,
+    );
+    step(state);
+    expect(hq.queue).toHaveLength(0);
+    step(state);
+    expect(port.queue[0]?.kind).toBe("gunboat");
+    expect(hq.queue).toHaveLength(0);
+    expect(state.players[0].credits).toBe(sentinel.cost);
+
+    issue(state, {
+      type: "cancel",
+      headquartersId: port.id,
+      productionId: port.queue[0]!.id,
+    });
+    step(state);
+    expect(port.queue).toHaveLength(0);
+    expect(hq.repeat).toBe("soldier");
+    expect(hq.queue[0]?.kind).toBe("soldier");
+  });
+
   it("builds back to back, paying exactly once at the start of each job", () => {
     const state = scenario();
     const hq = headquarters(state, 0)!;

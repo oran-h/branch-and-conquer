@@ -1,6 +1,12 @@
 import type { CommandResult, Entity, GameState, UnitKind } from "@bac/shared";
-import { DEFINITIONS, POPULATION_LIMIT, QUEUE_LIMIT } from "@bac/content";
+import {
+  DEFINITIONS,
+  POPULATION_LIMIT,
+  producerKindOf,
+  QUEUE_LIMIT,
+} from "@bac/content";
 import { isUnit } from "../buildings/occupancy";
+import { queuedUnits } from "../commands/producers";
 import { availableCredits } from "../commands/available-credits";
 
 export const PRODUCTION_CREDIT_REASON = "Not enough credits.";
@@ -12,14 +18,24 @@ export function productionCheck(
   kind: UnitKind,
   reservePending = true,
 ): CommandResult {
+  if (producerKindOf(kind) !== hq.kind)
+    return {
+      ok: false,
+      reason:
+        hq.kind === "port"
+          ? "A port builds ships only."
+          : "Ships are built at a port.",
+    };
   const pending = reservePending
     ? state.commands.filter(
         (command) =>
           command.type === "produce" && command.playerId === hq.owner,
-      ).length
-    : 0;
-  const queued = hq.queue.length + pending;
-  if (queued >= QUEUE_LIMIT)
+      )
+    : [];
+  const pendingHere = pending.filter(
+    (command) => command.type === "produce" && command.headquartersId === hq.id,
+  );
+  if (hq.queue.length + pendingHere.length >= QUEUE_LIMIT)
     return { ok: false, reason: "Production queue is full." };
   const credits = reservePending
     ? availableCredits(state, hq.owner)
@@ -29,7 +45,10 @@ export function productionCheck(
   const population = state.entities.filter(
     (entity) => entity.owner === hq.owner && isUnit(entity),
   ).length;
-  if (population + queued >= POPULATION_LIMIT)
+  if (
+    population + queuedUnits(state, hq.owner) + pending.length >=
+    POPULATION_LIMIT
+  )
     return { ok: false, reason: PRODUCTION_CAPACITY_REASON };
   return { ok: true };
 }

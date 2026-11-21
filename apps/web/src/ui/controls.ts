@@ -1,11 +1,11 @@
 import type { BattleScene } from "../game/BattleScene";
-import { headquarters } from "@bac/simulation";
 import { UNIT_KINDS } from "@bac/content";
 import { view, issue } from "../game/session";
 import { toggleAirstrike } from "../input/airstrike";
 import { guardStaleFocus } from "../input/focused-control";
 import { toggleAttackMove } from "../input/attack-move";
-import { produceUnit } from "../input/production";
+import { togglePatrol } from "../input/patrol";
+import { activeProducer, produceUnit } from "../input/production";
 import { $ } from "./dom";
 import { downloadDiagnostics } from "../diagnostics";
 import { bindBuildButtons } from "./build-buttons";
@@ -21,6 +21,7 @@ import { bindControlHint } from "./control-hint";
 import { bindPersonalBests } from "./personal-bests";
 import { bindResearchButton } from "./research-button";
 import { bindIdleHarvestersButton } from "./idle-harvesters-button";
+import { bindEventFeed } from "./event-feed-panel";
 import { bindRestartConfirmation } from "./restart-confirmation";
 export function bindControls(battle: BattleScene): void {
   guardStaleFocus(document);
@@ -32,6 +33,7 @@ export function bindControls(battle: BattleScene): void {
   bindControlHint();
   bindMainMenu(battle);
   bindIdleHarvestersButton(() => battle.camera);
+  bindEventFeed(() => battle.camera);
   bindResultInspection();
   bindPersonalBests();
   $("restart").addEventListener("click", () => {
@@ -66,13 +68,14 @@ export function bindControls(battle: BattleScene): void {
   bindSellButton();
   bindReturnCargoButton();
   $("attack-move").addEventListener("click", toggleAttackMove);
+  $("patrol").addEventListener("click", togglePatrol);
   bindProductionGroups();
   bindProductionDetail();
   for (const kind of UNIT_KINDS) {
     $(`produce-${kind}`).addEventListener("click", () => produceUnit(kind));
-    $(`repeat-${kind}`).addEventListener("click", () => {
-      const hq = headquarters(view.state, 0);
-      if (hq)
+    document.getElementById(`repeat-${kind}`)?.addEventListener("click", () => {
+      const hq = activeProducer();
+      if (hq?.kind === "headquarters")
         issue({
           type: "set-repeat",
           headquartersId: hq.id,
@@ -84,11 +87,12 @@ export function bindControls(battle: BattleScene): void {
     const button = (event.target as Element).closest<HTMLButtonElement>(
       "button[data-production-id]",
     );
-    const hq = headquarters(view.state, 0);
-    if (button && !button.disabled && hq)
+    // The queue on screen belongs to the headquarters or to the selected Port.
+    const producer = activeProducer();
+    if (button && !button.disabled && producer)
       issue({
         type: "cancel",
-        headquartersId: hq.id,
+        headquartersId: producer.id,
         productionId: Number(button.dataset.productionId),
       });
   });

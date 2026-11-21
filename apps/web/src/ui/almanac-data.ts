@@ -8,12 +8,13 @@ import {
 } from "@bac/shared";
 import {
   ARMOR_LABELS,
-  BUILD_RADIUS_TILES,
+  DRONE_INFANTRY_IMPACT,
+  buildRadius,
   DAMAGE_PERCENT,
   DEFINITIONS,
   FOOTPRINT,
+  cargoCapacity,
   HARVEST_AMOUNT,
-  HARVEST_CAPACITY,
   HARVEST_TICKS,
   HEADQUARTERS_CLEARANCE_TILES,
   HEALERS,
@@ -58,15 +59,23 @@ const ROLES: Partial<Record<EntityKind, string>> = {
     "Your core fighter. Cheap and quick to build: mass them to attack, hold ground or escort Harvesters.",
   tank: "Your heavy hitter. Costs over three times as much as a Sentinel and takes three times as long to build, but takes much more damage and lands far heavier shots: lead an assault with it, or break a turret.",
   "anti-tank-drone":
-    "Flies over terrain. Select it separately and right-click an enemy Tank to commit it. The drone is consumed on contact.",
+    "Flies over terrain. Right-click an enemy Tank for a single-target hit, or an enemy Sentinel, Shielded Sentinel or Medic to hit a cluster of infantry. The drone is consumed on contact.",
   "shielded-sentinel":
     "A durable Sentinel variant. Its 100-point shield never recharges and overflow damages health, making it ideal for absorbing the opening volley.",
+  aircraft:
+    "A fast raider that flies over rocks, buildings and ground units. It hits ground targets only, so use it to strike Harvesters and slip away. Sentinels and Turrets can shoot it down; a Sniper Tower and the Artillery cannot, and mines and airstrikes miss it.",
   artillery:
     "A mobile siege gun that can hit the enemy base from friendly territory. Right-click an enemy to prioritize it during the long reload cycle.",
   medic:
     "Keeps your squad alive. It shoots from behind the Sentinels, and every shot heals the most wounded troops in its circle. Between fights it keeps treating the wounded, so your army is back to full strength before the next battle.",
+  "rpg-soldier":
+    "Hunts vehicles. Its rockets hit only Tanks, Artillery and Harvesters by themselves, and buildings when you order it, but it never fires at infantry, so keep Sentinels around it. It outranges a Tank yet reloads slowly: a Tank that charges it, or infantry, still wins.",
+  grenadier:
+    "Breaks up crowds. Each grenade bursts on its target and hurts every enemy in the blast, units and buildings alike, but never your own troops. It throws as far as a Sentinel shoots, while Tanks, Medics, Turrets, Sniper Towers and Artillery outrange it, and it reloads slowly, so send it at clustered infantry and keep it away from Tanks and defenses.",
   harvester:
     "Your income. Gathers crystals and delivers them automatically, so each extra Harvester raises your credits per minute. It cannot fight, so protect it.",
+  "heavy-harvester":
+    "The Harvester 3000 Pro Max, a Heavy Harvester. It carries three loads per trip, so it makes fewer of the slow trips to a far crystal field, and its heavy armor shrugs off rifle fire. It is slower and much more expensive, and it fills up no faster than a Harvester, so close to your base a regular Harvester earns as much for far less.",
   headquarters:
     "Your base. Produces every unit and receives crystal deliveries. If it falls, the match is lost.",
   turret:
@@ -132,7 +141,18 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
   let note: string | undefined;
   const dps = damagePerSecond(kind);
 
-  if (dps !== undefined) {
+  if (def.behavior === "intercept") {
+    headline.push({
+      label: "Infantry impact",
+      value: `${DRONE_INFANTRY_IMPACT.directFraction * 100}% max health`,
+    });
+    details.push({
+      label: "Infantry splash",
+      value: `${DRONE_INFANTRY_IMPACT.splashFraction * 100}% max health each, up to ${DRONE_INFANTRY_IMPACT.maxNeighbors} additional enemies`,
+    });
+    note =
+      "An infantry impact can hit nearby observed enemy infantry on the same tile or any adjoining tile, including diagonals. Shields absorb damage first.";
+  } else if (dps !== undefined) {
     headline.push(
       { label: "Damage / s", value: oneDecimal(dps) },
       { label: "Range", value: tiles(def.range) },
@@ -154,7 +174,7 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
   } else if (def.behavior === "harvest") {
     // Economic units show what they earn, not zero combat figures.
     headline.push(
-      { label: "Load", value: String(HARVEST_CAPACITY) },
+      { label: "Load", value: String(cargoCapacity(kind)) },
       {
         label: "Gather rate",
         value: `${oneDecimal((HARVEST_AMOUNT * TICKS_PER_SECOND) / HARVEST_TICKS)}/s`,
@@ -162,7 +182,7 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
     );
     details.push({
       label: "Fills a load in",
-      value: seconds((HARVEST_CAPACITY / HARVEST_AMOUNT) * HARVEST_TICKS),
+      value: seconds((cargoCapacity(kind) / HARVEST_AMOUNT) * HARVEST_TICKS),
     });
     note =
       "Gather rate counts only time spent at a deposit. Travel and delivery to your headquarters take extra, so income is lower the farther the crystals are.";
@@ -183,11 +203,12 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
   if (isBuildingKind(kind))
     details.push({ label: "Footprint", value: footprint(FOOTPRINT[kind]) });
   if (isConstructibleKind(kind)) {
-    details.push({
-      label: "Build radius",
-      value: `${BUILD_RADIUS_TILES} tiles`,
-    });
-    note = `Build it on open ground within ${BUILD_RADIUS_TILES} tiles of your headquarters, keeping ${HEADQUARTERS_CLEARANCE_TILES} tiles clear around the headquarters so units can leave it.`;
+    const radius = buildRadius(kind);
+    details.push({ label: "Build radius", value: `${radius} tiles` });
+    note =
+      kind === "port"
+        ? `Build it on open ground that touches water, a river bank within ${radius} tiles of your headquarters and on ground you have explored. It trains ships, which sail only on water and under bridges, and only on the water joined to the Port: a ship cannot leave its lake or canal, and the placement hint says how many water tiles its ships can reach.`
+        : `Build it on open ground within ${radius} tiles of your headquarters, keeping ${HEADQUARTERS_CLEARANCE_TILES} tiles clear around the headquarters so units can leave it.`;
   }
 
   // Counter information sits with the class rows it explains: damage per shot

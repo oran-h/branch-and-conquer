@@ -36,6 +36,7 @@ test("valid preferences survive saving and a fresh load, with legacy sound migra
     gameSpeed: "slow" as const,
     showControlHints: false,
     teamMarkers: true,
+    terrainStyle: "realistic" as const,
   };
   saveSettings(value, store);
   expect(loadSettings(store)).toEqual(value);
@@ -60,6 +61,7 @@ test("wrong field types do not override defaults or the legacy sound choice", ()
         panSpeed: "turbo",
         showControlHints: 0,
         teamMarkers: "yes",
+        terrainStyle: "cartoon",
       },
       "off",
     ),

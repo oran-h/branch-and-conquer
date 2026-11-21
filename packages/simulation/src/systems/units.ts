@@ -14,8 +14,15 @@ function updateHarvester(state: GameState, entity: Entity): void {
     entity.order.type === "move" ||
     entity.order.type === "attack-move"
   ) {
-    if (move(state, entity, entity.order.destination)) advanceMoveOrder(entity);
+    const result = move(state, entity, entity.order.destination);
+    if (result === "arrived" || result === "unreachable")
+      advanceMoveOrder(entity);
   }
+}
+
+/** A building that does not fight (a port) only counts down its construction. */
+function updateStationary(_state: GameState, entity: Entity): void {
+  if (entity.construction > 0) entity.construction--;
 }
 
 type UnitSystem = (
@@ -29,7 +36,7 @@ const behaviors: Record<
 > = {
   combat: updateCombatUnit,
   harvest: updateHarvester,
-  stationary: () => {},
+  stationary: updateStationary,
   defense: updateDefense,
   intercept: updateInterceptor,
 };

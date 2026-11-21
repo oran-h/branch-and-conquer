@@ -128,3 +128,25 @@
 #settings-dialog .primary-button {
   margin-top: 18px;
 }
+
+#start-screen {
+  overflow: auto;
+  align-items: safe center;
+}
+
+.battlefield-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: #c4cebb;
+  font-size: 12px;
+}
+
+.battlefield-choice select {
+  color: #d5e3c4;
+  background: #1f2b23;
+  border: 1px solid #a7bc8155;
+  border-radius: 3px;
+  padding: 6px 9px;
+}

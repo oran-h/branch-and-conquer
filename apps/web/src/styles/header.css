@@ -85,10 +85,18 @@
   font-weight: 500;
   color: #e1ecbf;
 }
-.resources > span:last-child {
+.credit-label {
   font-size: 9px;
   letter-spacing: 1.4px;
   color: #869a88;
+}
+#crystal-income {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: #a6b990;
+}
+#crystal-income.income-falling {
+  color: #f1ad70;
 }
 .credit-icon {
   font-size: 18px;
@@ -157,4 +165,23 @@ kbd {
     sans-serif;
   color: #8b9d8a;
   letter-spacing: 0.6px;
+}
+
+/* Survival wave counter (#230); hidden in a skirmish. */
+.survival-hud {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.survival-hud > span {
+  font-size: 9px;
+  letter-spacing: 1.4px;
+  color: #a5b5a2;
+}
+.survival-hud strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: #f1b89f;
+  font-variant-numeric: tabular-nums;
 }

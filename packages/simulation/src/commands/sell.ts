@@ -5,11 +5,7 @@ import type {
   GameState,
   PlayerId,
 } from "@bac/shared";
-import {
-  BUILD_RADIUS_TILES,
-  DEFINITIONS,
-  SELL_REFUND_RATIO,
-} from "@bac/content";
+import { buildRadius, DEFINITIONS, SELL_REFUND_RATIO } from "@bac/content";
 import { headquarters } from "../entities";
 import { tileOf } from "../buildings/occupancy";
 
@@ -68,7 +64,7 @@ export function sellCheck(
   const here = tileOf(entity);
   if (
     Math.hypot(here.tileX - home.tileX, here.tileY - home.tileY) >
-    BUILD_RADIUS_TILES
+    buildRadius(entity.kind)
   )
     return { ok: false, reason: "Too far from your headquarters." };
   return { ok: true };

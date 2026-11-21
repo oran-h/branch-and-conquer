@@ -85,7 +85,9 @@ test("an exhausted deposit's crystals look exhausted", async ({ page }) => {
   test.setTimeout(120000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto("/");
+  // Fixed seed: this compares crystal art across a restart, and each match
+  // gets a fresh seed (which places the crystals) unless `?seed=` fixes it.
+  await page.goto("/?seed=2026");
   await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);

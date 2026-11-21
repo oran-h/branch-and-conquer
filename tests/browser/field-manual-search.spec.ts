@@ -93,6 +93,8 @@ test("search finds headquarters production, army selection and weapon research",
   await openFromMenu(page);
   for (const [query, binding] of [
     ["Queue a Sentinel", "Headquarters + R"],
+    ["Queue a Tank", "Headquarters + T"],
+    ["Queue a Harvester", "Headquarters + C"],
     ["Select all combat units", "G"],
     ["alongside production", "Headquarters → Sentinel Weapons"],
   ] as const) {

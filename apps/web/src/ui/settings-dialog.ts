@@ -2,10 +2,12 @@ import { enableAudio, setVolume } from "../audio";
 import { view } from "../game/session";
 import {
   PAN_SPEEDS,
+  TERRAIN_STYLES,
   onSettingsChange,
   settings,
   updateSettings,
   type PanSpeed,
+  type TerrainStyle,
 } from "../settings";
 import { $ } from "./dom";
 import { bindGameSpeed, gameSpeedSetting } from "./game-speed";
@@ -16,13 +18,22 @@ const PAN_LABELS: Record<PanSpeed, string> = {
   fast: "Fast",
 };
 
+const TERRAIN_LABELS: Record<TerrainStyle, string> = {
+  classic: "Classic",
+  realistic: "Realistic",
+};
+
 export function settingsDialog(): string {
   const panOptions = PAN_SPEEDS.map(
     (speed) =>
       `<label class="setting-choice"><input type="radio" name="pan-speed" value="${speed}"/><span>${PAN_LABELS[speed]}</span></label>`,
   ).join("");
+  const terrainOptions = TERRAIN_STYLES.map(
+    (style) =>
+      `<label class="setting-choice"><input type="radio" name="terrain-style" value="${style}"/><span>${TERRAIN_LABELS[style]}</span></label>`,
+  ).join("");
   const teamMarkers = `<label class="setting-row"><span>High-contrast team markers</span><input id="setting-team-markers" type="checkbox" aria-describedby="team-marker-legend"/></label><p class="settings-note" id="team-marker-legend">Circle for your forces. Diamond for the opponent.</p>`;
-  return `<dialog id="settings-dialog" aria-labelledby="settings-title"><form method="dialog"><div class="section-heading"><h2 id="settings-title">Settings</h2><button class="icon-button" aria-label="Close settings">×</button></div><p class="settings-note">Changes apply immediately and are remembered on this device.</p><label class="setting-row"><span>Sound effects</span><input id="setting-sound" type="checkbox"/></label><div class="setting-row setting-volume"><span><label for="setting-volume">Volume</label> <output id="setting-volume-value" for="setting-volume"></output></span><input id="setting-volume" type="range" min="0" max="100" step="5"/></div><fieldset class="setting-row setting-pan"><legend>Camera pan speed</legend><div class="setting-choices">${panOptions}</div></fieldset>${gameSpeedSetting()}${teamMarkers}<button class="primary-button" value="done">Done <span>✓</span></button></form></dialog>`;
+  return `<dialog id="settings-dialog" aria-labelledby="settings-title"><form method="dialog"><div class="section-heading"><h2 id="settings-title">Settings</h2><button class="icon-button" aria-label="Close settings">×</button></div><p class="settings-note">Changes apply immediately and are remembered on this device.</p><label class="setting-row"><span>Sound effects</span><input id="setting-sound" type="checkbox"/></label><div class="setting-row setting-volume"><span><label for="setting-volume">Volume</label> <output id="setting-volume-value" for="setting-volume"></output></span><input id="setting-volume" type="range" min="0" max="100" step="5"/></div><fieldset class="setting-row setting-pan"><legend>Camera pan speed</legend><div class="setting-choices">${panOptions}</div></fieldset><fieldset class="setting-row setting-pan"><legend>Terrain style</legend><div class="setting-choices">${terrainOptions}</div></fieldset>${gameSpeedSetting()}${teamMarkers}<button class="primary-button" value="done">Done <span>✓</span></button></form></dialog>`;
 }
 
 /** Opens a modal dialog, pausing the match until it closes. */
@@ -82,6 +93,19 @@ export function bindSettings(): void {
       if (input.checked) updateSettings({ panSpeed: input.value as PanSpeed });
     });
   bindGameSpeed((gameSpeed) => updateSettings({ gameSpeed }));
+  for (const input of document.querySelectorAll<HTMLInputElement>(
+    'input[name="terrain-style"]',
+  ))
+    input.addEventListener("change", () => {
+      if (input.checked)
+        updateSettings({ terrainStyle: input.value as TerrainStyle });
+    });
+  $("terrain-style").addEventListener("click", () =>
+    updateSettings({
+      terrainStyle:
+        settings().terrainStyle === "classic" ? "realistic" : "classic",
+    }),
+  );
   $("audio").addEventListener("click", () =>
     updateSettings({ sound: !settings().sound }),
   );
@@ -98,6 +122,20 @@ export function bindSettings(): void {
       'input[name="pan-speed"]',
     ))
       input.checked = input.value === current.panSpeed;
+    for (const input of document.querySelectorAll<HTMLInputElement>(
+      'input[name="terrain-style"]',
+    ))
+      input.checked = input.value === current.terrainStyle;
+    const terrainButton = $("terrain-style");
+    terrainButton.setAttribute(
+      "aria-pressed",
+      String(current.terrainStyle === "realistic"),
+    );
+    terrainButton.textContent = `Terrain: ${TERRAIN_LABELS[current.terrainStyle]}`;
+    terrainButton.title =
+      current.terrainStyle === "realistic"
+        ? "Realistic terrain (click for Classic)"
+        : "Classic terrain (click for Realistic)";
     const button = $("audio");
     button.setAttribute("aria-pressed", String(current.sound));
     button.textContent = current.sound ? "♪" : "♩";

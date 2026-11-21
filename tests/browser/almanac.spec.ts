@@ -4,6 +4,7 @@ import {
   BUILD_RADIUS_TILES,
   CONSTRUCTIBLE_KINDS,
   ANTI_TANK_DRONE_IMPACT_FRACTION,
+  DRONE_INFANTRY_IMPACT,
   DEFINITIONS,
   FOOTPRINT,
   HARVEST_AMOUNT,
@@ -100,6 +101,13 @@ test("lists every troop and building with stats taken from the game data", async
       expect(headline).toContain(
         `Impact damage${ANTI_TANK_DRONE_IMPACT_FRACTION * 100}% of Tank max health`,
       );
+      expect(headline).toContain(
+        `Infantry impact${DRONE_INFANTRY_IMPACT.directFraction * 100}% max health`,
+      );
+      expect(details).toContain(
+        `Infantry splash${DRONE_INFANTRY_IMPACT.splashFraction * 100}% max health each, up to ${DRONE_INFANTRY_IMPACT.maxNeighbors} additional enemies`,
+      );
+      expect(text).toContain("including diagonals");
       expect(text).not.toContain("Damage / s");
       expect(details).not.toContain("Time between shots");
     } else if (def.damage > 0) {
@@ -125,7 +133,9 @@ test("lists every troop and building with stats taken from the game data", async
     }
     if (def.behavior === "harvest") {
       // An economic unit shows its income from the harvesting rules.
-      expect(headline).toContain(`Load${HARVEST_CAPACITY}`);
+      expect(headline).toContain(
+        `Load${def.cargoCapacity ?? HARVEST_CAPACITY}`,
+      );
       expect(headline).toContain(
         `Gather rate${decimal((HARVEST_AMOUNT * TICKS_PER_SECOND) / HARVEST_TICKS)}/s`,
       );

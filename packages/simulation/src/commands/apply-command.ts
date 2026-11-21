@@ -1,8 +1,11 @@
+import { orderTargetCheck } from "../target-rules";
 import { type Entity, type GameCommand, type GameState } from "@bac/shared";
-import { canAttack, DEFINITIONS } from "@bac/content";
-import { escortTarget, headquarters } from "../entities";
+import { canAttack, DEFINITIONS, producerKindOf } from "@bac/content";
+import { escortTarget } from "../entities";
+import { producerOf } from "./producers";
 import { setOrder } from "../orders";
 import { applyMoveOrders } from "./move-orders";
+import { applyPatrol } from "./patrol";
 import { applyRally } from "./rally";
 import { enqueueProduction } from "../systems/production-queue";
 import { productionRefund } from "../systems/production";
@@ -11,6 +14,7 @@ import { placeMine } from "../systems/mines";
 import { scheduleAirstrike } from "../systems/airstrikes";
 import { cancelBuilding, placeBuilding } from "../buildings/construction";
 import { isUnit } from "../buildings/occupancy";
+import { canTarget } from "../targeting";
 import { startRepair } from "../buildings/repair";
 import { startResearch } from "../research";
 import { sellEntities } from "./sell";
@@ -33,9 +37,13 @@ export function applyCommand(state: GameState, command: GameCommand): void {
     command.type === "cancel" ||
     command.type === "set-repeat"
   ) {
-    const hq = headquarters(state, command.playerId);
-    if (!hq || hq.id !== command.headquartersId) return;
+    // A headquarters or a port (the field keeps its old name for saved games).
+    const hq = producerOf(state, command.playerId, command.headquartersId);
+    if (!hq) return;
     if (command.type === "set-repeat") {
+      if (hq.kind !== "headquarters") return;
+      if (command.kind !== null && producerKindOf(command.kind) !== hq.kind)
+        return;
       if (command.kind === null) delete hq.repeat;
       else hq.repeat = command.kind;
       return;
@@ -66,15 +74,26 @@ export function applyCommand(state: GameState, command: GameCommand): void {
     );
   if (command.type === "move" || command.type === "attack-move")
     return applyMoveOrders(state, command, entities);
+  if (command.type === "patrol")
+    return applyPatrol(state, entities, command.destination);
   for (const entity of entities) {
     switch (command.type) {
       case "stop":
         setOrder(entity, { type: "idle" });
         break;
-      case "attack":
-        if (canAttack(entity.kind))
+      case "attack": {
+        const target = state.entities.find((e) => e.id === command.targetId);
+        // The layer rule (#131) and a restricted weapon's target rule both
+        // have to allow the target.
+        if (
+          canAttack(entity.kind) &&
+          (!target ||
+            (canTarget(entity, target) &&
+              orderTargetCheck(entity.kind, target.kind).ok))
+        )
           setOrder(entity, { type: "attack", targetId: command.targetId });
         break;
+      }
       case "escort":
         setOrder(entity, { type: "escort", targetId: command.targetId });
         break;

@@ -114,6 +114,9 @@ test("a destroyed Tank and airstrike impacts leave smoke that outlasts their eve
   // A Sentinel standing in the smoke is still selected by a native click.
   // Clicks are ignored while paused, so resume for the click only.
   await page.getByRole("button", { name: /^Resume/ }).click();
+  // The pause banner covers the middle of the battlefield until the next
+  // frame; a click sent before it is gone would hit the banner.
+  await expect(page.locator("#paused-banner")).toBeHidden();
   const unit = await page.evaluate(
     (id) => window.__BAC__!.screenPoint(id)!,
     sentinel.id,

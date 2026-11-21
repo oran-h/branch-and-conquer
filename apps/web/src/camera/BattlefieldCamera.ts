@@ -185,6 +185,16 @@ export class BattlefieldCamera {
   }
 
   /**
+   * Centres on a simulation-space position and remembers the view it left,
+   * like the headquarters jump. Returns whether a view was remembered.
+   */
+  jumpToPoint(point: Point): boolean {
+    const before = this.currentView();
+    this.centerOnWorld(point);
+    return this.bookmark.recordJump(before, this.currentView());
+  }
+
+  /**
    * Returns to the view remembered by the last jump to headquarters, at its
    * zoom kept within the current limits, and forgets it. Returns false when
    * there is no view to return to.

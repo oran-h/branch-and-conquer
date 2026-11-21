@@ -58,12 +58,18 @@ const EXPECTED_CLASSES: Record<
   soldier: { weapon: "rifle", armor: "light" },
   "shielded-sentinel": { weapon: "rifle", armor: "light" },
   medic: { weapon: "rifle", armor: "light" },
+  "rpg-soldier": { weapon: "cannon", armor: "light" },
+  grenadier: { weapon: "rifle", armor: "light" },
   harvester: { weapon: null, armor: "light" },
+  "heavy-harvester": { weapon: null, armor: "heavy" },
   tank: { weapon: "cannon", armor: "heavy" },
   artillery: { weapon: "cannon", armor: "light" },
+  aircraft: { weapon: "rifle", armor: "light" },
   turret: { weapon: "rifle", armor: "structure" },
   "sniper-tower": { weapon: "cannon", armor: "structure" },
   headquarters: { weapon: null, armor: "structure" },
+  port: { weapon: null, armor: "structure" },
+  gunboat: { weapon: "cannon", armor: "light" },
 };
 
 const EXPECTED_PERCENT: Record<WeaponClass, Record<ArmorClass, number>> = {
@@ -219,13 +225,19 @@ describe("armor and damage types: content", () => {
       headquarters: [2400, 0, 0, 0, 0, 0, 0, 0, 1350],
       soldier: [110, 0, 13, 3000, 15, 90, 100, 85, 185],
       artillery: [240, 0, 100, 32000, 160, 2500, 360, 55, 430],
+      aircraft: [90, 0, 10, 2500, 12, 220, 220, 170, 200],
       "anti-tank-drone": [90, 0, 0, 180, 1, 500, 150, 240, 180],
       tank: [450, 0, 60, 3500, 45, 300, 300, 55, 300],
       "shielded-sentinel": [110, 100, 13, 3000, 15, 150, 150, 70, 185],
       harvester: [280, 0, 0, 0, 0, 220, 180, 60, 290],
+      "heavy-harvester": [420, 0, 0, 0, 0, 400, 300, 45, 300],
       turret: [400, 0, 12, 4000, 10, 270, 240, 0, 450],
       "sniper-tower": [300, 0, 60, 7000, 80, 300, 300, 0, 450],
       medic: [130, 0, 5, 4000, 20, 120, 120, 85, 185],
+      "rpg-soldier": [130, 0, 120, 3700, 60, 150, 120, 75, 185],
+      grenadier: [140, 0, 15, 3000, 20, 150, 120, 80, 185],
+      port: [500, 0, 0, 0, 0, 300, 300, 0, 600],
+      gunboat: [260, 0, 40, 4000, 30, 250, 300, 60, 420],
     });
   });
 });

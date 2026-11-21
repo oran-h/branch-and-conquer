@@ -22,3 +22,27 @@ export function* productionExitTiles(hq: Entity) {
     }
   }
 }
+
+/**
+ * The tiles where a port may put a new ship: the tiles within three of the
+ * port, nearest first, ties broken by row and column, so the order is the
+ * same for every run. The caller keeps only those a ship can sail on.
+ */
+export function portExitTiles(
+  port: Entity,
+): { tileX: number; tileY: number }[] {
+  const { tileX, tileY } = tileOf(port);
+  const tiles: { tileX: number; tileY: number; distance: number }[] = [];
+  for (let dy = -3; dy <= 3; dy++)
+    for (let dx = -3; dx <= 3; dx++)
+      if (dx !== 0 || dy !== 0)
+        tiles.push({
+          tileX: tileX + dx,
+          tileY: tileY + dy,
+          distance: dx * dx + dy * dy,
+        });
+  tiles.sort(
+    (a, b) => a.distance - b.distance || a.tileY - b.tileY || a.tileX - b.tileX,
+  );
+  return tiles.map(({ tileX, tileY }) => ({ tileX, tileY }));
+}

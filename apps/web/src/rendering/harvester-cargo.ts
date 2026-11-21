@@ -1,6 +1,6 @@
 import type Phaser from "phaser";
 import type { Entity, GameState } from "@bac/shared";
-import { HARVEST_CAPACITY } from "@bac/content";
+import { HARVEST_CAPACITY, cargoCapacity } from "@bac/content";
 import { TERRAIN_SHEET } from "../art/units3d";
 import { WORLD_TO_SCREEN } from "./metrics";
 
@@ -10,10 +10,11 @@ const MEDIUM = { frame: smallCrystals[0], size: 32 };
 const FULL = { frame: largeCrystals[0], size: 31 };
 const FLIGHT_TICKS = 6;
 
-export function carriedCrystals(cargo: number) {
+/** The load drawn for `cargo` out of a full load of `capacity`. */
+export function carriedCrystals(cargo: number, capacity = HARVEST_CAPACITY) {
   if (cargo <= 0) return null;
-  if (cargo >= HARVEST_CAPACITY) return FULL;
-  return cargo >= HARVEST_CAPACITY / 2 ? MEDIUM : SMALL;
+  if (cargo >= capacity) return FULL;
+  return cargo >= capacity / 2 ? MEDIUM : SMALL;
 }
 
 /** The load follows the same interpolated position and ground depth as its rover. */
@@ -28,14 +29,15 @@ export class HarvesterCargo {
     y: number,
     g: Phaser.GameObjects.Graphics,
   ): void {
-    const load = carriedCrystals(vehicle.cargo);
+    const capacity = cargoCapacity(vehicle.kind);
+    const load = carriedCrystals(vehicle.cargo, capacity);
     let image = this.loads.get(vehicle.id);
     if (!load) {
       image?.setVisible(false);
       return;
     }
     g.fillStyle(0xd9e895);
-    g.fillRect(x - 12, y + 23, (24 * vehicle.cargo) / HARVEST_CAPACITY, 2);
+    g.fillRect(x - 12, y + 23, (24 * vehicle.cargo) / capacity, 2);
     if (!image) {
       image = this.scene.add
         .image(0, 0, TERRAIN_SHEET.texture)

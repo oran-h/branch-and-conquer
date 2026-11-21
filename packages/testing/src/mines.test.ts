@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { MINE_COST, MINE_DAMAGE, MINE_LIMIT, tileCenter } from "@bac/content";
 import {
   createGame,
+  observe,
+  validateCommand,
   restore,
   serialize,
   spawnEntity,
@@ -19,6 +21,67 @@ const place = (
 ) => submitCommand(s, { type: "place-mine", playerId, tick, sentinelId });
 
 describe("crystal mines", () => {
+  it.each([0, 1] as const)(
+    "applies the public vantage radius for player %s",
+    (owner) => {
+      for (const occupants of [[], [0], [1], [0, 1]] as PlayerId[][]) {
+        const s = createGame();
+        const vp = s.map.vantagePoints![0]!;
+        for (const side of occupants)
+          spawnEntity(s, "soldier", side, tileCenter(vp.tileX, vp.tileY));
+        const unit = spawnEntity(
+          s,
+          "soldier",
+          owner,
+          tileCenter(vp.tileX + 3, vp.tileY),
+        );
+        const command = {
+          type: "place-mine",
+          playerId: owner,
+          tick: s.tick,
+          sentinelId: unit.id,
+        } as const;
+        const denied = { ok: false, reason: "Too close to a vantage point." };
+        expect(validateCommand(observe(s, owner), command)).toEqual(denied);
+        expect(submitCommand(s, command)).toEqual(denied);
+        Object.assign(unit, tileCenter(vp.tileX + 3, vp.tileY + 1));
+        expect(validateCommand(observe(s, owner), command).ok).toBe(true);
+        expect(submitCommand(s, command).ok).toBe(true);
+      }
+    },
+  );
+
+  it("removes legacy vantage mines without refunds and rechecks queued orders without spending", () => {
+    const s = createGame();
+    const vp = s.map.vantagePoints![0]!;
+    const outside = { owner: 1, tileX: vp.tileX + 4, tileY: vp.tileY } as const;
+    for (const owner of [0, 1] as const) {
+      s.mines.push({ owner, tileX: vp.tileX + 3, tileY: vp.tileY });
+      const unit = spawnEntity(
+        s,
+        "soldier",
+        owner,
+        tileCenter(vp.tileX, vp.tileY),
+      );
+      s.commands.push({
+        type: "place-mine",
+        playerId: owner,
+        tick: s.tick,
+        sentinelId: unit.id,
+      });
+    }
+    s.mines.push(outside);
+    const loaded = restore(serialize(s));
+    expect(loaded.mines).toEqual([outside]);
+    expect(loaded.players).toEqual(s.players);
+    const control = restore(serialize(loaded));
+    control.commands = [];
+    step(control);
+    step(loaded);
+    expect(loaded.mines).toEqual([outside]);
+    expect(loaded.players).toEqual(control.players);
+  });
+
   it("allows Shielded Sentinels on both teams to place mines and absorbs mine blasts through shield before health", () => {
     const s = createGame();
     s.entities = s.entities.filter((e) => e.kind === "headquarters");

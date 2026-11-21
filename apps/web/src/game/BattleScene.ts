@@ -1,5 +1,8 @@
 import Phaser from "phaser";
 import { createGame } from "@bac/simulation";
+import type { GameMode } from "@bac/shared";
+import { createTutorialGame, Tutorial } from "@bac/computer-ai";
+import { DEFAULT_BATTLEFIELD } from "@bac/content";
 import { BattlefieldRenderer } from "../rendering/BattlefieldRenderer";
 import { BattlefieldInput } from "../input/BattlefieldInput";
 import { BattlefieldCamera } from "../camera/BattlefieldCamera";
@@ -10,12 +13,13 @@ import { usesArrowKeys } from "../input/focused-control";
 import { sound } from "../audio";
 import { MatchLoop, type StepResult } from "./MatchLoop";
 import { view } from "./session";
+import { matchSeed } from "./match-seed";
 import { GAME_SPEED_FACTORS, settings } from "../settings";
 import { preloadSurface } from "../art/battlefield-surface";
 import { preloadSheets } from "../art/units3d";
 import { resetDiagnostics } from "../diagnostics";
 import { WORLD_TO_SCREEN } from "../rendering/metrics";
-import type { Point } from "@bac/shared";
+import type { BattlefieldId, Point } from "@bac/shared";
 export class BattleScene extends Phaser.Scene {
   private markReady!: () => void;
   readonly ready = new Promise<void>((resolve) => {
@@ -25,6 +29,9 @@ export class BattleScene extends Phaser.Scene {
   private controls!: BattlefieldInput;
   private cameraController!: BattlefieldCamera;
   private readonly loop = new MatchLoop();
+  /** Which kind of match `restart` starts again. */
+  /** The current match type; Play again repeats it. */
+  private mode: GameMode | "tutorial" = "skirmish";
   constructor() {
     super("battlefield");
   }
@@ -37,7 +44,9 @@ export class BattleScene extends Phaser.Scene {
     this.cameraController = new BattlefieldCamera(this);
     this.cameraController.reset();
     this.scale.on("resize", () => this.cameraController.resize());
-    this.controls = new BattlefieldInput(this, this.cameraController);
+    this.controls = new BattlefieldInput(this, this.cameraController, (id) =>
+      this.battlefieldRenderer.entities.spriteFor(id),
+    );
     this.markReady();
   }
   get camera(): BattlefieldCamera {
@@ -72,10 +81,50 @@ export class BattleScene extends Phaser.Scene {
   stepTicks(count: number): StepResult {
     return this.loop.stepTicks(count);
   }
-  start(): void {
+  /** The guided first match in progress, or null in a skirmish (#182). */
+  get tutorial(): Tutorial | null {
+    return this.loop.tutorial;
+  }
+  /** Whether the tutorial holds the battlefield still for an order. */
+  get holding(): boolean {
+    return this.loop.holding;
+  }
+  /**
+   * Starts the guided first match from the main menu. The tutorial always
+   * plays on the default battlefield, so every new player gets the same
+   * lesson; restarting it stays there.
+   */
+  startTutorial(): void {
+    this.mode = "tutorial";
+    this.reset(DEFAULT_BATTLEFIELD);
+    this.start();
+    view.message = "Tutorial: follow the card to learn the basics.";
+  }
+  /** Leaves the tutorial for a new, ordinary skirmish on `battlefield`. */
+  startSkirmish(battlefield: BattlefieldId = DEFAULT_BATTLEFIELD): void {
+    this.mode = "skirmish";
+    this.reset(battlefield);
+    this.start();
+  }
+  /**
+   * Starts a match. `mode` switches between a skirmish and Survival (#230);
+   * leaving it out keeps the current mode, so Play again repeats it.
+   */
+  start(battlefield?: BattlefieldId, mode?: GameMode): void {
+    if (
+      (mode && mode !== this.mode) ||
+      (battlefield &&
+        battlefield !== (view.state.map.id ?? DEFAULT_BATTLEFIELD))
+    ) {
+      if (mode) this.mode = mode;
+      this.reset(battlefield);
+    }
     view.started = true;
     view.paused = false;
-    view.message = "Harvest. Reinforce. Destroy the enemy headquarters.";
+    view.message =
+      this.mode === "survival"
+        ? "Survival: build up your defenses. The first wave arrives in one minute."
+        : "Harvest. Reinforce. Destroy the enemy headquarters.";
     sound("order");
   }
   restart(): void {
@@ -84,18 +133,27 @@ export class BattleScene extends Phaser.Scene {
   }
   /** Discards the current match and waits on the main menu. */
   returnToMenu(): void {
+    this.mode = "skirmish";
     this.reset();
     view.started = false;
     view.message = "Ready to take the field.";
   }
-  private reset(): void {
+  private reset(battlefield = view.state.map.id ?? DEFAULT_BATTLEFIELD): void {
     view.inspectingResult = false;
-    view.state = createGame();
+    // A tutorial-origin run never counts as an ordinary skirmish.
+    view.practice = this.mode === "tutorial";
+    // The tutorial keeps createGame's fixed seed, so every new player gets
+    // the same lesson; a skirmish or Survival gets a fresh (or URL) seed.
+    view.state =
+      this.mode === "tutorial"
+        ? createTutorialGame(battlefield)
+        : createGame(matchSeed(), battlefield, this.mode);
     view.selected = [];
     clearControlGroups();
     view.paused = false;
     view.attackMode = false;
-    this.loop.reset();
+    view.patrolMode = false;
+    this.loop.reset(this.mode === "tutorial" ? new Tutorial(view.state) : null);
     resetDiagnostics();
     this.controls.reset();
     this.battlefieldRenderer.reset();

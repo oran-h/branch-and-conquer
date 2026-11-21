@@ -25,6 +25,8 @@ export function redirectBlockedDestinations(
 ): void {
   const key = ({ tileX, tileY }: Tile) => tileY * state.map.width + tileX;
   const blocked = new Set(footprint.map(key));
+  // Only ground units are redirected or take up edge tiles: an aircraft can
+  // hover over a structure, so its orders are never moved.
   const units = state.entities.filter(
     (unit) => unit.health > 0 && isGroundUnit(unit),
   );

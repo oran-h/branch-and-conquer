@@ -61,6 +61,10 @@ export function canObserve(
  *   would otherwise detect.
  * - Only the player's own pending commands, credits, research and exploration
  *   are kept.
+ * - The supply crate is a public objective: its tile, landing tick and so its
+ *   phase and countdown are always kept. Who holds it, and for how long, is
+ *   kept only once the player has explored the crate's tile; until then a
+ *   copy reports `holder: null, progress: 0`.
  * - Another player's battle events appear when they start or end on an
  *   explored tile. An end on unexplored ground is moved onto the visible end,
  *   and a hidden origin also loses its shooter id (0, never an entity id), so
@@ -118,7 +122,27 @@ export function observe(
     airstrikes: state.airstrikes.filter(
       (a) => a.owner === player || isExplored(state, player, a.tileX, a.tileY),
     ),
+    supplyDrop: observedSupplyDrop(state, player),
     players,
     explored,
+    // Survival (#230): the wave schedule and credited budgets are public, but
+    // which red units exist is hidden information. Only red, which owns the
+    // wave units, sees their ids; the player sees enemies through `entities`.
+    ...(state.survival && {
+      survival: {
+        credited: state.survival.credited,
+        units: player === 1 ? state.survival.units : [],
+      },
+    }),
   };
+}
+
+/** The crate as `player` knows it; see `observe`. Never mutates `state`. */
+function observedSupplyDrop(
+  state: Readonly<GameState>,
+  player: PlayerId,
+): GameState["supplyDrop"] {
+  const drop = state.supplyDrop;
+  if (!drop || isExplored(state, player, drop.tileX, drop.tileY)) return drop;
+  return { ...drop, holder: null, progress: 0 };
 }

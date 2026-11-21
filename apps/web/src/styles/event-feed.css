@@ -1,0 +1,54 @@
+/* A compact overlay above the Headquarters button; hidden until it has lines. */
+.event-feed {
+  width: 230px;
+  padding: 6px 4px 4px;
+  border: 1px solid #d0dec52a;
+  background: #14251dde;
+  border-radius: 3px;
+}
+.event-feed[hidden] {
+  display: none;
+}
+.event-feed h2 {
+  font-size: 9px;
+  letter-spacing: 2px;
+  font-weight: 600;
+  color: #96d0db;
+  margin: 0 0 3px 4px;
+}
+.event-feed-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.event-feed-list button {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  height: 22px;
+  align-items: center;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: #e2e9df;
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+.event-feed-list button:hover {
+  background: #ffffff18;
+}
+.event-feed-list time {
+  color: #8ea081;
+  font-variant-numeric: tabular-nums;
+}
+.event-feed-list span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.event-feed-list [data-kind="unit-lost"] span,
+.event-feed-list [data-kind="building-lost"] span {
+  color: #ff8e7a;
+}

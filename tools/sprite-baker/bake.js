@@ -14,6 +14,8 @@ import {
   recolor,
 } from "./pixels.js";
 import { SHEETS, TEAMS, modelFile } from "./sheets.js";
+import { PROPS } from "./props.js";
+import { addDrill } from "./drill.js";
 
 const SUPERSAMPLE = 4;
 /** Camera tilt above the ground. */
@@ -35,6 +37,39 @@ async function loadModel(frame) {
     if (node.isMesh)
       for (const material of [node.material].flat()) materials.add(material);
   });
+  // Props take hidden parts' places (a part, not the bone of the same name):
+  // same parent bone and transform. Their
+  // materials join the model's, so team painting by name applies to them.
+  for (const swap of [frame.replace ?? []].flat()) {
+    let node;
+    model.traverse((object) => {
+      if (
+        !node &&
+        !object.isBone &&
+        object.name.replace(/_\d+$/, "") === swap.node
+      )
+        node = object;
+    });
+    const build = PROPS[swap.with];
+    if (!node || !build)
+      throw new Error(`cannot replace ${swap.node} with ${swap.with}`);
+    const shape = build();
+    const [dx, dy, dz] = swap.offset ?? [0, 0, 0];
+    shape.position.x += dx;
+    shape.position.y += dy;
+    shape.position.z += dz;
+    const prop = new THREE.Group().add(shape);
+    prop.position.copy(node.position);
+    prop.quaternion.copy(node.quaternion);
+    prop.scale.copy(node.scale);
+    node.parent.add(prop);
+    node.visible = false;
+    prop.traverse((object) => {
+      if (object.isMesh)
+        for (const material of [object.material].flat())
+          materials.add(material);
+    });
+  }
   const mixer = new THREE.AnimationMixer(model);
   function setPose(pose) {
     const clip = THREE.AnimationClip.findByName(gltf.animations, pose.clip);
@@ -46,6 +81,14 @@ async function loadModel(frame) {
   }
   // Fit every frame against the same standing pose and foot anchor.
   if (frame.pose) setPose(frame.pose);
+  // Extra parts are sized from the bare model, then included in the fit.
+  if (frame.drill) {
+    addDrill(model, new THREE.Box3().setFromObject(model, true));
+    model.traverse((node) => {
+      if (node.isMesh)
+        for (const material of [node.material].flat()) materials.add(material);
+    });
+  }
   const box = new THREE.Box3().setFromObject(model, true);
   const size = box.getSize(new THREE.Vector3());
   const pivot = new THREE.Group().add(model);
@@ -155,7 +198,10 @@ window.bake = async (name) => {
   for (const team of sheet.teams ? TEAMS : [null]) {
     const image = createImage(width, height);
     for (const [i, frame] of sheet.frames.entries()) {
-      const key = frame.mesh ?? frame.model;
+      const key =
+        frame.model === "anti-tank-drone" && frame.pose
+          ? `${frame.model}/${frame.pose.clip}/${frame.pose.time}`
+          : (frame.mesh ?? frame.model);
       if (!loaded.has(key)) loaded.set(key, await loadModel(frame));
       const { pivot, materials, setPose } = loaded.get(key);
       if (frame.pose) setPose(frame.pose);

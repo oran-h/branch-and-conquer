@@ -3,7 +3,7 @@
  * read from a match's final state and never affect the simulation.
  */
 import * as content from "@bac/content";
-import type { GameState } from "@bac/shared";
+import type { Battlefield, GameState } from "@bac/shared";
 
 export type Outcome = "blue" | "red" | "draw";
 
@@ -57,9 +57,26 @@ let contentText: string | undefined;
  * or a new map gives a new identity, so its results are not ranked against
  * matches played under other rules.
  */
-export function rulesetId(map: { width: number; height: number }): string {
-  contentText ??= JSON.stringify(content);
-  return fingerprint(`${contentText}|${map.width}x${map.height}`);
+export function rulesetId(
+  map: Pick<Battlefield, "width" | "height" | "id">,
+): string {
+  // Map metadata is represented separately below. Keep existing records for
+  // Verdant Divide when the catalog or art for another map changes.
+  contentText ??= JSON.stringify(content, (key, value: unknown) => {
+    switch (key) {
+      case "BATTLEFIELDS":
+      case "DEFAULT_BATTLEFIELD":
+      case "COPPER_MESA":
+      case "TERRAIN_ROCK":
+      case "TERRAIN_WATER":
+        return undefined;
+      default:
+        return value;
+    }
+  });
+  const mapKey =
+    map.id && map.id !== content.DEFAULT_BATTLEFIELD ? `|${map.id}` : "";
+  return fingerprint(`${contentText}|${map.width}x${map.height}${mapKey}`);
 }
 
 const count = (value: unknown): value is number =>
@@ -107,7 +124,9 @@ export function parseRecords(raw: unknown): MatchRecord[] {
 
 /** The record of a finished match, read from its final state. */
 export function recordOf(state: GameState): MatchRecord | undefined {
-  if (state.outcome === "playing") return undefined;
+  // Survival matches are not skirmish records (issue #230).
+  if (state.outcome === "playing" || state.mode === "survival")
+    return undefined;
   const side = ({ gathered, produced, lost }: SideRecord) => ({
     gathered,
     produced,
