@@ -6,9 +6,30 @@ export { sellCheck, sellRefund, sellSummary } from "./commands/sell";
 export type { SellSummary } from "./commands/sell";
 export { productionRefund } from "./systems/production";
 export { step } from "./step";
+export { survivedAllWaves } from "./systems/survival";
+export { canTarget, isAirborne, layerOf } from "./targeting";
 export { airstrikeAvailability } from "./systems/airstrikes";
+export {
+  resolveSupplyDrops,
+  restoreSupplyDrop,
+  supplyDropContest,
+  supplyDropPhase,
+} from "./systems/supply-drops";
+export type {
+  SupplyDropContest,
+  SupplyDropPhase,
+} from "./systems/supply-drops";
+export { supplyDropSite } from "./supply-drop-site";
 export { MAX_WAYPOINTS } from "./orders";
 export { serialize, restore, hashState } from "./serialization";
+export { isExplored, revealVision, seesTile } from "./systems/vision";
+export { siegeStatus, spotted } from "./systems/siege";
+export {
+  canObserve,
+  HIDDEN_SOURCE,
+  observe,
+  pointExplored,
+} from "./observation";
 export {
   researchCheck,
   researchComplete,
@@ -16,11 +37,18 @@ export {
   weaponDamage,
 } from "./research";
 export { shotDamage } from "./damage";
-export { findPath, nearestWalkable, walkable } from "./pathfinding";
+export {
+  canStand,
+  findPath,
+  navigable,
+  nearestWalkable,
+  walkable,
+} from "./pathfinding";
 export {
   blockedByStructure,
   footprintCovers,
   isBuilding,
+  isGroundUnit,
   isUnit,
   occupiesTile,
   tileOf,
@@ -30,14 +58,30 @@ export {
   buildReadiness,
   footprintTiles,
   placementCheck,
+  inBuildArea,
   siteCheck,
   underConstruction,
 } from "./buildings/placement";
+export { reachableWater } from "./buildings/water-body";
 export {
   repairCheck,
   repairCooldownRemaining,
   repairPrice,
   repairStep,
 } from "./buildings/repair";
+export {
+  canTraverseElevation,
+  controlledVantagePoints,
+  effectiveAttackDamage,
+  effectiveAttackRange,
+  elevationAdjustedSpeed,
+  entityElevation,
+  hasVantageBonus,
+  isVantageTile,
+  maxEffectiveRange,
+  tileElevation,
+  vantageOwner,
+} from "./topography";
 
 export type { DamageObserver } from "./entities";
+export { HARVESTER_UNSTICK_TICKS, passesThrough } from "./systems/movement";

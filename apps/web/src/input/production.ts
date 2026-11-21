@@ -1,15 +1,37 @@
-import type { UnitKind } from "@bac/shared";
+import type { Entity, UnitKind } from "@bac/shared";
 import { headquarters } from "@bac/simulation";
 import { view, issue } from "../game/session";
 import { productionShortcutDecision } from "./action-shortcuts";
 
 /**
- * Queues one unit at the player's headquarters. The production buttons and
- * the production shortcuts both call this, so they issue the same command.
+ * The building that trains units now: the finished Port of the player that
+ * is the only thing selected, otherwise the headquarters.
+ */
+export function activeProducer(): Entity | undefined {
+  const [id] = view.selected;
+  const port =
+    view.selected.length === 1
+      ? view.state.entities.find(
+          (e) =>
+            e.id === id &&
+            e.owner === 0 &&
+            e.kind === "port" &&
+            e.construction === 0,
+        )
+      : undefined;
+  return port ?? headquarters(view.state, 0);
+}
+
+/**
+ * Queues one unit at the active producer (the headquarters, or a selected
+ * Port). The production buttons and the production shortcuts both call this,
+ * so they issue the same command.
  */
 export function produceUnit(kind: UnitKind): boolean {
-  const hq = headquarters(view.state, 0);
-  return hq ? issue({ type: "produce", headquartersId: hq.id, kind }) : false;
+  const producer = activeProducer();
+  return producer
+    ? issue({ type: "produce", headquartersId: producer.id, kind })
+    : false;
 }
 
 /**

@@ -1,4 +1,12 @@
-import { TILE, type Entity, type GameState } from "@bac/shared";
+import {
+  ELEVATION_HIGH_GROUND,
+  ELEVATION_RANGE_BONUS,
+  ELEVATION_VALLEY,
+  TILE,
+  VANTAGE_RANGE_BONUS,
+  type Entity,
+  type GameState,
+} from "@bac/shared";
 import { DEFINITIONS, FOOTPRINT, isBuildingKind } from "@bac/content";
 
 /**
@@ -32,6 +40,19 @@ export const MAX_UNIT_RADIUS = Math.max(
   ...radii.filter((r) => r.unit).map((r) => r.radius),
 );
 
+/**
+ * The most that terrain can add to a weapon's range: firing from high ground
+ * into a valley, from a vantage point (see effectiveAttackRange).
+ */
+export const MAX_RANGE_BONUS =
+  (ELEVATION_HIGH_GROUND - ELEVATION_VALLEY) * ELEVATION_RANGE_BONUS +
+  VANTAGE_RANGE_BONUS;
+
+/**
+ * The one index in use, if any. Module-level on purpose: step is synchronous,
+ * withSpatialIndex restores the previous value, and current() checks the
+ * state, so nested calls or another GameState fall back to a plain scan.
+ */
 let active: SpatialIndex | undefined;
 
 const keyOf = (x: number, y: number): number =>

@@ -208,7 +208,7 @@ test("B: only the Sentinels near the base are sold; a far one alone explains why
   await expect(page.locator("#sell-reason")).toHaveCount(1);
   await expect(page.locator("#sell-reason")).toBeHidden();
   const enabledBackground = await sellBackground(page);
-  const far = await tilePoint(page, 16, 13);
+  const far = await tilePoint(page, 19, 37);
   await page.mouse.click(far.x, far.y, { button: "right" });
   await expect
     .poll(
@@ -219,7 +219,7 @@ test("B: only the Sentinels near the base are sold; a far one alone explains why
   await pause(page);
   await page.evaluate(() => window.__BAC__!.advance(300));
   const walked = (await state(page)).entities.find((e) => e.id === 3)!;
-  expect(Math.floor(walked.x / 1000) - 5).toBeGreaterThan(8);
+  expect(Math.floor(walked.x / 1000) - 8).toBeGreaterThan(8);
   await resume(page);
 
   // Alone, it stays visible but disabled, with the reason on a visible

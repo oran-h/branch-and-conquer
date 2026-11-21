@@ -71,12 +71,12 @@ describe("production limits and blocked exits", () => {
     state.map.terrain.fill(1);
     for (let ring = 2; ring <= 4; ring++) {
       for (let dy = -ring; dy <= ring; dy++) {
-        state.map.terrain[(13 + dy) * state.map.width + 5 + ring] = 0;
+        state.map.terrain[(37 + dy) * state.map.width + 8 + ring] = 0;
         const blocker = spawnEntity(
           state,
           "harvester",
           0,
-          tileCenter(5 + ring, 13 + dy),
+          tileCenter(8 + ring, 37 + dy),
         );
         blocker.order = { type: "idle" };
       }

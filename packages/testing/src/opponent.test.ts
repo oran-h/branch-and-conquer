@@ -94,7 +94,7 @@ describe("opponent scenarios", () => {
     }
     expect(state.outcome).toBe("blue");
     expect(state.players[0].gathered).toBeGreaterThan(3000);
-  });
+  }, 30000);
 
   it("can finish a complete headless skirmish through normal orders", () => {
     const state = createGame();

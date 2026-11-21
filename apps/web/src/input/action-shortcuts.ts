@@ -10,6 +10,8 @@ import { headquarters, validateCommand } from "@bac/simulation";
 /** Production shortcuts by unit kind; the letter is shown on the button. */
 export const PRODUCTION_SHORTCUTS: Partial<Record<UnitKind, string>> = {
   soldier: "R",
+  tank: "T",
+  harvester: "C",
 };
 
 /** Letter for the Select combat units button. */

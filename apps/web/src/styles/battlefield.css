@@ -135,3 +135,44 @@
   color: #ffbeb2;
   border-color: #ff8e7a;
 }
+
+#supply-alert {
+  /* One line for every phase; the panel is anchored right, so it grows left. */
+  white-space: nowrap;
+  color: #ffe7a8;
+  background: #19251df2;
+  border-left: 3px solid #ffcf5a;
+  padding: 4px 7px;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+#supply-alert:empty {
+  position: absolute;
+  padding: 0;
+  border: 0;
+}
+#supply-alert[data-state="contested"] {
+  border-left-style: dashed;
+  border-color: #ffffff;
+}
+#supply-alert[data-state="blue"] {
+  border-color: #73c8f5;
+}
+#supply-alert[data-state="red"] {
+  border-color: #f57d68;
+}
+#supply-alert[data-phase="captured"] {
+  color: #c4ecff;
+  border-color: #73c8f5;
+}
+#supply-alert[data-phase="lost"] {
+  color: #ffbeb2;
+  border-color: #f57d68;
+}
+#supply-alert[data-phase="expired"],
+#supply-alert[data-phase="claimed"] {
+  color: #c9d2c0;
+  border-color: #8b9686;
+}

@@ -33,13 +33,14 @@ describe("movement scenarios", () => {
     const soldiers = state.entities.filter(
       (e) => e.owner === 0 && e.kind === "soldier",
     );
-    const path = findPath(state, tileCenter(15, 11), tileCenter(20, 11));
-    expect(path.length).toBeGreaterThan(5);
+    const path = findPath(state, tileCenter(14, 21), tileCenter(20, 21));
+    // Rocks block the straight row, so the path detours off it.
+    expect(path.some((p) => Math.floor(p.y / 1000) !== 21)).toBe(true);
     for (const p of path)
       expect(
         walkable(state, Math.floor(p.x / 1000), Math.floor(p.y / 1000)),
       ).toBe(true);
-    const target = tileCenter(14, 13);
+    const target = tileCenter(14, 31);
     submitCommand(state, {
       type: "move",
       playerId: 0,

@@ -8,8 +8,10 @@ import {
 } from "@bac/shared";
 import { MINE_COST, MINE_DAMAGE, MINE_LIMIT } from "@bac/content";
 import { availableCredits } from "../commands/available-credits";
-import { isUnit } from "../buildings/occupancy";
+import { isGroundUnit } from "../buildings/occupancy";
+import { inBuildArea } from "../buildings/placement";
 import { applyDamage } from "../entities";
+import { inVantageBuildRadius } from "../topography";
 
 function sameTile(position: Point, tileX: number, tileY: number): boolean {
   return (
@@ -35,7 +37,19 @@ function placement(
     return { ok: false, reason: "Select one of your Sentinels." } as const;
   const tileX = Math.floor(sentinel.x / TILE),
     tileY = Math.floor(sentinel.y / TILE);
-  if (state.mines.some((m) => m.tileX === tileX && m.tileY === tileY))
+  if (inVantageBuildRadius(state, tileX, tileY))
+    return { ok: false, reason: "Too close to a vantage point." } as const;
+  // A mine inside the enemy's build area could only be found by their build
+  // preview refusing the tile, so none may be laid there (see #102).
+  if (inBuildArea(state, owner === 0 ? 1 : 0, tileX, tileY))
+    return { ok: false, reason: "Too close to the enemy base." } as const;
+  // Only the owner's own mines count: enemy mines stay hidden, so refusing a
+  // tile because of one would turn this check into a mine detector.
+  if (
+    state.mines.some(
+      (m) => m.owner === owner && m.tileX === tileX && m.tileY === tileY,
+    )
+  )
     return { ok: false, reason: "This tile already has a mine." } as const;
   const pending = queued
     ? state.commands.filter(
@@ -88,7 +102,7 @@ export function resolveMines(
     const target = state.entities.find(
       (e) =>
         e.owner !== mine.owner &&
-        isUnit(e) &&
+        isGroundUnit(e) &&
         e.health > 0 &&
         sameTile(e, mine.tileX, mine.tileY),
     );

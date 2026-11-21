@@ -5,7 +5,7 @@ import type {
   PlayerId,
   Point,
 } from "@bac/shared";
-import { DEFINITIONS, tileCenter } from "@bac/content";
+import { DEFINITIONS, isHarvester, tileCenter } from "@bac/content";
 import { distance } from "./geometry";
 
 export function spawnEntity(
@@ -37,7 +37,7 @@ export function spawnEntity(
     cargo: 0,
     harvestProgress: 0,
     queue: [],
-    rally: tileCenter(owner === 0 ? 9 : 30, 14),
+    rally: tileCenter(owner === 0 ? 12 : 59, owner === 0 ? 36 : 11),
     construction: 0,
     repair: null,
     nextRepairTick: 0,
@@ -85,7 +85,7 @@ export function escortTarget(state: GameState, owner: PlayerId, id: unknown) {
     (entity) =>
       entity.id === id &&
       entity.owner === owner &&
-      entity.kind === "harvester" &&
+      isHarvester(entity.kind) &&
       entity.health > 0,
   );
 }

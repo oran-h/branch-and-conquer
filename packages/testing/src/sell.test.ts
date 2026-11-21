@@ -22,8 +22,9 @@ import {
 } from "@bac/simulation";
 import type { EntityKind, GameState, PlayerId } from "@bac/shared";
 import { advance } from "./index";
+import { exploreAll } from "./explore";
 
-// Blue headquarters (id 1) stands on tile (5, 13); red (id 6) on (34, 14).
+// Blue headquarters (id 1) stands on tile (8, 37); red (id 6) on (63, 10).
 const BLUE_HQ = 1;
 const RED_HQ = 6;
 const SELLABLE_KINDS = (Object.keys(DEFINITIONS) as EntityKind[]).filter(
@@ -34,7 +35,8 @@ const SELLABLE_KINDS = (Object.keys(DEFINITIONS) as EntityKind[]).filter(
 function emptyGame(): GameState {
   const s = createGame();
   s.entities = s.entities.filter((e) => e.kind === "headquarters");
-  return s;
+  // Selling measures refunds, not scouting.
+  return exploreAll(s);
 }
 
 const sell = (
@@ -80,7 +82,7 @@ describe("sell refunds (AC2)", () => {
   it("refunds half the price scaled by remaining durability for every sellable kind", () => {
     const s = emptyGame();
     SELLABLE_KINDS.forEach((kind, i) => {
-      const e = idle(s, kind, 8 + (i % 3), 15 + Math.floor(i / 3));
+      const e = idle(s, kind, 11 + (i % 3), 39 + Math.floor(i / 3));
       expect(sellRefund(e), `${kind} full`).toBe(
         Math.floor(DEFINITIONS[kind].cost / 2),
       );
@@ -95,11 +97,11 @@ describe("sell refunds (AC2)", () => {
 
   it("matches the issue's examples: Tank 150/75, Shielded Sentinel 75/39", () => {
     const s = emptyGame();
-    const tank = idle(s, "tank", 9, 15);
+    const tank = idle(s, "tank", 12, 39);
     expect(sellRefund(tank)).toBe(150);
     tank.health = tank.maxHealth / 2;
     expect(sellRefund(tank)).toBe(75);
-    const shielded = idle(s, "shielded-sentinel", 9, 11);
+    const shielded = idle(s, "shielded-sentinel", 12, 35);
     expect(sellRefund(shielded)).toBe(75);
     shielded.shield = 0;
     expect(sellRefund(shielded)).toBe(39);
@@ -107,7 +109,7 @@ describe("sell refunds (AC2)", () => {
 
   it("credits exactly the refund only when the command runs, removes the entity and leaves no queued command", () => {
     const s = emptyGame();
-    const tank = idle(s, "tank", 9, 15);
+    const tank = idle(s, "tank", 12, 39);
     tank.health = 225;
     const credits = s.players[0].credits;
     expect(sell(s, [tank.id])).toEqual({ ok: true });
@@ -123,22 +125,22 @@ describe("sell refunds (AC2)", () => {
 describe("sell radius (AC3)", () => {
   it("allows a tile exactly 8 tiles from the headquarters and refuses one just outside", () => {
     const s = emptyGame();
-    const edge = idle(s, "soldier", 13, 13); // hypot(8, 0) = 8
-    const outside = idle(s, "soldier", 13, 14); // hypot(8, 1) > 8
-    const diagonalIn = idle(s, "soldier", 10, 19); // hypot(5, 6) < 8
-    const diagonalOut = idle(s, "soldier", 11, 19); // hypot(6, 6) > 8
+    const edge = idle(s, "soldier", 16, 37); // hypot(8, 0) = 8
+    const outside = idle(s, "soldier", 16, 38); // hypot(8, 1) > 8
+    const diagonalIn = idle(s, "soldier", 13, 43); // hypot(5, 6) < 8
+    const diagonalOut = idle(s, "soldier", 14, 43); // hypot(6, 6) > 8
     expect(sellCheck(s, 0, edge.id)).toEqual({ ok: true });
     expect(sellCheck(s, 0, diagonalIn.id)).toEqual({ ok: true });
     const far = { ok: false, reason: "Too far from your headquarters." };
     expect(sellCheck(s, 0, outside.id)).toEqual(far);
     expect(sellCheck(s, 0, diagonalOut.id)).toEqual(far);
-    // The tile, not the exact position, decides: the last point of tile 13
-    // is in range, the first point of tile 14 is not.
-    edge.x = 13 * 1000 + 999;
+    // The tile, not the exact position, decides: the last point of tile 16
+    // is in range, the first point of tile 17 is not.
+    edge.x = 16 * 1000 + 999;
     expect(sellCheck(s, 0, edge.id)).toEqual({ ok: true });
-    edge.x = 14 * 1000;
+    edge.x = 17 * 1000;
     expect(sellCheck(s, 0, edge.id)).toEqual(far);
-    edge.x = 13 * 1000 + 500;
+    edge.x = 16 * 1000 + 500;
 
     const before = serialize(s);
     expect(sell(s, [outside.id])).toEqual(far);
@@ -151,9 +153,9 @@ describe("sell radius (AC3)", () => {
 
   it("summarises only the in-range part of a mixed selection, and explains when none is", () => {
     const s = emptyGame();
-    const near = idle(s, "soldier", 9, 15);
-    const far = idle(s, "soldier", 16, 13);
-    const tank = idle(s, "tank", 9, 11);
+    const near = idle(s, "soldier", 12, 39);
+    const far = idle(s, "soldier", 19, 37);
+    const tank = idle(s, "tank", 12, 35);
     const summary = sellSummary(s, 0, [near.id, far.id, BLUE_HQ, tank.id]);
     expect(summary.ids).toEqual([near.id, tank.id]);
     expect(summary.refund).toBe(45 + 150);
@@ -173,8 +175,8 @@ describe("sell radius (AC3)", () => {
 
   it("sells a damaged defender during an attack on the base for its reduced value", () => {
     const s = emptyGame();
-    const defender = idle(s, "soldier", 9, 13);
-    const raider = idle(s, "tank", 11, 13, 1);
+    const defender = idle(s, "soldier", 12, 37);
+    const raider = idle(s, "tank", 14, 37, 1);
     expect(
       submitCommand(s, {
         type: "attack",
@@ -208,7 +210,7 @@ describe("sell summary reason (UI explanation)", () => {
   // overall apply.
   it("prefers a far unit's reason over the headquarters ahead of it", () => {
     const s = emptyGame();
-    const far = idle(s, "soldier", 16, 13);
+    const far = idle(s, "soldier", 19, 37);
     const summary = sellSummary(s, 0, [BLUE_HQ, far.id]);
     expect(summary.ids).toEqual([]);
     expect(summary.refund).toBe(0);
@@ -221,9 +223,9 @@ describe("sell summary reason (UI explanation)", () => {
 
   it("prefers a repairing building's reason over a construction site ahead of it", () => {
     const s = emptyGame();
-    const site = idle(s, "turret", 10, 10);
+    const site = idle(s, "turret", 13, 34);
     site.construction = 100;
-    const repairing = idle(s, "turret", 9, 16);
+    const repairing = idle(s, "turret", 12, 40);
     repairing.health = 100;
     repairing.repair = { remaining: 50, amount: 200 };
     const summary = sellSummary(s, 0, [site.id, repairing.id]);
@@ -233,10 +235,10 @@ describe("sell summary reason (UI explanation)", () => {
 
   it("prefers a candidate over enemy, dead and unknown ids ahead of it", () => {
     const s = emptyGame();
-    const enemy = idle(s, "soldier", 30, 14, 1);
-    const dead = idle(s, "soldier", 10, 16);
+    const enemy = idle(s, "soldier", 59, 10, 1);
+    const dead = idle(s, "soldier", 13, 40);
     dead.health = 0;
-    const far = idle(s, "soldier", 16, 13);
+    const far = idle(s, "soldier", 19, 37);
     expect(
       sellSummary(s, 0, [999, enemy.id, dead.id, BLUE_HQ, far.id]).reason,
     ).toBe("Too far from your headquarters.");
@@ -244,8 +246,8 @@ describe("sell summary reason (UI explanation)", () => {
 
   it("falls back to the first reason when there is no candidate", () => {
     const s = emptyGame();
-    const enemy = idle(s, "soldier", 30, 14, 1);
-    const site = idle(s, "turret", 10, 10);
+    const enemy = idle(s, "soldier", 59, 10, 1);
+    const site = idle(s, "turret", 13, 34);
     site.construction = 100;
     expect(sellSummary(s, 0, [BLUE_HQ]).reason).toBe(
       "The headquarters cannot be sold.",
@@ -266,7 +268,7 @@ describe("sell summary reason (UI explanation)", () => {
 
   it("applies the same priority to the red player", () => {
     const s = emptyGame();
-    const far = idle(s, "soldier", 26, 13, 1);
+    const far = idle(s, "soldier", 55, 9, 1);
     expect(sellSummary(s, 1, [RED_HQ, far.id]).reason).toBe(
       "Too far from your headquarters.",
     );
@@ -277,8 +279,8 @@ describe("sell summary reason (UI explanation)", () => {
 
   it("gives no reason once something is sellable, and admission is unchanged", () => {
     const s = emptyGame();
-    const near = idle(s, "soldier", 9, 15);
-    const far = idle(s, "soldier", 16, 13);
+    const near = idle(s, "soldier", 12, 39);
+    const far = idle(s, "soldier", 19, 37);
     const summary = sellSummary(s, 0, [BLUE_HQ, far.id, near.id]);
     expect(summary.ids).toEqual([near.id]);
     expect(summary.reason).toBeUndefined();
@@ -294,17 +296,17 @@ describe("sell admission (AC4, AC6)", () => {
   /** A battlefield with one entity of every ineligible sort. */
   function scenario() {
     const s = emptyGame();
-    const own = idle(s, "soldier", 9, 15);
-    const other = idle(s, "tank", 9, 11);
-    const enemy = idle(s, "soldier", 30, 14, 1);
-    const dead = idle(s, "soldier", 10, 16);
+    const own = idle(s, "soldier", 12, 39);
+    const other = idle(s, "tank", 12, 35);
+    const enemy = idle(s, "soldier", 59, 10, 1);
+    const dead = idle(s, "soldier", 13, 40);
     dead.health = 0;
-    const site = idle(s, "turret", 10, 10);
+    const site = idle(s, "turret", 13, 34);
     site.construction = 100;
-    const repairing = idle(s, "sniper-tower", 11, 16);
+    const repairing = idle(s, "sniper-tower", 14, 40);
     repairing.health = 100;
     repairing.repair = { remaining: 50, amount: 200 };
-    const far = idle(s, "soldier", 16, 13);
+    const far = idle(s, "soldier", 19, 37);
     return { s, own, other, enemy, dead, site, repairing, far };
   }
 
@@ -417,7 +419,7 @@ describe("sell admission (AC4, AC6)", () => {
     const s = emptyGame();
     const ids: number[] = [];
     for (let i = 0; i < 200; i++)
-      ids.push(idle(s, "soldier", 8 + (i % 5), 10 + (i % 7)).id);
+      ids.push(idle(s, "soldier", 11 + (i % 5), 34 + (i % 7)).id);
     expect(sell(s, ids)).toEqual({ ok: true });
   });
 });
@@ -425,8 +427,8 @@ describe("sell admission (AC4, AC6)", () => {
 describe("sell execution (AC6)", () => {
   it("refunds once when the same entity is sold by two queued commands", () => {
     const s = emptyGame();
-    const a = idle(s, "soldier", 9, 15);
-    const b = idle(s, "tank", 9, 11);
+    const a = idle(s, "soldier", 12, 39);
+    const b = idle(s, "tank", 12, 35);
     const credits = s.players[0].credits;
     expect(sell(s, [a.id])).toEqual({ ok: true });
     expect(sell(s, [a.id, b.id])).toEqual({ ok: true });
@@ -440,7 +442,7 @@ describe("sell execution (AC6)", () => {
 
   it("refunds once even if a restored snapshot carries a duplicated id list", () => {
     const s = emptyGame();
-    const tank = idle(s, "tank", 9, 11);
+    const tank = idle(s, "tank", 12, 35);
     expect(sell(s, [tank.id])).toEqual({ ok: true });
     // Snapshots are trusted continuation input and skip admission checks.
     const snapshot = JSON.parse(serialize(s)) as GameState;
@@ -461,8 +463,8 @@ describe("sell execution (AC6)", () => {
 
   it("skips an entity that walked out of range before the sale ran", () => {
     const s = emptyGame();
-    const walker = idle(s, "soldier", 12, 13);
-    const stay = idle(s, "soldier", 9, 15);
+    const walker = idle(s, "soldier", 15, 37);
+    const stay = idle(s, "soldier", 12, 39);
     expect(sellCheck(s, 0, walker.id)).toEqual({ ok: true });
     expect(
       submitCommand(s, {
@@ -470,14 +472,14 @@ describe("sell execution (AC6)", () => {
         playerId: 0,
         tick: s.tick,
         entityIds: [walker.id],
-        destination: tileCenter(20, 13),
+        destination: tileCenter(23, 37),
       }),
     ).toEqual({ ok: true });
     const runAt = s.tick + 120;
     expect(sell(s, [walker.id, stay.id], 0, runAt)).toEqual({ ok: true });
     const credits = s.players[0].credits;
     advance(s, runAt - s.tick);
-    expect(Math.floor(walker.x / 1000) - 5).toBeGreaterThan(8);
+    expect(Math.floor(walker.x / 1000) - 8).toBeGreaterThan(8);
     expect(sellCheck(s, 0, walker.id)).toEqual({
       ok: false,
       reason: "Too far from your headquarters.",
@@ -490,10 +492,10 @@ describe("sell execution (AC6)", () => {
 
   it("skips an entity that was killed before the sale ran", () => {
     const s = emptyGame();
-    const victim = idle(s, "soldier", 9, 13);
-    const survivor = idle(s, "tank", 9, 17);
+    const victim = idle(s, "soldier", 12, 37);
+    const survivor = idle(s, "tank", 12, 41);
     victim.health = 1;
-    const raider = idle(s, "soldier", 11, 13, 1);
+    const raider = idle(s, "soldier", 14, 37, 1);
     const runAt = s.tick + 40;
     expect(sell(s, [victim.id, survivor.id], 0, runAt)).toEqual({
       ok: true,
@@ -512,7 +514,7 @@ describe("sell execution (AC6)", () => {
 
   it("skips a building whose repair started earlier in the same tick", () => {
     const s = emptyGame();
-    const turret = idle(s, "turret", 9, 16);
+    const turret = idle(s, "turret", 12, 40);
     turret.health = 200;
     const price = repairCost("turret", 200);
     const credits = s.players[0].credits;
@@ -538,7 +540,7 @@ describe("sell execution (AC6)", () => {
 
   it("sells first when the sale was ordered before the repair in the same tick", () => {
     const s = emptyGame();
-    const turret = idle(s, "turret", 9, 16);
+    const turret = idle(s, "turret", 12, 40);
     turret.health = 200;
     const refund = sellRefund(turret);
     const credits = s.players[0].credits;
@@ -558,9 +560,9 @@ describe("sell execution (AC6)", () => {
 
   it("re-checks every id: stale ones are skipped, valid ones are refunded", () => {
     const s = emptyGame();
-    const keep = idle(s, "harvester", 8, 15);
-    const gone = idle(s, "soldier", 9, 15);
-    const site = idle(s, "turret", 10, 10);
+    const keep = idle(s, "harvester", 11, 39);
+    const gone = idle(s, "soldier", 12, 39);
+    const site = idle(s, "turret", 13, 34);
     const credits = s.players[0].credits;
     expect(sell(s, [keep.id, gone.id, site.id])).toEqual({ ok: true });
     // Before the command runs: one dies, one gets repaired.
@@ -577,9 +579,9 @@ describe("sell execution (AC6)", () => {
 describe("selling side effects (AC5)", () => {
   it("is not a loss, adds nothing to gathered, emits no destruction and no damage", () => {
     const s = emptyGame();
-    const harvester = idle(s, "harvester", 8, 15);
+    const harvester = idle(s, "harvester", 11, 39);
     harvester.cargo = 60;
-    const turret = idle(s, "turret", 9, 17);
+    const turret = idle(s, "turret", 12, 41);
     const summary = sellSummary(s, 0, [harvester.id, turret.id]);
     expect(summary).toMatchObject({
       ids: [harvester.id, turret.id],
@@ -605,9 +607,9 @@ describe("selling side effects (AC5)", () => {
 
   it("counts lost cargo only for sellable Harvesters", () => {
     const s = emptyGame();
-    const near = idle(s, "harvester", 8, 15);
+    const near = idle(s, "harvester", 11, 39);
     near.cargo = 40;
-    const far = idle(s, "harvester", 16, 13);
+    const far = idle(s, "harvester", 19, 37);
     far.cargo = 90;
     expect(sellSummary(s, 0, [near.id, far.id])).toMatchObject({
       ids: [near.id],
@@ -618,8 +620,8 @@ describe("selling side effects (AC5)", () => {
 
   it("sends escorts of a sold Harvester back to idle", () => {
     const s = emptyGame();
-    const harvester = idle(s, "harvester", 8, 15);
-    const guards = [idle(s, "soldier", 9, 15), idle(s, "soldier", 9, 16)];
+    const harvester = idle(s, "harvester", 11, 39);
+    const guards = [idle(s, "soldier", 12, 39), idle(s, "soldier", 12, 40)];
     expect(
       submitCommand(s, {
         type: "escort",
@@ -639,7 +641,7 @@ describe("selling side effects (AC5)", () => {
 
   it("keeps mines a sold Sentinel placed", () => {
     const s = emptyGame();
-    const sentinel = idle(s, "soldier", 10, 15);
+    const sentinel = idle(s, "soldier", 13, 39);
     expect(
       submitCommand(s, {
         type: "place-mine",
@@ -649,11 +651,11 @@ describe("selling side effects (AC5)", () => {
       }),
     ).toEqual({ ok: true });
     step(s);
-    expect(s.mines).toEqual([{ owner: 0, tileX: 10, tileY: 15 }]);
+    expect(s.mines).toEqual([{ owner: 0, tileX: 13, tileY: 39 }]);
     expect(sell(s, [sentinel.id])).toEqual({ ok: true });
     step(s);
     expect(exists(s, sentinel.id)).toBe(false);
-    expect(s.mines).toEqual([{ owner: 0, tileX: 10, tileY: 15 }]);
+    expect(s.mines).toEqual([{ owner: 0, tileX: 13, tileY: 39 }]);
   });
 });
 
@@ -661,7 +663,7 @@ describe("repair then sell never profits (AC7)", () => {
   it("costs at least the value a repair adds, for every missing amount of every building", () => {
     const s = emptyGame();
     for (const kind of CONSTRUCTIBLE_KINDS) {
-      const building = idle(s, kind, 9, 16);
+      const building = idle(s, kind, 12, 40);
       const full = sellRefund(building);
       for (let missing = 1; missing < building.maxHealth; missing++) {
         building.health = building.maxHealth - missing;
@@ -675,7 +677,7 @@ describe("repair then sell never profits (AC7)", () => {
 
   it("repairing and then selling ends with no more credits than selling at once", () => {
     const s = emptyGame();
-    const turret = idle(s, "turret", 9, 16);
+    const turret = idle(s, "turret", 12, 40);
     turret.health = 157;
     const sellNow = restore(serialize(s));
     expect(sell(sellNow, [turret.id])).toEqual({ ok: true });
@@ -704,11 +706,11 @@ describe("repair then sell never profits (AC7)", () => {
 describe("equal rules and determinism (AC8)", () => {
   it("applies the same rules to the red player around its own headquarters", () => {
     const s = emptyGame();
-    const edge = idle(s, "soldier", 26, 14, 1); // hypot(8, 0) = 8
-    const outside = idle(s, "soldier", 26, 13, 1); // hypot(8, 1) > 8
-    const tank = idle(s, "tank", 31, 16, 1);
+    const edge = idle(s, "soldier", 55, 10, 1); // hypot(8, 0) = 8
+    const outside = idle(s, "soldier", 55, 9, 1); // hypot(8, 1) > 8
+    const tank = idle(s, "tank", 60, 12, 1);
     tank.health = 225;
-    const blue = idle(s, "soldier", 9, 15);
+    const blue = idle(s, "soldier", 12, 39);
     expect(sellCheck(s, 1, edge.id)).toEqual({ ok: true });
     expect(sell(s, [outside.id], 1)).toEqual({
       ok: false,

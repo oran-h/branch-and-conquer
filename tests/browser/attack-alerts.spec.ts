@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { view as gameView } from "../../apps/web/src/game/session";
+import { restartFromPause } from "./match-controls";
 
 test("a muted player can find a raided Harvester via the minimap and order a retreat", async ({
   page,
@@ -118,7 +119,7 @@ test("a muted player can find a raided Harvester via the minimap and order a ret
     .toBe(true);
   await expect(page.locator("#message")).toHaveText("Order acknowledged.");
   await page.getByRole("button", { name: /^Pause/ }).click();
-  await page.getByRole("button", { name: "Restart skirmish" }).click();
+  await restartFromPause(page);
   await expect(status).toBeEmpty();
   expect(errors).toEqual([]);
 });

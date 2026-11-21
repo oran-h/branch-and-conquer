@@ -1,10 +1,13 @@
 import type { Battlefield, GameState, Point } from "@bac/shared";
 import { AttackAlertDisplay } from "./attack-alert-display";
+import { SupplyDropMinimap } from "./supply-drop-minimap";
 import { TILE } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
+import { vantageOwner } from "@bac/simulation";
 import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
 import { TEAM_COLORS } from "../art/entity-textures";
 import { TILE_PIXELS } from "../rendering/metrics";
+import { SHROUD_COLOR } from "../rendering/ShroudRenderer";
 import { drawMinimapTeamMarker } from "../rendering/team-markers";
 import { settings } from "../settings";
 
@@ -12,8 +15,9 @@ import { settings } from "../settings";
 const TILE_SIZE = 4;
 
 /**
- * Overview of the whole battlefield: terrain, crystals, both armies, and the
- * current camera view. Clicking or dragging moves the camera; it never
+ * Overview of the battlefield as the player knows it: terrain, crystals and
+ * both armies on explored ground, unexplored ground dark, and the current
+ * camera view. Clicking or dragging moves the camera; it never
  * issues orders or changes the selection.
  */
 export class Minimap {
@@ -22,6 +26,7 @@ export class Minimap {
   private terrainMap: Battlefield | null = null;
   private dragging = false;
   private readonly alerts = new AttackAlertDisplay();
+  private readonly supplyDrop = new SupplyDropMinimap();
   private lastKey = "";
   private lastDraw = 0;
   private lastTeamMarkers = false;
@@ -93,13 +98,34 @@ export class Minimap {
     layer.width = map.width * TILE_SIZE;
     layer.height = map.height * TILE_SIZE;
     const c = layer.getContext("2d")!;
-    c.fillStyle = "#3d5638";
+    const copper = map.id === "copper-spring";
+    c.fillStyle = copper ? "#ac7951" : "#3d5638";
     c.fillRect(0, 0, layer.width, layer.height);
-    c.fillStyle = "#8b9686";
+    const colors: Record<number, string> = {
+      1: copper ? "#703e32" : "#8b9686",
+      2: copper ? "#2aa9a0" : "#225a75",
+      3: "#b79e76",
+      4: "#244222",
+      5: "#a89166",
+    };
     for (let y = 0; y < map.height; y++)
-      for (let x = 0; x < map.width; x++)
-        if (map.terrain[y * map.width + x] !== 0)
+      for (let x = 0; x < map.width; x++) {
+        const idx = y * map.width + x;
+        const elev = map.elevation?.[idx] ?? 0;
+        if (elev > 0) {
+          c.fillStyle = "#547047";
           c.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+        } else if (elev < 0) {
+          c.fillStyle = "#2b412c";
+          c.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+        }
+        const tile = map.terrain[idx]!;
+        const color = colors[tile];
+        if (color) {
+          c.fillStyle = color;
+          c.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+        }
+      }
     return layer;
   }
 
@@ -109,16 +135,22 @@ export class Minimap {
    */
   render(state: GameState, now: number): void {
     const area = this.camera()?.visibleArea();
+    const view = area ? `${area.x},${area.y},${area.width}` : "";
     const teamMarkers = settings().teamMarkers;
     const sameMarkers = teamMarkers === this.lastTeamMarkers;
-    const key = `${state.tick}|${area ? `${area.x},${area.y},${area.width}` : ""}`;
-    if (sameMarkers && key === this.lastKey && this.terrainMap === state.map)
-      return;
+    // The observed state is a fresh object each frame, so compare stable
+    // parts: the terrain array, the tick and how much has been explored
+    // (exploration can change without a tick, as staged in tests).
+    let discovered = 0;
+    for (const tile of state.explored[0]) discovered += tile;
+    const key = `${state.tick}|${discovered}|${view}`;
+    const sameMap = this.terrainMap?.terrain === state.map.terrain;
+    if (sameMarkers && key === this.lastKey && sameMap) return;
     if (
       sameMarkers &&
-      this.terrainMap === state.map &&
+      sameMap &&
       now - this.lastDraw < 100 &&
-      key.split("|")[1] === this.lastKey.split("|")[1]
+      view === this.lastKey.split("|")[2]
     )
       return;
     this.lastKey = key;
@@ -126,7 +158,7 @@ export class Minimap {
     this.lastTeamMarkers = teamMarkers;
     const map = state.map,
       c = this.context;
-    if (this.terrainMap !== map) {
+    if (this.terrainMap?.terrain !== map.terrain) {
       this.terrain = this.drawTerrain(map);
       this.terrainMap = map;
       this.canvas.width = this.terrain.width;
@@ -140,6 +172,23 @@ export class Minimap {
       c.beginPath();
       c.arc(deposit.x * toMini, deposit.y * toMini, 3, 0, Math.PI * 2);
       c.fill();
+    }
+
+    for (const vp of map.vantagePoints ?? []) {
+      const owner = vantageOwner(state, vp);
+      const vx = vp.x * toMini;
+      const vy = vp.y * toMini;
+      c.fillStyle = owner !== null ? TEAM_COLORS[owner] : "#d8cfb0";
+      c.strokeStyle = "#0b1410";
+      c.lineWidth = 1;
+      c.beginPath();
+      c.moveTo(vx, vy - 3.5);
+      c.lineTo(vx + 3.5, vy);
+      c.lineTo(vx, vy + 3.5);
+      c.lineTo(vx - 3.5, vy);
+      c.closePath();
+      c.fill();
+      c.stroke();
     }
 
     for (const entity of state.entities) {
@@ -159,6 +208,14 @@ export class Minimap {
       } else c.fillRect(x - 1.5, y - 1.5, 3, 3);
     }
 
+    // Unexplored ground: the minimap follows the same shroud as the field.
+    c.fillStyle = SHROUD_COLOR;
+    const explored = state.explored[0];
+    for (let y = 0; y < map.height; y++)
+      for (let x = 0; x < map.width; x++)
+        if (explored[y * map.width + x] !== 1)
+          c.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+
     const camera = this.camera();
     if (camera) {
       const area = camera.visibleArea(),
@@ -177,6 +234,7 @@ export class Minimap {
       c.lineWidth = 1;
       c.strokeRect(x + 0.5, y + 0.5, right - x - 1, bottom - y - 1);
     }
+    this.supplyDrop.draw(c, state, toMini);
     this.alerts.draw(c, state, toMini);
   }
 }

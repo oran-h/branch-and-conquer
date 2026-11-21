@@ -21,6 +21,7 @@ import type { GameState } from "@bac/shared";
 import { restore, serialize } from "@bac/simulation";
 import { SkirmishOpponent } from "@bac/computer-ai";
 import { advance } from "./index";
+import { exploreAll } from "./explore";
 
 const tank = DEFINITIONS.tank,
   sentinel = DEFINITIONS.soldier;
@@ -38,7 +39,8 @@ const produce = (state: GameState, kind = "tank", playerId = 0) =>
 function emptyField(): GameState {
   const state = createGame();
   state.entities = state.entities.filter((e) => e.kind === "headquarters");
-  return state;
+  // Duels measure combat, not scouting.
+  return exploreAll(state);
 }
 
 /** Steps until one side's units in `ids` are all destroyed; returns the tick count. */
@@ -245,7 +247,7 @@ describe("tank", () => {
         (e) => e.owner === 0 && e.kind === "harvester",
       )!;
       // Beside the headquarters, where a produced unit leaves it.
-      const unit = spawnEntity(state, kind, 0, tileCenter(8, 13));
+      const unit = spawnEntity(state, kind, 0, tileCenter(9, 36));
       expect(
         submitCommand(state, {
           type: "escort",

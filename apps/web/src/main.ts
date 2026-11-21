@@ -10,13 +10,15 @@ import { showProductionPortraits } from "./ui/production-portraits";
 import { mountLayout } from "./ui/layout";
 import { bindControls } from "./ui/controls";
 import { CommandPanel } from "./ui/CommandPanel";
+import { TutorialCard } from "./ui/tutorial-card";
+import { returnToMenu } from "./ui/main-menu";
 import { installObservations } from "./debug/observations";
 import { Minimap } from "./ui/Minimap";
 import type { BattlefieldCamera } from "./camera/BattlefieldCamera";
 import { cancelAirstrike, targetingAirstrike } from "./input/airstrike";
 import { cancelPlacement, placingBuilding } from "./input/building";
 import { issueGroundOrder } from "./input/ground-order";
-import { view } from "./game/session";
+import { observed, view } from "./game/session";
 import { $ } from "./ui/dom";
 import { initSettings } from "./settings";
 initSettings();
@@ -26,12 +28,17 @@ if (game) {
   void battle.ready.then(() => {
     showProductionPortraits(battle);
     $<HTMLButtonElement>("start").disabled = false;
+    $<HTMLButtonElement>("start-survival").disabled = false;
     $<HTMLButtonElement>("home").disabled = false;
   });
   $("game").querySelector("canvas")?.setAttribute("aria-label", "Battlefield");
   bindControls(battle);
   const panel = new CommandPanel(battle, () => battle.camera);
-  const uiTimer = window.setInterval(() => panel.update(), 100);
+  const tutorialCard = new TutorialCard(battle, () => returnToMenu(battle));
+  const uiTimer = window.setInterval(() => {
+    panel.update();
+    tutorialCard.update();
+  }, 100);
   const minimap = new Minimap(
     $<HTMLCanvasElement>("minimap"),
     () => battle.camera as BattlefieldCamera | undefined,
@@ -54,7 +61,7 @@ if (game) {
   );
   let minimapFrame = 0;
   const drawMinimap = (now: number) => {
-    minimap.render(view.state, now);
+    minimap.render(observed(), now);
     minimapFrame = window.requestAnimationFrame(drawMinimap);
   };
   minimapFrame = window.requestAnimationFrame(drawMinimap);

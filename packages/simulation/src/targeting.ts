@@ -1,0 +1,31 @@
+import type { EntityKind, Layer } from "@bac/shared";
+import { DEFINITIONS, isDroneTarget } from "@bac/content";
+
+const ALL_LAYERS: readonly Layer[] = ["ground", "air"];
+
+/** The layer an entity kind occupies. Everything is on the ground unless its definition says otherwise. */
+export function layerOf(kind: EntityKind): Layer {
+  return DEFINITIONS[kind].layer ?? "ground";
+}
+
+/** True for entities that fly, so ground terrain, structures and ground traffic do not affect them. */
+export function isAirborne(entity: { kind: EntityKind }): boolean {
+  return layerOf(entity.kind) === "air";
+}
+
+/**
+ * The single rule for whether an attacker's weapon can hit a target. Combat
+ * units, defenses, attack orders and the interface all ask this, so
+ * ground-only or air-capable weapons are declared in a definition instead of
+ * inferred from a kind check. An interceptor (the Anti-Tank Drone) is the
+ * exception that names its target: it only ever attacks what `isDroneTarget`
+ * allows (Tanks and infantry).
+ */
+export function canTarget(
+  attacker: { kind: EntityKind },
+  target: { kind: EntityKind },
+): boolean {
+  const def = DEFINITIONS[attacker.kind];
+  if (def.behavior === "intercept" && !isDroneTarget(target.kind)) return false;
+  return (def.targets ?? ALL_LAYERS).includes(layerOf(target.kind));
+}

@@ -4,6 +4,7 @@ import {
   beginSelectionObservation,
   finishSelectionObservation,
 } from "./selection-performance";
+import { restartFromPause } from "./match-controls";
 
 test("the production build plays, explains unavailable actions, and exports issue diagnostics", async ({
   page,
@@ -49,13 +50,13 @@ test("the production build plays, explains unavailable actions, and exports issu
     contentType: "application/json",
   });
   expect(observation.longest).toBeLessThan(800);
-  await page.locator("#produce-soldier").click();
-  await page.locator("#produce-harvester").click();
+  await page.locator("#produce-shielded-sentinel").click();
+  await page.locator("#produce-shielded-sentinel").click();
   await expect(page.locator("#produce-soldier")).toBeDisabled();
   await expect(page.locator("#unavailable-soldier")).toHaveText(
     "Not enough credits.",
   );
-  await expect(page.locator("#credits")).toHaveText("50");
+  await expect(page.locator("#credits")).toHaveText("60");
   await page.getByRole("button", { name: "How to play" }).click();
   await expect(page.locator("#build-version")).toContainText(
     build.revision.slice(0, 7),
@@ -70,7 +71,7 @@ test("the production build plays, explains unavailable actions, and exports issu
   const download = await downloading;
   const report = JSON.parse(await readFile((await download.path())!, "utf8"));
   expect(report.build).toEqual(build);
-  expect(report.state.players[0].credits).toBe(50);
+  expect(report.state.players[0].credits).toBe(60);
   expect(
     report.recentCommands.filter(
       (command: { playerId: number }) => command.playerId === 0,
@@ -78,7 +79,7 @@ test("the production build plays, explains unavailable actions, and exports issu
   ).toHaveLength(2);
   await page.getByRole("button", { name: "Close field manual" }).click();
   await page.getByRole("button", { name: /^Pause/ }).click();
-  await page.getByRole("button", { name: "Restart skirmish" }).click();
+  await restartFromPause(page);
   await expect(page.locator("#credits")).toHaveText("360");
   expect(errors).toEqual([]);
 });

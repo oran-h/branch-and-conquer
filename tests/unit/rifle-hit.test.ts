@@ -13,9 +13,10 @@ import {
   drawRifleHit,
   recoil,
 } from "../../apps/web/src/rendering/rifle-hit";
+import { exploreAll } from "../../packages/testing/src/explore";
 
 function duel(kind: EntityKind, shooters = 1, gun: EntityKind = "soldier") {
-  const state = createGame();
+  const state = exploreAll(createGame());
   state.entities = state.entities.filter((e) => e.kind === "headquarters");
   const firing = Array.from({ length: shooters }, () =>
     spawnEntity(state, gun, 0, tileCenter(12, 17)),

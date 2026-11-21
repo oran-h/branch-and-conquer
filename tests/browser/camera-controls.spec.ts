@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { restartFromPause } from "./match-controls";
 
 async function drawnView(page: Page) {
   return page.evaluate(() => {
@@ -167,7 +168,7 @@ test("overview follows resize until manual zoom and resets with the match", asyn
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());
   expect(await snapshot()).toEqual(frozen);
 
-  await page.getByRole("button", { name: "Restart skirmish" }).click();
+  await restartFromPause(page);
   await expect(level).toHaveText("100%");
   await expect(zoomIn).toBeEnabled();
   await page.getByRole("button", { name: /^Pause/ }).click();

@@ -8,7 +8,7 @@ import {
   sellNoun,
 } from "../../../apps/web/src/ui/sell-text";
 
-// Blue headquarters (id 1) stands on tile (5, 13).
+// Blue headquarters (id 1) stands on tile (8, 37).
 const BLUE_HQ = 1;
 
 /** A battlefield with only the two headquarters, for isolated scenarios. */
@@ -44,7 +44,7 @@ const NAMES: [EntityKind, string][] = [
 describe("sell button and message text", () => {
   it.each(NAMES)("names a single %s as %s, with its refund", (kind, name) => {
     const s = emptyGame();
-    const entity = idle(s, kind, 9, 16);
+    const entity = idle(s, kind, 12, 40);
     const summary = sellSummary(s, 0, [entity.id]);
     expect(summary.ids).toEqual([entity.id]);
     // Full health: half the price.
@@ -62,8 +62,8 @@ describe("sell button and message text", () => {
 
   it("counts several units as units", () => {
     const s = emptyGame();
-    const a = idle(s, "soldier", 9, 13);
-    const b = idle(s, "tank", 9, 11);
+    const a = idle(s, "soldier", 12, 37);
+    const b = idle(s, "tank", 12, 35);
     const summary = sellSummary(s, 0, [a.id, b.id]);
     expect(summary.ids).toEqual([a.id, b.id]);
     expect(summary.refund).toBe(45 + 150);
@@ -77,8 +77,8 @@ describe("sell button and message text", () => {
 
   it("counts several buildings as buildings", () => {
     const s = emptyGame();
-    const turret = idle(s, "turret", 9, 16);
-    const tower = idle(s, "sniper-tower", 12, 16);
+    const turret = idle(s, "turret", 12, 40);
+    const tower = idle(s, "sniper-tower", 15, 40);
     const summary = sellSummary(s, 0, [turret.id, tower.id]);
     expect(summary.ids).toEqual([turret.id, tower.id]);
     const refund =
@@ -97,9 +97,9 @@ describe("sell button and message text", () => {
 
   it("calls a mix of units and buildings selected", () => {
     const s = emptyGame();
-    const sentinel = idle(s, "soldier", 9, 13);
-    const harvester = idle(s, "harvester", 8, 11);
-    const turret = idle(s, "turret", 9, 16);
+    const sentinel = idle(s, "soldier", 12, 37);
+    const harvester = idle(s, "harvester", 11, 35);
+    const turret = idle(s, "turret", 12, 40);
     const summary = sellSummary(s, 0, [sentinel.id, harvester.id, turret.id]);
     expect(summary.ids).toHaveLength(3);
     expect(sellNoun(s, summary.ids)).toBe("3 selected");
@@ -111,9 +111,9 @@ describe("sell button and message text", () => {
 
   it("counts only the sellable part of the selection", () => {
     const s = emptyGame();
-    const near = idle(s, "soldier", 9, 15);
-    const far = idle(s, "soldier", 16, 13);
-    const tank = idle(s, "tank", 9, 11);
+    const near = idle(s, "soldier", 12, 39);
+    const far = idle(s, "soldier", 19, 37);
+    const tank = idle(s, "tank", 12, 35);
     // The headquarters and the far Sentinel are selected but not sold.
     const summary = sellSummary(s, 0, [near.id, far.id, BLUE_HQ, tank.id]);
     expect(summary.ids).toEqual([near.id, tank.id]);
@@ -124,7 +124,7 @@ describe("sell button and message text", () => {
     expect(sellMessage(s, summary)).toBe("Sold 2 units for 195 credits.");
     // A far building next to an in-range unit is not counted either: the
     // noun follows the sold entities, so this is one Sentinel, not "selected".
-    const farTurret = idle(s, "turret", 20, 20);
+    const farTurret = idle(s, "turret", 23, 44);
     const one = sellSummary(s, 0, [near.id, farTurret.id]);
     expect(one.ids).toEqual([near.id]);
     expect(sellButtonText(s, one)).toEqual({
@@ -136,7 +136,7 @@ describe("sell button and message text", () => {
 
   it("offers a bare Sell with no price when nothing is sellable", () => {
     const s = emptyGame();
-    const far = idle(s, "soldier", 16, 13);
+    const far = idle(s, "soldier", 19, 37);
     for (const selection of [[far.id], [BLUE_HQ], []]) {
       const summary = sellSummary(s, 0, selection);
       expect(summary.ids).toEqual([]);
@@ -150,7 +150,7 @@ describe("sell button and message text", () => {
   it("names the enemy's entities the same way", () => {
     // The helper only reads kinds, so a red selection reads alike.
     const s = emptyGame();
-    const red = idle(s, "tank", 30, 14, 1);
+    const red = idle(s, "tank", 59, 10, 1);
     const summary = sellSummary(s, 1, [red.id]);
     expect(summary.ids).toEqual([red.id]);
     expect(sellButtonText(s, summary)).toEqual({

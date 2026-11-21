@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { restartFromPause } from "./match-controls";
 
 /**
  * A disabled ability can mean that its command is queued, before the next
@@ -74,7 +75,7 @@ test("aims from headquarters, cancels for free and flies a three-missile pass", 
   await expect(airstrike).toBeDisabled();
   await page.getByRole("button", { name: /^Pause/ }).click();
   await applyPausedAirstrike(page);
-  await page.getByRole("button", { name: "Restart skirmish" }).click();
+  await restartFromPause(page);
   const restarted = await page.evaluate(() => window.__BAC__!.snapshot().state);
   expect(restarted.airstrikes).toEqual([]);
   expect(restarted.commands.filter((c) => c.type === "airstrike")).toEqual([]);

@@ -1,0 +1,51 @@
+import {
+  TILE,
+  type Entity,
+  type GameCommand,
+  type GameState,
+  type PlayerId,
+} from "@bac/shared";
+import { SUPPLY_DROP, tileCenter } from "@bac/content";
+import { distance } from "@bac/simulation";
+
+/** Fighters the opponent commits to an announced or landed crate. */
+const SQUAD_SIZE = 3;
+
+/**
+ * Orders idle fighters to the current supply crate with attack-move until
+ * `SQUAD_SIZE` are committed. Stateless: a fighter counts as committed while
+ * its attack-move ends within one tile of the site or while it stands in the
+ * capture radius, so a restored snapshot yields the same orders. The caller
+ * passes its own observation (`observe`), which keeps the crate's site and
+ * timing public, and skips this while its headquarters is threatened.
+ */
+export function supplyDropCommands(
+  state: Readonly<GameState>,
+  playerId: PlayerId,
+  fighters: readonly Entity[],
+): GameCommand[] {
+  const drop = state.supplyDrop;
+  if (!drop) return [];
+  const site = tileCenter(drop.tileX, drop.tileY);
+  const committed = (e: Entity) =>
+    (e.order.type === "attack-move" &&
+      Math.abs(e.order.destination.x - site.x) <= TILE &&
+      Math.abs(e.order.destination.y - site.y) <= TILE) ||
+    distance(e, site) <= SUPPLY_DROP.radius;
+  const needed = SQUAD_SIZE - fighters.filter(committed).length;
+  if (needed <= 0) return [];
+  const squad = fighters
+    .filter((e) => e.order.type === "idle" && !committed(e))
+    .sort((a, b) => distance(a, site) - distance(b, site) || a.id - b.id)
+    .slice(0, needed);
+  if (!squad.length) return [];
+  return [
+    {
+      playerId,
+      tick: state.tick,
+      type: "attack-move",
+      entityIds: squad.map((e) => e.id),
+      destination: site,
+    },
+  ];
+}

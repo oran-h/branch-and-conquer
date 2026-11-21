@@ -6,11 +6,13 @@ import {
   type GameState,
   type Point,
 } from "@bac/shared";
+import { DEFINITIONS, domainOf } from "@bac/content";
+import { isAirborne } from "../targeting";
 import { redirectBlockedDestinations } from "../buildings/blocked-destinations";
 import { structureAt, tileOf } from "../buildings/occupancy";
 import { footprintTiles } from "../buildings/placement";
 import { queueWaypoint, setOrder } from "../orders";
-import { nearestWalkable, walkable } from "../pathfinding";
+import { canStand, nearestWalkable } from "../pathfinding";
 
 type MoveCommand = Extract<GameCommand, { type: "move" | "attack-move" }>;
 
@@ -19,7 +21,11 @@ export function applyMoveOrders(
   command: MoveCommand,
   units: Entity[],
 ): void {
-  const columns = Math.ceil(Math.sqrt(units.length));
+  const moving =
+    command.type === "attack-move"
+      ? units.filter((unit) => DEFINITIONS[unit.kind].behavior !== "intercept")
+      : units;
+  const columns = Math.ceil(Math.sqrt(moving.length));
   const center = tileOf(command.destination);
   const targeted = structureAt(state, center.tileX, center.tileY);
   const blocked = new Map<Entity & { kind: BuildingKind }, Entity[]>();
@@ -29,35 +35,47 @@ export function applyMoveOrders(
     else setOrder(unit, next);
   };
 
-  units.forEach((unit, index) => {
+  moving.forEach((unit, index) => {
+    // The formation offset of this unit around the clicked point.
+    const spread: Point = {
+      x: Math.max(
+        0,
+        Math.min(
+          state.map.width * TILE - 1,
+          command.destination.x + ((index % columns) - (columns - 1) / 2) * 650,
+        ),
+      ),
+      y: Math.max(
+        0,
+        Math.min(
+          state.map.height * TILE - 1,
+          command.destination.y +
+            (Math.floor(index / columns) - (columns - 1) / 2) * 650,
+        ),
+      ),
+    };
+    // An aircraft may hover over any tile, rocks and buildings included, so
+    // its goal is never moved or redirected. It keeps its formation offset
+    // even when the click is on a building, so a group does not stack.
+    if (isAirborne(unit)) {
+      applyDestination(unit, spread);
+      return;
+    }
     // A click on a building is a shared target. Allocate separate edge tiles
     // instead of snapping overlapping formation offsets to the same tile.
-    const destination: Point = targeted
-      ? command.destination
-      : {
-          x: Math.max(
-            0,
-            Math.min(
-              state.map.width * TILE - 1,
-              command.destination.x +
-                ((index % columns) - (columns - 1) / 2) * 650,
-            ),
-          ),
-          y: Math.max(
-            0,
-            Math.min(
-              state.map.height * TILE - 1,
-              command.destination.y +
-                (Math.floor(index / columns) - (columns - 1) / 2) * 650,
-            ),
-          ),
-        };
+    const destination: Point = targeted ? command.destination : spread;
     const { tileX, tileY } = tileOf(destination);
-    if (walkable(state, tileX, tileY)) {
+    const domain = domainOf(unit.kind);
+    if (isAirborne(unit) || canStand(state, domain, tileX, tileY)) {
       applyDestination(unit, destination);
       return;
     }
-    const structure = targeted ?? structureAt(state, tileX, tileY);
+    // Buildings stand on land: a ship's order to one resolves like any other
+    // point it cannot enter, to the nearest water tile.
+    const structure =
+      domain === "ground"
+        ? (targeted ?? structureAt(state, tileX, tileY))
+        : undefined;
     const activeOrder =
       !command.queued ||
       (unit.order.type !== "move" && unit.order.type !== "attack-move");
@@ -68,7 +86,7 @@ export function applyMoveOrders(
       else blocked.set(structure, [unit]);
       return;
     }
-    const goal = nearestWalkable(state, destination);
+    const goal = nearestWalkable(state, destination, domain);
     if (goal) applyDestination(unit, goal);
   });
 

@@ -14,7 +14,10 @@ export function damageStat(): string {
 export function updateDamageStat(selected: Entity[]): void {
   const [unit] = selected;
   const stat = $("selection-damage");
-  stat.hidden = selected.length !== 1 || unit?.owner !== 0;
+  stat.hidden =
+    selected.length !== 1 ||
+    unit?.owner !== 0 ||
+    DEFINITIONS[unit.kind].behavior === "intercept";
   if (stat.hidden || !unit) return;
   const damage = weaponDamage(view.state, unit);
   const bonus = damage - DEFINITIONS[unit.kind].damage;

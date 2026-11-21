@@ -1,15 +1,15 @@
-import { TILE, type Entity, type GameState } from "@bac/shared";
+import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
 import {
+  cargoCapacity,
   FOOTPRINT,
   HARVEST_AMOUNT,
-  HARVEST_CAPACITY,
   HARVEST_TICKS,
 } from "@bac/content";
 import { headquarters } from "../entities";
 import { setOrder } from "../orders";
 import { distance } from "../geometry";
 import { event } from "../events";
-import { move } from "./movement";
+import { move, moveIntoArea } from "./movement";
 import { isBuilding } from "../buildings/occupancy";
 
 /** Harvesters within this distance of the headquarters' center unload. */
@@ -26,7 +26,7 @@ const DELIVERY_RANGE = 2600;
  * at most one tile. A Harvester pressed against a unit on the next tile
  * stays outside that reach, so cargo never jumps across an occupied gap.
  */
-function canDeliver(entity: Entity, hq: Entity): boolean {
+function canDeliver(entity: Point, hq: Entity): boolean {
   if (distance(entity, hq) <= DELIVERY_RANGE) return true;
   if (!isBuilding(hq)) return false;
   const halfWidth = (FOOTPRINT[hq.kind] + 0.5) * TILE;
@@ -37,14 +37,22 @@ function canDeliver(entity: Entity, hq: Entity): boolean {
 
 function deliver(state: GameState, entity: Entity, hq: Entity): boolean {
   if (!canDeliver(entity, hq)) {
-    move(state, entity, hq);
+    moveIntoArea(state, entity, `unload:${hq.id}`, (point) =>
+      canDeliver(point, hq),
+    );
     return false;
   }
-  state.players[entity.owner].credits += entity.cargo;
-  state.players[entity.owner].gathered += entity.cargo;
+  const amount = entity.cargo;
+  state.players[entity.owner].credits += amount;
+  state.players[entity.owner].gathered += amount;
   entity.cargo = 0;
   entity.pathGoal = "";
-  event(state, "delivered", entity, hq);
+  event(
+    state,
+    { type: "delivered", amount, receiverKind: hq.kind },
+    entity,
+    hq,
+  );
   return true;
 }
 
@@ -70,7 +78,8 @@ export function harvesting(state: GameState, entity: Entity): void {
       )[0];
     order.depositId = deposit?.id ?? null;
   }
-  if (entity.cargo >= HARVEST_CAPACITY || (!deposit && entity.cargo > 0)) {
+  const capacity = cargoCapacity(entity.kind);
+  if (entity.cargo >= capacity || (!deposit && entity.cargo > 0)) {
     deliver(state, entity, hq);
     return;
   }
@@ -82,7 +91,7 @@ export function harvesting(state: GameState, entity: Entity): void {
       const amount = Math.min(
         HARVEST_AMOUNT,
         deposit.amount,
-        HARVEST_CAPACITY - entity.cargo,
+        capacity - entity.cargo,
       );
       entity.cargo += amount;
       deposit.amount -= amount;

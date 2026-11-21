@@ -148,23 +148,32 @@ async function sampleWhilePanning(
   );
 }
 
-/** The closest wheel zoom-out limit (`MIN_ZOOM` in BattlefieldCamera.ts). */
-const MIN_ZOOM = 0.42;
+/** Camera zoom-out limit (`fitZoom` in BattlefieldCamera.ts): entire map fits with margin. */
+async function minZoom(page: Page) {
+  return page.evaluate(() => {
+    const rect = document.getElementById("game")!.getBoundingClientRect();
+    const { width, height } = window.__BAC__!.snapshot().state.map;
+    return Math.min(
+      rect.width / (width * 40 + 24),
+      rect.height / (height * 40 + 24),
+    );
+  });
+}
 
 /**
- * Zooms out with native wheel steps until the camera's zoom-out limit, one
- * step at a time: each step must reach the exact expected zoom (0.9 times the
- * previous one, clamped to the limit) before the next is sent, and no step is
- * sent once the limit is reached. The whole map fits at `MIN_ZOOM` at both
- * supported sizes, so the limit is `MIN_ZOOM`, not a smaller fit zoom.
+ * Zooms out with native wheel steps until the camera's fit-to-map zoom limit,
+ * one step at a time: each step must reach the exact expected zoom (0.9 times
+ * the previous one, clamped to the limit) before the next is sent, and no step
+ * is sent once the limit is reached.
  */
 async function zoomOutToLimit(page: Page) {
   await page.locator("#game").hover();
+  const limit = await minZoom(page);
   let zoom = (await cameraTransform(page)).zoom;
   let steps = 0;
-  while (zoom > MIN_ZOOM + 1e-3) {
+  while (zoom > limit + 1e-3) {
     expect(steps++, "wheel steps to the zoom-out limit").toBeLessThan(20);
-    const expected = Math.max(MIN_ZOOM, zoom * 0.9);
+    const expected = Math.max(limit, zoom * 0.9);
     await page.mouse.wheel(0, 200);
     await expect
       .poll(async () => (await cameraTransform(page)).zoom, WAIT)

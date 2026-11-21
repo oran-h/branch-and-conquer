@@ -12,12 +12,13 @@ import {
   type BestKind,
   type MatchRecord,
 } from "../records";
+import { view } from "../game/session";
 import { $ } from "./dom";
 import { formatMatchTime } from "./match-summary";
 
 /** The personal-bests block of the result card. */
 export function personalBestsBlock(): string {
-  return `<section id="result-bests" class="result-bests" aria-labelledby="result-bests-title"><div class="result-bests-head"><h3 id="result-bests-title">Personal bests</h3><span id="result-record">Matches played 0 · won 0</span><button id="clear-records" type="button" class="text-button">Clear records</button></div><p id="best-celebration" class="best-celebration" role="status" hidden>Well done! New personal best.</p><dl><div><dt>Fastest victory</dt><dd id="best-time">—</dd></div><div><dt>Fewest losses in a victory</dt><dd id="best-lost">—</dd></div></dl><p id="result-bests-unavailable" class="result-bests-unavailable" hidden>Records are unavailable in this browser.</p></section>`;
+  return `<section id="result-bests" class="result-bests" aria-labelledby="result-bests-title"><div class="result-bests-head"><h3 id="result-bests-title">Personal bests</h3><span id="result-record">Matches played 0 · won 0</span><button id="clear-records" type="button" class="text-button">Clear records</button></div><p id="best-celebration" class="best-celebration" role="status" hidden>Well done! New personal best.</p><dl><div><dt>Fastest victory</dt><dd id="best-time">—</dd></div><div><dt>Fewest losses in a victory</dt><dd id="best-lost">—</dd></div></dl><p id="result-bests-unavailable" class="result-bests-unavailable" hidden>Records are unavailable in this browser.</p><p id="result-bests-practice" class="result-bests-unavailable" hidden>Tutorial matches don't count toward personal bests.</p></section>`;
 }
 
 const CONFETTI_PIECES = 100;
@@ -104,12 +105,26 @@ function render(
  * Saves a finished match once and shows the bests of its ruleset. The result
  * card is refreshed every frame after a match ends, so later calls for the
  * same match change nothing; a restarted match is a new state object.
+ *
+ * A tutorial-origin match (`practice`) is never saved: its unlimited money and
+ * passive opponent would make its time and losses meaningless next to an
+ * ordinary skirmish. The card then shows the existing bests, unchanged.
  */
-export function showPersonalBests(state: GameState): void {
+export function showPersonalBests(
+  state: GameState,
+  practice = view.practice,
+): void {
   if (state === recordedFor) return;
   const record = recordOf(state);
   if (!record) return;
   recordedFor = state;
+  $("result-bests-practice").hidden = !practice;
+  if (practice) {
+    const loaded = loadRecords(browserRecordStore());
+    render(loaded.records, loaded.available, record.ruleset);
+    celebrate(false);
+    return;
+  }
   const store = browserRecordStore(),
     loaded = loadRecords(store),
     records = addRecord(loaded.records, record),

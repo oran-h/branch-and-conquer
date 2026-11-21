@@ -20,6 +20,8 @@ export interface SmokeSource {
   lifetime: number;
   /** Varies the puffs between sources without randomness. */
   seed: number;
+  /** False for scenery smoke, which already sits on its own scorch decal. */
+  scorch?: boolean;
 }
 
 function sourceOf(
@@ -130,8 +132,10 @@ export function drawSmoke(
       fade = 1 - age / source.lifetime,
       x = source.x * scale,
       y = source.y * scale;
-    ground.fillStyle(0x1d1b16, 0.35 * fade);
-    ground.fillEllipse(x, y + 4, size.scorch, size.scorch * 0.45);
+    if (source.scorch !== false) {
+      ground.fillStyle(0x1d1b16, 0.35 * fade);
+      ground.fillEllipse(x, y + 4, size.scorch, size.scorch * 0.45);
+    }
     if (reduced) {
       // A still haze that only fades.
       g.fillStyle(0x6e726b, size.alpha * 0.8 * fade);

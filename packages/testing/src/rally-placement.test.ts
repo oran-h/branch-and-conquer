@@ -186,7 +186,10 @@ describe("building near the rally point", () => {
     s.players[0].credits = 100_000;
     const before = new Set(s.entities.map((e) => e.id));
     // Keep this boundary case outside the production exits reserved by #48.
-    expect(setRally(s, 0, 10, 14).ok).toBe(true);
+    const hq = headquarters(s, 0)!;
+    expect(
+      setRally(s, 0, Math.floor(hq.x / TILE) + 5, Math.floor(hq.y / TILE)).ok,
+    ).toBe(true);
     step(s);
     const old = rallyTile(s, 0);
     queueSentinels(s, 0, 1);

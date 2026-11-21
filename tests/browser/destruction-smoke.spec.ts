@@ -1,4 +1,5 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { restartFromPause } from "./match-controls";
 
 type Entity = { id: number; kind: string; owner: number; x: number; y: number };
 
@@ -62,6 +63,7 @@ test("a destroyed Tank and airstrike impacts leave smoke that outlasts their eve
   );
   await page.mouse.click(at.x, at.y);
   await expect(page.locator("#selection-title")).toHaveText("Headquarters");
+  await page.locator("#production-group-toggle-vehicles").click();
   await page.locator("#produce-tank").click();
   await page.getByRole("button", { name: /^Pause/ }).click();
   await advance(page, 400);
@@ -112,6 +114,9 @@ test("a destroyed Tank and airstrike impacts leave smoke that outlasts their eve
   // A Sentinel standing in the smoke is still selected by a native click.
   // Clicks are ignored while paused, so resume for the click only.
   await page.getByRole("button", { name: /^Resume/ }).click();
+  // The pause banner covers the middle of the battlefield until the next
+  // frame; a click sent before it is gone would hit the banner.
+  await expect(page.locator("#paused-banner")).toBeHidden();
   const unit = await page.evaluate(
     (id) => window.__BAC__!.screenPoint(id)!,
     sentinel.id,
@@ -168,7 +173,7 @@ test("a destroyed Tank and airstrike impacts leave smoke that outlasts their eve
   await capture(page, info, "smoke-reduced-motion.png");
 
   // Restarting the match clears all smoke.
-  await page.getByRole("button", { name: "Restart skirmish" }).click();
+  await restartFromPause(page);
   await frames(page);
   expect(await smoke(page)).toEqual([]);
   expect(errors).toEqual([]);

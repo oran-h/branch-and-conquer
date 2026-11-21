@@ -30,7 +30,7 @@ export function createGround(
     value = (Math.imul(value, 1664525) + 1013904223) >>> 0;
     return value / 4294967296;
   };
-  drawSurface(scene, c, random, width, height);
+  drawSurface(scene, c, random, map);
   scene.textures.addCanvas("battlefield", canvas);
   return scene.add
     .image(0, 0, "battlefield")

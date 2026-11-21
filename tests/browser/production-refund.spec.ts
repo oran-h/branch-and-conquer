@@ -6,6 +6,7 @@ test("each production row shows its own refund and can cancel the active unit", 
   await page.goto("/");
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.locator("#produce-soldier").click();
+  await page.locator("#production-group-toggle-support").click();
   await page.locator("#produce-harvester").click();
 
   const sentinel = page.getByRole("button", { name: /^Cancel Sentinel/ });

@@ -4,6 +4,7 @@ import { tileCenter } from "@bac/content";
 import { createGame, spawnEntity } from "@bac/simulation";
 import { structureAt } from "../../simulation/src/buildings/occupancy";
 import { move } from "../../simulation/src/systems/movement";
+import { updateInterceptor } from "../../simulation/src/systems/interceptor";
 import {
   entitiesNear,
   withSpatialIndex,
@@ -17,8 +18,16 @@ describe("per-tick spatial index (#260)", () => {
   const near = (state: GameState, x: number, y: number) =>
     (entitiesNear(state, x, y, 0) ?? []).map((e) => e.id);
 
-  it("follows units that move into another tile during the tick", () => {
+  /** Open, level ground, so units walk straight wherever the test sends them. */
+  const flatField = (): GameState => {
     const state = createGame();
+    state.map.terrain.fill(0);
+    delete state.map.elevation;
+    return state;
+  };
+
+  it("follows units that move into another tile during the tick", () => {
+    const state = flatField();
     const units = Array.from({ length: 12 }, (_, i) =>
       spawnEntity(state, "soldier", 0, tileCenter(10 + i, 6)),
     );
@@ -33,6 +42,23 @@ describe("per-tick spatial index (#260)", () => {
     // Each unit crossed at least one tile boundary while the index was active.
     for (const unit of units)
       expect(Math.floor(unit.y / TILE)).toBeGreaterThan(6);
+  });
+
+  it("follows aircraft and drones, which fly instead of walking", () => {
+    const state = flatField();
+    const aircraft = spawnEntity(state, "aircraft", 0, tileCenter(10, 6));
+    const drone = spawnEntity(state, "anti-tank-drone", 0, tileCenter(12, 6));
+    drone.order = { type: "move", destination: tileCenter(12, 16) };
+    withSpatialIndex(state, () => {
+      for (let tick = 0; tick < 40; tick++) {
+        move(state, aircraft, tileCenter(10, 16));
+        updateInterceptor(state, drone);
+        for (const unit of [aircraft, drone])
+          expect(near(state, unit.x, unit.y)).toContain(unit.id);
+      }
+    });
+    for (const unit of [aircraft, drone])
+      expect(Math.floor(unit.y / TILE)).toBeGreaterThan(8);
   });
 
   it("sees units spawned and removed while it is active", () => {

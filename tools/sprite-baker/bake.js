@@ -14,6 +14,7 @@ import {
   recolor,
 } from "./pixels.js";
 import { SHEETS, TEAMS, modelFile } from "./sheets.js";
+import { addDrill } from "./drill.js";
 
 const SUPERSAMPLE = 4;
 /** Camera tilt above the ground. */
@@ -46,6 +47,14 @@ async function loadModel(frame) {
   }
   // Fit every frame against the same standing pose and foot anchor.
   if (frame.pose) setPose(frame.pose);
+  // Extra parts are sized from the bare model, then included in the fit.
+  if (frame.drill) {
+    addDrill(model, new THREE.Box3().setFromObject(model, true));
+    model.traverse((node) => {
+      if (node.isMesh)
+        for (const material of [node.material].flat()) materials.add(material);
+    });
+  }
   const box = new THREE.Box3().setFromObject(model, true);
   const size = box.getSize(new THREE.Vector3());
   const pivot = new THREE.Group().add(model);
@@ -155,7 +164,10 @@ window.bake = async (name) => {
   for (const team of sheet.teams ? TEAMS : [null]) {
     const image = createImage(width, height);
     for (const [i, frame] of sheet.frames.entries()) {
-      const key = frame.mesh ?? frame.model;
+      const key =
+        frame.model === "anti-tank-drone" && frame.pose
+          ? `${frame.model}/${frame.pose.clip}/${frame.pose.time}`
+          : (frame.mesh ?? frame.model);
       if (!loaded.has(key)) loaded.set(key, await loadModel(frame));
       const { pivot, materials, setPose } = loaded.get(key);
       if (frame.pose) setPose(frame.pose);

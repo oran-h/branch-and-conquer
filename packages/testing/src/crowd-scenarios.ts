@@ -8,6 +8,7 @@ import {
 import { tileCenter } from "@bac/content";
 import type { GameState, PlayerCommand, PlayerId, UnitKind } from "@bac/shared";
 import { advance } from "./index";
+import { exploreAll } from "./explore";
 
 /**
  * Fixed simulation workloads shared by the crowd benchmark and the
@@ -144,7 +145,8 @@ export const attackMove: Scenario = {
   name: "attack-move",
   ticks: 900,
   setup: () => {
-    const state = createGame();
+    // Orders on an unexplored target are refused under fog of war (#103).
+    const state = exploreAll(createGame());
     const blue = block(state, MIXED, 0, 8, 6, 8, 40);
     const red = block(state, MIXED, 1, 24, 16, 8, 40);
     order(state, 0, {

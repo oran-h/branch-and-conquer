@@ -8,25 +8,26 @@ import {
   skirmish,
 } from "./crowd-scenarios";
 
-// Recorded on main 5c8af73, before the per-tick spatial index (#260). The
+// Recorded on main 9018adb with the spatial index removed (#260), then
+// checked with it: both give these exact values. The
 // digest folds the state hash of every tick, so it changes if any single tick
 // differs, not only the final state. A pure speed-up must keep all of them.
 describe("simulation results stay identical tick for tick (#260)", () => {
   it.each([
     {
       scenario: crowdMove,
-      expected: { digest: "597b8f9f", final: "2b370314" },
+      expected: { digest: "6a7cd497", final: "8110c580" },
     },
     {
       scenario: legalCrowd,
-      expected: { digest: "1d035876", final: "c6995036" },
+      expected: { digest: "19837df3", final: "8f3dbeec" },
     },
-    { scenario: melee, expected: { digest: "b9692f83", final: "ee934c61" } },
+    { scenario: melee, expected: { digest: "44093bdb", final: "80e7ef83" } },
     {
       scenario: attackMove,
-      expected: { digest: "87dc465b", final: "e16976bd" },
+      expected: { digest: "fdbead58", final: "7c5274b9" },
     },
-    { scenario: skirmish, expected: { digest: "c6b18cfa", final: "c28f551f" } },
+    { scenario: skirmish, expected: { digest: "79b786a3", final: "6a9ac6a5" } },
   ])("$scenario.name", ({ scenario, expected }) => {
     expect(runScenario(scenario)).toEqual(expected);
   });

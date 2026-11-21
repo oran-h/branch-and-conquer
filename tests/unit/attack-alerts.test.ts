@@ -12,9 +12,11 @@ import {
   ALERT_TICKS,
   AttackAlerts,
 } from "../../apps/web/src/game/attack-alerts";
+import { exploreAll } from "../../packages/testing/src/explore";
 
 function battlefield() {
-  const state = createGame();
+  // Alerts are about damage, not scouting: both sides see the whole field.
+  const state = exploreAll(createGame());
   state.entities = state.entities.filter((e) => e.kind === "headquarters");
   const alerts = new AttackAlerts();
   const observer: DamageObserver = {
