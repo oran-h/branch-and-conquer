@@ -5,13 +5,12 @@ import {
   type GameState,
   type Point,
 } from "@bac/shared";
-import { FOOTPRINT, tileCenter } from "@bac/content";
+import { FOOTPRINT, terrainPassable, tileCenter } from "@bac/content";
 import { blockedByStructure, isBuilding, tileOf } from "./buildings/occupancy";
 import { canTraverseElevation } from "./topography";
 
 /** Terrain codes (see `content/src/maps/terrain.ts`). */
-const OPEN = 0,
-  WATER = 2,
+const WATER = 2,
   BRIDGE = 3;
 
 /**
@@ -22,7 +21,7 @@ const OPEN = 0,
 function enterable(tile: number | undefined, domain: Domain): boolean {
   return domain === "water"
     ? tile === WATER || tile === BRIDGE
-    : tile === OPEN || tile === BRIDGE || tile === TERRAIN_RAMP;
+    : tile === TERRAIN_RAMP || (tile !== undefined && terrainPassable(tile));
 }
 
 /** Whether a ground unit can stand on tile (x, y). */
@@ -210,7 +209,35 @@ export function findPath(
   const endX = Math.floor(goal.x / TILE),
     endY = Math.floor(goal.y / TILE);
   const end = endY * width + endX;
-  return searchPath(state, from, (tile) => tile === end, occupied, domain, end);
+  return searchPath(state, from, (tile) => tile === end, occupied, domain, [
+    end,
+  ]);
+}
+
+/**
+ * The cheapest path to whichever of `goals` (tile indices) is nearest, with
+ * one search instead of one per goal (#345). The heuristic is the octile
+ * distance to the closest goal, so it stays admissible and the search stays
+ * as narrow as a single-goal one. Equal-cost goals are settled by the
+ * search's own deterministic tie-breaking.
+ */
+export function findPathToNearest(
+  state: GameState,
+  from: Point,
+  goals: readonly number[],
+  occupied = new Set<number>(),
+  domain: Domain = "ground",
+): Point[] {
+  if (!goals.length) return [];
+  const targets = new Set(goals);
+  return searchPath(
+    state,
+    from,
+    (tile) => targets.has(tile),
+    occupied,
+    domain,
+    goals,
+  );
 }
 
 /** Find the lowest-cost reachable tile center that satisfies the action. */
@@ -237,12 +264,19 @@ function searchPath(
   accepts: (index: number) => boolean,
   occupied: ReadonlySet<number>,
   domain: Domain,
-  end?: number,
+  goals: readonly number[] = [],
 ): Point[] {
   const { width, height, terrain } = state.map;
   const start = Math.floor(from.y / TILE) * width + Math.floor(from.x / TILE);
-  const heuristic = (x: number, y: number) =>
-    end === undefined ? 0 : octile(x, y, end % width, Math.floor(end / width));
+  const heuristic = (x: number, y: number) => {
+    let best = goals.length ? Infinity : 0;
+    for (const goal of goals)
+      best = Math.min(
+        best,
+        octile(x, y, goal % width, Math.floor(goal / width)),
+      );
+    return best;
+  };
   const total = width * height;
   ensureScratch(total);
   // Building footprints, marked once: the same tiles `walkable` refuses.
@@ -320,7 +354,7 @@ function searchPath(
           !canTraverseElevation(state, x, ny, nx, ny))
       )
         continue;
-      if (next !== end && occupied.has(next)) continue;
+      if (occupied.has(next) && !goals.includes(next)) continue;
       const step = cost[current]! + (diagonal ? DIAGONAL : STRAIGHT);
       if (cost[next] !== -1 && cost[next]! <= step) continue;
       cost[next] = step;

@@ -1,14 +1,19 @@
 import {
+  DEFAULT_DIFFICULTY,
   ELEVATION_VALLEY,
   ELEVATION_PLAIN,
   ELEVATION_HIGH_GROUND,
+  TERRAIN_SPARSE_FOREST,
+  TERRAIN_MUD,
   TILE,
+  isDifficulty,
   type GameState,
 } from "@bac/shared";
 import { MAX_WAYPOINTS, setOrder } from "./orders";
 import { revealVision, unexplored } from "./systems/vision";
 import { DEFINITIONS } from "@bac/content";
 import { restoreResearch } from "./research";
+import { restoreDrones } from "./systems/drones";
 import { restoreSurvival } from "./systems/survival";
 import { restoreSupplyDrop } from "./systems/supply-drops";
 import { inVantageBuildRadius } from "./topography";
@@ -65,6 +70,21 @@ export function restore(snapshot: string): GameState {
     !Number.isSafeInteger(state.tick)
   )
     throw new Error("Unsupported or invalid snapshot");
+  // Version 1 snapshots made before opponent difficulty existed default to Normal.
+  // A present value must be a valid difficulty; anything else is corrupt.
+  if (!Object.hasOwn(state, "difficulty"))
+    state.difficulty = DEFAULT_DIFFICULTY;
+  else if (!isDifficulty(state.difficulty))
+    throw new Error("Invalid opponent difficulty in snapshot");
+  // The earlier 40×28 terrain prototype used 4 for slow forest and 5 for mud.
+  if (
+    state.map.id === undefined &&
+    state.map.width === 40 &&
+    state.map.height === 28
+  )
+    state.map.terrain = state.map.terrain.map((tile) =>
+      tile === 4 ? TERRAIN_SPARSE_FOREST : tile === 5 ? TERRAIN_MUD : tile,
+    );
   // Version 1 snapshots made before mine placement have no mine list.
   if (!Object.hasOwn(state, "mines")) state.mines = [];
   if (!Array.isArray(state.mines)) throw new Error("Invalid mine list");
@@ -167,17 +187,24 @@ export function restore(snapshot: string): GameState {
         else setOrder(entity, { type: "idle" });
       }
       if (entity.order.type === "disarm-mine") {
-        const tile = entity.order.mineTile;
-        if (
-          !tile ||
-          !Number.isSafeInteger(tile.tileX) ||
-          tile.tileX < 0 ||
-          tile.tileX >= state.map.width ||
-          !Number.isSafeInteger(tile.tileY) ||
-          tile.tileY < 0 ||
-          tile.tileY >= state.map.height
-        )
+        const validTile = (
+          tile: { tileX: number; tileY: number } | undefined,
+        ) =>
+          tile &&
+          Number.isSafeInteger(tile.tileX) &&
+          tile.tileX >= 0 &&
+          tile.tileX < state.map.width &&
+          Number.isSafeInteger(tile.tileY) &&
+          tile.tileY >= 0 &&
+          tile.tileY < state.map.height;
+        if (!validTile(entity.order.mineTile))
           throw new Error("Invalid mine destination");
+        const { knownMineTiles } = entity.order;
+        if (
+          knownMineTiles !== undefined &&
+          (!Array.isArray(knownMineTiles) || !knownMineTiles.every(validTile))
+        )
+          throw new Error("Invalid known mine tiles");
       }
     }
     const shield = DEFINITIONS[entity.kind].shield;
@@ -197,6 +224,12 @@ export function restore(snapshot: string): GameState {
     else if (
       !Number.isSafeInteger(entity.nextHealTick) ||
       entity.nextHealTick < 0
+    )
+      throw new Error("Unsupported or invalid snapshot");
+    if (!Object.hasOwn(entity, "clearProgress")) entity.clearProgress = 0;
+    else if (
+      !Number.isSafeInteger(entity.clearProgress) ||
+      entity.clearProgress < 0
     )
       throw new Error("Unsupported or invalid snapshot");
   }
@@ -221,6 +254,7 @@ export function restore(snapshot: string): GameState {
   )
     throw new Error("Invalid explored tiles");
   restoreResearch(state);
+  restoreDrones(state);
   restoreSurvival(state);
   restoreSupplyDrop(state);
   return state;

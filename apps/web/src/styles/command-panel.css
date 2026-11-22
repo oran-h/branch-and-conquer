@@ -168,13 +168,57 @@
 }
 #place-mine,
 #airstrike,
+#strike-drone,
 #research-sentinel-weapons,
 .build-button,
 #cancel-build,
 #repair,
 #return-cargo,
+#clear-obstacle,
 #sell {
   grid-column: 1 / -1;
+}
+.order-actions #strike-drone {
+  position: relative;
+  flex-wrap: wrap;
+  overflow: hidden;
+}
+.drone-stock {
+  margin-left: auto;
+  padding-left: 8px;
+  white-space: nowrap;
+  color: #cfe7f2;
+}
+.drone-next {
+  flex-basis: 100%;
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #b9c8bd;
+  text-align: left;
+}
+.drone-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: #ffffff14;
+}
+#drone-progress-fill {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: #f2c230;
+  transition: width 0.25s linear;
+}
+#drone-progress-fill.full {
+  background: #8fd19a;
+}
+@media (prefers-reduced-motion: reduce) {
+  #drone-progress-fill {
+    transition: none;
+  }
 }
 .order-actions #sell {
   flex-wrap: wrap;

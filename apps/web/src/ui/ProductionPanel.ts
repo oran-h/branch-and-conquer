@@ -6,6 +6,7 @@ import { view } from "../game/session";
 import { $ } from "./dom";
 import { updateProductionDetail } from "./production-detail";
 import { productionQueueStatuses } from "./production-queue-eta";
+import { productionGroupOf } from "./production-groups";
 function createQueueRow(id: number) {
   const element = document.createElement("div");
   element.className = "queue-item";
@@ -66,7 +67,10 @@ export class ProductionPanel {
         "aria-description",
         reason ? `${description}. ${reason}` : `${description}. ${stats}`,
       );
-      reasons[kind] = reason;
+      // The detail line speaks only for the tiles shown: ships at a port,
+      // everything else at the headquarters (#347).
+      if ((productionGroupOf(kind) === "ships") === atPort)
+        reasons[kind] = reason;
       const feedback = $(`unavailable-${kind}`);
       feedback.textContent = reason;
       feedback.hidden = !reason;

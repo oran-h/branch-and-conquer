@@ -19,6 +19,7 @@ import {
   headquarters,
   observe,
   restore,
+  seesTile,
   serialize,
   spawnEntity,
   step,
@@ -123,6 +124,46 @@ function guardedCorridors(exposeDetour = false, lone = false) {
   return { state, mine, dog, westernGuard };
 }
 
+function shippedMineDetour(owner: PlayerId) {
+  const state = createGame();
+  state.entities = state.entities.filter((e) => e.kind === "headquarters");
+  const enemy = owner === 0 ? 1 : 0;
+  for (const x of [15, 17]) {
+    const guard = spawnEntity(state, "soldier", enemy, tileCenter(x, 19));
+    expect(
+      submitCommand(state, {
+        type: "place-mine",
+        playerId: enemy,
+        tick: state.tick,
+        sentinelId: guard.id,
+      }).ok,
+    ).toBe(true);
+    step(state);
+    state.entities = state.entities.filter((e) => e.id !== guard.id);
+  }
+  const target = state.mines[0]!;
+  const blocker = state.mines[1]!;
+  expect(target.tileX).toBe(15);
+  expect(blocker.tileX).toBe(17);
+  const dog = spawnEntity(state, "robot-dog", owner, tileCenter(19, 19));
+  expect(observe(state, owner).mines).toContain(blocker);
+  expect(orderDisarm(state, dog, target.id!).ok).toBe(true);
+
+  for (
+    let ticks = 0;
+    ticks < 100 && observe(state, owner).mines.includes(blocker);
+    ticks++
+  )
+    step(state);
+  expect(observe(state, owner).mines).not.toContain(blocker);
+  expect(dog.order).toMatchObject({
+    type: "disarm-mine",
+    mineId: target.id,
+    completesAt: null,
+  });
+  return { state, dog, target, blocker };
+}
+
 describe("Robot Dog", () => {
   it("charges 200 credits and produces a dog in half the Sentinel's training ticks", () => {
     const state = scenario();
@@ -195,6 +236,58 @@ describe("Robot Dog", () => {
     expect(resumedDog.health).toBe(dog.maxHealth);
   });
 
+  it.each([0, 1] as const)(
+    "disarms a reachable mine after taking the longer route on Verdant Divide for owner %s",
+    (owner) => {
+      const { state, dog, blocker } = shippedMineDetour(owner);
+      const snapshot = serialize(state);
+      const loaded = restore(snapshot);
+      expect(serialize(loaded)).toBe(snapshot);
+      for (const game of [state, loaded]) {
+        for (let ticks = 0; ticks < 1000 && game.mines.length === 2; ticks++)
+          step(game);
+        expect(game.mines).toEqual([blocker]);
+        expect(game.entities.find((e) => e.id === dog.id)).toMatchObject({
+          health: dog.maxHealth,
+          order: { type: "idle" },
+        });
+      }
+      expect(serialize(loaded)).toBe(serialize(state));
+    },
+  );
+
+  it.each(["removed", "replaced"] as const)(
+    "does not learn that a remembered blocker was %s until it can see the tile",
+    (change) => {
+      const { state, dog, blocker } = shippedMineDetour(0);
+      const edited = restore(serialize(state));
+      edited.mines = edited.mines.filter((mine) => mine.id !== blocker.id);
+      if (change === "replaced")
+        addMine(edited, blocker.owner, blocker.tileX, blocker.tileY);
+      const loaded = restore(serialize(edited));
+      const loadedDog = loaded.entities.find((entity) => entity.id === dog.id)!;
+      let hiddenTicks = 0;
+      while (
+        !seesTile(dog, blocker.tileX, blocker.tileY) &&
+        hiddenTicks < 500
+      ) {
+        expect(loadedDog).toEqual(dog);
+        step(state);
+        step(loaded);
+        hiddenTicks++;
+      }
+      expect(hiddenTicks).toBeGreaterThan(10);
+      expect(seesTile(dog, blocker.tileX, blocker.tileY)).toBe(true);
+      step(state);
+      step(loaded);
+      const tile = { tileX: blocker.tileX, tileY: blocker.tileY };
+      expect(dog.order).toMatchObject({ knownMineTiles: [tile] });
+      if (change === "removed")
+        expect(loadedDog.order).not.toHaveProperty("knownMineTiles");
+      else expect(loadedDog.order).toMatchObject({ knownMineTiles: [tile] });
+    },
+  );
+
   it("approaches a high-ground mine through the ramp instead of its cliff", () => {
     const state = scenario();
     const { elevation, width, terrain } = state.map;
@@ -231,9 +324,10 @@ describe("Robot Dog", () => {
     )
       step(state);
     expect(observe(state, dog.owner).mines).not.toContain(mine);
-    const changed = restore(serialize(state));
-    changed.mines = [];
-    const replacement = addMine(changed, mine.owner, mine.tileX, mine.tileY);
+    const edited = restore(serialize(state));
+    edited.mines = [];
+    const replacement = addMine(edited, mine.owner, mine.tileX, mine.tileY);
+    const changed = restore(serialize(edited));
     const changedDog = changed.entities.find((entity) => entity.id === dog.id)!;
     for (let ticks = 0; ticks < 400; ticks++) {
       step(state);
@@ -242,7 +336,7 @@ describe("Robot Dog", () => {
       expect(changedDog).toEqual(dog);
     }
     expect(observe(state, dog.owner).mines).toContain(mine);
-    expect(observe(changed, dog.owner).mines).toContain(replacement);
+    expect(observe(changed, dog.owner).mines).toContainEqual(replacement);
     step(changed);
     expect(changedDog.order).toEqual({ type: "idle" });
     expect(changed.mines).toEqual([replacement]);

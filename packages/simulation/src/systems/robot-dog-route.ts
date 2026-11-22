@@ -4,10 +4,11 @@ import {
   type CrystalMine,
   type Entity,
   type GameState,
+  type Order,
   type Point,
 } from "@bac/shared";
 import { isUnit } from "../buildings/occupancy";
-import { canObserve, canObserveMine } from "../observation";
+import { canObserve, canObserveEnemyMineTile } from "../observation";
 import { walkable } from "../pathfinding";
 import { canTraverseElevation } from "../topography";
 import { occupiedTiles } from "./movement";
@@ -32,19 +33,29 @@ function enqueue(frontier: Candidate[], entry: Candidate): void {
   frontier.splice(low, 0, entry);
 }
 
-export function avoidsEnemyMine(
+/** Preserve known obstacles while their tiles are out of sight, for this order only. */
+export function updateKnownMineTiles(
   state: GameState,
   dog: Entity,
-  x: number,
-  y: number,
-): boolean {
-  return !state.mines.some(
-    (mine) =>
-      mine.owner !== dog.owner &&
-      mine.tileX === x &&
-      mine.tileY === y &&
-      canObserveMine(state, dog.owner, mine),
-  );
+  order: Extract<Order, { type: "disarm-mine" }>,
+): ReadonlySet<number> {
+  const index = (tileX: number, tileY: number) =>
+    tileY * state.map.width + tileX;
+  const known = new Map<number, Pick<CrystalMine, "tileX" | "tileY">>();
+  for (const tile of order.knownMineTiles ?? []) {
+    if (!canObserveEnemyMineTile(state, dog.owner, tile))
+      known.set(index(tile.tileX, tile.tileY), tile);
+  }
+  const target = index(order.mineTile.tileX, order.mineTile.tileY);
+  for (const mine of state.mines) {
+    if (mine.owner === dog.owner) continue;
+    const tile = index(mine.tileX, mine.tileY);
+    if (tile !== target && canObserveEnemyMineTile(state, dog.owner, mine))
+      known.set(tile, { tileX: mine.tileX, tileY: mine.tileY });
+  }
+  if (known.size) order.knownMineTiles = [...known.values()];
+  else delete order.knownMineTiles;
+  return new Set(known.keys());
 }
 
 /**
@@ -56,6 +67,7 @@ export function nextDisarmWaypoint(
   state: GameState,
   dog: Entity,
   mine: Pick<CrystalMine, "tileX" | "tileY">,
+  blockedMines: ReadonlySet<number>,
 ): Point | null {
   const { width, height } = state.map;
   const start = Math.floor(dog.y / TILE) * width + Math.floor(dog.x / TILE);
@@ -113,7 +125,7 @@ export function nextDisarmWaypoint(
     const y = Math.floor(current.tile / width);
     if (
       Math.abs(x - mine.tileX) + Math.abs(y - mine.tileY) === 1 &&
-      avoidsEnemyMine(state, dog, x, y) &&
+      !blockedMines.has(current.tile) &&
       walkable(state, x, y)
     ) {
       const total =
@@ -133,7 +145,7 @@ export function nextDisarmWaypoint(
         !canTraverseElevation(state, x, y, nx, ny) ||
         occupied.has(next) ||
         (nx === mine.tileX && ny === mine.tileY) ||
-        !avoidsEnemyMine(state, dog, nx, ny)
+        blockedMines.has(next)
       )
         continue;
       const score =

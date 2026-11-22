@@ -178,6 +178,12 @@ test("build a Port on a river bank, train a Gunboat there, and it sails on the w
   await expect(gunboat).toBeVisible();
   await expect(gunboat).toBeEnabled();
   await expect(page.locator("#produce-soldier")).toBeHidden();
+  // The detail line speaks only for the ships shown, not the hidden base
+  // units the Port cannot train (#347).
+  await page.locator("#selection-title").hover();
+  await expect(page.locator("#production-detail")).toHaveText(
+    "Point or tab to a unit for details.",
+  );
   const credits = (await snapshot(page)).players[0].credits as number;
   await gunboat.click();
   await expect

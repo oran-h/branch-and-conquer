@@ -1,7 +1,7 @@
 import type Phaser from "phaser";
 import type { GameState } from "@bac/shared";
 import { entityTexture } from "../art";
-import { DEFINITIONS, domainOf } from "@bac/content";
+import { DEFINITIONS, OBSTACLE_CLEAR_TICKS, domainOf } from "@bac/content";
 import { altitudeOf, PRESENTATION } from "../art/presentation";
 import { droneFlightPose, drawDroneShadow } from "./drone-flight";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
@@ -199,6 +199,23 @@ export class EntityRenderer {
       drawBarrel(g, entity, x, y, state.tick);
       drawConstruction(g, entity, x, y);
       drawRepair(g, entity, x, y);
+      if (entity.order.type === "clear" && entity.clearProgress > 0) {
+        const progress = Math.min(
+          1,
+          entity.clearProgress / OBSTACLE_CLEAR_TICKS,
+        );
+        const barW = 36;
+        g.fillStyle(0x141b19, 0.85);
+        g.fillRect(x - barW / 2 - 1, y - 34, barW + 2, 6);
+        g.fillStyle(0xf0b842, 0.95);
+        g.fillRect(x - barW / 2, y - 33, Math.round(barW * progress), 4);
+        // Subtle dust pulse at the front blade while pushing rock.
+        const bladeX = x + Math.cos(entity.facing) * 20;
+        const bladeY = y + Math.sin(entity.facing) * 20;
+        const pulse = (state.tick % 8) / 8;
+        g.fillStyle(0xc8ba9c, 0.45 * (1 - pulse));
+        g.fillCircle(bladeX, bladeY, 4 + pulse * 6);
+      }
       this.damage.draw(sprite, entity, x, y, state.tick + interpolation);
       const selected = selectedIds.includes(entity.id);
       const radius = PRESENTATION[entity.kind].selectionRadius;

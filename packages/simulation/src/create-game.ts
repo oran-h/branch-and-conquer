@@ -1,5 +1,18 @@
-import type { BattlefieldId, GameMode, GameState } from "@bac/shared";
-import { BATTLEFIELDS, DEFAULT_BATTLEFIELD, tileCenter } from "@bac/content";
+import {
+  DEFAULT_DIFFICULTY,
+  isDifficulty,
+  type BattlefieldId,
+  type Difficulty,
+  type GameMode,
+  type GameState,
+} from "@bac/shared";
+import {
+  BATTLEFIELDS,
+  DEFAULT_BATTLEFIELD,
+  DRONE_RENEW_TICKS,
+  DRONE_START_STOCK,
+  tileCenter,
+} from "@bac/content";
 import { spawnEntity } from "./entities";
 import { revealVision, unexplored } from "./systems/vision";
 
@@ -12,13 +25,18 @@ export function createGame(
   seed = 2026,
   battlefield: BattlefieldId = DEFAULT_BATTLEFIELD,
   mode: GameMode = "skirmish",
+  difficulty: Difficulty = DEFAULT_DIFFICULTY,
 ): GameState {
+  if (!isDifficulty(difficulty))
+    throw new RangeError("Unsupported opponent difficulty");
   const player = () => ({
     credits: 360,
     gathered: 0,
     lost: 0,
     produced: 0,
     nextBuildTick: 0,
+    drones: DRONE_START_STOCK,
+    nextDroneTick: DRONE_RENEW_TICKS,
     upgrades: {},
   });
   const layout = BATTLEFIELDS[battlefield];
@@ -28,6 +46,7 @@ export function createGame(
   const state: GameState = {
     version: 1,
     seed: seed >>> 0,
+    difficulty,
     randomState: seed >>> 0 || 1,
     tick: 0,
     nextId: 1,
@@ -40,6 +59,7 @@ export function createGame(
     outcome: "playing",
     mines: [],
     airstrikes: [],
+    drones: [],
     explored: unexplored(map),
     supplyDrop: null,
   };

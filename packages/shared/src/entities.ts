@@ -14,6 +14,7 @@ export type EntityKind =
   | "sniper-tower"
   | "medic"
   | "robot-dog"
+  | "bulldozer"
   | "rpg-soldier"
   | "grenadier"
   | "port"
@@ -41,7 +42,7 @@ export type Domain = "ground" | "water";
 export type ProducerKind = "headquarters" | "port";
 
 /** How a weapon's shots interact with armor (see `DAMAGE_PERCENT`). */
-export type WeaponClass = "rifle" | "cannon";
+export type WeaponClass = "rifle" | "cannon" | "explosive";
 
 /** How a piece's armor reduces or amplifies incoming shots. */
 export type ArmorClass = "light" | "heavy" | "structure";
@@ -52,7 +53,13 @@ export interface UnitDefinition {
   category: "unit" | "building";
   /** `defense` fires at enemies in range and never moves. */
   behavior:
-    "combat" | "harvest" | "stationary" | "defense" | "intercept" | "disarm";
+    | "combat"
+    | "harvest"
+    | "stationary"
+    | "defense"
+    | "clear"
+    | "intercept"
+    | "disarm";
   health: number;
   cost: number;
   buildTicks: number;
@@ -112,11 +119,13 @@ export type Order =
       type: "disarm-mine";
       mineId: number;
       mineTile: { tileX: number; tileY: number };
+      knownMineTiles?: { tileX: number; tileY: number }[];
       completesAt: number | null;
     }
   | { type: "escort"; targetId: number }
   | { type: "return-cargo"; depositId: number | null }
-  | { type: "harvest"; depositId: number | null };
+  | { type: "harvest"; depositId: number | null }
+  | { type: "clear"; tileX: number; tileY: number };
 
 export interface Production {
   id: number;
@@ -155,4 +164,6 @@ export interface Entity extends Point {
   nextRepairTick: number;
   /** First tick at which a healer's pulse may heal this unit again. */
   nextHealTick: number;
+  /** Ticks accumulated toward clearing the current obstacle tile. */
+  clearProgress: number;
 }

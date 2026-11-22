@@ -1,7 +1,14 @@
 import type { Battlefield, GameState, Point } from "@bac/shared";
 import { AttackAlertDisplay } from "./attack-alert-display";
 import { SupplyDropMinimap } from "./supply-drop-minimap";
-import { TILE } from "@bac/shared";
+import {
+  TERRAIN_FOREST,
+  TERRAIN_LAKE,
+  TERRAIN_SPARSE_FOREST,
+  TERRAIN_MUD,
+  TERRAIN_ROCK,
+  TILE,
+} from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
 import { vantageOwner } from "@bac/simulation";
 import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
@@ -24,6 +31,7 @@ export class Minimap {
   private readonly context: CanvasRenderingContext2D;
   private terrain: HTMLCanvasElement | null = null;
   private terrainMap: Battlefield | null = null;
+  private terrainObstacles = -1;
   private dragging = false;
   private readonly alerts = new AttackAlertDisplay();
   private readonly supplyDrop = new SupplyDropMinimap();
@@ -35,10 +43,25 @@ export class Minimap {
     private readonly canvas: HTMLCanvasElement,
     private readonly camera: () => BattlefieldCamera | undefined,
     private readonly onOrder?: (destination: Point, queued: boolean) => void,
+    /**
+     * Offered a left-click first. Returns true when an armed targeting mode
+     * (attack move, patrol) took the click as its destination, in which case
+     * the camera does not move.
+     */
+    private readonly onTarget?: (
+      destination: Point,
+      queued: boolean,
+    ) => boolean,
   ) {
     this.context = canvas.getContext("2d")!;
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
     canvas.addEventListener("pointerdown", (e) => {
+      if (
+        e.button === 0 &&
+        this.terrainMap &&
+        this.onTarget?.(this.toWorld(e, this.terrainMap), e.shiftKey)
+      )
+        return;
       if (e.button === 0) {
         this.dragging = true;
         canvas.setPointerCapture(e.pointerId);
@@ -102,11 +125,13 @@ export class Minimap {
     c.fillStyle = copper ? "#ac7951" : "#3d5638";
     c.fillRect(0, 0, layer.width, layer.height);
     const colors: Record<number, string> = {
-      1: copper ? "#703e32" : "#8b9686",
-      2: copper ? "#2aa9a0" : "#225a75",
+      [TERRAIN_ROCK]: copper ? "#703e32" : "#8b9686",
+      [TERRAIN_LAKE]: copper ? "#2aa9a0" : "#225a75",
       3: "#b79e76",
-      4: "#244222",
+      [TERRAIN_FOREST]: "#244222",
       5: "#a89166",
+      [TERRAIN_SPARSE_FOREST]: "#65834c",
+      [TERRAIN_MUD]: "#72543a",
     };
     for (let y = 0; y < map.height; y++)
       for (let x = 0; x < map.width; x++) {
@@ -143,14 +168,19 @@ export class Minimap {
     // (exploration can change without a tick, as staged in tests).
     let discovered = 0;
     for (const tile of state.explored[0]) discovered += tile;
-    const key = `${state.tick}|${discovered}|${view}`;
-    const sameMap = this.terrainMap?.terrain === state.map.terrain;
+    let obstacles = 0;
+    for (let i = 0; i < state.map.terrain.length; i++)
+      if (state.map.terrain[i] !== 0) obstacles++;
+    const key = `${state.tick}|${discovered}|${obstacles}|${view}`;
+    const sameMap =
+      this.terrainMap?.terrain === state.map.terrain &&
+      obstacles === this.terrainObstacles;
     if (sameMarkers && key === this.lastKey && sameMap) return;
     if (
       sameMarkers &&
       sameMap &&
       now - this.lastDraw < 100 &&
-      view === this.lastKey.split("|")[2]
+      view === this.lastKey.split("|")[3]
     )
       return;
     this.lastKey = key;
@@ -158,9 +188,10 @@ export class Minimap {
     this.lastTeamMarkers = teamMarkers;
     const map = state.map,
       c = this.context;
-    if (this.terrainMap?.terrain !== map.terrain) {
+    if (!sameMap) {
       this.terrain = this.drawTerrain(map);
       this.terrainMap = map;
+      this.terrainObstacles = obstacles;
       this.canvas.width = this.terrain.width;
       this.canvas.height = this.terrain.height;
     }

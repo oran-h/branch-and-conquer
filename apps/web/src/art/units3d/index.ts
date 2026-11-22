@@ -25,6 +25,8 @@ import port0 from "./port-0.png";
 import port1 from "./port-1.png";
 import terrain from "./terrain.png";
 import mossRocks from "./moss-rocks.png";
+import strikeDrone0 from "./drone-0.png";
+import strikeDrone1 from "./drone-1.png";
 
 /**
  * Pre-rendered 3D sprites. Sheets are baked offline by tools/sprite-baker from
@@ -202,7 +204,28 @@ export const TERRAIN_SHEET = {
   depletedOffset: 4,
 } as const;
 
+/**
+ * The strike drone (#159), baked from a model built in code
+ * (tools/sprite-baker/procedural.js). Not an entity: drawn while in flight.
+ */
+export const DRONE_SHEET = {
+  urls: { 0: strikeDrone0, 1: strikeDrone1 } as Record<PlayerId, string>,
+  texture: (owner: PlayerId) => `drone-3d-${owner}`,
+  frame: 64,
+  displaySize: 58,
+  origin: { x: 0.5, y: 0.569 },
+} as const;
+
 export function preloadSheets(scene: Phaser.Scene): void {
+  for (const owner of [0, 1] as const)
+    scene.load.spritesheet(
+      DRONE_SHEET.texture(owner),
+      DRONE_SHEET.urls[owner],
+      {
+        frameWidth: DRONE_SHEET.frame,
+        frameHeight: DRONE_SHEET.frame,
+      },
+    );
   for (const [kind, sheet] of Object.entries(SHEETS))
     for (const owner of [0, 1] as const)
       scene.load.spritesheet(

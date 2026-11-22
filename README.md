@@ -112,13 +112,14 @@ Harvesters collect crystals and deliver them automatically. Use the command pane
 | Shift + 1–9 / 1–9                      | Save / select a control group                      |
 | WASD or arrows / mouse wheel           | Pan / zoom                                         |
 | Click or drag the minimap              | Move the camera                                    |
+| E or Patrol, then click the minimap    | Attack-move or patrol to that point                |
 | H / Escape                             | Focus headquarters / clear selection               |
 | B                                      | Return to the view left by H or Headquarters       |
 | Space                                  | Pause; restart is available in the pause panel     |
 
 Turrets and Sniper Towers can be placed on open ground within 8 tiles of your headquarters. A Turret takes 12 seconds to build and a Sniper Tower 15; each stays inactive until finished, and a player can place one building every 20 seconds, so defenses need to be planned ahead. A Sniper Tower reaches 7 tiles, much farther than a Turret, but fires one heavy shot every 4 seconds; the ring on its platform shows the reload, and a group that rushes it in between can destroy it. Units path around buildings, and enemies can destroy them with weapons or airstrikes. Damaged buildings can be repaired: the price is proportional to the damage, health returns over 10 seconds, and each building can be repaired again 30 seconds after a repair starts.
 
-An Aircraft flies in a straight line over rocks, buildings, and ground units, so it can raid Harvesters and escape over terrain nothing else can cross. It attacks ground units and buildings only, so it cannot shoot another aircraft. Sentinels, Tanks, Medics, and Turrets can shoot it down; a Sniper Tower and the Artillery cannot. Mines and airstrikes do not affect it. Its shadow shows where it is on the ground; click the aircraft itself to select it.
+An Aircraft flies in a straight line over rocks, buildings, and ground units, so it can raid Harvesters and escape over terrain nothing else can cross. It attacks ground units and buildings only, so it cannot shoot another aircraft. Sentinels, Shielded Sentinels, Tanks, Medics, and Turrets can shoot it down; a Sniper Tower, the Artillery, RPG Soldiers, Grenadiers, and Gunboats cannot. Each Almanac card's Targets row shows this. Mines and airstrikes do not affect it. Its shadow shows where it is on the ground; click the aircraft itself to select it.
 
 The plane drops on the selected tile and each horizontal neighbor. Each missile deals 80 damage to friendly and enemy units and buildings on its tile at impact; headquarters are not damaged. Escape or right click cancels targeting before purchase.
 

@@ -7,6 +7,7 @@ import { updateUnit } from "./systems/units";
 import { resolveOutcome } from "./systems/outcome";
 import { resolveMines } from "./systems/mines";
 import { resolveAirstrikes } from "./systems/airstrikes";
+import { resolveDrones } from "./systems/drones";
 import { resolveRepairs } from "./buildings/repair";
 import { resolveDisarming } from "./systems/robot-dog";
 import { resolveSupplyDrops } from "./systems/supply-drops";
@@ -25,6 +26,9 @@ export function step(state: GameState, observer?: DamageObserver): void {
   for (const command of ready) applyCommand(state, command);
   for (const producer of state.entities.filter(isProducer))
     production(state, producer);
+  // Drones fly before units act: a rifle that fires at a drone this tick has
+  // spent its shot on it.
+  resolveDrones(state, observer);
   for (const entity of state.entities)
     if (entity.kind !== "headquarters" && entity.health > 0)
       updateUnit(state, entity, observer);

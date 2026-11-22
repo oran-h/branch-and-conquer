@@ -72,6 +72,7 @@ export function validateDefinitions(
         "harvest",
         "stationary",
         "defense",
+        "clear",
         "intercept",
         "disarm",
       ].includes(definition.behavior)

@@ -108,6 +108,8 @@ Screenshots, traces, and browser reports are local artifacts under `output/playw
 
 `pnpm benchmark` begins with approximately 200 mobile units and runs 1,000 simulation ticks with active combat. Its JSON output includes elapsed time, runtime version, remaining unit count, and state hash. Combat reduces the population during the workload.
 
+`pnpm benchmark:group-move [battlefield] [seed] [minutes]` plays an AI-vs-AI skirmish (default Verdant Divide, seed 2026, 12 minutes) and times every tick. Its JSON output lists the five slowest ticks with the move orders they applied, the median and 99th-percentile tick, and 15 replays of the slowest tick restored from a snapshot (#345).
+
 Compare before and after on the same machine, runtime, and workload. Include enough measurements to support the claimed improvement and account for changes in behavior. A timing recorded on another computer is not a universal pass/fail threshold.
 
 ## Before requesting review

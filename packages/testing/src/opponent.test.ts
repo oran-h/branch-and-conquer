@@ -2,12 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   createGame,
   distance,
+  dronesReady,
   headquarters,
+  observe,
   step,
   submitCommand,
 } from "@bac/simulation";
 import { TILE } from "@bac/shared";
-import { SkirmishOpponent } from "@bac/computer-ai";
+import { SkirmishOpponent, droneTarget } from "@bac/computer-ai";
 describe("opponent scenarios", () => {
   it("a player can win by expanding the economy, defending, and assembling an assault", () => {
     const state = createGame(),
@@ -78,6 +80,18 @@ describe("opponent scenarios", () => {
               destination: hq.rally,
             });
         }
+        // Strike drones (#159): the player has the same renewable stock and
+        // uses it the way the opponent does, from what it observes.
+        const seen = observe(state, 0);
+        const strike = dronesReady(seen, 0) > 0 ? droneTarget(seen, 0) : null;
+        if (strike)
+          submitCommand(state, {
+            type: "launch-drone",
+            playerId: 0,
+            tick: state.tick,
+            headquartersId: hq.id,
+            ...strike,
+          });
         if (army.length >= 25) offensive = true;
         if (offensive && state.tick % 100 === 0) {
           const target = headquarters(state, 1)!;

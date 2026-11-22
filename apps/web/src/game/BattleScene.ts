@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { isDifficulty, type Difficulty } from "@bac/shared";
 import { createGame } from "@bac/simulation";
 import type { GameMode } from "@bac/shared";
 import { createTutorialGame, Tutorial } from "@bac/computer-ai";
@@ -81,6 +82,13 @@ export class BattleScene extends Phaser.Scene {
   stepTicks(count: number): StepResult {
     return this.loop.stepTicks(count);
   }
+  /** Sets the match difficulty before a skirmish begins. */
+  setDifficulty(difficulty: Difficulty): void {
+    if (view.started) return;
+    if (!isDifficulty(difficulty))
+      throw new RangeError("Unsupported opponent difficulty");
+    view.state.difficulty = difficulty;
+  }
   /** The guided first match in progress, or null in a skirmish (#182). */
   get tutorial(): Tutorial | null {
     return this.loop.tutorial;
@@ -139,6 +147,7 @@ export class BattleScene extends Phaser.Scene {
     view.message = "Ready to take the field.";
   }
   private reset(battlefield = view.state.map.id ?? DEFAULT_BATTLEFIELD): void {
+    const difficulty = view.state.difficulty;
     view.inspectingResult = false;
     // A tutorial-origin run never counts as an ordinary skirmish.
     view.practice = this.mode === "tutorial";
@@ -147,7 +156,7 @@ export class BattleScene extends Phaser.Scene {
     view.state =
       this.mode === "tutorial"
         ? createTutorialGame(battlefield)
-        : createGame(matchSeed(), battlefield, this.mode);
+        : createGame(matchSeed(), battlefield, this.mode, difficulty);
     view.selected = [];
     clearControlGroups();
     view.paused = false;

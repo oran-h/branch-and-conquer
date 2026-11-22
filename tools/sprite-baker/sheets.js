@@ -186,6 +186,18 @@ export const SHEETS = {
     shadow: 22,
     frames: directions({ model: "harvester", fit: "footprint", size: 0.95 }),
   },
+  // The strike drone (#159), built in code (procedural.js). No ring or
+  // shadow: the game draws its shadow on the ground below its flight height.
+  drone: {
+    frame: 64,
+    half: 0.62,
+    lookAt: 0.15,
+    teams: true,
+    paint: "Drone_Paint",
+    ring: 0,
+    shadow: 0,
+    frames: directions({ procedural: "drone", fit: "footprint", size: 1 }),
+  },
   // The Harvester's model as the Harvester 3000 Pro Max (#251): larger, with
   // darker armor plating, a stronger team tint and a big drill on the front.
   "heavy-harvester": {

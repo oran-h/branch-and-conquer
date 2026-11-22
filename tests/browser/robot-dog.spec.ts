@@ -223,7 +223,7 @@ test("trains a Robot Dog and right-clicks a visible enemy mine to disarm it", as
     Math.abs(Math.floor(working!.x / TILE) - mineTile.tileX) +
       Math.abs(Math.floor(working!.y / TILE) - mineTile.tileY),
   ).toBe(1);
-  await expect(page.locator("#selection-description")).toHaveText(
+  await expect(page.locator("#selection-description")).toContainText(
     "Disarming mine · 3 s remaining",
   );
   const disarmPose = await page.evaluate(async () => {

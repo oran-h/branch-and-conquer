@@ -2,7 +2,9 @@ import type { ConstructibleKind, Entity } from "@bac/shared";
 import { DEFINITIONS, isHarvester } from "@bac/content";
 import { isUnit } from "@bac/simulation";
 import { view } from "../game/session";
+import { targetingClearObstacle } from "../input/clearing";
 import { settings, updateSettings } from "../settings";
+import { targetingDrone } from "../input/drone";
 import { $ } from "./dom";
 
 export function bindControlHint(): void {
@@ -18,10 +20,14 @@ function nextAction(
   placement: ConstructibleKind | undefined,
 ): string {
   if (airstrike) return "Click the center of the airstrike. Esc cancels.";
+  if (targetingDrone())
+    return "Click explored ground to target the strike drone. Esc cancels.";
   if (placement === "port")
     return "Click open ground on a river bank to build the Port. Esc cancels.";
   if (placement)
     return "Click open ground near headquarters to build. Esc cancels.";
+  if (targetingClearObstacle())
+    return "Click a rock obstacle to clear it. Esc cancels.";
   if (view.patrolMode)
     return "Click the far end of the patrol route. Esc cancels.";
   if (view.attackMode)
@@ -43,6 +49,8 @@ function nextAction(
     return "Right-click an enemy mine to disarm it, or right-click ground to move. X stops the dog.";
   if (selected.some((e) => isHarvester(e.kind)))
     return "Right-click crystals to harvest or ground to move.";
+  if (selected.some((e) => e.kind === "bulldozer"))
+    return "Right-click a rock obstacle to clear it, or press C to target.";
   return "Click a unit to select it. Shift-click to add units or drag to select a group.";
 }
 

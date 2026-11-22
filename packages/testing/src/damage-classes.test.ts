@@ -59,9 +59,10 @@ const EXPECTED_CLASSES: Record<
   "shielded-sentinel": { weapon: "rifle", armor: "light" },
   medic: { weapon: "rifle", armor: "light" },
   "rpg-soldier": { weapon: "cannon", armor: "light" },
-  grenadier: { weapon: "rifle", armor: "light" },
+  grenadier: { weapon: "explosive", armor: "light" },
   harvester: { weapon: null, armor: "light" },
   "robot-dog": { weapon: null, armor: "light" },
+  bulldozer: { weapon: null, armor: "heavy" },
   "heavy-harvester": { weapon: null, armor: "heavy" },
   tank: { weapon: "cannon", armor: "heavy" },
   artillery: { weapon: "cannon", armor: "light" },
@@ -76,6 +77,7 @@ const EXPECTED_CLASSES: Record<
 const EXPECTED_PERCENT: Record<WeaponClass, Record<ArmorClass, number>> = {
   rifle: { light: 100, heavy: 50, structure: 100 },
   cannon: { light: 100, heavy: 125, structure: 100 },
+  explosive: { light: 100, heavy: 50, structure: 100 },
 };
 
 /** Only both headquarters remain, far out of every fixture's reach. */
@@ -194,12 +196,16 @@ describe("armor and damage types: content", () => {
   it("defines one frozen integer percentage table with the approved values", () => {
     expect(DAMAGE_PERCENT).toEqual(EXPECTED_PERCENT);
     expect(Object.isFrozen(DAMAGE_PERCENT)).toBe(true);
-    for (const weapon of ["rifle", "cannon"] as const)
+    for (const weapon of ["rifle", "cannon", "explosive"] as const)
       expect(Object.isFrozen(DAMAGE_PERCENT[weapon])).toBe(true);
   });
 
   it("names every class for players", () => {
-    expect(WEAPON_LABELS).toEqual({ rifle: "Rifle", cannon: "Cannon" });
+    expect(WEAPON_LABELS).toEqual({
+      rifle: "Rifle",
+      cannon: "Cannon",
+      explosive: "Explosive",
+    });
     expect(ARMOR_LABELS).toEqual({
       light: "Light",
       heavy: "Heavy",
@@ -236,6 +242,7 @@ describe("armor and damage types: content", () => {
       turret: [400, 0, 12, 4000, 10, 270, 240, 0, 450],
       "sniper-tower": [300, 0, 60, 7000, 80, 300, 300, 0, 450],
       medic: [130, 0, 5, 4000, 20, 120, 120, 85, 185],
+      bulldozer: [200, 0, 0, 0, 0, 120, 100, 75, 295],
       "rpg-soldier": [130, 0, 120, 3700, 60, 150, 120, 75, 185],
       grenadier: [140, 0, 15, 3000, 20, 150, 120, 80, 185],
       port: [500, 0, 0, 0, 0, 300, 300, 0, 600],

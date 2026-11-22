@@ -2,6 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   MINE_DAMAGE,
   BUILD_RADIUS_TILES,
+  PORT_RADIUS_TILES,
+  buildRadius,
   CONSTRUCTIBLE_KINDS,
   ANTI_TANK_DRONE_IMPACT_FRACTION,
   DRONE_INFANTRY_IMPACT,
@@ -152,9 +154,14 @@ test("lists every troop and building with stats taken from the game data", async
       expect(text).not.toContain("Footprint");
     }
     if ((CONSTRUCTIBLE_KINDS as string[]).includes(kind)) {
-      // Buildings players place say how far from the headquarters they go.
-      expect(details).toContain(`Build radius${BUILD_RADIUS_TILES} tiles`);
-      expect(text).toContain(`within ${BUILD_RADIUS_TILES} tiles`);
+      // Buildings players place say how far from the headquarters they go:
+      // a Port reaches farther, to find a river bank (#312).
+      const radius = buildRadius(kind as keyof typeof DEFINITIONS);
+      expect(radius).toBe(
+        kind === "port" ? PORT_RADIUS_TILES : BUILD_RADIUS_TILES,
+      );
+      expect(details).toContain(`Build radius${radius} tiles`);
+      expect(text).toContain(`within ${radius} tiles`);
     } else {
       expect(text).not.toContain("Build radius");
     }

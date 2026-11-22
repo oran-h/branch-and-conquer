@@ -5,7 +5,7 @@ import { distance } from "../geometry";
 import { canObserveEnemyMineTile, canObserveMine } from "../observation";
 import { advanceMoveOrder, setOrder } from "../orders";
 import { advanceWaypoint, ARRIVAL_DISTANCE, move } from "./movement";
-import { avoidsEnemyMine, nextDisarmWaypoint } from "./robot-dog-route";
+import { nextDisarmWaypoint, updateKnownMineTiles } from "./robot-dog-route";
 
 const RETRY_TICKS = 10;
 type DisarmCommand = Extract<GameCommand, { type: "disarm-mine" }>;
@@ -79,11 +79,12 @@ export function updateRobotDog(state: GameState, dog: Entity): void {
     setOrder(dog, { type: "idle" });
     return;
   }
+  const blockedMines = updateKnownMineTiles(state, dog, order);
   let waypoint = dog.path[0];
   if (!waypoint) {
     if (dog.blockedTicks > 0 && (state.tick + dog.id) % RETRY_TICKS !== 0)
       return;
-    const next = nextDisarmWaypoint(state, dog, mineTile);
+    const next = nextDisarmWaypoint(state, dog, mineTile, blockedMines);
     if (!next) {
       dog.blockedTicks = 1;
       return;
@@ -93,13 +94,19 @@ export function updateRobotDog(state: GameState, dog: Entity): void {
       const target = tileCenter(mineTile.tileX, mineTile.tileY);
       dog.facing = Math.atan2(target.y - dog.y, target.x - dog.x);
       order.completesAt = state.tick + ROBOT_DOG_DISARM_TICKS;
+      delete order.knownMineTiles;
       return;
     }
     waypoint = next;
     dog.path = [next];
   }
-  const reached = advanceWaypoint(state, dog, waypoint, (x, y) =>
-    avoidsEnemyMine(state, dog, x, y),
+  const reached = advanceWaypoint(
+    state,
+    dog,
+    waypoint,
+    (x, y) =>
+      (x !== mineTile.tileX || y !== mineTile.tileY) &&
+      !blockedMines.has(y * state.map.width + x),
   );
   if (reached || dog.blockedTicks > 0) dog.path = [];
 }

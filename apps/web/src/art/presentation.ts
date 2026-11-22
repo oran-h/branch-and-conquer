@@ -11,6 +11,7 @@ import { drawSniperTower } from "./units/sniper-tower";
 import { drawMedic } from "./units/medic";
 import { drawArtillery } from "./units/artillery";
 import { drawRobotDog } from "./units/robot-dog";
+import { drawBulldozer } from "./units/bulldozer";
 import { drawRpgSoldier } from "./units/rpg-soldier";
 import { drawGrenadier } from "./units/grenadier";
 import { drawPort } from "./units/port";
@@ -170,6 +171,15 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     selectionRadius: 30,
     hitRadius: 700,
     symbol: "▰",
+    wreckSmoke: true,
+  },
+  bulldozer: {
+    draw: drawBulldozer,
+    textureSize: 96,
+    displaySize: 54,
+    selectionRadius: 26,
+    hitRadius: 680,
+    symbol: "⛨",
     wreckSmoke: true,
   },
   headquarters: {

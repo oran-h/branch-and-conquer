@@ -1,3 +1,32 @@
+.menu-difficulty {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px solid #ffffff12;
+  padding: 12px 0;
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: #d0dfb8;
+}
+.difficulty-choice {
+  background: transparent;
+  border: 1px solid #a7bc8155;
+  border-radius: 3px;
+  padding: 6px 10px;
+  font-size: 12px;
+  color: #a8b69e;
+  cursor: pointer;
+}
+.difficulty-choice[aria-pressed="true"] {
+  background: #bdd68c;
+  border-color: #c9dfaa;
+  color: #192616;
+  font-weight: 600;
+}
+.difficulty-choice:focus-visible {
+  outline: 2px solid #c9dfaa;
+  outline-offset: 2px;
+}
 .menu-actions {
   display: grid;
   gap: 10px;

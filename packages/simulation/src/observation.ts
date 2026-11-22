@@ -122,6 +122,9 @@ export function observe(
     produced: 0,
     nextBuildTick: 0,
     upgrades: {},
+    // The other player's drone stock is as private as their credits.
+    drones: 0,
+    nextDroneTick: 0,
   };
   const players: GameState["players"] =
     player === 0 ? [state.players[0], hidden] : [hidden, state.players[1]];
@@ -152,6 +155,20 @@ export function observe(
     airstrikes: state.airstrikes.filter(
       (a) => a.owner === player || isExplored(state, player, a.tileX, a.tileY),
     ),
+    // Strike drones (#159): your own always; an enemy drone while it flies
+    // over explored ground or is aimed at an explored tile, so the warning
+    // marker reaches a defender who has seen that ground. Its launching
+    // headquarters stays anonymous unless that headquarters is observed.
+    drones: state.drones.flatMap((d) => {
+      if (d.owner === player) return [d];
+      if (!seen(d) && !isExplored(state, player, d.tileX, d.tileY)) return [];
+      const base = state.entities.find((e) => e.id === d.headquartersId);
+      return [
+        base && canObserve(state, player, base)
+          ? d
+          : { ...d, headquartersId: HIDDEN_SOURCE },
+      ];
+    }),
     supplyDrop: observedSupplyDrop(state, player),
     players,
     explored,

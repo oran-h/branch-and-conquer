@@ -2,6 +2,7 @@ import type Phaser from "phaser";
 import type { Battlefield } from "@bac/shared";
 import { settings, type TerrainStyle } from "../settings";
 import { drawSurface } from "./battlefield-surface";
+import { drawTerrainFeatures } from "./terrain-features";
 import { TILE_PIXELS } from "../rendering/metrics";
 /**
  * The ground texture: grass, the service road and the base pads. Rocks and
@@ -33,6 +34,7 @@ export function createGround(
     return value / 4294967296;
   };
   drawSurface(scene, c, random, map, style);
+  drawTerrainFeatures(c, map, random);
   scene.textures.addCanvas("battlefield", canvas);
   return scene.add
     .image(0, 0, "battlefield")

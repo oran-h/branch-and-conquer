@@ -1,6 +1,6 @@
 import { TICKS_PER_SECOND, type Entity, type GameState } from "@bac/shared";
 import { siegeStatus } from "@bac/simulation";
-import { DEFINITIONS, cargoCapacity } from "@bac/content";
+import { DEFINITIONS, cargoCapacity, OBSTACLE_CLEAR_TICKS } from "@bac/content";
 const SIEGE_LABELS = {
   firing: "Engaging enemy",
   "needs-spotter": "Holding fire · needs a spotter",
@@ -26,11 +26,21 @@ export function describeOrder(entity: Entity, state?: GameState): string {
   if (entity.order.type === "harvest") {
     const capacity = cargoCapacity(entity.kind);
     return entity.cargo >= capacity
-      ? "Returning resources"
+      ? `Returning resources · ${entity.cargo}/${capacity} carried`
       : `Harvesting · ${entity.cargo}/${capacity} carried`;
   }
   if (entity.order.type === "return-cargo")
     return `Returning to headquarters · ${entity.cargo} carried`;
+  if (entity.order.type === "clear") {
+    if (entity.clearProgress > 0) {
+      const done = Math.min(
+        100,
+        Math.floor((entity.clearProgress / OBSTACLE_CLEAR_TICKS) * 100),
+      );
+      return `Clearing obstacle · ${done}%`;
+    }
+    return "Moving to clear obstacle";
+  }
   if (entity.order.type === "escort")
     return `Escorting Harvester #${entity.order.targetId}`;
   if (entity.order.type === "disarm-mine") {

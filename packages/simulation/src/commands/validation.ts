@@ -21,6 +21,7 @@ import { availableCredits } from "./available-credits";
 import { validateMine } from "../systems/mines";
 import { disarmTarget } from "../systems/robot-dog";
 import { airstrikeAvailability, validStrikeTile } from "../systems/airstrikes";
+import { droneAvailability, droneTargetExplored } from "../systems/drones";
 import { escortTarget } from "../entities";
 import { placementCheck } from "../buildings/placement";
 import { validateCancelBuild } from "../buildings/construction";
@@ -32,6 +33,7 @@ import { researchCheck } from "../research";
 import { validateSell } from "./sell";
 import { validatePatrol } from "./patrol";
 import { validateReturnCargo } from "./return-cargo";
+import { validateClearObstacle } from "../systems/clearing";
 
 export function validateCommand(
   state: GameState,
@@ -47,6 +49,7 @@ export function validateCommand(
     "place-mine": ["sentinelId"],
     "disarm-mine": ["dogId", "mineId"],
     airstrike: ["headquartersId", "tileX", "tileY"],
+    "launch-drone": ["headquartersId", "tileX", "tileY"],
     research: ["headquartersId", "upgrade"],
     cancel: ["headquartersId", "productionId"],
     build: ["buildingKind", "tileX", "tileY"],
@@ -59,6 +62,7 @@ export function validateCommand(
     attack: ["entityIds", "targetId"],
     escort: ["entityIds", "targetId"],
     harvest: ["entityIds", "depositId"],
+    "clear-obstacle": ["entityIds", "tileX", "tileY"],
     "return-cargo": ["harvesterId"],
     stop: ["entityIds"],
     sell: ["entityIds"],
@@ -94,6 +98,21 @@ export function validateCommand(
       return { ok: false, reason: "Choose a tile inside the battlefield." };
     return airstrikeAvailability(state, c.playerId, c.headquartersId);
   }
+  if (c.type === "launch-drone") {
+    if (!validStrikeTile(state, c.tileX, c.tileY))
+      return { ok: false, reason: "Choose a tile inside the battlefield." };
+    // validStrikeTile has confirmed both are integers on the battlefield.
+    if (
+      !droneTargetExplored(
+        state,
+        c.playerId,
+        c.tileX as number,
+        c.tileY as number,
+      )
+    )
+      return { ok: false, reason: "Choose ground you have explored." };
+    return droneAvailability(state, c.playerId, c.headquartersId);
+  }
   if (c.type === "research")
     return researchCheck(state, c.playerId, c.headquartersId, c.upgrade);
   if (c.type === "set-rally") return validateRally(state, c);
@@ -113,6 +132,14 @@ export function validateCommand(
     const result = validateReturnCargo(state, c.playerId, c.harvesterId);
     return result.ok ? { ok: true } : result;
   }
+  if (c.type === "clear-obstacle")
+    return validateClearObstacle(
+      state,
+      c.playerId,
+      c.entityIds,
+      c.tileX,
+      c.tileY,
+    );
   if (c.type === "produce" || c.type === "cancel") {
     // The command field is `headquartersId`, but a port trains units too.
     const hq = state.entities.find((e) => e.id === c.headquartersId);
