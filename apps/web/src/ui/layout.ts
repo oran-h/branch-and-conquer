@@ -18,6 +18,7 @@ import { settingsDialog } from "./settings-dialog";
 import { almanacDialog } from "./almanac";
 import { gameSpeedBadge } from "./game-speed";
 import { researchButton } from "./research-button";
+import { scanButton } from "./scan-button";
 import { damageStat } from "./selection-damage";
 import { classesStat } from "./selection-classes";
 import { SELECT_ARMY_SHORTCUT } from "../input/action-shortcuts";
@@ -62,7 +63,7 @@ export function mountLayout(root: HTMLElement): void {
         ${damageStat()}
         ${classesStat()}
         <p id="selection-ability" class="selection-ability" hidden></p>
-        <div class="order-actions"><button id="attack-move">Attack move <kbd>E</kbd></button><button id="patrol" aria-pressed="false">Patrol</button><button id="stop">Stop <kbd>X</kbd></button><button id="place-mine" hidden><span>Place mine</span><span>◆ ${MINE_COST}</span></button><button id="airstrike" aria-pressed="false" hidden><span>Airstrike</span><span>◆ ${AIRSTRIKE_COST}</span></button><button id="strike-drone" aria-pressed="false" hidden><span>Strike drone</span><span id="drone-stock" class="drone-stock">${DRONE_START_STOCK} / ${DRONE_MAX_STOCK} ready</span><small id="drone-next" class="drone-next"></small><span class="drone-progress" aria-hidden="true"><span id="drone-progress-fill"></span></span></button>${researchButton()}${baseBlastButton()}${buildButtons()}${returnCargoButton()}${clearObstacleButton()}${sellButton()}</div>
+        <div class="order-actions"><button id="attack-move">Attack move <kbd>E</kbd></button><button id="patrol" aria-pressed="false">Patrol</button><button id="stop">Stop <kbd>X</kbd></button><button id="place-mine" hidden><span>Place mine</span><span>◆ ${MINE_COST}</span></button><button id="airstrike" aria-pressed="false" hidden><span>Airstrike</span><span>◆ ${AIRSTRIKE_COST}</span></button><button id="strike-drone" aria-pressed="false" hidden><span>Strike drone</span><span id="drone-stock" class="drone-stock">${DRONE_START_STOCK} / ${DRONE_MAX_STOCK} ready</span><small id="drone-next" class="drone-next"></small><span class="drone-progress" aria-hidden="true"><span id="drone-progress-fill"></span></span></button>${scanButton()}${clearObstacleButton()}${researchButton()}${baseBlastButton()}${buildButtons()}${returnCargoButton()}${sellButton()}</div>
       </section>
       <section class="production-panel">
         <div class="section-heading"><h2 id="production-title">Base production</h2><span id="population">4 / 60</span></div>

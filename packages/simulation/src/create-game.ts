@@ -38,6 +38,7 @@ export function createGame(
     drones: DRONE_START_STOCK,
     nextDroneTick: DRONE_RENEW_TICKS,
     upgrades: {},
+    scanUntil: 0,
   });
   const layout = BATTLEFIELDS[battlefield];
   const map = layout.create();

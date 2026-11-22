@@ -15,15 +15,20 @@ export interface PlayerState {
   produced: number;
   /** First tick at which this player may place another building. */
   nextBuildTick: number;
+  /** Strike drones ready to launch (#159). */
+  drones: number;
+  /** Tick at which the next drone is earned while below the maximum. */
+  nextDroneTick: number;
   /**
    * Research bought by this player: the tick at which each upgrade takes
    * effect. A missing key means the upgrade has not been bought.
    */
   upgrades: Partial<Record<UpgradeKind, number>>;
-  /** Strike drones ready to launch (#159). */
-  drones: number;
-  /** Tick at which the next drone is earned while below the maximum. */
-  nextDroneTick: number;
+  /**
+   * The map scan lasts while `state.tick < scanUntil`. Optional so snapshots
+   * made before scans existed restore as if no scan was ever bought.
+   */
+  scanUntil?: number;
 }
 
 export type BattleEvent = {

@@ -24,6 +24,7 @@ import { isUnit } from "../buildings/occupancy";
 import { canTarget } from "../targeting";
 import { startRepair } from "../buildings/repair";
 import { startResearch } from "../research";
+import { startScan } from "../scan";
 import { sellEntities } from "./sell";
 import { applyReturnCargo } from "./return-cargo";
 
@@ -33,6 +34,7 @@ export function applyCommand(state: GameState, command: GameCommand): void {
   if (command.type === "airstrike") return scheduleAirstrike(state, command);
   if (command.type === "launch-drone") return launchDrone(state, command);
   if (command.type === "research") return startResearch(state, command);
+  if (command.type === "scan") return startScan(state, command);
   if (command.type === "base-blast") return startBaseBlast(state, command);
   if (command.type === "set-rally") return applyRally(state, command);
   if (command.type === "build") return placeBuilding(state, command);

@@ -61,6 +61,10 @@ export type GameCommand =
       upgrade: UpgradeKind;
     })
   | (CommandBase & {
+      type: "scan";
+      headquartersId: number;
+    })
+  | (CommandBase & {
       type: "set-rally";
       headquartersId: number;
       destination: Point;

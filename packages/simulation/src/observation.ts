@@ -2,6 +2,7 @@ import type { Entity, GameState, PlayerId, Point } from "@bac/shared";
 import { isBuilding, tileOf, footprintCovers } from "./buildings/occupancy";
 import { FOOTPRINT } from "@bac/content";
 import { isExplored } from "./systems/vision";
+import { scanActive } from "./scan";
 import { inBuildArea } from "./buildings/placement";
 
 /** The `entityId` of an observed event whose source is on unexplored ground. */
@@ -20,14 +21,31 @@ export function pointExplored(
 /** Every tile explored, kept per map so finished-match frames allocate nothing. */
 const allExplored = new WeakMap<GameState["map"], number[]>();
 
-/** The whole battlefield, unhidden, for a match that has ended. */
-function revealed(state: Readonly<GameState>): GameState {
+function allExploredTiles(state: Readonly<GameState>): number[] {
   let tiles = allExplored.get(state.map);
   if (!tiles) {
     tiles = state.map.terrain.map(() => 1);
     allExplored.set(state.map, tiles);
   }
+  return tiles;
+}
+
+/** The whole battlefield, unhidden, for a match that has ended. */
+function revealed(state: Readonly<GameState>): GameState {
+  const tiles = allExploredTiles(state);
   return { ...state, explored: [tiles, tiles] };
+}
+
+/**
+ * A scan changes only what this player's observation treats as explored.
+ * Combat, targeting, Artillery spotters and the opponent keep reading the
+ * authoritative state, whose permanent exploration is never written here.
+ */
+function scanned(
+  state: Readonly<GameState>,
+  player: PlayerId,
+): Readonly<GameState> {
+  return scanActive(state, player) ? revealed(state) : state;
 }
 
 /**
@@ -73,6 +91,13 @@ export function canObserve(
  *   it came from or what fired it. Either way the shot loses its hit
  *   details (shooter and target kind and id), drawing as a plain shot.
  *
+ * While a player's map scan is active, every tile counts as explored for that
+ * player's observation only: enemy entities, deposits, events and the crate's
+ * holder become visible for five seconds, then the returned fog is exactly the
+ * real exploration. Mines, the opponent's credits, research and commands stay
+ * hidden. Nothing in the authoritative state is written, so weapons, spotters
+ * and the other player's observation do not gain any vision from the scan.
+ *
  * Once the match has ended, nothing is hidden any more: both players see the
  * whole battlefield, every entity, mine and event, as the result screen's
  * battlefield inspection shows it.
@@ -84,6 +109,7 @@ export function observe(
   player: PlayerId,
 ): GameState {
   if (state.outcome !== "playing") return revealed(state);
+  const view = scanned(state, player);
   const hidden = {
     credits: 0,
     gathered: 0,
@@ -98,9 +124,9 @@ export function observe(
   const players: GameState["players"] =
     player === 0 ? [state.players[0], hidden] : [hidden, state.players[1]];
   const explored: GameState["explored"] =
-    player === 0 ? [state.explored[0], []] : [[], state.explored[1]];
-  const seen = (point: Point) => pointExplored(state, player, point);
-  const entities = state.entities.filter((e) => canObserve(state, player, e));
+    player === 0 ? [view.explored[0], []] : [[], view.explored[1]];
+  const seen = (point: Point) => pointExplored(view, player, point);
+  const entities = state.entities.filter((e) => canObserve(view, player, e));
   return {
     ...state,
     map: {
@@ -130,7 +156,7 @@ export function observe(
         b.owner === player || entities.some((e) => e.id === b.headquartersId),
     ),
     airstrikes: state.airstrikes.filter(
-      (a) => a.owner === player || isExplored(state, player, a.tileX, a.tileY),
+      (a) => a.owner === player || isExplored(view, player, a.tileX, a.tileY),
     ),
     // Strike drones (#159): your own always; an enemy drone while it flies
     // over explored ground or is aimed at an explored tile, so the warning
@@ -146,7 +172,7 @@ export function observe(
           : { ...d, headquartersId: HIDDEN_SOURCE },
       ];
     }),
-    supplyDrop: observedSupplyDrop(state, player),
+    supplyDrop: observedSupplyDrop(view, player),
     players,
     explored,
     // Survival (#230): the wave schedule and credited budgets are public, but
