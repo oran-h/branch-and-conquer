@@ -61,6 +61,7 @@ export function createGame(
     airstrikes: [],
     drones: [],
     explored: unexplored(map),
+    baseBlasts: [],
     supplyDrop: null,
   };
   const survival = mode === "survival";

@@ -170,6 +170,7 @@
 #airstrike,
 #strike-drone,
 #research-sentinel-weapons,
+#base-blast,
 .build-button,
 #cancel-build,
 #repair,
@@ -570,6 +571,17 @@
   line-height: 1.35;
   margin: 0.25rem 0;
   font-variant-numeric: tabular-nums;
+}
+
+/* The emergency Base Blast: red, and brighter once armed for confirmation. */
+.order-actions #base-blast {
+  border-color: #8a3a2e;
+  background: linear-gradient(#4a2a24, #35201b);
+}
+.order-actions #base-blast.armed {
+  border-color: #ff7a5c;
+  background: linear-gradient(#a8382a, #7d2a20);
+  color: #fff4ee;
 }
 
 /* The first time, the Build Port button stands out until it is pressed. */

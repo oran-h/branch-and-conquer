@@ -852,6 +852,8 @@ const COMMAND_FOR_FLYERS: Record<GameCommand["type"], string> = {
   "place-mine": "n/a: Sentinel only",
   "disarm-mine": "n/a: Robot Dog only",
   airstrike: "n/a: headquarters ability",
+  "base-blast":
+    "n/a: headquarters ability; it hits every unit in its zone, a flyer too",
   "launch-drone": "n/a: headquarters ability",
   harvest: "n/a: Harvester only",
   "return-cargo": "n/a: Harvester only",

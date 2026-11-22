@@ -116,6 +116,21 @@
   margin: 0 5px;
 }
 
+#base-blast-alert {
+  max-width: 220px;
+  color: #fff4ee;
+  background: #3a1d18f2;
+  border-left: 3px solid #ff7a5c;
+  padding: 4px 7px;
+  font-size: 12px;
+  font-weight: 700;
+  pointer-events: none;
+}
+#base-blast-alert:empty {
+  position: absolute;
+  padding: 0;
+  border: 0;
+}
 #attack-alert {
   max-width: 180px;
   color: #ffdb9c;

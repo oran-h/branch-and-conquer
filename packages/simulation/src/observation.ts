@@ -91,6 +91,7 @@ export function canObserveEnemyMineTile(
  *   tiles, except inside the player's own build area. No new mine may be laid there, so
  *   this only shows mines from older snapshots, which building placement
  *   would otherwise detect.
+ * - Another player's Base Blast is kept only while its headquarters is seen.
  * - Only the player's own pending commands, credits, research and exploration
  *   are kept.
  * - The supply crate is a public objective: its tile, landing tick and so its
@@ -131,13 +132,14 @@ export function observe(
   const explored: GameState["explored"] =
     player === 0 ? [state.explored[0], []] : [[], state.explored[1]];
   const seen = (point: Point) => pointExplored(state, player, point);
+  const entities = state.entities.filter((e) => canObserve(state, player, e));
   return {
     ...state,
     map: {
       ...state.map,
       deposits: state.map.deposits.filter(seen),
     },
-    entities: state.entities.filter((e) => canObserve(state, player, e)),
+    entities,
     mines: state.mines.filter((mine) => canObserveMine(state, player, mine)),
     commands: state.commands.filter((c) => c.playerId === player),
     events: state.events.flatMap((e) => {
@@ -152,6 +154,11 @@ export function observe(
       if (to) return [{ ...bare, from: e.to, entityId: HIDDEN_SOURCE }];
       return [];
     }),
+    // A Base Blast is seen with its headquarters.
+    baseBlasts: state.baseBlasts.filter(
+      (b) =>
+        b.owner === player || entities.some((e) => e.id === b.headquartersId),
+    ),
     airstrikes: state.airstrikes.filter(
       (a) => a.owner === player || isExplored(state, player, a.tileX, a.tileY),
     ),

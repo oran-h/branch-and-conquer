@@ -36,6 +36,20 @@ import {
   scoutedApproach,
   threatenedAsset,
 } from "./adaptation";
+import {
+  baseBlastRetreat,
+  FIRST_WAVE_TICK,
+  regroupAfterBlast,
+  siegeBlast,
+  WAVE_EVERY,
+} from "./base-blast-tactics";
+
+export {
+  baseBlastRetreat,
+  REACTION_TICKS,
+  regroupAfterBlast,
+  siegeBlast,
+} from "./base-blast-tactics";
 
 export { DIFFICULTIES, type Difficulty } from "@bac/shared";
 export {
@@ -63,7 +77,6 @@ export {
 } from "./turrets";
 export { firingPosition, shipOrders } from "./navy";
 
-const FIRST_ASSAULT = 1800;
 const FIRST_PRESSURE = 1000;
 
 /**
@@ -219,7 +232,7 @@ function normalCommands(
     enemyBase &&
     fighters.length >= 5 &&
     state.tick >= FIRST_PRESSURE &&
-    state.tick < FIRST_ASSAULT &&
+    state.tick < FIRST_WAVE_TICK &&
     state.tick % 200 === 0
       ? findEarlyApproach(
           seen,
@@ -236,8 +249,8 @@ function normalCommands(
     : fighters;
   const idle = attackers.filter((unit) => unit.order.type === "idle");
   const normalAssault =
-    state.tick >= FIRST_ASSAULT &&
-    state.tick % 600 === 0 &&
+    state.tick >= FIRST_WAVE_TICK &&
+    state.tick % WAVE_EVERY === 0 &&
     attackers.length >= 4;
   const destination = pressure ?? (normalAssault ? enemy : undefined);
   if (destination)
@@ -310,23 +323,32 @@ function normalCommands(
  */
 export class SkirmishOpponent implements OpponentStrategy {
   commands(state: Readonly<GameState>, playerId: PlayerId = 1): GameCommand[] {
+    if (state.outcome !== "playing") return [];
+    // A Base Blast it has noticed is charging (an enemy one, or its own):
+    // only get out of its zone, checked every tick, until it has gone off.
+    // This and the blast rules below apply at every difficulty.
+    if (state.baseBlasts.length) {
+      const retreat = baseBlastRetreat(observe(state, playerId), playerId);
+      if (retreat) return retreat;
+    }
     const difficulty = state.difficulty ?? DEFAULT_DIFFICULTY;
     const profile = DIFFICULTY_PROFILES[difficulty];
-    if (
-      state.outcome !== "playing" ||
-      state.tick % profile.decisionInterval !== 0
-    )
-      return [];
+    if (state.tick % profile.decisionInterval !== 0) return [];
     const seen = observe(state, playerId);
     const hq = headquarters(seen, playerId);
     if (!hq) return [];
+    const result: GameCommand[] = [];
+    // Its own Base Blast when its base is under siege.
+    const blast = siegeBlast(seen, playerId);
+    if (blast) result.push(blast);
+    // After an enemy blast, fighters go home until the next attack wave.
+    result.push(...regroupAfterBlast(seen, playerId));
     if (difficulty === "normal")
-      return normalCommands(state, seen, playerId, hq);
+      return [...result, ...normalCommands(state, seen, playerId, hq)];
 
     const enemyHq = headquarters(seen, other(playerId));
     const enemy: Point = enemyHq ?? mirroredStart(seen, hq);
 
-    const result: GameCommand[] = [];
     const base = { playerId, tick: seen.tick };
     const units = seen.entities.filter(
       (e) => e.owner === playerId && e.health > 0,

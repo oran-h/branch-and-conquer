@@ -1,5 +1,7 @@
 import type { Battlefield, GameState, Point } from "@bac/shared";
 import { AttackAlertDisplay } from "./attack-alert-display";
+import { baseBlastWarning } from "./base-blast-warning";
+import { $ } from "./dom";
 import { SupplyDropMinimap } from "./supply-drop-minimap";
 import {
   TERRAIN_FOREST,
@@ -9,8 +11,8 @@ import {
   TERRAIN_ROCK,
   TILE,
 } from "@bac/shared";
-import { DEFINITIONS } from "@bac/content";
-import { vantageOwner } from "@bac/simulation";
+import { BASE_BLAST_RADIUS, DEFINITIONS } from "@bac/content";
+import { chargingBaseBlasts, vantageOwner } from "@bac/simulation";
 import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
 import { TEAM_COLORS } from "../art/entity-textures";
 import { TILE_PIXELS } from "../rendering/metrics";
@@ -34,6 +36,7 @@ export class Minimap {
   private terrainObstacles = -1;
   private dragging = false;
   private readonly alerts = new AttackAlertDisplay();
+  private readonly blastWarning = $("base-blast-alert");
   private readonly supplyDrop = new SupplyDropMinimap();
   private lastKey = "";
   private lastDraw = 0;
@@ -265,7 +268,29 @@ export class Minimap {
       c.lineWidth = 1;
       c.strokeRect(x + 0.5, y + 0.5, right - x - 1, bottom - y - 1);
     }
+    // A charging Base Blast's danger zone, so it is seen from anywhere.
+    for (const blast of chargingBaseBlasts(state)) {
+      const hq = state.entities.find((e) => e.id === blast.headquartersId);
+      if (!hq) continue;
+      c.fillStyle = "rgba(224, 64, 44, 0.3)";
+      c.strokeStyle = "#ff7a5c";
+      c.lineWidth = 1.5;
+      c.beginPath();
+      c.arc(
+        hq.x * toMini,
+        hq.y * toMini,
+        BASE_BLAST_RADIUS * toMini,
+        0,
+        Math.PI * 2,
+      );
+      c.fill();
+      c.stroke();
+    }
+
     this.supplyDrop.draw(c, state, toMini);
     this.alerts.draw(c, state, toMini);
+    const warning = baseBlastWarning(state);
+    if (this.blastWarning.textContent !== warning)
+      this.blastWarning.textContent = warning;
   }
 }

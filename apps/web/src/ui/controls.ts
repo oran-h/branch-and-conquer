@@ -11,6 +11,7 @@ import { $ } from "./dom";
 import { downloadDiagnostics } from "../diagnostics";
 import { bindBuildButtons } from "./build-buttons";
 import { bindSellButton } from "./sell-button";
+import { bindBaseBlastButton } from "./base-blast-button";
 import { bindProductionGroups } from "./production-buttons";
 import { bindProductionDetail } from "./production-detail";
 import { bindReturnCargoButton } from "./return-cargo-button";
@@ -70,6 +71,7 @@ export function bindControls(battle: BattleScene): void {
   bindBuildButtons();
   bindSellButton();
   bindReturnCargoButton();
+  bindBaseBlastButton();
   bindClearObstacleButton();
   $("attack-move").addEventListener("click", toggleAttackMove);
   $("patrol").addEventListener("click", togglePatrol);
