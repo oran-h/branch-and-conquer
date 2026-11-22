@@ -5,6 +5,7 @@ import { createGame } from "../../packages/simulation/src/index";
 import {
   enemyHoverRangeRing,
   rangeRings,
+  rangeRingsHidden,
 } from "../../apps/web/src/rendering/range-rings";
 
 const state = createGame();
@@ -24,6 +25,24 @@ function entity(
 const shown = { hidden: false };
 
 describe("range rings", () => {
+  test("the setting drives both ring decisions without changing geometry", () => {
+    const own = entity("soldier", 1000, 1000);
+    const enemy = entity("tank", 2000, 2000, { owner: 1 });
+    const visible = { hidden: rangeRingsHidden(true, false) };
+    expect(rangeRings([own], visible)).toEqual([
+      { range: DEFINITIONS.soldier.range, x: 1000, y: 1000 },
+    ]);
+    expect(enemyHoverRangeRing(enemy, visible)).toEqual({
+      range: DEFINITIONS.tank.range,
+      x: 2000,
+      y: 2000,
+    });
+    const hidden = { hidden: rangeRingsHidden(false, false) };
+    expect(rangeRings([own], hidden)).toEqual([]);
+    expect(enemyHoverRangeRing(enemy, hidden)).toBeNull();
+    expect(rangeRingsHidden(true, true)).toBe(true);
+  });
+
   test("a single Sentinel shows one ring of its definition range, centered on it", () => {
     expect(rangeRings([entity("soldier", 5000, 7000)], shown)).toEqual([
       { range: DEFINITIONS.soldier.range, x: 5000, y: 7000 },

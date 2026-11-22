@@ -31,6 +31,7 @@ import {
   drawRangeRings,
   enemyHoverRangeRing,
   rangeRings,
+  rangeRingsHidden,
 } from "./range-rings";
 export class BattlefieldRenderer {
   private ground: Phaser.GameObjects.Image;
@@ -148,12 +149,16 @@ export class BattlefieldRenderer {
         g.strokeRect(px + 1, py + 1, TILE_PIXELS - 2, TILE_PIXELS - 2);
       }
     }
+    const hiddenRings = rangeRingsHidden(
+      settings().showAttackRangeRings,
+      !!placing || targetingAirstrike() || targetingDrone(),
+    );
     drawRangeRings(
       g,
       rangeRings(
         state.entities.filter((e) => view.selected.includes(e.id)),
         {
-          hidden: !!placing || targetingAirstrike() || targetingDrone(),
+          hidden: hiddenRings,
           position: (e) => {
             const previous = previousPositions.get(e.id) ?? e;
             return {
@@ -167,7 +172,7 @@ export class BattlefieldRenderer {
     drawEnemyHoverRing(
       g,
       enemyHoverRangeRing(feedback.hoveredEnemy(), {
-        hidden: !!placing || targetingAirstrike() || targetingDrone(),
+        hidden: hiddenRings,
         position: (e) => {
           const previous = previousPositions.get(e.id) ?? e;
           return {

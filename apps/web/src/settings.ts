@@ -14,6 +14,7 @@ export interface Settings {
   gameSpeed: GameSpeed;
   showControlHints: boolean;
   teamMarkers: boolean;
+  showAttackRangeRings: boolean;
   terrainStyle: TerrainStyle;
 }
 
@@ -46,6 +47,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   gameSpeed: "normal",
   showControlHints: true,
   teamMarkers: false,
+  showAttackRangeRings: true,
   terrainStyle: "classic",
 };
 
@@ -81,6 +83,10 @@ export function parseSettings(
       ? value.showControlHints
       : DEFAULT_SETTINGS.showControlHints;
   const teamMarkers = value.teamMarkers === true;
+  const showAttackRangeRings =
+    typeof value.showAttackRangeRings === "boolean"
+      ? value.showAttackRangeRings
+      : DEFAULT_SETTINGS.showAttackRangeRings;
   const terrainStyle = TERRAIN_STYLES.includes(
     value.terrainStyle as TerrainStyle,
   )
@@ -93,6 +99,7 @@ export function parseSettings(
     gameSpeed,
     showControlHints,
     teamMarkers,
+    showAttackRangeRings,
     terrainStyle,
   };
 }

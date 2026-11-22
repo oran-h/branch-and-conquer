@@ -17,10 +17,18 @@ export interface RangeRing {
 }
 
 export interface RangeRingOptions {
-  /** True while aiming an airstrike or placing a building. */
+  /** True when the preference is off or while aiming/placing. */
   hidden: boolean;
   /** Where each entity is drawn this frame; defaults to its tick position. */
   position?: (entity: Entity) => Point;
+}
+
+/** One decision shared by the selection and hovered-enemy rings. */
+export function rangeRingsHidden(
+  showAttackRangeRings: boolean,
+  modeHidesRings: boolean,
+): boolean {
+  return !showAttackRangeRings || modeHidesRings;
 }
 
 /**
