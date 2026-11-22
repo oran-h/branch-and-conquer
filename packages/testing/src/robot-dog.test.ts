@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  BASE_BLAST_CHARGE_TICKS,
   DEFINITIONS,
   MINE_DAMAGE,
   ROBOT_DOG_DISARM_TICKS,
@@ -297,6 +298,39 @@ describe("Robot Dog", () => {
       else expect(loadedDog.order).toMatchObject({ knownMineTiles: [tile] });
     },
   );
+
+  it("detonates its target if a Base Blast kills the Dog on the final disarm tick", () => {
+    const state = scenario();
+    const hq = headquarters(state, 0)!;
+    const { tileX, tileY } = tileOf(hq);
+    const mine = addMine(state, 0, tileX + 4, tileY);
+    const dog = spawnEntity(
+      state,
+      "robot-dog",
+      1,
+      tileCenter(tileX + 3, tileY),
+    );
+    expect(orderDisarm(state, dog, mine.id).ok).toBe(true);
+    const finish = waitForDisarm(state, dog);
+    advance(state, finish + 1 - BASE_BLAST_CHARGE_TICKS - state.tick);
+    expect(
+      submitCommand(state, {
+        type: "base-blast",
+        playerId: 0,
+        headquartersId: hq.id,
+        tick: state.tick,
+      }).ok,
+    ).toBe(true);
+    advance(state, finish - state.tick);
+    expect(state.mines).toContain(mine);
+    expect(dog.health).toBe(dog.maxHealth);
+    step(state);
+    expect(state.entities).not.toContain(dog);
+    expect(state.mines).toEqual([]);
+    expect(
+      state.events.some((event) => event.type === "mine-disarm-blast"),
+    ).toBe(true);
+  });
 
   it("approaches a high-ground mine through the ramp instead of its cliff", () => {
     const state = scenario();

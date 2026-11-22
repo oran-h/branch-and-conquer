@@ -62,6 +62,45 @@ function restoreProductionIds(state: GameState): void {
   }
 }
 
+/** Hydrate mine IDs only after other records were validated against the saved nextId. */
+function restoreMineOrders(state: GameState): void {
+  for (const mine of state.mines) mine.id ??= state.nextId++;
+  for (const entity of state.entities) {
+    const { order } = entity;
+    if (order?.type === "disarm-mine") {
+      // Older Dog orders stored only the target ID. Keep their commitment if
+      // the original target still exists, without binding to a replacement.
+      if (!Object.hasOwn(order, "mineTile")) {
+        const mine = state.mines.find(
+          (mine) => mine.id === order.mineId && mine.owner !== entity.owner,
+        );
+        if (mine) order.mineTile = { tileX: mine.tileX, tileY: mine.tileY };
+        else setOrder(entity, { type: "idle" });
+      }
+      if (entity.order.type === "disarm-mine") {
+        const validTile = (
+          tile: { tileX: number; tileY: number } | undefined,
+        ) =>
+          tile &&
+          Number.isSafeInteger(tile.tileX) &&
+          tile.tileX >= 0 &&
+          tile.tileX < state.map.width &&
+          Number.isSafeInteger(tile.tileY) &&
+          tile.tileY >= 0 &&
+          tile.tileY < state.map.height;
+        if (!validTile(entity.order.mineTile))
+          throw new Error("Invalid mine destination");
+        const { knownMineTiles } = entity.order;
+        if (
+          knownMineTiles !== undefined &&
+          (!Array.isArray(knownMineTiles) || !knownMineTiles.every(validTile))
+        )
+          throw new Error("Invalid known mine tiles");
+      }
+    }
+  }
+}
+
 export function restore(snapshot: string): GameState {
   const state = JSON.parse(snapshot) as GameState;
   if (
@@ -145,7 +184,6 @@ export function restore(snapshot: string): GameState {
   state.mines = state.mines.filter(
     (mine) => !inVantageBuildRadius(state, mine.tileX, mine.tileY),
   );
-  for (const mine of state.mines) mine.id ??= state.nextId++;
   // Version 1 snapshots made before building placement lack construction state.
   for (const entity of state.entities) {
     if (
@@ -176,38 +214,6 @@ export function restore(snapshot: string): GameState {
     )
       throw new Error("Invalid unit waypoints");
     entity.waypoints ??= [];
-    const { order } = entity;
-    if (order?.type === "disarm-mine") {
-      // Older Dog orders stored only the target ID. Keep their commitment if
-      // the original target still exists, without binding to a replacement.
-      if (!Object.hasOwn(order, "mineTile")) {
-        const mine = state.mines.find(
-          (mine) => mine.id === order.mineId && mine.owner !== entity.owner,
-        );
-        if (mine) order.mineTile = { tileX: mine.tileX, tileY: mine.tileY };
-        else setOrder(entity, { type: "idle" });
-      }
-      if (entity.order.type === "disarm-mine") {
-        const validTile = (
-          tile: { tileX: number; tileY: number } | undefined,
-        ) =>
-          tile &&
-          Number.isSafeInteger(tile.tileX) &&
-          tile.tileX >= 0 &&
-          tile.tileX < state.map.width &&
-          Number.isSafeInteger(tile.tileY) &&
-          tile.tileY >= 0 &&
-          tile.tileY < state.map.height;
-        if (!validTile(entity.order.mineTile))
-          throw new Error("Invalid mine destination");
-        const { knownMineTiles } = entity.order;
-        if (
-          knownMineTiles !== undefined &&
-          (!Array.isArray(knownMineTiles) || !knownMineTiles.every(validTile))
-        )
-          throw new Error("Invalid known mine tiles");
-      }
-    }
     const shield = DEFINITIONS[entity.kind].shield;
     if (!Object.hasOwn(entity, "maxShield")) entity.maxShield = shield;
     if (!Object.hasOwn(entity, "shield")) entity.shield = shield;
@@ -259,6 +265,7 @@ export function restore(snapshot: string): GameState {
   restoreDrones(state);
   restoreSurvival(state);
   restoreSupplyDrop(state);
+  restoreMineOrders(state);
   return state;
 }
 

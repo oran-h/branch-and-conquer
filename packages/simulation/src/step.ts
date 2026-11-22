@@ -36,10 +36,10 @@ export function step(state: GameState, observer?: DamageObserver): void {
   resolveRepairs(state);
   resolveMines(state, observer);
   resolveAirstrikes(state, observer);
-  resolveDisarming(state);
   resolveSupplyDrops(state);
   revealVision(state);
   resolveBaseBlasts(state, observer);
+  resolveDisarming(state);
   recordSurvivalUnits(state);
   protectSurvivalHeadquarters(state);
   resolveOutcome(state);
