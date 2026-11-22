@@ -240,6 +240,16 @@ describe("Robot Dog", () => {
     "disarms a reachable mine after taking the longer route on Verdant Divide for owner %s",
     (owner) => {
       const { state, dog, blocker } = shippedMineDetour(owner);
+      const enemy = owner === 0 ? 1 : 0;
+      state.explored[enemy].fill(1);
+      const visibleOrder = (viewer: PlayerId) =>
+        observe(state, viewer).entities.find((entity) => entity.id === dog.id)!
+          .order;
+      expect(visibleOrder(enemy)).toHaveProperty("type", "disarm-mine");
+      expect(visibleOrder(enemy)).not.toHaveProperty("knownMineTiles");
+      expect(visibleOrder(owner)).toHaveProperty("knownMineTiles", [
+        { tileX: blocker.tileX, tileY: blocker.tileY },
+      ]);
       const snapshot = serialize(state);
       const loaded = restore(snapshot);
       expect(serialize(loaded)).toBe(snapshot);

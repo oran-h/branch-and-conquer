@@ -133,6 +133,17 @@ export function observe(
     player === 0 ? [state.explored[0], []] : [[], state.explored[1]];
   const seen = (point: Point) => pointExplored(state, player, point);
   const entities = state.entities.filter((e) => canObserve(state, player, e));
+  for (const [index, entity] of entities.entries()) {
+    if (
+      entity.owner === player ||
+      entity.order.type !== "disarm-mine" ||
+      !entity.order.knownMineTiles
+    )
+      continue;
+    const order = { ...entity.order };
+    delete order.knownMineTiles;
+    entities[index] = { ...entity, order };
+  }
   return {
     ...state,
     map: {
