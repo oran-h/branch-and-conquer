@@ -21,6 +21,7 @@ import {
   walkable,
 } from "@bac/simulation";
 import { droneTarget, FIRST_DRONE_TICK } from "./drone-target";
+import { FIRST_PRESSURE, firstPressureTick } from "./first-pressure";
 import { DIFFICULTY_PROFILES } from "./profiles";
 import { planHeadquartersProduction } from "./production";
 import { findHomeThreat, planHardCombatOrders } from "./raids";
@@ -48,6 +49,7 @@ import {
 
 export {
   baseBlastRetreat,
+  FIRST_WAVE_TICK,
   REACTION_TICKS,
   regroupAfterBlast,
   siegeBlast,
@@ -66,6 +68,12 @@ export {
   type DifficultyProfile,
 } from "./profiles";
 export { chooseNextUnit, planHeadquartersProduction } from "./production";
+export {
+  FIRST_PRESSURE,
+  firstPressureOffset,
+  firstPressureTick,
+  FIRST_PRESSURE_OFFSETS,
+} from "./first-pressure";
 export { chooseRaidTarget, findHomeThreat, isHomeReady } from "./raids";
 export {
   assessEnemyTurtle,
@@ -79,8 +87,6 @@ export {
 } from "./turrets";
 export { firingPosition, shipOrders } from "./navy";
 import { desiredHelicopterCount, enemyFlyers, helicopterCommands } from "./air";
-
-const FIRST_PRESSURE = 1000;
 
 /**
  * The opposing start: the map is point-symmetric, so it mirrors this
@@ -260,7 +266,7 @@ function normalCommands(
     scout &&
     enemyBase &&
     fighters.length >= 5 &&
-    state.tick >= FIRST_PRESSURE &&
+    state.tick >= firstPressureTick(state, playerId, FIRST_PRESSURE) &&
     state.tick < FIRST_WAVE_TICK &&
     state.tick % 200 === 0
       ? findEarlyApproach(
@@ -438,9 +444,16 @@ export class SkirmishOpponent implements OpponentStrategy {
     );
     if (turretPlan.command) result.push(turretPlan.command);
 
+    // Moving the first pressure also sets the phase of the later waves; only
+    // this first tick is seeded, no other Hard decision consults the seed.
+    const firstPressure = firstPressureTick(
+      state,
+      playerId,
+      profile.firstAttackTick,
+    );
     const attackTick =
-      seen.tick >= profile.firstAttackTick &&
-      (seen.tick - profile.firstAttackTick) % profile.attackIntervalTicks === 0;
+      seen.tick >= firstPressure &&
+      (seen.tick - firstPressure) % profile.attackIntervalTicks === 0;
 
     const combatPlan = planHardCombatOrders(
       seen,

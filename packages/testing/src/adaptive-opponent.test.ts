@@ -59,7 +59,12 @@ describe.each(cases)("$layout, player $owner", ({ layout, owner }) => {
         x: home.x + (owner === 0 ? 4 : -4) * TILE,
         y: home.y + i * TILE,
       });
-    state.tick = 1000;
+    // The default seed gives owner 1 an earlier first pressure (1000 - 80 =
+    // 920) and owner 0 a later one (1000 + 80 = 1080). The early-flank branch
+    // only runs on ticks divisible by 200, so its first active tick is 1000
+    // for owner 1 and 1200 for owner 0, before the regular 1800-tick wave
+    // (issue #344).
+    state.tick = owner === 1 ? 1000 : 1200;
     const assault = () =>
       ai
         .commands(state, owner)
@@ -219,4 +224,37 @@ it("keeps the guards separate when the rest of the army launches its assault", (
   expect(defensive[0]?.entityIds).toHaveLength(2);
   for (const guardId of defensive.flatMap((command) => command.entityIds))
     expect(assault?.entityIds).not.toContain(guardId);
+});
+
+it("Normal's seeded early gate holds owner 0 at tick 1000 and fires at 1200", () => {
+  const { state, home, enemy, side, ai } = scenario("Verdant Divide", 0);
+  const scout = state.entities.find(
+    (e) => e.owner === 0 && e.kind === "soldier",
+  )!;
+  scout.x = enemy.x;
+  scout.y = enemy.y + side * 6 * TILE;
+  const approach = { x: enemy.x, y: enemy.y + side * 3 * TILE };
+  for (let i = 0; i < 2; i++)
+    spawnEntity(state, "soldier", 0, {
+      x: home.x + 4 * TILE,
+      y: home.y + i * TILE,
+    });
+  const earlyAssault = () =>
+    ai
+      .commands(state, 0)
+      .find(
+        (c) =>
+          c.type === "attack-move" &&
+          c.entityIds.length >= 5 &&
+          c.destination.x === approach.x &&
+          c.destination.y === approach.y,
+      );
+
+  // Default seed 2026 gives owner 0 offset +80: the real gate opens at 1080,
+  // so the first active tick is 1200. The old fixed gate at 1000 would have
+  // issued this same assault one tick window too early.
+  state.tick = 1000;
+  expect(earlyAssault()).toBeUndefined();
+  state.tick = 1200;
+  expect(earlyAssault()).toMatchObject({ destination: approach });
 });
