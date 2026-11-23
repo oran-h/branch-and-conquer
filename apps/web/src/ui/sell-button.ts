@@ -67,6 +67,6 @@ export function updateSellButton(selected: Entity[]): void {
         ? "The match is over."
         : view.paused
           ? "Resume the match to sell."
-          : `Return ${SELL_REFUND_RATIO * 100}% of the price, scaled by remaining health and shield. Only units and buildings within ${BUILD_RADIUS_TILES} tiles of your headquarters (${PORT_RADIUS_TILES} for a port) can be sold.`;
+          : `Return ${SELL_REFUND_RATIO * 100}% of the price, scaled by remaining health and shield. Only units and buildings within ${BUILD_RADIUS_TILES} tiles of your headquarters (${PORT_RADIUS_TILES} for a Port, any distance for a Refinery) can be sold.`;
   button.setAttribute("aria-description", button.title);
 }

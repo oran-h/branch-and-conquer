@@ -41,6 +41,13 @@ export function placeBuilding(state: GameState, command: BuildCommand): void {
   const building = spawnEntity(state, kind, owner, tileCenter(tileX, tileY));
   building.construction = def.buildTicks;
   const footprint = footprintTiles(kind, tileX, tileY);
+  if (kind === "refinery") {
+    state.mines = state.mines.filter(
+      (mine) =>
+        mine.owner === owner ||
+        !footprint.some(({ x, y }) => mine.tileX === x && mine.tileY === y),
+    );
+  }
   redirectBlockedDestinations(
     state,
     footprint.map(({ x, y }) => ({ tileX: x, tileY: y })),

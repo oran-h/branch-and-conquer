@@ -3,6 +3,8 @@ import { DEFINITIONS } from "./units";
 
 /** Buildings may be placed within this many tiles of their owner's headquarters. */
 export const BUILD_RADIUS_TILES = 8;
+/** Refineries may be placed this far from an active crystal deposit. */
+export const REFINERY_RADIUS_TILES = 3;
 /**
  * A Port needs a river bank, and the banks are far from the headquarters: on
  * Verdant Divide the nearest shore of the main river is about 21 tiles away
@@ -43,6 +45,7 @@ export const FOOTPRINT: Record<BuildingKind, number> = {
   headquarters: 1,
   turret: 0,
   "sniper-tower": 0,
+  refinery: 0,
   "tunnel-entrance": 0,
   port: 0,
 };

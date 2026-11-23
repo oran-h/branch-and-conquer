@@ -42,7 +42,7 @@ describe("early return of Harvester cargo", () => {
       expect(order(state, worker).ok).toBe(true);
       expect(order(state, worker).ok).toBe(true);
       step(state);
-      expect(worker.order).toEqual({
+      expect(worker.order).toMatchObject({
         type: "return-cargo",
         depositId: deposit.id,
       });

@@ -32,7 +32,9 @@ function nextAction(
   if (placement === "port")
     return "Click open ground on a river bank to build the Port. Esc cancels.";
   if (placement)
-    return "Click open ground near headquarters to build. Esc cancels.";
+    return placement === "refinery"
+      ? "Click explored ground near active crystals to build. Esc cancels."
+      : "Click open ground near headquarters to build. Esc cancels.";
   if (targetingClearObstacle())
     return "Click a rock obstacle to clear it. Esc cancels.";
   if (view.patrolMode)

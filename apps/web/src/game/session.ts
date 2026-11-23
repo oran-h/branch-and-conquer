@@ -1,4 +1,9 @@
-import { createGame, observe, submitCommand } from "@bac/simulation";
+import {
+  commandCost,
+  createGame,
+  observe,
+  submitCommand,
+} from "@bac/simulation";
 import type { GameState, PlayerCommand } from "@bac/shared";
 import { sound } from "../audio";
 import { recordCommand } from "../diagnostics";
@@ -48,12 +53,15 @@ export function issue(command: PlayerCommand): boolean {
     playerId: 0 as const,
     tick: view.state.tick,
   };
+  // Priced before submitting: a repair's price depends on the damage now.
+  const spends = commandCost(view.state, command) > 0;
   const result = submitCommand(view.state, input);
   if (!result.ok) view.message = result.reason;
   else {
     recordCommand(input);
     view.message = "Order acknowledged.";
-    sound("order");
+    // The cash register for anything that spends credits; a beep otherwise.
+    sound(spends ? "purchase" : "order");
   }
   return result.ok;
 }
