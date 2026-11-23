@@ -63,6 +63,7 @@ export {
   ELEVATION_HIGH_GROUND,
 } from "@bac/shared";
 export * from "./rules";
+export { harvestPrice } from "./harvester-price";
 export * from "./airstrikes";
 export * from "./base-blast";
 export * from "./drones";

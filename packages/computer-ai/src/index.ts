@@ -16,6 +16,7 @@ import {
   isExplored,
   observe,
   other,
+  productionPrice,
   protectedTunnel,
   vantageOwner,
   walkable,
@@ -239,7 +240,7 @@ function normalCommands(
   if (
     hq.queue.length < 2 &&
     (kind === "harvester" || !navy.saving) &&
-    seen.players[playerId].credits >= DEFINITIONS[kind].cost
+    seen.players[playerId].credits >= productionPrice(seen, playerId, kind)
   )
     result.push({ ...base, type: "produce", headquartersId: hq.id, kind });
   result.push(...navy.commands);

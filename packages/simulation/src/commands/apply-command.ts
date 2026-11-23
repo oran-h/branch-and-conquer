@@ -31,6 +31,7 @@ import { orderTunnelEntry } from "../tunnels/transit";
 import { sameBattlefield } from "../layers";
 import { protectedTunnel } from "../tunnels/protection";
 import { applyReturnCargo } from "./return-cargo";
+import { productionPrice } from "../production-price";
 import {
   applyCableCarBoarding,
   countCableCarPassengers,
@@ -81,8 +82,10 @@ export function applyCommand(state: GameState, command: GameCommand): void {
     const population = state.entities.filter(
       (e) => e.owner === command.playerId && isUnit(e),
     ).length;
+    // Priced now, after any unit died or finished since it was submitted.
+    const price = productionPrice(state, command.playerId, command.kind);
     if (
-      state.players[command.playerId].credits < def.cost ||
+      state.players[command.playerId].credits < price ||
       hq.queue.length >= QUEUE_LIMIT ||
       population +
         countCableCarPassengers(state, command.playerId) +
@@ -90,12 +93,13 @@ export function applyCommand(state: GameState, command: GameCommand): void {
         POPULATION_LIMIT
     )
       return;
-    state.players[command.playerId].credits -= def.cost;
+    state.players[command.playerId].credits -= price;
     hq.queue.push({
       id: state.nextProductionId++,
       kind: command.kind,
       total: def.buildTicks,
       remaining: def.buildTicks,
+      price,
       started: false,
     });
     return;

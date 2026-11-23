@@ -6,7 +6,9 @@
 import { describe, expect, it } from "vitest";
 import {
   AIRSTRIKE_COST,
+  BASE_PRICE_HARVESTERS,
   DEFINITIONS,
+  HARVESTER_PRICE_STEP,
   MINE_COST,
   TRENCH_COST,
   UPGRADES,
@@ -72,6 +74,32 @@ describe("commandCost", () => {
     turret.health -= 100;
     expect(commandCost(damaged, repair)).toBe(repairCost("turret", 100));
     expect(commandCost(damaged, repair)).toBeGreaterThan(0);
+  });
+
+  it("prices a harvest unit at its escalated price (#278)", () => {
+    const game = createGame();
+    const base = headquarters(game, 0)!;
+    const produce: PlayerCommand = {
+      type: "produce",
+      headquartersId: base.id,
+      kind: "harvester",
+    };
+    // Fill the base-price allowance, so the next one pays the first step.
+    while (
+      game.entities.filter((e) => e.owner === 0 && e.kind === "harvester")
+        .length < BASE_PRICE_HARVESTERS
+    )
+      spawnEntity(game, "harvester", 0, tileCenter(6, 6));
+    const cost = DEFINITIONS.harvester.cost;
+    expect(commandCost(game, produce)).toBe(cost + HARVESTER_PRICE_STEP);
+    expect(commandCost(game, produce, 0)).toBe(cost + HARVESTER_PRICE_STEP);
+    expect(commandCost(game, produce, 0, 2)).toBe(
+      cost + 3 * HARVESTER_PRICE_STEP,
+    );
+    // The surcharge counts harvest units only.
+    expect(
+      commandCost(game, { ...produce, kind: "tank" } as PlayerCommand, 0, 2),
+    ).toBe(DEFINITIONS.tank.cost);
   });
 
   it("is 0 for orders that spend nothing", () => {

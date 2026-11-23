@@ -10,6 +10,7 @@ const queue = (...times: number[]): Production[] =>
     kind: id === 1 ? "tank" : "soldier",
     remaining,
     total: id === 1 ? 20 * TICKS_PER_SECOND : 10 * TICKS_PER_SECOND,
+    price: DEFINITIONS[id === 1 ? "tank" : "soldier"].cost,
   }));
 
 describe("production queue estimates", () => {
@@ -93,6 +94,7 @@ describe("production queue estimates", () => {
       kind: "gunboat",
       remaining,
       total: DEFINITIONS.gunboat.buildTicks,
+      price: DEFINITIONS.gunboat.cost,
     });
     const full = DEFINITIONS.gunboat.buildTicks;
     expect(

@@ -96,6 +96,7 @@ function hardResearchUpgrades(opts: {
       kind: "soldier",
       total: 100,
       remaining: 100,
+      price: DEFINITIONS.soldier.cost,
       started: false,
     });
   const harvesters: Entity[] = [];

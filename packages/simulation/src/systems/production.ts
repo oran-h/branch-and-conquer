@@ -38,10 +38,9 @@ export function productionHasStarted(item: Production): boolean {
   return item.started ?? item.remaining < item.total;
 }
 
+/** The unbuilt share of what `item` was charged when it was ordered. */
 export function productionRefund(item: Production): number {
-  return Math.floor(
-    (DEFINITIONS[item.kind].cost * item.remaining) / item.total,
-  );
+  return Math.floor((item.price * item.remaining) / item.total);
 }
 
 /**
