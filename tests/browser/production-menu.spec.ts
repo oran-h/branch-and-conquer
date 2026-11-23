@@ -9,25 +9,29 @@ const PROMPT = "Point or tab to a unit for details.";
 const START_CREDITS = 360;
 const GROUPS = groupProductionUnits();
 const ORDERED_KINDS = GROUPS.flatMap((g) => g.kinds);
+// The headquarters lists every category but Ships; a port lists only Ships.
+const HQ_GROUPS = GROUPS.filter((g) => g.id !== "ships");
+const HQ_KINDS = HQ_GROUPS.flatMap((g) => g.kinds);
 const name = (kind: (typeof UNIT_KINDS)[number]) => DEFINITIONS[kind].name;
 const describe = (kind: (typeof UNIT_KINDS)[number]) =>
   `${name(kind)} ${DEFINITIONS[kind].description}`;
 
 /** What the idle line says when `credits` buy some units and not others. */
 function idleText(credits: number): string {
-  const blocked = UNIT_KINDS.filter((k) => DEFINITIONS[k].cost > credits);
+  const blocked = HQ_KINDS.filter((k) => DEFINITIONS[k].cost > credits).sort(
+    (a, b) => UNIT_KINDS.indexOf(a) - UNIT_KINDS.indexOf(b),
+  );
   if (blocked.length === 0) return PROMPT;
-  if (blocked.length === UNIT_KINDS.length)
-    return `${PROMPT}Not enough credits.`;
+  if (blocked.length === HQ_KINDS.length) return `${PROMPT}Not enough credits.`;
   return `${PROMPT}${blocked.map(name).join(", ")}: Not enough credits.`;
 }
 
 /** Enabled tiles in displayed group order. */
 const affordable = (credits: number) =>
-  ORDERED_KINDS.filter((k) => DEFINITIONS[k].cost <= credits);
+  HQ_KINDS.filter((k) => DEFINITIONS[k].cost <= credits);
 
 async function expandAllGroups(page: Page) {
-  for (const group of GROUPS) {
+  for (const group of HQ_GROUPS) {
     const toggle = page.locator(`#production-group-toggle-${group.id}`);
     if ((await toggle.getAttribute("aria-expanded")) !== "true") {
       await toggle.click();
@@ -40,6 +44,22 @@ async function start(page: Page) {
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.waitForFunction(() => window.__BAC__?.viewDrawn());
   await expect(page.locator("#produce-soldier")).toBeEnabled();
+}
+
+/**
+ * Gives the unit in training a long build, so no queued unit finishes while
+ * a test inspects the layout in real time (#347). The match keeps running,
+ * so Cancel still works as it does in play.
+ */
+async function holdFrontOfQueue(page: Page, headquartersId: number) {
+  await page.evaluate(async (id) => {
+    const session = "/src/game/session.ts";
+    const { view } = await import(/* @vite-ignore */ session);
+    const front = view.state.entities.find(
+      (entity: { id: number }) => entity.id === id,
+    ).queue[0];
+    front.total = front.remaining = 20 * 60 * 60;
+  }, headquartersId);
 }
 
 async function setCredits(page: Page, credits: number) {
@@ -75,7 +95,11 @@ test("production categories start with only Infantry expanded, fit without scrol
   expect(ids).toEqual(ORDERED_KINDS.map((k) => `produce-${k}`));
 
   // Only the Sentinel category starts expanded; the others start collapsed.
-  for (const group of GROUPS) {
+  // Ships are listed only at a port.
+  await expect(
+    page.locator('.production-group[data-group="ships"]'),
+  ).toBeHidden();
+  for (const group of HQ_GROUPS) {
     const toggle = page.locator(`#production-group-toggle-${group.id}`);
     const body = page.locator(`#production-group-body-${group.id}`);
     await expect(toggle).toHaveAttribute(
@@ -110,10 +134,8 @@ test("production categories start with only Infantry expanded, fit without scrol
   await expect(page.locator("#produce-tank")).toBeVisible();
 
   await expandAllGroups(page);
-  const first = (await page
-    .locator(`#produce-${ORDERED_KINDS[0]}`)
-    .boundingBox())!;
-  for (const kind of ORDERED_KINDS) {
+  const first = (await page.locator(`#produce-${HQ_KINDS[0]}`).boundingBox())!;
+  for (const kind of HQ_KINDS) {
     const tile = page.locator(`#produce-${kind}`);
     await expect(tile).toBeVisible();
     const box = (await tile.boundingBox())!;
@@ -217,13 +239,31 @@ test("keyboard focus takes over from a parked pointer, and Enter queues", async 
   const order = affordable(START_CREDITS);
   const [first, second, third] = order;
   expect(third).toBeDefined();
+  // Walk the native tab order, including group headers and repeat toggles
+  // for units whose Buy button is disabled.
+  const tabOrder = HQ_GROUPS.flatMap(({ id, kinds }) => [
+    `production-group-toggle-${id}`,
+    ...kinds.flatMap((kind) => [
+      ...(order.includes(kind) ? [`produce-${kind}`] : []),
+      `repeat-${kind}`,
+    ]),
+  ]);
+  const tabFromUnitToUnit = async (from: string, to: string) => {
+    const start = tabOrder.indexOf(`produce-${from}`);
+    const end = tabOrder.indexOf(`produce-${to}`);
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(end).toBeGreaterThan(start);
+    for (const id of tabOrder.slice(start + 1, end + 1)) {
+      await page.keyboard.press("Tab");
+      await expect(page.locator(`#${id}`)).toBeFocused();
+    }
+  };
   // The review's case: hover the first tile and leave the pointer there,
   // focus it, then press Tab. The newly focused tile is what is painted.
   await page.locator(`#produce-${first}`).hover();
   await expect(detail).toHaveText(describe(first!));
   await page.locator(`#produce-${first}`).focus();
-  await page.keyboard.press("Tab");
-  await expect(page.locator(`#produce-${second}`)).toBeFocused();
+  await tabFromUnitToUnit(first!, second!);
   await settled(page);
   await expect(detail).toHaveText(describe(second!));
   // Content scrolling or reflowing under the resting cursor makes the
@@ -236,7 +276,7 @@ test("keyboard focus takes over from a parked pointer, and Enter queues", async 
   };
   await page.mouse.move(at.x, at.y);
   await page.locator(`#produce-${first}`).focus();
-  await page.keyboard.press("Tab");
+  await tabFromUnitToUnit(first!, second!);
   await page.evaluate(({ x, y }) => {
     const grid = document.getElementById("production-grid")!;
     grid.dispatchEvent(
@@ -255,13 +295,8 @@ test("keyboard focus takes over from a parked pointer, and Enter queues", async 
   // A real pointer move takes the line back, here onto the first tile.
   await page.mouse.move(parked.x + 10, parked.y + 10);
   await expect(detail).toHaveText(describe(first!));
-  // Tabbing onto the next unit (past a category header when the third unit
-  // starts the next category) lets focus take over again.
-  await page.keyboard.press("Tab");
-  const group = (kind: string) =>
-    GROUPS.findIndex((g) => g.kinds.includes(kind as never));
-  if (group(third!) !== group(second!)) await page.keyboard.press("Tab");
-  await expect(page.locator(`#produce-${third}`)).toBeFocused();
+  // Tabbing onto the next affordable unit lets focus take over again.
+  await tabFromUnitToUnit(second!, third!);
   await settled(page);
   await expect(detail).toHaveText(describe(third!));
   // Re-entering after leaving the grid follows the pointer again.
@@ -291,7 +326,11 @@ test("with the headquarters selected and a full queue, the grid stays whole and 
     page,
     queued.reduce((sum, k) => sum + DEFINITIONS[k].cost, 0) + 100,
   );
-  for (const kind of queued) await page.locator(`#produce-${kind}`).click();
+  await page.locator(`#produce-${queued[0]}`).click();
+  await expect(page.locator("#queue-count")).toHaveText("1 / 5");
+  await holdFrontOfQueue(page, 1);
+  for (const kind of queued.slice(1))
+    await page.locator(`#produce-${kind}`).click();
   await expect(page.locator("#queue-count")).toHaveText("5 / 5");
   await expect(page.locator("#queue .queue-item")).toHaveCount(5);
   // A full queue blocks every tile with the same reason, said once. The
@@ -305,10 +344,11 @@ test("with the headquarters selected and a full queue, the grid stays whole and 
   );
   // Every tile keeps its size; the queue and Cancel are reached by
   // scrolling the sidebar, and Cancel removes the last unit.
-  const tiles = page.locator(".production-button");
-  await expect(tiles).toHaveCount(UNIT_KINDS.length);
+  // Ships are listed only at a port, so the headquarters shows the rest.
+  const tiles = page.locator(".production-button:visible");
+  await expect(tiles).toHaveCount(HQ_KINDS.length);
   const first = (await tiles.nth(0).boundingBox())!;
-  for (let i = 1; i < UNIT_KINDS.length; i++) {
+  for (let i = 1; i < HQ_KINDS.length; i++) {
     const box = (await tiles.nth(i).boundingBox())!;
     expect(box.height).toBeCloseTo(first.height, 0);
     expect(box.width).toBeCloseTo(first.width, 0);

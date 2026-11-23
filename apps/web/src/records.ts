@@ -53,12 +53,12 @@ let contentText: string | undefined;
 
 /**
  * Identifies the rules a match was played under: every unit, building and
- * rule value in the game content, plus the battlefield size. A balance change
+ * rule value in the game content, plus the battlefield size and map identity. A balance change
  * or a new map gives a new identity, so its results are not ranked against
  * matches played under other rules.
  */
 export function rulesetId(
-  map: Pick<Battlefield, "width" | "height" | "id">,
+  map: Pick<Battlefield, "width" | "height" | "id" | "generatorVersion">,
 ): string {
   // Map metadata is represented separately below. Keep existing records for
   // Verdant Divide when the catalog or art for another map changes.
@@ -69,14 +69,33 @@ export function rulesetId(
       case "COPPER_MESA":
       case "TERRAIN_ROCK":
       case "TERRAIN_WATER":
+      case "RANDOM_MAP_VERSION":
         return undefined;
+      case "SUPPLY_SITES":
+        return Object.fromEntries(
+          Object.entries(content.SUPPLY_SITES).filter(
+            ([id]) => id !== "alpine-spring",
+          ),
+        );
       default:
         return value;
     }
   });
+  const versionSuffix =
+    map.id === "random" && map.generatorVersion
+      ? `:v${map.generatorVersion}`
+      : "";
   const mapKey =
-    map.id && map.id !== content.DEFAULT_BATTLEFIELD ? `|${map.id}` : "";
-  return fingerprint(`${contentText}|${map.width}x${map.height}${mapKey}`);
+    map.id && map.id !== content.DEFAULT_BATTLEFIELD
+      ? `|${map.id}${versionSuffix}`
+      : "";
+  const alpineSupplySites =
+    map.id === "alpine-spring"
+      ? `|${JSON.stringify(content.SUPPLY_SITES[map.id])}`
+      : "";
+  return fingerprint(
+    `${contentText}|${map.width}x${map.height}${mapKey}${alpineSupplySites}`,
+  );
 }
 
 const count = (value: unknown): value is number =>

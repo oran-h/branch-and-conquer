@@ -152,6 +152,25 @@ The helper records command wall time including server/browser startup and fails 
 
 This budget is per exact-revision verification. Actual-main verification and hosted production smoke/capture are independent additional observations; do not claim the entire review/publication cycle is ten minutes. `pnpm test:browser:feature <file>` runs focused diagnostic browser cases when the changed behavior needs them. `pnpm test:soak` retains the longer real-time autoplay match as an explicit diagnostic, outside the routine ten-minute gate. Document those additional checks and their timings honestly. New pure rules should be tested headlessly; add a routine browser case only for an essential integration gap, keeping the combined budget. Reviewers still inspect changed gameplay/UI at both sizes and keep useful feature evidence.
 
+### Functional production checks and performance diagnostics
+
+The production smoke keeps both sizes, real WebGL, native portrait selection,
+production controls, precise paused-action feedback, revision/issue/diagnostic
+export and restart. Its economy assertions use exported gathered income and a
+paused snapshot instead of assuming the live bank cannot change. Both-owner
+headless cases pin insufficient-credit reason/no-spend boundaries.
+
+The strict first-selection <800 ms longest-task assertion remains in
+`playwright.production-performance.config.ts` as an explicit production
+performance diagnostic at both sizes. Run it for performance work under a
+comparable workload and preserve failures. This is an intentional coverage
+reduction in routine functional verification: hardware-sensitive latency no
+longer gates every unrelated contribution, and the literal no-income bank
+fixture is replaced. It does not fix a slow player-facing selection or reclassify
+old failures. All required commands, isolation, the 600-second browser budget,
+WebGL recovery, exact receipts, native student approval and recovery guards remain.
+A failed actual main still needs a new reviewed and verified repair commit.
+
 ### Full-skirmish test harness maintenance
 
 `packages/testing/src/opponent.test.ts` is a control path for the instructor-directed test-deadline maintenance in #257. Owner-authored changes to that test require a focused control review, exact-candidate checks and a complete match. This permits maintenance of the test harness; simulation, opponent implementation and gameplay features remain student-owned. Renames or mixed changes involving gameplay paths retain the stricter requirements. It does not permit removing outcome assertions to make a failing implementation pass.

@@ -13,6 +13,12 @@ const queue = (...times: number[]): Production[] =>
   }));
 
 describe("production queue estimates", () => {
+  it("uses retained remaining work for a started item reordered behind another", () => {
+    const items = queue(80, 400);
+    items[1]!.started = true;
+    items[1]!.remaining = 100;
+    expect(productionQueueStatuses(items)).toEqual(["4s", "9s"]);
+  });
   it("shows cumulative estimates for different unit durations", () => {
     expect(
       productionQueueStatuses(

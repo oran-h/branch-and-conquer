@@ -239,9 +239,9 @@ export function drawConstruction(
   building: Entity,
   x: number,
   y: number,
+  total = DEFINITIONS[building.kind].buildTicks,
 ): void {
   if (!isBuilding(building) || building.construction <= 0) return;
-  const total = DEFINITIONS[building.kind].buildTicks;
   const progress = 1 - building.construction / total;
   const width = 34,
     barY = y + 24;

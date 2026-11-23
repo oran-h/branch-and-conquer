@@ -9,6 +9,7 @@ import { DEFINITIONS } from "@bac/content";
 import {
   distance,
   findPath,
+  isAirborne,
   isExplored,
   seesTile,
   walkable,
@@ -37,8 +38,11 @@ export function desiredTankCount(
 ): number {
   const standard = Math.floor(fighters / 4);
   if (fighters < 3) return standard;
+  // Heavy armor, and flyers (#328): its Sentinels cannot shoot a flyer, and a
+  // Tank can, so seen enemy helicopters call for Tanks as well.
   const heavy = observedEnemies.filter(
-    (entity) => DEFINITIONS[entity.kind].armor === "heavy",
+    (entity) =>
+      DEFINITIONS[entity.kind].armor === "heavy" || isAirborne(entity),
   ).length;
   return Math.max(standard, Math.min(heavy, Math.ceil(fighters / 2)));
 }

@@ -1,6 +1,6 @@
 import type { Entity, GameState } from "@bac/shared";
-import { siegeStatus } from "@bac/simulation";
-import { DEFINITIONS, cargoCapacity } from "@bac/content";
+import { constructionTotal, siegeStatus } from "@bac/simulation";
+import { DEFINITIONS, cargoCapacity, OBSTACLE_CLEAR_TICKS } from "@bac/content";
 const SIEGE_LABELS = {
   firing: "Engaging enemy",
   "needs-spotter": "Holding fire · needs a spotter",
@@ -11,10 +11,18 @@ const SIEGE_LABELS = {
  * order also says why it is or is not firing.
  */
 export function describeOrder(entity: Entity, state?: GameState): string {
+  if (entity.tunnel)
+    return "Underground · moves at 80% speed · fights en route · exits automatically";
+  if (entity.order.type === "enter-tunnel")
+    return "Approaching shared tunnel · travels to the opposite exit";
+  if (entity.kind === "tunnel-entrance" && entity.construction === 0)
+    return "Shared tunnel · right click with Sentinels or Medics to enter · use attack mode to attack";
   if (entity.construction > 0) {
-    const total = DEFINITIONS[entity.kind].buildTicks;
+    const total = state
+      ? constructionTotal(state, entity)
+      : DEFINITIONS[entity.kind].buildTicks;
     const done = Math.floor(((total - entity.construction) / total) * 100);
-    return `Under construction · ${done}% · inactive until complete`;
+    return `Under construction · ${done}% · ${entity.kind === "tunnel-entrance" ? "protected from enemy attacks until both entrances finish" : "inactive until complete"}`;
   }
   if (entity.repair) return "Repairing · health restores over time";
   if (DEFINITIONS[entity.kind].behavior === "defense")
@@ -26,11 +34,23 @@ export function describeOrder(entity: Entity, state?: GameState): string {
   if (entity.order.type === "harvest") {
     const capacity = cargoCapacity(entity.kind);
     return entity.cargo >= capacity
-      ? "Returning resources"
+      ? `Returning resources · ${entity.cargo}/${capacity} carried`
       : `Harvesting · ${entity.cargo}/${capacity} carried`;
   }
-  if (entity.order.type === "return-cargo")
-    return `Returning to headquarters · ${entity.cargo} carried`;
+  if (entity.order.type === "return-cargo") {
+    const capacity = cargoCapacity(entity.kind);
+    return `Returning to headquarters · ${entity.cargo}/${capacity} carried`;
+  }
+  if (entity.order.type === "clear") {
+    if (entity.clearProgress > 0) {
+      const done = Math.min(
+        100,
+        Math.floor((entity.clearProgress / OBSTACLE_CLEAR_TICKS) * 100),
+      );
+      return `Clearing obstacle · ${done}%`;
+    }
+    return "Moving to clear obstacle";
+  }
   if (entity.order.type === "escort")
     return `Escorting Harvester #${entity.order.targetId}`;
   if (entity.order.type === "attack") {
@@ -44,6 +64,7 @@ export function describeOrder(entity: Entity, state?: GameState): string {
       ? "Patrolling · returning"
       : "Patrolling · outbound";
   if (entity.order.type === "move") return "Moving to destination";
+  if (entity.order.type === "board-cable-car") return "Boarding the cable car";
   if (DEFINITIONS[entity.kind].behavior === "intercept")
     return "Awaiting orders · Right-click an enemy Tank or infantry unit";
   return DEFINITIONS[entity.kind].damage > 0

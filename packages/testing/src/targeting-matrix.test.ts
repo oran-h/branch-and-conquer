@@ -17,13 +17,15 @@ import {
  * weapon lists no layers.
  */
 const MATRIX: Record<EntityKind, { layer: Layer; hits: readonly Layer[] }> = {
+  "tunnel-entrance": { layer: "ground", hits: [] },
   headquarters: { layer: "ground", hits: [] },
   harvester: { layer: "ground", hits: [] },
+  bulldozer: { layer: "ground", hits: [] },
   "heavy-harvester": { layer: "ground", hits: [] },
-  soldier: { layer: "ground", hits: ["ground", "air"] },
-  "shielded-sentinel": { layer: "ground", hits: ["ground", "air"] },
+  soldier: { layer: "ground", hits: ["ground"] },
+  "shielded-sentinel": { layer: "ground", hits: ["ground"] },
   tank: { layer: "ground", hits: ["ground", "air"] },
-  medic: { layer: "ground", hits: ["ground", "air"] },
+  medic: { layer: "ground", hits: ["ground"] },
   turret: { layer: "ground", hits: ["ground", "air"] },
   "sniper-tower": { layer: "ground", hits: ["ground"] },
   artillery: { layer: "ground", hits: ["ground"] },
@@ -31,7 +33,7 @@ const MATRIX: Record<EntityKind, { layer: Layer; hits: readonly Layer[] }> = {
   grenadier: { layer: "ground", hits: ["ground"] },
   port: { layer: "ground", hits: [] },
   gunboat: { layer: "ground", hits: ["ground"] },
-  aircraft: { layer: "air", hits: ["ground"] },
+  aircraft: { layer: "air", hits: ["ground", "air"] },
   // Unarmed (damage 0): it crashes into a Tank rather than shooting. The
   // interceptor rule in `canTarget` limits what it may be ordered against.
   "anti-tank-drone": { layer: "air", hits: [] },

@@ -235,6 +235,7 @@ describe("combat scenarios", () => {
     const makeScene = () => {
       const sprite = {
         setOrigin: vi.fn().mockReturnThis(),
+        setVisible: vi.fn().mockReturnThis(),
         setPosition: vi.fn().mockReturnThis(),
         setDisplaySize: vi.fn().mockReturnThis(),
         setDepth: vi.fn().mockReturnThis(),

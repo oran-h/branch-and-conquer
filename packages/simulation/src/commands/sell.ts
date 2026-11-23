@@ -49,6 +49,11 @@ export function sellCheck(
   );
   if (!entity)
     return { ok: false, reason: "Select your own units or buildings." };
+  if (entity.tunnel || entity.kind === "tunnel-entrance")
+    return {
+      ok: false,
+      reason: "Tunnels and underground units cannot be sold.",
+    };
   if (entity.kind === "headquarters")
     return { ok: false, reason: "The headquarters cannot be sold." };
   if (entity.construction > 0)

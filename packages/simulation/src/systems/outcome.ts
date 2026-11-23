@@ -1,11 +1,13 @@
 import type { GameState } from "@bac/shared";
 import { headquarters } from "../entities";
 import { event } from "../events";
+import { startCrash } from "./crashes";
 import { survivedAllWaves } from "./survival";
 export function resolveOutcome(state: GameState): void {
   for (const entity of state.entities.filter((e) => e.health <= 0)) {
     state.players[entity.owner].lost++;
     event(state, "destroyed", entity, entity);
+    startCrash(state, entity);
   }
   state.entities = state.entities.filter((e) => e.health > 0);
   const blue = !!headquarters(state, 0),

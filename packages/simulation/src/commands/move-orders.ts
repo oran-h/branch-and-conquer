@@ -8,11 +8,15 @@ import {
 } from "@bac/shared";
 import { DEFINITIONS, domainOf } from "@bac/content";
 import { isAirborne } from "../targeting";
+import { FLYER_SPACING } from "../systems/flight";
 import { redirectBlockedDestinations } from "../buildings/blocked-destinations";
 import { structureAt, tileOf } from "../buildings/occupancy";
 import { footprintTiles } from "../buildings/placement";
 import { queueWaypoint, setOrder } from "../orders";
-import { canStand, nearestWalkable } from "../pathfinding";
+import { canStand, mirroredFor, nearestWalkable } from "../pathfinding";
+
+/** Distance between neighboring formation slots of ground units. */
+const FORMATION_GAP = 650;
 
 type MoveCommand = Extract<GameCommand, { type: "move" | "attack-move" }>;
 
@@ -36,13 +40,17 @@ export function applyMoveOrders(
   };
 
   moving.forEach((unit, index) => {
-    // The formation offset of this unit around the clicked point.
+    // The formation offset of this unit around the clicked point. Flyers
+    // keep FLYER_SPACING apart (see separateFlyers), so their slots are that
+    // far apart too: with closer slots the separation would keep pushing
+    // them off the straight line their order flies.
+    const gap = isAirborne(unit) ? FLYER_SPACING : FORMATION_GAP;
     const spread: Point = {
       x: Math.max(
         0,
         Math.min(
           state.map.width * TILE - 1,
-          command.destination.x + ((index % columns) - (columns - 1) / 2) * 650,
+          command.destination.x + ((index % columns) - (columns - 1) / 2) * gap,
         ),
       ),
       y: Math.max(
@@ -50,7 +58,7 @@ export function applyMoveOrders(
         Math.min(
           state.map.height * TILE - 1,
           command.destination.y +
-            (Math.floor(index / columns) - (columns - 1) / 2) * 650,
+            (Math.floor(index / columns) - (columns - 1) / 2) * gap,
         ),
       ),
     };
@@ -66,7 +74,7 @@ export function applyMoveOrders(
     const destination: Point = targeted ? command.destination : spread;
     const { tileX, tileY } = tileOf(destination);
     const domain = domainOf(unit.kind);
-    if (isAirborne(unit) || canStand(state, domain, tileX, tileY)) {
+    if (isAirborne(unit) || canStand(state, domain, tileX, tileY, unit)) {
       applyDestination(unit, destination);
       return;
     }
@@ -86,7 +94,7 @@ export function applyMoveOrders(
       else blocked.set(structure, [unit]);
       return;
     }
-    const goal = nearestWalkable(state, destination, domain);
+    const goal = nearestWalkable(state, destination, unit, mirroredFor(unit));
     if (goal) applyDestination(unit, goal);
   });
 

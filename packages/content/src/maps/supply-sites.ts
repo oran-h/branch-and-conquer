@@ -1,13 +1,15 @@
-import { TILE, type Battlefield, type BattlefieldId } from "@bac/shared";
+import {
+  TILE,
+  type Battlefield,
+  type BattlefieldId,
+  type SupplySite,
+} from "@bac/shared";
 import { createBattlefield } from "./verdant-divide";
 import { TERRAIN_BRIDGE } from "./terrain";
 import { FOOTPRINT } from "../buildings";
 import { BATTLEFIELDS, DEFAULT_BATTLEFIELD } from "./index";
 
-export interface SupplySite {
-  tileX: number;
-  tileY: number;
-}
+export type { SupplySite };
 
 /** How one battlefield chooses the tiles its crates may land on. */
 interface SupplyLayout {
@@ -22,6 +24,8 @@ interface SupplyLayout {
   /** Minimum Chebyshev distance from each headquarters' centre tile. */
   headquartersDistance: number;
 }
+
+type FixedBattlefieldId = Exclude<BattlefieldId, "random">;
 
 const LAYOUTS: Record<BattlefieldId, SupplyLayout> = {
   // Red's nearest starting Sentinel is 26 steps from (36,23) and Blue's 27,
@@ -42,6 +46,20 @@ const LAYOUTS: Record<BattlefieldId, SupplyLayout> = {
     centre: { tileX: 17, tileY: 5 },
     band: { minTileX: 11, maxTileX: 28 },
     headquartersDistance: 10,
+  },
+  // The first crate alternates between two open banks beyond the frozen lake.
+  "alpine-spring": {
+    centre: { tileX: 21, tileY: 5 },
+    band: { minTileX: 11, maxTileX: 28 },
+    headquartersDistance: 10,
+  },
+  // Random maps share Verdant Divide's 72x48 dimensions and HQ positions; their
+  // actual region and centre tile are computed dynamically from the generated
+  // terrain via `supplySitesFor(map)`.
+  random: {
+    centre: { tileX: 36, tileY: 23 },
+    band: { minTileX: 20, maxTileX: 51 },
+    headquartersDistance: 18,
   },
 };
 
@@ -128,12 +146,18 @@ export interface SupplySites {
   headquarters: readonly Readonly<SupplySite>[];
 }
 
-/** Each battlefield's supply sites, computed once from its map. */
+const FIXED_SUPPLY_IDS: readonly FixedBattlefieldId[] = [
+  "verdant-divide",
+  "copper-spring",
+  "alpine-spring",
+];
+
+/** Each fixed battlefield's supply sites, computed once from its map. */
 export const SUPPLY_SITES: Readonly<
-  Record<BattlefieldId, Readonly<SupplySites>>
+  Record<FixedBattlefieldId, Readonly<SupplySites>>
 > = Object.freeze(
   Object.fromEntries(
-    (Object.keys(LAYOUTS) as BattlefieldId[]).map((id) => {
+    FIXED_SUPPLY_IDS.map((id) => {
       const map = BATTLEFIELDS[id].create();
       return [
         id,
@@ -146,8 +170,157 @@ export const SUPPLY_SITES: Readonly<
         }),
       ];
     }),
-  ) as Record<BattlefieldId, SupplySites>,
+  ) as Record<FixedBattlefieldId, SupplySites>,
 );
+
+/**
+ * Picks the tile in `region` closest to the geometric centre of the map,
+ * breaking ties in row-major order (`tileY`, then `tileX`).
+ */
+export function pickSupplyCentre(
+  width: number,
+  height: number,
+  region: readonly Readonly<SupplySite>[],
+): SupplySite {
+  const midX = (width - 1) / 2;
+  const midY = (height - 1) / 2;
+  let centre = region[0]!;
+  let bestDistSq = (centre.tileX - midX) ** 2 + (centre.tileY - midY) ** 2;
+  for (const tile of region) {
+    const distSq = (tile.tileX - midX) ** 2 + (tile.tileY - midY) ** 2;
+    if (
+      distSq < bestDistSq ||
+      (distSq === bestDistSq &&
+        (tile.tileY < centre.tileY ||
+          (tile.tileY === centre.tileY && tile.tileX < centre.tileX)))
+    ) {
+      bestDistSq = distSq;
+      centre = tile;
+    }
+  }
+  return { tileX: centre.tileX, tileY: centre.tileY };
+}
+
+const isSiteRecord = (value: unknown): value is SupplySite => {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const keys = Object.keys(value);
+  if (keys.length !== 2) return false;
+  const { tileX, tileY } = value as Record<string, unknown>;
+  return (
+    typeof tileX === "number" &&
+    Number.isSafeInteger(tileX) &&
+    typeof tileY === "number" &&
+    Number.isSafeInteger(tileY)
+  );
+};
+
+/**
+ * Validates the serialized initial supply-drop catalogue carried on a
+ * `"random"` battlefield snapshot: exact record shape, strict row-major order,
+ * mid-band bounds, 3x3 open ground, deposit/HQ clearance, 180-degree half-turn
+ * symmetry, and canonical centre selection.
+ */
+export function validateRandomSupplySites(map: Battlefield): void {
+  const raw: unknown = map.supplySites;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw))
+    throw new Error("Random battlefield is missing supply sites");
+  const keys = Object.keys(raw);
+  if (
+    keys.length !== 2 ||
+    !Object.hasOwn(raw, "centre") ||
+    !Object.hasOwn(raw, "region")
+  )
+    throw new Error("Invalid supply sites shape");
+  const { centre, region } = raw as Record<string, unknown>;
+  if (!isSiteRecord(centre) || !Array.isArray(region) || region.length === 0)
+    throw new Error("Invalid supply sites region");
+
+  const { band, headquartersDistance } = LAYOUTS.random;
+  const headquarters = headquartersTiles("random");
+  const deposits = map.deposits.map((d) => ({
+    tileX: Math.floor(d.x / TILE),
+    tileY: Math.floor(d.y / TILE),
+  }));
+  const seen = new Set<number>();
+  let prev: SupplySite | null = null;
+  for (const item of region) {
+    if (!isSiteRecord(item)) throw new Error("Invalid supply site entry");
+    const { tileX, tileY } = item;
+    if (
+      prev &&
+      (tileY < prev.tileY || (tileY === prev.tileY && tileX <= prev.tileX))
+    )
+      throw new Error("Supply sites must be strictly row-major");
+    prev = item;
+    if (
+      tileX < band.minTileX ||
+      tileX > band.maxTileX ||
+      tileY < EDGE_MARGIN ||
+      tileY > map.height - 1 - EDGE_MARGIN
+    )
+      throw new Error(`Supply site ${tileX},${tileY} is outside the drop band`);
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if (map.terrain[(tileY + dy) * map.width + (tileX + dx)] !== 0)
+          throw new Error(
+            `Supply site ${tileX},${tileY} lacks a 3x3 open neighbourhood`,
+          );
+      }
+    }
+    if (deposits.some((d) => chebyshev(d, item) <= DEPOSIT_CLEARANCE))
+      throw new Error(
+        `Supply site ${tileX},${tileY} is too close to a deposit`,
+      );
+    if (headquarters.some((hq) => chebyshev(hq, item) < headquartersDistance))
+      throw new Error(
+        `Supply site ${tileX},${tileY} is too close to a headquarters`,
+      );
+    seen.add(tileY * map.width + tileX);
+  }
+
+  for (const item of region as SupplySite[]) {
+    const mirrorKey =
+      (map.height - 1 - item.tileY) * map.width + (map.width - 1 - item.tileX);
+    if (!seen.has(mirrorKey))
+      throw new Error(
+        `Supply site ${item.tileX},${item.tileY} has no half-turn counterpart`,
+      );
+  }
+
+  const expectedCentre = pickSupplyCentre(
+    map.width,
+    map.height,
+    region as SupplySite[],
+  );
+  if (
+    centre.tileX !== expectedCentre.tileX ||
+    centre.tileY !== expectedCentre.tileY
+  )
+    throw new Error(
+      `Supply centre ${centre.tileX},${centre.tileY} does not match region centre`,
+    );
+}
+
+/**
+ * Returns the immutable supply-drop catalogue for a battlefield.
+ * Fixed maps use their static `SUPPLY_SITES` table; `"random"` maps carry
+ * their initial `map.supplySites` catalogue in match state so later terrain
+ * changes (such as Bulldozer clearing) never shift the schedule or diverge
+ * across save/restore.
+ */
+export function supplySitesFor(map: Battlefield): Readonly<SupplySites> {
+  const id = battlefieldOf(map);
+  if (id !== "random") return SUPPLY_SITES[id];
+  if (!map.supplySites)
+    throw new Error("Generated battlefield is missing supplySites");
+  return {
+    width: map.width,
+    height: map.height,
+    centre: map.supplySites.centre,
+    region: map.supplySites.region,
+    headquarters: headquartersTiles(id),
+  };
+}
 
 /** Pre-topography saves keep the crate schedule recorded on their original map. */
 export const LEGACY_VERDANT_SUPPLY_REGION = freeze(

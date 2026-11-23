@@ -14,23 +14,40 @@ import {
   recolor,
 } from "./pixels.js";
 import { SHEETS, TEAMS, modelFile } from "./sheets.js";
+import { buildArmyHeadquarters } from "./compound.js";
+import { PROCEDURAL } from "./procedural.js";
 import { PROPS } from "./props.js";
 import { addDrill } from "./drill.js";
+import {
+  gripLauncher,
+  mountGrenadeBelt,
+  mountKnitCap,
+} from "./grenadier-kit.js";
 
 const SUPERSAMPLE = 4;
 /** Camera tilt above the ground. */
 const PITCH = (55 * Math.PI) / 180;
 
+/** Models built in code from simple shapes instead of loaded from models/. */
+const BUILDS = { "army-headquarters": buildArmyHeadquarters };
+
 async function loadModel(frame) {
-  const gltf = await new GLTFLoader().loadAsync(
-    `/models/${modelFile(frame.model)}`,
-  );
+  // A model built in code (compound.js or procedural.js) has no file and no
+  // animations.
+  const gltf = frame.build
+    ? { scene: BUILDS[frame.build](), animations: [] }
+    : frame.procedural
+      ? { scene: PROCEDURAL[frame.procedural](), animations: [] }
+      : await new GLTFLoader().loadAsync(`/models/${modelFile(frame.model)}`);
   let model = gltf.scene;
   if (frame.mesh) {
     const mesh = model.getObjectByName(frame.mesh);
     if (!mesh) throw new Error(`missing mesh ${frame.mesh} in ${frame.model}`);
     model = new THREE.Group().add(mesh);
   }
+  // Parts added in code are mounted before the materials are collected.
+  if (frame.knitCap) mountKnitCap(model);
+  if (frame.grenadeBelt) mountGrenadeBelt(model);
   const materials = new Set();
   model.traverse((node) => {
     if (frame.hide?.includes(node.name)) node.visible = false;
@@ -78,6 +95,7 @@ async function loadModel(frame) {
     mixer.clipAction(clip).reset().play();
     mixer.setTime(pose.time * clip.duration);
     model.updateMatrixWorld(true);
+    if (frame.twoHanded) gripLauncher(model);
   }
   // Fit every frame against the same standing pose and foot anchor.
   if (frame.pose) setPose(frame.pose);
@@ -97,6 +115,11 @@ async function loadModel(frame) {
     // the bounding box would shift the body away from an outstretched weapon.
     model.position.y = -box.min.y;
     pivot.scale.setScalar(frame.size / size.y);
+    // A broader build: widen the figure across its shoulders and depth.
+    if (frame.bulk) {
+      pivot.scale.x *= frame.bulk;
+      pivot.scale.z *= frame.bulk;
+    }
   } else {
     const center = box.getCenter(new THREE.Vector3());
     model.position.set(-center.x, -box.min.y, -center.z);
@@ -201,7 +224,7 @@ window.bake = async (name) => {
       const key =
         frame.model === "anti-tank-drone" && frame.pose
           ? `${frame.model}/${frame.pose.clip}/${frame.pose.time}`
-          : (frame.mesh ?? frame.model);
+          : (frame.build ?? frame.mesh ?? frame.model ?? frame.procedural);
       if (!loaded.has(key)) loaded.set(key, await loadModel(frame));
       const { pivot, materials, setPose } = loaded.get(key);
       if (frame.pose) setPose(frame.pose);

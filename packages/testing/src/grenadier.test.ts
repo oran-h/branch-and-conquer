@@ -358,8 +358,8 @@ describe("Grenadier", () => {
     expect(target.health).toBe(target.maxHealth - 2 * grenadier.damage);
   });
 
-  it("scales each blast victim's damage by its own armor, like a rifle shot (#146)", () => {
-    expect(grenadier.weapon).toBe("rifle");
+  it("scales each blast victim's damage by its own armor, with its explosive weapon (#146, #393)", () => {
+    expect(grenadier.weapon).toBe("explosive");
     const { state, thrower } = field();
     const tank = spawnAt(state, "tank", 1, thrower.x + 2500, thrower.y);
     const sentinel = spawnAt(
@@ -370,7 +370,8 @@ describe("Grenadier", () => {
       thrower.y + 500,
     );
     throwAt(state, thrower, tank);
-    // Rifle against heavy armor deals half, rounded half up: 15 -> 8.
+    // Explosive against heavy armor deals half, rounded half up: 15 -> 8,
+    // exactly what the Grenadier dealt as a rifle before #393.
     expect(tank.health).toBe(tank.maxHealth - 8);
     expect(sentinel.health).toBe(sentinel.maxHealth - grenadier.damage);
   });

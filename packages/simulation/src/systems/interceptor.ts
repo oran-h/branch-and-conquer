@@ -12,6 +12,7 @@ import { applyDamage, type DamageObserver } from "../entities";
 import { distance } from "../geometry";
 import { canObserve } from "../observation";
 import { advanceMoveOrder, setOrder } from "../orders";
+import { canTarget } from "../targeting";
 
 const drone = DEFINITIONS["anti-tank-drone"];
 
@@ -40,6 +41,7 @@ function infantryNeighbors(
       entity.owner !== target.owner ||
       entity.health <= 0 ||
       !isInfantry(entity.kind) ||
+      !canTarget(target, entity) ||
       !canObserve(state, owner, entity)
     )
       continue;
@@ -85,6 +87,7 @@ export function updateInterceptor(
       isDroneTarget(e.kind) &&
       e.owner !== entity.owner &&
       e.health > 0 &&
+      canTarget(entity, e) &&
       canObserve(state, entity.owner, e),
   );
   if (!target) {

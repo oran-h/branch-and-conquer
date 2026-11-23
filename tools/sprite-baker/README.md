@@ -11,24 +11,27 @@ pnpm bake:sprites            # writes the sheets
 pnpm bake:sprites --check    # writes nothing; compares with the committed sheets
 ```
 
-The source models in `models/` are committed. Their origin, license, and SHA-256 are in `models/README.md`, and the tool stops if a file's checksum is different.
+The source models in `models/` are committed. The strike drone has no model file: `procedural.js` builds it from three.js shapes, so it has no outside source or license. Their origin, license, and SHA-256 are in `models/README.md`, and the tool stops if a file's checksum is different.
 
 The tool starts a local Vite server for this folder, opens `index.html` in headless Chromium, and writes one PNG per sheet into `apps/web/src/art/units3d/`:
 
-| Sheet             | Files                                            | Frames                                                         |
-| ----------------- | ------------------------------------------------ | -------------------------------------------------------------- |
-| `soldier`         | `soldier-0.png`, `soldier-1.png`                 | 16 directions × 9 poses, 96 px                                 |
-| `anti-tank-drone` | `anti-tank-drone-0.png`, `anti-tank-drone-1.png` | 16 directions per rotor phase, 2 phases, 64 px                 |
-| `tank`            | `tank-0.png`, `tank-1.png`                       | 16 directions, 96 px                                           |
-| `medic`           | `medic-0.png`, `medic-1.png`                     | 16 directions, 96 px                                           |
-| `rpg-soldier`     | `rpg-soldier-0.png`, `rpg-soldier-1.png`         | 16 directions, 96 px                                           |
-| `harvester`       | `harvester-0.png`, `harvester-1.png`             | 16 directions, 80 px                                           |
-| `heavy-harvester` | `heavy-harvester-0.png`, `heavy-harvester-1.png` | 16 directions, 96 px                                           |
-| `headquarters`    | `headquarters-0.png`, `headquarters-1.png`       | 1 frame, 256 px                                                |
-| `gunboat`         | `gunboat-0.png`, `gunboat-1.png`                 | 16 directions, 96 px                                           |
-| `port`            | `port-0.png`, `port-1.png`                       | 1 frame, 256 px                                                |
-| `moss-rocks`      | `moss-rocks.png`                                 | 6 weathered rock models, 256 px                                |
-| `terrain`         | `terrain.png`                                    | 4 rocks, 4 crystals, then the same 4 crystals exhausted, 96 px |
+| Sheet               | Files                                                | Frames                                                                    |
+| ------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------- |
+| `soldier`           | `soldier-0.png`, `soldier-1.png`                     | 16 directions × 9 poses, 96 px                                            |
+| `anti-tank-drone`   | `anti-tank-drone-0.png`, `anti-tank-drone-1.png`     | 16 directions per rotor phase, 2 phases, 64 px                            |
+| `tank`              | `tank-0.png`, `tank-1.png`                           | 16 directions, 96 px                                                      |
+| `attack-helicopter` | `attack-helicopter-0.png`, `attack-helicopter-1.png` | 16 directions, 96 px (body only; the game draws the main and tail rotors) |
+| `medic`             | `medic-0.png`, `medic-1.png`                         | 16 directions, 96 px                                                      |
+| `grenadier`         | `grenadier-0.png`, `grenadier-1.png`                 | 16 directions, 136 px                                                     |
+| `rpg-soldier`       | `rpg-soldier-0.png`, `rpg-soldier-1.png`             | 16 directions, 96 px                                                      |
+| `harvester`         | `harvester-0.png`, `harvester-1.png`                 | 16 directions, 80 px                                                      |
+| `heavy-harvester`   | `heavy-harvester-0.png`, `heavy-harvester-1.png`     | 16 directions, 96 px                                                      |
+| `drone`             | `drone-0.png`, `drone-1.png`                         | 16 directions, 64 px; a model built in code (`procedural.js`)             |
+| `headquarters`      | `headquarters-0.png`, `headquarters-1.png`           | 1 frame, 368 px, built in code (`compound.js`)                            |
+| `gunboat`           | `gunboat-0.png`, `gunboat-1.png`                     | 16 directions, 96 px                                                      |
+| `port`              | `port-0.png`, `port-1.png`                           | 1 frame, 256 px                                                           |
+| `moss-rocks`        | `moss-rocks.png`                                     | 6 weathered rock models, 256 px                                           |
+| `terrain`           | `terrain.png`                                        | 4 rocks, 4 crystals, then the same 4 crystals exhausted, 96 px            |
 
 It also writes `output/sprite-baker/<sheet>-contact.png` (ignored by git): each team's grid on the game's ground color, for review.
 

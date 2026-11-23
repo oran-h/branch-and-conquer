@@ -31,6 +31,8 @@ describe("battle damage marks", () => {
       "turret",
       "sniper-tower",
       "harvester",
+      // The Attack Helicopter burns on its lifted body (#328).
+      "aircraft",
     ] as const)
       expect(showsDamage(at(kind, 10)), kind).toBe(true);
     for (const kind of ["soldier", "shielded-sentinel", "medic"] as const)

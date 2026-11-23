@@ -1,4 +1,5 @@
 import {
+  DEFAULT_DIFFICULTY,
   TILE,
   type Entity,
   type GameCommand,
@@ -7,21 +8,29 @@ import {
   type PlayerId,
   type Point,
 } from "@bac/shared";
-import { DEFINITIONS, domainOf } from "@bac/content";
+import { DEFINITIONS, domainOf, isHarvester } from "@bac/content";
 import {
-  headquarters,
   distance,
-  vantageOwner,
+  dronesReady,
+  headquarters,
   isExplored,
   observe,
   other,
+  protectedTunnel,
+  vantageOwner,
   walkable,
 } from "@bac/simulation";
+import { droneTarget, FIRST_DRONE_TICK } from "./drone-target";
+import { DIFFICULTY_PROFILES } from "./profiles";
+import { planHeadquartersProduction } from "./production";
+import { findHomeThreat, planHardCombatOrders } from "./raids";
+import { assessEnemyTurtle } from "./siege";
+import { planBuildingRepairs, planTurretBuild } from "./turrets";
+import { tunnelAssault } from "./tunnel-routes";
+
+export { droneTarget, FIRST_DRONE_TICK } from "./drone-target";
 import { supplyDropCommands } from "./supply-drops";
-
 import { navyPlan } from "./navy";
-
-export { firingPosition, shipOrders } from "./navy";
 import {
   planDefense,
   desiredTankCount,
@@ -29,8 +38,48 @@ import {
   scoutedApproach,
   threatenedAsset,
 } from "./adaptation";
+import {
+  baseBlastRetreat,
+  FIRST_WAVE_TICK,
+  regroupAfterBlast,
+  siegeBlast,
+  WAVE_EVERY,
+} from "./base-blast-tactics";
 
-const FIRST_ASSAULT = 1800;
+export {
+  baseBlastRetreat,
+  REACTION_TICKS,
+  regroupAfterBlast,
+  siegeBlast,
+} from "./base-blast-tactics";
+
+export { DIFFICULTIES, type Difficulty } from "@bac/shared";
+export {
+  DEFENSE_RADIUS,
+  DIFFICULTY_PROFILES,
+  FIELD_RAIDER_DISTANCE,
+  FIGHTERS_PER_TANK,
+  HARVESTER_GUARD_RADIUS,
+  MAX_AI_ARTILLERY,
+  MAX_AI_TURRETS,
+  RAID_SQUAD_SIZE,
+  type DifficultyProfile,
+} from "./profiles";
+export { chooseNextUnit, planHeadquartersProduction } from "./production";
+export { chooseRaidTarget, findHomeThreat, isHomeReady } from "./raids";
+export {
+  assessEnemyTurtle,
+  planArtilleryOrders,
+  type TurtleAssessment,
+} from "./siege";
+export {
+  chooseTurretSite,
+  planBuildingRepairs,
+  planTurretBuild,
+} from "./turrets";
+export { firingPosition, shipOrders } from "./navy";
+import { desiredHelicopterCount, enemyFlyers, helicopterCommands } from "./air";
+
 const FIRST_PRESSURE = 1000;
 
 /**
@@ -54,7 +103,9 @@ const STEPS = [
 
 /**
  * The unexplored tile the scout can reach in the fewest steps, if any:
- * a breadth-first search over walkable ground in a fixed direction order.
+ * a breadth-first search over walkable ground in a fixed direction order,
+ * turned half a turn for red so mirrored scouts search mirrored ground
+ * (#343).
  * Ground the scout cannot walk to (an enclosed pocket) is never chosen, so
  * scouting ends once everything reachable has been seen.
  */
@@ -77,7 +128,9 @@ function nearestUnexplored(
       y = Math.floor(current / width);
     if (!isExplored(state, playerId, x, y))
       return { x: x * TILE + TILE / 2, y: y * TILE + TILE / 2 };
-    for (const [dx, dy] of STEPS) {
+    for (const [sx, sy] of STEPS) {
+      const dx = playerId === 0 ? sx : -sx,
+        dy = playerId === 0 ? sy : -sy;
       const nx = x + dx,
         ny = y + dy,
         next = ny * width + nx;
@@ -107,150 +160,376 @@ function findEarlyApproach(
 }
 
 /**
- * Economy first, local defense, scouting, then increasingly frequent
- * attacks. No hidden income, and it decides only from what its own units
- * have explored (`observe`), the same information the player has.
+ * A strike drone (#159) at every difficulty, through the same command and
+ * stock as the player, aimed only from what this player observes
+ * (drone-target.ts).
  */
-export class SkirmishOpponent implements OpponentStrategy {
-  commands(state: Readonly<GameState>, playerId: PlayerId = 1): GameCommand[] {
-    if (state.outcome !== "playing" || state.tick % 20 !== 0) return [];
-    const seen = observe(state, playerId);
-    const hq = headquarters(seen, playerId);
-    if (!hq) return [];
-    const enemyBase = headquarters(seen, other(playerId));
-    const enemy = enemyBase ?? mirroredStart(seen, hq);
-    const enemies = enemyCombatants(seen.entities, playerId);
-    const result: GameCommand[] = [];
-    const base = { playerId, tick: state.tick };
-    const units = seen.entities.filter(
-      (e) => e.owner === playerId && e.health > 0,
-    );
-    const harvesters = units.filter((e) => e.kind === "harvester");
-    // Ships fight on the water, so they are not part of the ground army.
-    const fighters = units.filter(
-      (e) =>
-        DEFINITIONS[e.kind].behavior === "combat" &&
-        domainOf(e.kind) === "ground",
-    );
-    const navy = navyPlan(seen, playerId, hq, units, fighters.length, enemy);
-    const queued = (kind: string) =>
-      hq.queue.filter((p) => p.kind === kind).length;
-    const tanks =
-      fighters.filter((e) => e.kind === "tank").length + queued("tank");
-    // Once the economy runs, every fourth fighter is a tank; the opponent
-    // saves credits for it instead of buying Sentinels in the meantime. Two
-    // harvesters' income barely covers nonstop Sentinel production, so
-    // buying Sentinels while saving would never reach a tank's cost; the
-    // pause in reinforcements is the price of the tank (see tank.test.ts).
-    const kind =
-      harvesters.length + queued("harvester") < 2
-        ? "harvester"
+function droneCommands(
+  seen: GameState,
+  playerId: PlayerId,
+  hq: Entity,
+  base: { playerId: PlayerId; tick: number },
+): GameCommand[] {
+  if (seen.tick < FIRST_DRONE_TICK || dronesReady(seen, playerId) <= 0)
+    return [];
+  const target = droneTarget(seen, playerId);
+  return target
+    ? [{ ...base, type: "launch-drone", headquartersId: hq.id, ...target }]
+    : [];
+}
+
+/**
+ * Normal-difficulty opponent: preserves the exact baseline skirmish behavior
+ * (economy, navy, local defense, adaptive tanks, vantage probes, supply drops,
+ * scouting, and periodic assaults).
+ */
+function normalCommands(
+  state: Readonly<GameState>,
+  seen: GameState,
+  playerId: PlayerId,
+  hq: Entity,
+): GameCommand[] {
+  const enemyBase = headquarters(seen, other(playerId));
+  const enemy = enemyBase ?? mirroredStart(seen, hq);
+  const enemies = enemyCombatants(seen.entities, playerId);
+  const result: GameCommand[] = [];
+  const base = { playerId, tick: state.tick };
+  const units = seen.entities.filter(
+    (e) => e.owner === playerId && e.health > 0,
+  );
+  const harvesters = units.filter((e) => e.kind === "harvester");
+  // Ships fight on the water, so they are not part of the ground army.
+  const fighters = units.filter(
+    (e) =>
+      !e.tunnel &&
+      e.order.type !== "enter-tunnel" &&
+      DEFINITIONS[e.kind].behavior === "combat" &&
+      domainOf(e.kind) === "ground",
+  );
+  const navy = navyPlan(seen, playerId, hq, units, fighters.length, enemy);
+  const queued = (kind: string) =>
+    hq.queue.filter((p) => p.kind === kind).length;
+  const tanks =
+    fighters.filter((e) => e.kind === "tank").length + queued("tank");
+  // Once the economy runs, every fourth fighter is a tank; the opponent
+  // saves credits for it instead of buying Sentinels in the meantime. Two
+  // harvesters' income barely covers nonstop Sentinel production, so
+  // buying Sentinels while saving would never reach a tank's cost; the
+  // pause in reinforcements is the price of the tank (see tank.test.ts).
+  const helicopters = fighters.filter((e) => e.kind === "aircraft");
+  // Helicopters (#328): it wants some once its army is large, and more as
+  // soon as it sees the player's flyers, which its Sentinels cannot shoot.
+  // Against flyers a helicopter comes before a Tank; otherwise after.
+  const wantsHelicopter =
+    helicopters.length + queued("aircraft") <
+    desiredHelicopterCount(fighters.length, enemies, state.tick);
+  const flyersSeen = enemyFlyers(enemies).length > 0;
+  const kind =
+    harvesters.length + queued("harvester") < 2
+      ? "harvester"
+      : wantsHelicopter && flyersSeen
+        ? "aircraft"
         : tanks < desiredTankCount(fighters.length, enemies)
           ? "tank"
-          : "soldier";
-    // While it saves for a port or its first ship, ground units wait (a
-    // Harvester never does).
-    if (
-      hq.queue.length < 2 &&
-      (kind === "harvester" || !navy.saving) &&
-      seen.players[playerId].credits >= DEFINITIONS[kind].cost
-    )
-      result.push({ ...base, type: "produce", headquartersId: hq.id, kind });
-    result.push(...navy.commands);
-    const threat = threatenedAsset(hq, harvesters, enemies);
-    const defense =
-      threat && planDefense(threat, fighters, playerId, state.tick);
-    if (defense) result.push(...defense.commands);
-    const scout = fighters.find((e) => e.kind === "soldier");
-    const pressure =
-      !threat &&
-      scout &&
-      enemyBase &&
-      fighters.length >= 5 &&
-      state.tick >= FIRST_PRESSURE &&
-      state.tick < FIRST_ASSAULT &&
-      state.tick % 200 === 0
-        ? findEarlyApproach(
-            seen,
-            playerId,
-            scout,
-            hq,
-            enemyBase,
-            fighters,
-            enemies,
-          )
-        : undefined;
-    const attackers = defense
-      ? fighters.filter((unit) => !defense.guards.includes(unit))
-      : fighters;
-    const idle = attackers.filter((unit) => unit.order.type === "idle");
-    const normalAssault =
-      state.tick >= FIRST_ASSAULT &&
-      state.tick % 600 === 0 &&
-      attackers.length >= 4;
-    const destination = pressure ?? (normalAssault ? enemy : undefined);
-    if (destination)
+          : wantsHelicopter
+            ? "aircraft"
+            : "soldier";
+  // While it saves for a port or its first ship, ground units wait (a
+  // Harvester never does); a helicopter is an HQ unit, so it waits too.
+  if (
+    hq.queue.length < 2 &&
+    (kind === "harvester" || !navy.saving) &&
+    seen.players[playerId].credits >= DEFINITIONS[kind].cost
+  )
+    result.push({ ...base, type: "produce", headquartersId: hq.id, kind });
+  result.push(...navy.commands);
+  const threat = threatenedAsset(hq, harvesters, enemies);
+  const defense = threat && planDefense(threat, fighters, playerId, state.tick);
+  if (defense) result.push(...defense.commands);
+  const air = helicopterCommands(
+    seen,
+    playerId,
+    helicopters,
+    !!threat,
+    state.tick,
+  );
+  result.push(...air.commands);
+  const scout = fighters.find((e) => e.kind === "soldier");
+  const pressure =
+    !threat &&
+    scout &&
+    enemyBase &&
+    fighters.length >= 5 &&
+    state.tick >= FIRST_PRESSURE &&
+    state.tick < FIRST_WAVE_TICK &&
+    state.tick % 200 === 0
+      ? findEarlyApproach(
+          seen,
+          playerId,
+          scout,
+          hq,
+          enemyBase,
+          fighters,
+          enemies,
+        )
+      : undefined;
+  // Guards hold their post, and helicopters on a hunt or a raid keep their
+  // orders.
+  const attackers = fighters.filter(
+    (unit) => !defense?.guards.includes(unit) && !air.busy.includes(unit),
+  );
+  const idle = attackers.filter((unit) => unit.order.type === "idle");
+  const normalAssault =
+    state.tick >= FIRST_WAVE_TICK &&
+    state.tick % WAVE_EVERY === 0 &&
+    attackers.length >= 4;
+  const destination = pressure ?? (normalAssault ? enemy : undefined);
+  if (destination)
+    result.push(...tunnelAssault(seen, playerId, attackers, destination));
+  else if (
+    !threat &&
+    state.tick >= 600 &&
+    state.tick % 300 === 0 &&
+    idle.length >= 2
+  ) {
+    const responder = idle.find(
+      (unit) =>
+        unit.id !== fighters.find((fighter) => fighter.kind === "soldier")?.id,
+    );
+    const targetVantage = (state.map.vantagePoints ?? [])
+      .filter(
+        (vp) =>
+          vantageOwner(seen, vp) !== playerId && distance(vp, hq) <= 22000,
+      )
+      .sort((a, b) => distance(a, hq) - distance(b, hq))[0];
+    if (targetVantage && responder)
       result.push({
         ...base,
         type: "attack-move",
-        entityIds: attackers.map((e) => e.id),
-        destination: { x: destination.x, y: destination.y },
+        entityIds: [responder.id],
+        destination: { x: targetVantage.x, y: targetVantage.y },
       });
-    else if (
-      !threat &&
-      state.tick >= 600 &&
-      state.tick % 300 === 0 &&
-      idle.length >= 2
-    ) {
-      const responder = idle.find(
-        (unit) =>
-          unit.id !==
-          fighters.find((fighter) => fighter.kind === "soldier")?.id,
-      );
-      const targetVantage = (state.map.vantagePoints ?? [])
-        .filter(
-          (vp) =>
-            vantageOwner(seen, vp) !== playerId && distance(vp, hq) <= 22000,
-        )
-        .sort((a, b) => distance(a, hq) - distance(b, hq))[0];
-      if (targetVantage && responder)
-        result.push({
-          ...base,
-          type: "attack-move",
-          entityIds: [responder.id],
-          destination: { x: targetVantage.x, y: targetVantage.y },
-        });
+  }
+  // The oldest Sentinel keeps scouting until the next defensive or offensive plan.
+  const target =
+    !threat &&
+    !destination &&
+    fighters.length >= 2 &&
+    scout?.order.type === "idle"
+      ? nearestUnexplored(seen, playerId, scout)
+      : undefined;
+  if (scout && target)
+    result.push({
+      ...base,
+      type: "attack-move",
+      entityIds: [scout.id],
+      destination: target,
+    });
+  result.push(...droneCommands(seen, playerId, hq, base));
+  if (!threat) result.push(...supplyDropCommands(seen, playerId, fighters));
+  for (const harvester of harvesters.filter((e) => e.order.type === "idle")) {
+    const deposit = seen.map.deposits
+      .filter((d) => d.amount > 0)
+      .sort((a, b) => distance(a, harvester) - distance(b, harvester))[0];
+    if (deposit)
+      result.push({
+        ...base,
+        type: "harvest",
+        entityIds: [harvester.id],
+        depositId: deposit.id,
+      });
+  }
+  return result;
+}
+
+/**
+ * Economy first, local defense, scouting, then increasingly frequent
+ * attacks. No hidden income, and every difficulty decides solely from what
+ * its own units have explored (`observe`), the same information the player has.
+ */
+export class SkirmishOpponent implements OpponentStrategy {
+  commands(state: Readonly<GameState>, playerId: PlayerId = 1): GameCommand[] {
+    if (state.outcome !== "playing") return [];
+    // A Base Blast it has noticed is charging (an enemy one, or its own):
+    // only get out of its zone, checked every tick, until it has gone off.
+    // This and the blast rules below apply at every difficulty.
+    if (state.baseBlasts.length) {
+      const retreat = baseBlastRetreat(observe(state, playerId), playerId);
+      if (retreat) return retreat;
     }
-    // The oldest Sentinel keeps scouting until the next defensive or offensive plan.
-    const target =
+    const difficulty = state.difficulty ?? DEFAULT_DIFFICULTY;
+    const profile = DIFFICULTY_PROFILES[difficulty];
+    if (state.tick % profile.decisionInterval !== 0) return [];
+    const observation = observe(state, playerId);
+    // Surface plans cannot interrupt underground travel or target its occupants.
+    const seen = {
+      ...observation,
+      entities: observation.entities.filter(
+        (e) =>
+          !e.tunnel && (e.owner === playerId || !protectedTunnel(state, e)),
+      ),
+    };
+    const hq = headquarters(seen, playerId);
+    if (!hq) return [];
+    const result: GameCommand[] = [];
+    // Its own Base Blast when its base is under siege.
+    const blast = siegeBlast(seen, playerId);
+    if (blast) result.push(blast);
+    // After an enemy blast, fighters go home until the next attack wave.
+    result.push(...regroupAfterBlast(seen, playerId));
+    if (difficulty === "normal")
+      return [...result, ...normalCommands(state, seen, playerId, hq)];
+
+    const enemyHq = headquarters(seen, other(playerId));
+    const enemy: Point = enemyHq ?? mirroredStart(seen, hq);
+
+    const base = { playerId, tick: seen.tick };
+    const units = seen.entities.filter(
+      (e) => e.owner === playerId && e.health > 0,
+    );
+    const harvesters = units.filter((e) => isHarvester(e.kind));
+    const fighters = units.filter(
+      (e) =>
+        e.order.type !== "enter-tunnel" &&
+        DEFINITIONS[e.kind].behavior === "combat" &&
+        domainOf(e.kind) === "ground",
+    );
+    const towers = units.filter(
+      (e) => e.kind === "turret" || e.kind === "sniper-tower",
+    );
+
+    const threat = findHomeThreat(seen, playerId, hq, harvesters);
+    const turtle = profile.useAntiTurtleSiege
+      ? assessEnemyTurtle(seen, playerId, enemy)
+      : undefined;
+
+    const productionPlan = planHeadquartersProduction(
+      seen,
+      playerId,
+      hq,
+      harvesters,
+      fighters,
+      towers,
+      seen.players[playerId].credits,
+      profile,
+      turtle,
+      Boolean(threat),
+    );
+    result.push(...productionPlan.commands);
+    let surplus = productionPlan.creditsLeft;
+
+    if (profile.useRepairs) {
+      const repairPlan = planBuildingRepairs(seen, playerId, towers, surplus);
+      result.push(...repairPlan.commands);
+      surplus = repairPlan.creditsLeft;
+    }
+
+    const turretPlan = planTurretBuild(
+      seen,
+      playerId,
+      hq,
+      enemy,
+      harvesters,
+      fighters,
+      towers,
+      profile,
+      surplus,
+      Boolean(threat),
+    );
+    if (turretPlan.command) result.push(turretPlan.command);
+
+    const attackTick =
+      seen.tick >= profile.firstAttackTick &&
+      (seen.tick - profile.firstAttackTick) % profile.attackIntervalTicks === 0;
+
+    const combatPlan = planHardCombatOrders(
+      seen,
+      base,
+      hq,
+      enemy,
+      enemyHq,
+      fighters,
+      threat,
+      attackTick,
+      profile,
+      turtle,
+    );
+    for (const command of combatPlan.commands) {
+      if (attackTick && !threat && command.type === "attack-move")
+        result.push(
+          ...tunnelAssault(
+            seen,
+            playerId,
+            fighters.filter((e) => command.entityIds.includes(e.id)),
+            command.destination,
+          ),
+        );
+      else result.push(command);
+    }
+    const scout = fighters.find((e) => e.kind === "soldier");
+    const scoutBusy = Boolean(scout && combatPlan.orderedIds.has(scout.id));
+
+    // The longest-serving Sentinel scouts while reachable unexplored ground
+    // remains, taking a new destination whenever it is idle.
+    const scoutTarget =
       !threat &&
-      !destination &&
+      !scoutBusy &&
       fighters.length >= 2 &&
       scout?.order.type === "idle"
         ? nearestUnexplored(seen, playerId, scout)
         : undefined;
-    if (scout && target)
+    if (scout && scoutTarget) {
       result.push({
         ...base,
         type: "attack-move",
         entityIds: [scout.id],
-        destination: target,
+        destination: scoutTarget,
       });
-    if (!threat) result.push(...supplyDropCommands(seen, playerId, fighters));
+    }
+
+    const spreadHarvesters =
+      profile.targetHarvesters > 2 || profile.antiTurtleHarvesters > 2;
+    const assignedPerDeposit = new Map<number, number>();
+    if (spreadHarvesters) {
+      for (const harvester of harvesters) {
+        if (
+          harvester.order.type === "harvest" &&
+          harvester.order.depositId !== null
+        ) {
+          const id = harvester.order.depositId;
+          assignedPerDeposit.set(id, (assignedPerDeposit.get(id) ?? 0) + 1);
+        }
+      }
+    }
     for (const harvester of harvesters.filter((e) => e.order.type === "idle")) {
-      const deposit = seen.map.deposits
-        .filter((d) => d.amount > 0)
-        .sort((a, b) => distance(a, harvester) - distance(b, harvester))[0];
-      if (deposit)
+      const available = seen.map.deposits.filter((d) => d.amount > 0);
+      const deposit = spreadHarvesters
+        ? available.sort(
+            (a, b) =>
+              Number((assignedPerDeposit.get(a.id) ?? 0) >= 2) -
+                Number((assignedPerDeposit.get(b.id) ?? 0) >= 2) ||
+              distance(a, harvester) - distance(b, harvester),
+          )[0]
+        : available.sort(
+            (a, b) => distance(a, harvester) - distance(b, harvester),
+          )[0];
+      if (deposit) {
+        assignedPerDeposit.set(
+          deposit.id,
+          (assignedPerDeposit.get(deposit.id) ?? 0) + 1,
+        );
         result.push({
           ...base,
           type: "harvest",
           entityIds: [harvester.id],
           depositId: deposit.id,
         });
+      }
     }
+    result.push(...droneCommands(seen, playerId, hq, base));
     return result;
   }
 }
 export { SurvivalOpponent } from "./survival";
 export * from "./tutorial";
+export * from "./air";

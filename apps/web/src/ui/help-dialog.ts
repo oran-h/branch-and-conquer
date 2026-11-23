@@ -2,9 +2,18 @@ import { TICKS_PER_SECOND, TILE } from "@bac/shared";
 import {
   AIRSTRIKE_COST,
   AIRSTRIKE_DAMAGE,
+  BASE_BLAST_CHARGE_TICKS,
+  BASE_BLAST_DAMAGE,
+  BASE_BLAST_RADIUS,
   DEFINITIONS,
+  DRONE_CENTER_DAMAGE,
+  DRONE_EDGE_DAMAGE,
+  DRONE_MAX_STOCK,
+  DRONE_RENEW_TICKS,
+  DRONE_START_STOCK,
   PORT_RADIUS_TILES,
   SUPPLY_DROP,
+  UPGRADES,
 } from "@bac/content";
 import { BUILD_LABEL, REPOSITORY_URL } from "../build-info";
 import { bugReportUrl } from "../diagnostics";
@@ -14,6 +23,7 @@ import { openPausingDialog } from "./settings-dialog";
 const SNIPER = DEFINITIONS["sniper-tower"];
 const PORT = DEFINITIONS.port;
 const GUNBOAT = DEFINITIONS.gunboat;
+const EFFICIENCY = UPGRADES["production-efficiency"];
 const seconds = (ticks: number) => ticks / TICKS_PER_SECOND;
 
 export function helpDialog(): string {
@@ -33,12 +43,16 @@ export function helpDialog(): string {
       <dt>Double-click unit</dt><dd>Select all visible units of the same type</dd>
       <dt>Shift + select</dt><dd>Add units to your selection</dd>
       <dt>Tank</dt><dd>A heavy armored unit. It costs more and takes longer to build than a Sentinel, but hits harder.</dd>
+      <dt>Dig trench</dt><dd>Select one Sentinel to dig a sandbagged trench on its tile or an open tile within 2 tiles for 60 credits (up to 8 per team). Friendly infantry can enter trenches for 35% damage reduction, while enemy units and vehicles are blocked and must route around. Right click or Escape cancels targeting.</dd>
+      <dt>Bulldozer + right click rock / C</dt><dd>Clear a loose rock into open ground over 3 seconds. Copper Spring cliffs are permanent.</dd>
+      <dt>Lakes, forests, and mud</dt><dd>Lakes block ground units and construction, though units can fire across them. Dense forest blocks ground movement. Sparse forests slow ground movement by 30% and mud slows it by 45%. Aircraft fly over these tiles and ships use water and bridges. Buildings require open ground. Ground units can take diagonal steps and may route through slow terrain.</dd>
       <dt>RPG soldier</dt><dd>Train infantry whose rockets hit enemy Tanks, Artillery and Harvesters, and buildings you order it to attack, but never infantry. Right-clicking enemy infantry with RPG soldiers selected sends them along with the rest of your selection without firing at it.</dd>
       <dt>Grenadier</dt><dd>Train infantry whose grenades burst on the target and damage every enemy unit and building on the ground in the blast, never your own or anything flying. It reloads more slowly than a Sentinel, so use it against groups.</dd>
       <dt>High ground &amp; vantage points</dt><dd>Units and defenses on high ground gain +1 tile range and +15% damage against lower targets, while uphill fire deals 20% less damage. Securing a hilltop Vantage Point grants +1 extra tile of range on that hill and lets you build Turrets and Sniper Towers within 3 tiles of the beacon.</dd>
       <dt>Harvester 3000 Pro Max</dt><dd>A Heavy Harvester: it carries three loads per trip and its heavy armor halves rifle fire, but it is slow, costs more and fills up no faster than a Harvester. Use it for far crystal fields; Tanks and other cannons still beat it.</dd>
       <dt>Artillery</dt><dd>Train a mobile siege gun to hit enemy units and buildings across the map, wherever one of your units or buildings currently sees them. Right-click an enemy to prioritize it.</dd>
       <dt>Shielded Sentinel</dt><dd>A heavy combat unit with a one-use energy shield.</dd>
+      <dt>Headquarters: Build shared tunnel</dt><dd>Choose two legal entrances. The dashed route costs 20 credits per underground block, excluding entrance tiles. Construction takes 2 seconds per underground block; the preview shows the total time. Both entrances are protected from enemy weapons and airstrikes until the whole connection finishes. Either side can use it: only ordinary Sentinels and Medics may enter. Right-click an entrance with them to travel at 80% speed, fight underground, and exit automatically at the other end. Ring markers and the Shared tunnels panel show underground troops. Occupied exits wait. Use E then click to attack an enemy entrance. Cancel an unfinished entrance for the unbuilt portion of the whole tunnel; losing either entrance collapses the connection and returns survivors to their original side.</dd>
       <dt>Place mine</dt><dd>Select one Sentinel to place a mine hidden from the enemy on its tile for 50 credits. Keep mines more than three tiles from every vantage point. Each team can have four. The first enemy unit on the tile takes 45 damage and the mine disappears.</dd>
       <dt>Headquarters → Build Turret</dt><dd>Click open ground within 8 tiles of your headquarters (the ring shows the range; red means the site is blocked). The turret costs 270 credits, takes 12 seconds to build and cannot fire until finished. You can place one building every 20 seconds. Select a site under construction to cancel it for a refund of the unbuilt part. Units walk around buildings.</dd>
       <dt>Headquarters → Build Sniper Tower</dt><dd>Placed the same way. It costs ${SNIPER.cost} credits and takes ${SNIPER.buildTicks / TICKS_PER_SECOND} seconds to build. It fires one heavy shot every ${SNIPER.cooldown / TICKS_PER_SECOND} seconds at enemies up to ${SNIPER.range / TILE} tiles away; the ring on its platform fills until the next shot, and a group that rushes it while it reloads can destroy it.</dd>
@@ -46,9 +60,12 @@ export function helpDialog(): string {
       <dt>Port → Gunboat</dt><dd>Select a finished Port to train Gunboats for ${GUNBOAT.cost} credits each, ${GUNBOAT.buildTicks / TICKS_PER_SECOND} seconds. A Gunboat sails only on water and under bridges, never on land, and ground units cross the same bridge over it. It shoots ground units, buildings and other ships, not aircraft. An order to a point on land sends it to the nearest water.</dd>
       <dt>Building → Repair</dt><dd>Select a damaged building to repair it. The price is proportional to the damage (a full repair costs half the building's price); health returns over 10 seconds while it keeps fighting, and the same building can be repaired again 30 seconds after a repair starts. Headquarters cannot be repaired.</dd>
       <dt>Sell</dt><dd>Sell selected units and buildings within 8 tiles of your headquarters for half their price, scaled by remaining health and shield. Crystals a Harvester carries are lost. The headquarters, sites under construction and buildings being repaired cannot be sold.</dd>
-      <dt>Headquarters → Airstrike</dt><dd>Click the center of a row of three tiles to spend ${AIRSTRIKE_COST} credits. A plane flies across the map and drops missiles in sequence. Each hit deals ${AIRSTRIKE_DAMAGE} damage to friendly and enemy units and buildings on that tile (headquarters are not damaged; Aircraft fly clear of the missiles). Right click or Escape cancels targeting.</dd>
+      <dt>Headquarters → Airstrike</dt><dd>Click the center of a row of three tiles to spend ${AIRSTRIKE_COST} credits. A plane flies across the map and drops missiles in sequence. Each hit deals ${AIRSTRIKE_DAMAGE} damage to friendly and enemy units and buildings on that tile (headquarters are not damaged; Attack Helicopters fly clear of the missiles). Right click or Escape cancels targeting.</dd>
+      <dt>Headquarters → Base Blast</dt><dd>Once per match, for a base under siege: click twice to confirm. A red zone of ${BASE_BLAST_RADIUS / TILE} tiles around your headquarters charges for ${BASE_BLAST_CHARGE_TICKS / TICKS_PER_SECOND} seconds, then every unit above ground in it, yours too, takes ${BASE_BLAST_DAMAGE} damage. Attack Helicopters are hit too; underground troops and buildings are not hurt. A traveller that exits into the zone before detonation is hit. The headquarters loses a quarter of its health, and the enemy can retreat while it charges. The computer fires its own when you besiege its base: pull back from its red zone.</dd>
+      <dt>Headquarters → Strike drone</dt><dd>Click a tile you have explored to launch a drone from your headquarters. You start with ${DRONE_START_STOCK}, earn ${DRONE_RENEW_TICKS === 60 * TICKS_PER_SECOND ? "one a minute" : `one every ${DRONE_RENEW_TICKS / TICKS_PER_SECOND / 60} minutes`} and hold up to ${DRONE_MAX_STOCK}; they cost no credits. It flies there in a few seconds and explodes: ${DRONE_CENTER_DAMAGE} damage on the target tile and ${DRONE_EDGE_DAMAGE} on the eight around it, to friendly and enemy units and buildings alike (headquarters and Attack Helicopters are not damaged). Both sides see the target marker while it flies, and rifles (Sentinels, Medics, Turrets) in range can shoot it down. Right click or Escape cancels targeting.</dd>
       <dt>Headquarters → Sentinel Weapons</dt><dd>Spend 150 credits once to research it in 30 seconds alongside production. When it finishes, your Sentinels and Shielded Sentinels deal 16 damage per shot instead of 13. Select one of your units to see its damage.</dd>
       <dt>Headquarters → Repeat production</dt><dd>Use ↻ beside a unit to train it automatically when the queue is empty and you have enough credits and capacity. Select the active toggle again to stop repeat and finish queued units. Cancelling any queued unit also stops repeat.</dd>
+      <dt>Headquarters → Production Efficiency</dt><dd>Spend ${EFFICIENCY.cost} credits once on ${seconds(EFFICIENCY.researchTicks)} seconds of research alongside production. Headquarters jobs that start after completion take ${100 - EFFICIENCY.productionDurationPercent!}% less time, rounded up to a whole simulation tick. Waiting jobs benefit when they start. A job already running keeps its timing. Production tiles and queue estimates show the current effective timing. Ports use their normal production time.</dd>
       <dt>Supply drops</dt><dd>The first supply crate lands between the two bases, on one of two mirrored tiles that alternate from match to match (on Copper Spring, whose middle is a lake, on the northern or southern shelf), ${seconds(SUPPLY_DROP.firstLandTick)} seconds into the match, then another every ${seconds(SUPPLY_DROP.intervalTicks)} seconds somewhere in the middle of the map. Later crates come in mirrored pairs, so each side gets the nearer crate of a pair once; the sites change from match to match. The status above the minimap and a marker on the battlefield and minimap announce it ${seconds(SUPPLY_DROP.noticeTicks)} seconds before it lands. Keep combat units within ${SUPPLY_DROP.radius / TILE} tiles of the crate, with no enemy combat unit there, for ${seconds(SUPPLY_DROP.captureTicks)} seconds to gain ${SUPPLY_DROP.reward} credits; the count restarts when an enemy combat unit enters the ring or all of yours leave it. The status line and the ring show the crate's state: a solid gold ring when it is open, a dashed white ring when both sides are in it, and the holder's arc with a B or R badge, plus the seconds left, while one side holds it. Who holds a crate shows only once your units have explored its ground: until then it reads as open, and a computer capture as claimed. Harvesters and buildings neither capture nor block a crate. An unclaimed crate disappears after ${seconds(SUPPLY_DROP.lifetimeTicks)} seconds. The computer contests crates too.</dd>
       <dt>Headquarters + R</dt><dd>Queue a Sentinel (same rules as its production button)</dd>
       <dt>Headquarters + T</dt><dd>Queue a Tank (same rules as its production button)</dd>
@@ -58,17 +75,18 @@ export function helpDialog(): string {
       <dt>Shift + right click ground</dt><dd>Queue additional movement or attack-move waypoints</dd>
       <dt>Right click enemy</dt><dd>Attack with selected combat units</dd>
       <dt>Right click a friendly Harvester</dt><dd>Escort it with selected combat units along its route</dd>
+      <dt>Alpine Spring cable car</dt><dd>Select infantry and right-click an explored station on the battlefield. The cabin carries up to four across the lake. If the landing is occupied, infantry wait inside until there is room. Tanks, Harvesters and other vehicles use the ground routes.</dd>
       <dt>Right click crystals</dt><dd>Send selected harvesters to collect</dd>
       <dt>Headquarters + right click</dt><dd>Set the rally point where new combat units gather</dd>
       <dt>E, then click</dt><dd>Attack move: advance and engage enemies en route</dd>
-      <dt>Patrol, then click</dt><dd>Combat units repeat a route from their starting tile. In a group, units already on the destination hold position. Combat takes priority, so Artillery can stay put while it has a target. Stop or give a new order to end the patrol. An obstructed endpoint ends a ground unit's patrol; an Aircraft patrols over anything.</dd>
+      <dt>Patrol, then click</dt><dd>Combat units repeat a route from their starting tile. In a group, units already on the destination hold position. Combat takes priority, so Artillery can stay put while it has a target. Stop or give a new order to end the patrol. An obstructed endpoint ends a ground unit's patrol; an Attack Helicopter patrols over anything.</dd>
       <dt>X</dt><dd>Stop selected units</dd>
       <dt>Shift + 1–9</dt><dd>Save selection as a control group (nothing selected clears it)</dd>
       <dt>1–9</dt><dd>Select a control group</dd>
       <dt>WASD / arrows</dt><dd>Pan the camera</dd>
-      <dt>Click / drag minimap</dt><dd>Move the camera across the battlefield</dd>
+      <dt>Click / drag minimap</dt><dd>Move the camera across the battlefield. While Attack move or Patrol is armed, a click sets its destination instead</dd>
       <dt>Right click minimap</dt><dd>Order selected units (or set rally point) without moving the camera</dd>
-      <dt>Mouse wheel / H</dt><dd>Zoom toward the mouse pointer / focus headquarters</dd>
+      <dt>Mouse wheel / H</dt><dd>Zoom toward the mouse pointer / select and focus headquarters</dd>
       <dt>B</dt><dd>Return to the view you left with H or the Headquarters button</dd>
       <dt>Camera controls above the minimap</dt><dd>Use minus and plus to zoom around the center of your view; the percentage shows the current zoom. Fit map shows the whole battlefield and keeps it fitted when you resize, until you move or zoom again. Tab between these buttons and press Enter or Space to use them, including while paused or inspecting the final battlefield.</dd>
       <dt>Space / Escape</dt><dd>Pause / clear selection</dd>

@@ -1,7 +1,7 @@
 import { tileCenter } from "@bac/content";
 import type { Entity, GameState } from "@bac/shared";
 import { setOrder } from "../orders";
-import { findPath, walkable } from "../pathfinding";
+import { findPathToNearest, walkable } from "../pathfinding";
 import { isGroundUnit, tileOf } from "./occupancy";
 
 type Tile = ReturnType<typeof tileOf>;
@@ -51,8 +51,9 @@ export function redirectBlockedDestinations(
     if (order) reserved.add(key(tileOf(order.destination)));
   }
 
-  // Stable unit order and row-major tie-breaking give groups distinct slots
-  // and reproduce the same destination after restoring a snapshot.
+  // Stable unit order, reservations and the search's own deterministic
+  // tie-breaking give groups distinct slots and reproduce the same
+  // destination after restoring a snapshot.
   for (const unit of affected.sort((a, b) => a.id - b.id)) {
     const order = travelOrder(unit)!;
     const occupied = new Set(
@@ -60,19 +61,12 @@ export function redirectBlockedDestinations(
         .filter((other) => other !== unit)
         .map((other) => key(tileOf(other))),
     );
-    let closest: Tile | undefined;
-    let bestDistance = Infinity;
-    const start = key(tileOf(unit));
-    for (const [index, tile] of candidates) {
-      if (occupied.has(index) || reserved.has(index)) continue;
-      const destination = tileCenter(tile.tileX, tile.tileY);
-      const path = findPath(state, unit, destination, occupied);
-      if (!path.length) continue;
-      const length = start === index ? 0 : path.length;
-      if (length >= bestDistance) continue;
-      closest = tile;
-      bestDistance = length;
-    }
+    // One search to the nearest free edge tile, not one per tile (#345).
+    const free = candidates
+      .map(([index]) => index)
+      .filter((index) => !occupied.has(index) && !reserved.has(index));
+    const end = findPathToNearest(state, unit, free, occupied).at(-1);
+    const closest = end && adjacent.get(key(tileOf(end)));
     if (closest) {
       reserved.add(key(closest));
       setOrder(unit, {

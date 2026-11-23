@@ -1,16 +1,30 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import { createGame, hashState } from "../../packages/simulation/src/index";
+import {
+  createGame,
+  hashState,
+  restore,
+} from "../../packages/simulation/src/index";
+import { DEFAULT_BATTLEFIELD } from "../../packages/content/src/index";
 import { formatMatchTime } from "../../apps/web/src/ui/match-summary";
 import { MatchLoop } from "../../apps/web/src/game/MatchLoop";
 import { view } from "../../apps/web/src/game/session";
+import { diagnosticReport } from "../../apps/web/src/diagnostics";
 
+vi.mock("../../apps/web/src/build-info", () => ({
+  BUILD_INFO: { version: "0.0.0", revision: "test", builtAt: "2026-01-01" },
+  REPOSITORY_URL: "https://example.invalid/repo",
+}));
 vi.mock("../../apps/web/src/game/session", async () => {
   const { createGame } = await import("../../packages/simulation/src/index");
   return {
     view: { state: createGame(), started: false, paused: false, selected: [] },
   };
 });
-vi.mock("../../apps/web/src/diagnostics", () => ({ recordCommand: vi.fn() }));
+vi.mock("../../apps/web/src/diagnostics", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("../../apps/web/src/diagnostics")>();
+  return { ...actual, recordCommand: vi.fn() };
+});
 
 beforeEach(() => {
   vi.stubGlobal("document", { hidden: false });
@@ -72,6 +86,35 @@ test("stepping observes start, works while paused, and stops at an actual match 
   expect(end.outcome).toBe("red");
   expect(end.advanced).toBeLessThan(12000);
   expect(loop.stepTicks(10)).toEqual({ ...end, advanced: 0 });
+});
+
+test("MatchLoop and diagnostic snapshots preserve Hard difficulty across restoration", () => {
+  vi.stubGlobal("navigator", { userAgent: "vitest" });
+  view.state = createGame(2026, DEFAULT_BATTLEFIELD, "skirmish", "hard");
+  view.started = true;
+  view.paused = true;
+  const loop = new MatchLoop();
+  loop.stepTicks(900);
+
+  const report = diagnosticReport(view.state);
+  expect(report.difficulty).toBe("hard");
+  expect(report.state.difficulty).toBe("hard");
+
+  const restored = restore(JSON.stringify(report.state));
+  expect(restored.difficulty).toBe("hard");
+
+  // Advance original state through the existing loop.
+  loop.stepTicks(1500);
+  const originalHash = hashState(view.state);
+
+  // Advance restored state through a brand-new MatchLoop with no external difficulty state.
+  view.state = restored;
+  new MatchLoop().stepTicks(1500);
+  expect(hashState(view.state)).toBe(originalHash);
+  expect(
+    view.state.entities.filter((e) => e.owner === 1 && e.kind === "turret")
+      .length,
+  ).toBeGreaterThanOrEqual(1);
 });
 
 test.each([

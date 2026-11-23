@@ -1,9 +1,18 @@
 import type { Battlefield, GameState, Point } from "@bac/shared";
 import { AttackAlertDisplay } from "./attack-alert-display";
+import { baseBlastWarning } from "./base-blast-warning";
+import { $ } from "./dom";
 import { SupplyDropMinimap } from "./supply-drop-minimap";
-import { TILE } from "@bac/shared";
-import { DEFINITIONS } from "@bac/content";
-import { vantageOwner } from "@bac/simulation";
+import {
+  TERRAIN_FOREST,
+  TERRAIN_LAKE,
+  TERRAIN_SPARSE_FOREST,
+  TERRAIN_MUD,
+  TERRAIN_ROCK,
+  TILE,
+} from "@bac/shared";
+import { BASE_BLAST_RADIUS, DEFINITIONS } from "@bac/content";
+import { chargingBaseBlasts, vantageOwner } from "@bac/simulation";
 import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
 import { TEAM_COLORS } from "../art/entity-textures";
 import { TILE_PIXELS } from "../rendering/metrics";
@@ -24,8 +33,10 @@ export class Minimap {
   private readonly context: CanvasRenderingContext2D;
   private terrain: HTMLCanvasElement | null = null;
   private terrainMap: Battlefield | null = null;
+  private terrainObstacles = -1;
   private dragging = false;
   private readonly alerts = new AttackAlertDisplay();
+  private readonly blastWarning = $("base-blast-alert");
   private readonly supplyDrop = new SupplyDropMinimap();
   private lastKey = "";
   private lastDraw = 0;
@@ -35,10 +46,25 @@ export class Minimap {
     private readonly canvas: HTMLCanvasElement,
     private readonly camera: () => BattlefieldCamera | undefined,
     private readonly onOrder?: (destination: Point, queued: boolean) => void,
+    /**
+     * Offered a left-click first. Returns true when an armed targeting mode
+     * (attack move, patrol) took the click as its destination, in which case
+     * the camera does not move.
+     */
+    private readonly onTarget?: (
+      destination: Point,
+      queued: boolean,
+    ) => boolean,
   ) {
     this.context = canvas.getContext("2d")!;
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
     canvas.addEventListener("pointerdown", (e) => {
+      if (
+        e.button === 0 &&
+        this.terrainMap &&
+        this.onTarget?.(this.toWorld(e, this.terrainMap), e.shiftKey)
+      )
+        return;
       if (e.button === 0) {
         this.dragging = true;
         canvas.setPointerCapture(e.pointerId);
@@ -99,14 +125,17 @@ export class Minimap {
     layer.height = map.height * TILE_SIZE;
     const c = layer.getContext("2d")!;
     const copper = map.id === "copper-spring";
-    c.fillStyle = copper ? "#ac7951" : "#3d5638";
+    const alpine = map.id === "alpine-spring";
+    c.fillStyle = alpine ? "#afc0c7" : copper ? "#ac7951" : "#3d5638";
     c.fillRect(0, 0, layer.width, layer.height);
     const colors: Record<number, string> = {
-      1: copper ? "#703e32" : "#8b9686",
-      2: copper ? "#2aa9a0" : "#225a75",
+      [TERRAIN_ROCK]: alpine ? "#677c86" : copper ? "#703e32" : "#8b9686",
+      [TERRAIN_LAKE]: alpine ? "#256976" : copper ? "#2aa9a0" : "#225a75",
       3: "#b79e76",
-      4: "#244222",
+      [TERRAIN_FOREST]: "#244222",
       5: "#a89166",
+      [TERRAIN_SPARSE_FOREST]: "#65834c",
+      [TERRAIN_MUD]: "#72543a",
     };
     for (let y = 0; y < map.height; y++)
       for (let x = 0; x < map.width; x++) {
@@ -126,6 +155,20 @@ export class Minimap {
           c.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
         }
       }
+    if (map.cableCar) {
+      const [start, end] = map.cableCar.stations;
+      const scale = TILE_SIZE / TILE;
+      c.strokeStyle = "#243940";
+      c.setLineDash([2, 2]);
+      c.beginPath();
+      c.moveTo(start.x * scale, start.y * scale);
+      c.lineTo(end.x * scale, end.y * scale);
+      c.stroke();
+      c.setLineDash([]);
+      c.fillStyle = "#ac4d29";
+      for (const { x, y } of [start, end])
+        c.fillRect(x * scale - 2, y * scale - 2, 4, 4);
+    }
     return layer;
   }
 
@@ -143,14 +186,19 @@ export class Minimap {
     // (exploration can change without a tick, as staged in tests).
     let discovered = 0;
     for (const tile of state.explored[0]) discovered += tile;
-    const key = `${state.tick}|${discovered}|${view}`;
-    const sameMap = this.terrainMap?.terrain === state.map.terrain;
+    let obstacles = 0;
+    for (let i = 0; i < state.map.terrain.length; i++)
+      if (state.map.terrain[i] !== 0) obstacles++;
+    const key = `${state.tick}|${discovered}|${obstacles}|${view}`;
+    const sameMap =
+      this.terrainMap?.terrain === state.map.terrain &&
+      obstacles === this.terrainObstacles;
     if (sameMarkers && key === this.lastKey && sameMap) return;
     if (
       sameMarkers &&
       sameMap &&
       now - this.lastDraw < 100 &&
-      view === this.lastKey.split("|")[2]
+      view === this.lastKey.split("|")[3]
     )
       return;
     this.lastKey = key;
@@ -158,14 +206,25 @@ export class Minimap {
     this.lastTeamMarkers = teamMarkers;
     const map = state.map,
       c = this.context;
-    if (this.terrainMap?.terrain !== map.terrain) {
+    if (!sameMap) {
       this.terrain = this.drawTerrain(map);
       this.terrainMap = map;
+      this.terrainObstacles = obstacles;
       this.canvas.width = this.terrain.width;
       this.canvas.height = this.terrain.height;
     }
     const toMini = TILE_SIZE / TILE;
     c.drawImage(this.terrain!, 0, 0);
+
+    for (const trench of state.trenches) {
+      c.fillStyle = "#4b3826";
+      c.fillRect(
+        trench.tileX * TILE_SIZE,
+        trench.tileY * TILE_SIZE,
+        TILE_SIZE,
+        TILE_SIZE,
+      );
+    }
 
     for (const deposit of map.deposits) {
       c.fillStyle = deposit.amount > 0 ? "#d4ec8c" : "#6d7b63";
@@ -200,6 +259,11 @@ export class Minimap {
         continue;
       }
       c.fillStyle = TEAM_COLORS[entity.owner];
+      if (entity.tunnel) {
+        c.strokeStyle = TEAM_COLORS[entity.owner];
+        c.strokeRect(x - 2, y - 2, 4, 4);
+        continue;
+      }
       if (building) {
         c.fillRect(x - 5, y - 5, 10, 10);
         c.strokeStyle = "#0b1410";
@@ -234,7 +298,29 @@ export class Minimap {
       c.lineWidth = 1;
       c.strokeRect(x + 0.5, y + 0.5, right - x - 1, bottom - y - 1);
     }
+    // A charging Base Blast's danger zone, so it is seen from anywhere.
+    for (const blast of chargingBaseBlasts(state)) {
+      const hq = state.entities.find((e) => e.id === blast.headquartersId);
+      if (!hq) continue;
+      c.fillStyle = "rgba(224, 64, 44, 0.3)";
+      c.strokeStyle = "#ff7a5c";
+      c.lineWidth = 1.5;
+      c.beginPath();
+      c.arc(
+        hq.x * toMini,
+        hq.y * toMini,
+        BASE_BLAST_RADIUS * toMini,
+        0,
+        Math.PI * 2,
+      );
+      c.fill();
+      c.stroke();
+    }
+
     this.supplyDrop.draw(c, state, toMini);
     this.alerts.draw(c, state, toMini);
+    const warning = baseBlastWarning(state);
+    if (this.blastWarning.textContent !== warning)
+      this.blastWarning.textContent = warning;
   }
 }

@@ -20,8 +20,11 @@ import {
   HEALERS,
   isBuildingKind,
   isConstructibleKind,
+  TUNNEL_TILE_COST,
+  TUNNEL_BUILD_TICKS_PER_TILE,
   WEAPON_LABELS,
 } from "@bac/content";
+import { canTarget } from "@bac/simulation";
 import { weaponNote } from "./damage-class-text";
 
 /**
@@ -63,7 +66,7 @@ const ROLES: Partial<Record<EntityKind, string>> = {
   "shielded-sentinel":
     "A durable Sentinel variant. Its 100-point shield never recharges and overflow damages health, making it ideal for absorbing the opening volley.",
   aircraft:
-    "A fast raider that flies over rocks, buildings and ground units. It hits ground targets only, so use it to strike Harvesters and slip away. Sentinels and Turrets can shoot it down; a Sniper Tower and the Artillery cannot, and mines and airstrikes miss it.",
+    "A heavy gunship that flies over rocks, buildings and ground units and fires rocket salvos that also hit the enemies next to its target. It hunts Tanks well, and fights other flyers with a weaker chin gun. Infantry rifles cannot reach it: only Tanks, Turrets and other helicopters can shoot it down (each card's Targets row shows this), and mines and airstrikes miss it. When it is shot down it spins to the ground, and the falling wreck damages everything beneath it, yours included.",
   artillery:
     "A mobile siege gun that can hit the enemy base from friendly territory. Right-click an enemy to prioritize it during the long reload cycle.",
   medic:
@@ -74,6 +77,8 @@ const ROLES: Partial<Record<EntityKind, string>> = {
     "Breaks up crowds. Each grenade bursts on its target and hurts every enemy in the blast, units and buildings alike, but never your own troops. It throws as far as a Sentinel shoots, while Tanks, Medics, Turrets, Sniper Towers and Artillery outrange it, and it reloads slowly, so send it at clustered infantry and keep it away from Tanks and defenses.",
   harvester:
     "Your income. Gathers crystals and delivers them automatically, so each extra Harvester raises your credits per minute. It cannot fight, so protect it.",
+  bulldozer:
+    "Heavy engineering vehicle. Right-click a rock obstacle (or press C) to clear it into open ground, opening shorter attack lanes and new space for buildings. Unarmed, so escort it near the front.",
   "heavy-harvester":
     "The Harvester 3000 Pro Max, a Heavy Harvester. It carries three loads per trip, so it makes fewer of the slow trips to a far crystal field, and its heavy armor shrugs off rifle fire. It is slower and much more expensive, and it fills up no faster than a Harvester, so close to your base a regular Harvester earns as much for far less.",
   headquarters:
@@ -119,8 +124,36 @@ export function armorNote(
         `${WEAPON_LABELS[weapon].toLowerCase()}s deal ${DAMAGE_PERCENT[weapon][armor]}%`,
     );
   if (!changed.length) return undefined;
-  const text = `${changed.join(" and ")} of their damage against ${ARMOR_LABELS[armor].toLowerCase()} armor.`;
+  // "a and b", or "a, b and c" once three weapon classes differ (#393).
+  const list =
+    changed.length > 1
+      ? `${changed.slice(0, -1).join(", ")} and ${changed.at(-1)}`
+      : changed[0]!;
+  const text = `${list} of their damage against ${ARMOR_LABELS[armor].toLowerCase()} armor.`;
   return text[0]!.toUpperCase() + text.slice(1);
+}
+
+const ALL_KINDS = Object.keys(DEFINITIONS) as EntityKind[];
+/** One flying and one ground kind, used to ask `canTarget` about each layer. */
+const AIR_KIND = ALL_KINDS.find((kind) => DEFINITIONS[kind].layer === "air");
+const GROUND_KIND = ALL_KINDS.find(
+  (kind) => (DEFINITIONS[kind].layer ?? "ground") === "ground",
+);
+
+/**
+ * Which layers a piece's weapon reaches, e.g. "Ground and air" or "Ground
+ * only", asked through the simulation's own `canTarget` so the Almanac never
+ * disagrees with combat (#390). Undefined when the game has no flying kind,
+ * since the distinction would then mean nothing.
+ */
+export function targetsLabel(kind: EntityKind): string | undefined {
+  if (!AIR_KIND || !GROUND_KIND) return undefined;
+  const ground = canTarget({ kind }, { kind: GROUND_KIND });
+  const air = canTarget({ kind }, { kind: AIR_KIND });
+  if (ground && air) return "Ground and air";
+  if (ground) return "Ground only";
+  if (air) return "Air only";
+  return undefined;
 }
 
 /** Damage per second for kinds that can fire; undefined otherwise. */
@@ -157,6 +190,8 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
       { label: "Damage / s", value: oneDecimal(dps) },
       { label: "Range", value: tiles(def.range) },
     );
+    const targets = targetsLabel(kind);
+    if (targets) headline.push({ label: "Targets", value: targets });
     details.push({ label: "Time between shots", value: seconds(def.cooldown) });
     if (def.weapon)
       details.push({ label: "Weapon", value: WEAPON_LABELS[def.weapon] });
@@ -198,7 +233,18 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
   // How far it reveals the battlefield through the fog of war.
   details.push({ label: "Sight", value: tiles(def.vision) });
   if (def.cost > 0) headline.push({ label: "Cost", value: `◆ ${def.cost}` });
-  if (def.buildTicks > 0)
+  if (kind === "tunnel-entrance") {
+    headline.push({
+      label: "Cost",
+      value: `${TUNNEL_TILE_COST} credits / underground block`,
+    });
+    details.push({
+      label: "Build time",
+      value: `${seconds(TUNNEL_BUILD_TICKS_PER_TILE)} / underground block`,
+    });
+    note =
+      "Both entrances share the route's construction time and remain protected from enemy attacks until both finish. Either side's Sentinels and Medics can then enter.";
+  } else if (def.buildTicks > 0)
     details.push({ label: "Build time", value: seconds(def.buildTicks) });
   if (isBuildingKind(kind))
     details.push({ label: "Footprint", value: footprint(FOOTPRINT[kind]) });

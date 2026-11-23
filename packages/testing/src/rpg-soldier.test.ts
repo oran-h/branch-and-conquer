@@ -358,10 +358,12 @@ describe("RPG soldier", () => {
     // Typed over EntityKind, so a new kind fails the typecheck until it has a
     // row. Both shared rules decide: the layer rule (#131) and TARGET_RULES.
     const TABLE: Record<EntityKind, { auto: boolean; ordered: boolean }> = {
+      "tunnel-entrance": { auto: false, ordered: true },
       tank: { auto: true, ordered: true },
       artillery: { auto: true, ordered: true },
       harvester: { auto: true, ordered: true },
       "heavy-harvester": { auto: true, ordered: true },
+      bulldozer: { auto: true, ordered: true },
       gunboat: { auto: true, ordered: true },
       port: { auto: false, ordered: true },
       headquarters: { auto: false, ordered: true },

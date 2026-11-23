@@ -8,6 +8,7 @@ import {
 import { isUnit } from "../buildings/occupancy";
 import { queuedUnits } from "../commands/producers";
 import { availableCredits } from "../commands/available-credits";
+import { countCableCarPassengers } from "./cable-car";
 
 export const PRODUCTION_CREDIT_REASON = "Not enough credits.";
 export const PRODUCTION_CAPACITY_REASON = "Unit capacity reached.";
@@ -46,7 +47,10 @@ export function productionCheck(
     (entity) => entity.owner === hq.owner && isUnit(entity),
   ).length;
   if (
-    population + queuedUnits(state, hq.owner) + pending.length >=
+    population +
+      countCableCarPassengers(state, hq.owner) +
+      queuedUnits(state, hq.owner) +
+      pending.length >=
     POPULATION_LIMIT
   )
     return { ok: false, reason: PRODUCTION_CAPACITY_REASON };
@@ -67,5 +71,6 @@ export function enqueueProduction(
     kind,
     total: buildTicks,
     remaining: buildTicks,
+    started: false,
   });
 }

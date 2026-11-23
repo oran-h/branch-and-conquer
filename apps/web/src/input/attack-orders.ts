@@ -23,13 +23,13 @@ export type EnemyClickPlan =
  * `canTarget` (the weapon reaches the target's layer, #131) and
  * `orderTargetCheck` (a restricted weapon's target classes, #237). An attack
  * order is refused if any unit in it fails either, so it goes only to the
- * units that pass both: a Sentinel and an Aircraft selected together against
- * an enemy Aircraft, the Sentinel attacks. Units that pass the layer rule but
- * not their target rule follow on an attack-move. When armed units are
- * selected but none can attack, the click must not turn into a move: it would
- * drive, for example, an Artillery into the enemy base because the player
- * clicked a flyer it cannot shoot. Units without a weapon (Harvesters) are not
- * armed, so they still move.
+ * units that pass both: a Tank, a Sentinel and an Attack Helicopter selected
+ * together against an enemy helicopter, the Tank attacks. Units that pass the
+ * layer rule but not their target rule follow on an attack-move. When armed
+ * units are selected but none can attack, the click must not turn into a move:
+ * it would drive, for example, an Artillery into the enemy base because the
+ * player clicked a flyer it cannot shoot. Units without a weapon (Harvesters)
+ * are not armed, so they still move.
  */
 export function planEnemyClick(
   armed: readonly Entity[],

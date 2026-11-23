@@ -1,33 +1,46 @@
 import type { UnitDefinition } from "@bac/shared";
 export const aircraftDefinition: UnitDefinition = {
-  name: "Aircraft",
-  description: "Fast flyer that raids ground targets",
+  name: "Attack Helicopter",
+  description: "Heavy gunship that rockets ground forces",
   category: "unit",
   behavior: "combat",
-  // A raider: about twice a Sentinel's speed, fragile, and dearer than a
-  // Sentinel. It flies over rocks, buildings and ground units, but Sentinels
-  // and Turrets can shoot it down, so it needs to strike and leave. It hits
-  // ground targets only and is not affected by mines or airstrikes. See
-  // aircraft.test.ts for the raid and escort trials. (Mines already skip every
-  // flyer; the Anti-Tank Drone is still hit by an airstrike, as released, so
-  // the airstrike exemption is this explicit flag and not the air layer.)
-  health: 90,
-  cost: 220,
-  buildTicks: 220,
-  speed: 170,
-  radius: 200,
-  damage: 10,
-  range: 2500,
-  cooldown: 12,
-  // Sees as far as a Sentinel (and past its own 2500 range, as the fog of war
-  // rules require); a flyer's edge is its speed and terrain, not a wider view.
-  vision: 4000,
+  // A heavy air unit (#328): expensive and tough, it flies over rocks,
+  // buildings and ground units and fires rocket salvos that also hit what
+  // stands next to its target. Infantry rifles cannot reach it, so only Tanks,
+  // Turrets, other helicopters and dedicated anti-air answer it. It is not
+  // affected by mines or airstrikes. (Mines already skip every flyer;
+  // the Anti-Tank Drone is still hit by an airstrike, as released, so the
+  // airstrike exemption is this explicit flag and not the air layer.) The
+  // internal kind stays `aircraft` so commands and snapshots are unchanged.
+  // Its range is just short of a Tank's, so a Tank guarding a Harvester
+  // can answer it: a raid still kills the Harvester but costs the helicopter
+  // (see attack-helicopter.test.ts for the balance trial).
+  health: 350,
+  cost: 550,
+  buildTicks: 400,
+  speed: 150,
+  radius: 250,
+  damage: 50,
+  range: 3200,
+  cooldown: 30,
+  // Sees like a Tank, past its own 3200 range, as the fog of war rules require.
+  vision: 5000,
   shield: 0,
-  // A fragile frame with a light machine gun, like the Sentinel's rifle: full
-  // damage to light armor and structures, half to a Tank's heavy armor.
+  // Rockets are a cannon-class weapon: strong against a Tank's heavy armor,
+  // the tank hunter's role.
   armor: "light",
-  weapon: "rifle",
+  weapon: "cannon",
+  splash: { percent: 50, tileRadius: 1, maxTargets: 3 },
+  // Shot down, it spins and falls for 1.5 s, then the wreck hits everything
+  // under it, friend or foe.
+  crash: { ticks: 30, damage: 60, tileRadius: 1 },
   layer: "air",
-  targets: ["ground"],
+  // Rockets for the ground; against another flyer it fires its chin gun for
+  // 60% of the damage and no splash (#328 phase 2: helicopters fight in the air).
+  targets: ["ground", "air"],
+  airDamagePercent: 60,
+  // An enemy helicopter within sight comes first: it breaks off a raid or an
+  // assault to fight it, then carries on (not during a plain move).
+  prioritizesAirThreats: true,
   evadesAirstrikes: true,
 };

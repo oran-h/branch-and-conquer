@@ -1,8 +1,10 @@
 import type { Battlefield, BattlefieldId } from "@bac/shared";
 import {
+  BATTLEFIELDS,
   DEFAULT_BATTLEFIELD,
   LEGACY_VERDANT_SUPPLY_REGION,
   SUPPLY_SITES,
+  supplySitesFor,
   verdantSupplyRegion,
 } from "@bac/content";
 
@@ -42,7 +44,15 @@ export function supplyDropSite(
     typeof battlefield === "string"
       ? battlefield
       : (battlefield.id ?? DEFAULT_BATTLEFIELD);
-  const { width, height, centre, region: currentRegion } = SUPPLY_SITES[id];
+  const sites =
+    id === "random"
+      ? supplySitesFor(
+          typeof battlefield === "string"
+            ? BATTLEFIELDS.random.create(seed)
+            : battlefield,
+        )
+      : SUPPLY_SITES[id];
+  const { width, height, centre, region: currentRegion } = sites;
   let region = currentRegion;
   if (id === DEFAULT_BATTLEFIELD) {
     if (typeof battlefield !== "string")

@@ -1,14 +1,27 @@
 import Phaser from "phaser";
-import type { Point } from "@bac/shared";
+import { TILE, type Point } from "@bac/shared";
 import { canAttack, DEFINITIONS, isHarvester } from "@bac/content";
-import { distance, isBuilding, isUnit } from "@bac/simulation";
+import { distance, isBuilding, isClearableTile, isUnit } from "@bac/simulation";
 import {
   cancelPlacement,
   handlePlacementClick,
   placingBuilding,
   updatePlacementHover,
 } from "./building";
+import {
+  cancelClearObstacle,
+  handleClearClick,
+  targetingClearObstacle,
+  toggleClearObstacle,
+  updateClearHover,
+} from "./clearing";
 import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
+import {
+  cancelTunnelPlacement,
+  handleTunnelPlacementClick,
+  placingTunnel,
+  updateTunnelHover,
+} from "./tunnels";
 import { view, issue, observed } from "../game/session";
 import { onSilhouette } from "../art/units3d";
 import { altitudeOf } from "../art/presentation";
@@ -21,13 +34,14 @@ import { issueGroundOrder } from "./ground-order";
 import { focusedControl, isUsable, usesArrowKeys } from "./focused-control";
 import { toggleAttackMove } from "./attack-move";
 import { handlePatrolClick } from "./patrol";
-import { jumpToHeadquarters, returnToPreviousView } from "./view-return";
+import { goToHeadquarters, returnToPreviousView } from "./view-return";
 import {
   KeyPressGuard,
   selectArmyShortcutAllowed,
   shortcutAction,
 } from "./action-shortcuts";
 import { produceFromShortcut } from "./production";
+import { handleCableCarClick } from "./cable-car";
 import {
   assignControlGroup,
   controlGroupSlot,
@@ -38,6 +52,13 @@ import {
   handleAirstrikeClick,
   targetingAirstrike,
 } from "./airstrike";
+import {
+  cancelTrench,
+  handleTrenchClick,
+  targetingTrench,
+  updateTrenchHover,
+} from "./trench";
+import { cancelDrone, handleDroneClick, targetingDrone } from "./drone";
 
 const DOUBLE_CLICK_MS = 400;
 export class BattlefieldInput {
@@ -134,6 +155,11 @@ export class BattlefieldInput {
       if (event.repeat || !this.firstDelivery(event)) return;
       if (view.state.outcome === "playing") toggleAttackMove();
     });
+    this.scene.input.keyboard!.on("keydown-C", (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.repeat || !this.firstDelivery(event)) return;
+      if (view.state.outcome === "playing") toggleClearObstacle();
+    });
     this.scene.input.keyboard!.on("keydown-X", (event: KeyboardEvent) => {
       if (event.repeat || !this.firstDelivery(event)) return;
       stopSelected();
@@ -143,7 +169,7 @@ export class BattlefieldInput {
       // save a new bookmark. (As a Key, H already hides held-key repeats;
       // the repeat check keeps that if it stops being one.)
       if (event.repeat || !this.firstDelivery(event)) return;
-      jumpToHeadquarters(this.camera);
+      goToHeadquarters(this.camera);
     });
     this.scene.input.keyboard!.on("keydown-B", (event: KeyboardEvent) => {
       // Leave Ctrl/Cmd/Alt + B to the browser, as control groups do.
@@ -161,9 +187,29 @@ export class BattlefieldInput {
         view.message = "Airstrike cancelled.";
         return;
       }
+      if (targetingTrench() !== undefined) {
+        cancelTrench();
+        view.message = "Trench digging cancelled.";
+        return;
+      }
+      if (placingTunnel()) {
+        cancelTunnelPlacement();
+        view.message = "Tunnel construction cancelled.";
+        return;
+      }
+      if (targetingDrone()) {
+        cancelDrone();
+        view.message = "Strike drone cancelled.";
+        return;
+      }
       if (placingBuilding()) {
         cancelPlacement();
         view.message = "Construction cancelled.";
+        return;
+      }
+      if (targetingClearObstacle()) {
+        cancelClearObstacle();
+        view.message = "Clear obstacle cancelled.";
         return;
       }
       if (view.patrolMode) {
@@ -247,8 +293,12 @@ export class BattlefieldInput {
     else recallControlGroup(slot);
   }
   reset(): void {
+    cancelTunnelPlacement();
     cancelAirstrike();
+    cancelTrench();
+    cancelDrone();
     cancelPlacement();
+    cancelClearObstacle();
     this.pointerStart = null;
     this.box = null;
     this.marker = null;
@@ -273,14 +323,25 @@ export class BattlefieldInput {
   }
   /** Recalculate after camera changes even when the mouse has not moved. */
   updatePlacement(): void {
-    if (!placingBuilding()) return;
+    const placing = Boolean(placingBuilding());
+    const clearing = targetingClearObstacle();
+    if (
+      !placing &&
+      !clearing &&
+      !placingTunnel() &&
+      targetingTrench() === undefined
+    )
+      return;
     const pointer = this.pointerClient;
     const canvas = this.scene.game.canvas;
     if (
       !pointer ||
       document.elementFromPoint(pointer.x, pointer.y) !== canvas
     ) {
-      updatePlacementHover(undefined);
+      updateTunnelHover(undefined);
+      if (placing) updatePlacementHover(undefined);
+      if (clearing) updateClearHover(undefined);
+      updateTrenchHover(undefined);
       return;
     }
     const camera = this.scene.cameras.main;
@@ -301,7 +362,11 @@ export class BattlefieldInput {
     matrix.f += camera.y;
     const x = this.scene.scale.transformX(pointer.x + window.scrollX);
     const y = this.scene.scale.transformY(pointer.y + window.scrollY);
-    updatePlacementHover(this.roundWorld(matrix.applyInverse(x, y)));
+    const world = this.roundWorld(matrix.applyInverse(x, y));
+    if (placing) updatePlacementHover(world);
+    if (clearing) updateClearHover(world);
+    updateTrenchHover(world);
+    updateTunnelHover(world);
   }
   private roundWorld(world: Point): Point {
     return { x: Math.round(world.x / scale), y: Math.round(world.y / scale) };
@@ -323,8 +388,16 @@ export class BattlefieldInput {
     const world = this.scene.cameras.main.getWorldPoint(p.x, p.y);
     const destination = this.roundWorld(world);
     if (
+      handleTunnelPlacementClick(
+        start.button,
+        Boolean(this.box),
+        destination,
+      ) ||
       handlePlacementClick(start.button, Boolean(this.box), destination) ||
+      handleTrenchClick(start.button, Boolean(this.box), destination) ||
       handleAirstrikeClick(start.button, Boolean(this.box), destination) ||
+      handleDroneClick(start.button, Boolean(this.box), destination) ||
+      handleClearClick(start.button, Boolean(this.box), destination) ||
       handlePatrolClick(start.button, Boolean(this.box), destination)
     ) {
       this.box = null;
@@ -339,7 +412,7 @@ export class BattlefieldInput {
         y <= box.y + box.height;
       const ids = view.state.entities
         .filter((e) => {
-          if (e.owner !== 0 || !isUnit(e)) return false;
+          if (e.owner !== 0 || e.tunnel || !isUnit(e)) return false;
           // A flyer is selected by its drawn body, not its ground shadow.
           if (contains(e.x * scale, e.y * scale - altitudeOf(e.kind)))
             return true;
@@ -370,6 +443,7 @@ export class BattlefieldInput {
             .filter(
               (e) =>
                 e.owner === 0 &&
+                !e.tunnel &&
                 e.kind === target.kind &&
                 e.x * scale >= camView.x &&
                 e.x * scale <= camView.right &&
@@ -405,6 +479,9 @@ export class BattlefieldInput {
       ),
       harvesters = units.filter(
         (e) => DEFINITIONS[e.kind].behavior === "harvest",
+      ),
+      bulldozers = units.filter(
+        (e) => DEFINITIONS[e.kind].behavior === "clear",
       );
     if (!units.length) {
       if (issueGroundOrder(destination, p.event.shiftKey))
@@ -412,6 +489,18 @@ export class BattlefieldInput {
       return;
     }
     const plan = planEnemyClick(soldiers, target, 0);
+    if (
+      start.button === 2 &&
+      !view.attackMode &&
+      target?.kind === "tunnel-entrance"
+    ) {
+      issue({
+        type: "enter-tunnel",
+        entityIds: units.map((e) => e.id),
+        entranceId: target.id,
+      });
+      return;
+    }
     if (
       start.button === 2 &&
       !view.attackMode &&
@@ -452,11 +541,39 @@ export class BattlefieldInput {
       // status line shows the reason instead of the attack-move prompt.
       view.attackMode = false;
       return;
-    } else {
+    } else if (
+      start.button !== 2 ||
+      view.attackMode ||
+      p.event.shiftKey ||
+      !handleCableCarClick(destination, units)
+    ) {
       const deposit = observed().map.deposits.find(
         (d) => distance(d, destination) < 1600 && d.amount > 0,
       );
+      const tileX = Math.floor(destination.x / TILE);
+      const tileY = Math.floor(destination.y / TILE);
       if (
+        bulldozers.length &&
+        !view.attackMode &&
+        !p.event.shiftKey &&
+        isClearableTile(view.state, tileX, tileY)
+      ) {
+        issue({
+          type: "clear-obstacle",
+          entityIds: bulldozers.map((e) => e.id),
+          tileX,
+          tileY,
+        });
+        const others = units.filter(
+          (e) => DEFINITIONS[e.kind].behavior !== "clear",
+        );
+        if (others.length)
+          issue({
+            type: "move",
+            entityIds: others.map((e) => e.id),
+            destination,
+          });
+      } else if (
         deposit &&
         harvesters.length &&
         !view.attackMode &&

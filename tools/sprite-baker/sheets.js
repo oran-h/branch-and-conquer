@@ -9,6 +9,8 @@ export const TEAMS = [
 
 /** SHA-256 of each source model in models/. */
 export const MODELS = {
+  "attack-helicopter":
+    "92c02ea81d6f03642b1a7eb576702ec876dc393ee7609a548ec98fadd313b3d5",
   "rock-moss-set":
     "451599a92e375059fda4c11fc9265e35dde547df6dbc65a6f0572b4d72ae9e88",
   gunboat: "92ee7aeb9ed087e984aa0bf0f2b82aa25f8510c2c4d4c3adb495452812784e9f",
@@ -17,6 +19,8 @@ export const MODELS = {
     "e96fe8a4e62d7762744023ee3e50e482ede43706e0bb7163ef2d730be5db7c89",
   soldier: "d1395255f7cfa8f766369e37e724fa44e2895a46a719d17f720c9c78b014a901",
   harvester: "45851ac7cb29e01f68b6d70b1bb14767ba6ea0920c2eae6b4a19fcea57d1f805",
+  // Not drawn since #316 (the headquarters is built in compound.js); kept
+  // with its attribution in models/README.md.
   headquarters:
     "d1bb55a3c13c1d10d67449e5562d8dcadffcf48cd661961f3850b6910fb6ddc7",
   "crystal-big":
@@ -36,6 +40,7 @@ const BINARY_MODELS = [
   "tank",
   "rock-moss-set",
   "anti-tank-drone",
+  "attack-helicopter",
   "gunboat",
   "port",
 ];
@@ -78,7 +83,8 @@ const SOLDIER_WEAPONS = [
  *   `colors`: fixed colors for named materials, the same for both teams.
  * - `ring`, `shadow`: radii in pixels of the team ring and the ground shadow.
  * Frame fields:
- * - `model`: file in models/ without the extension (see modelFile).
+ * - `model`: file in models/ without the extension (see modelFile); or
+ *   `build`: a model built in code (BUILDS in bake.js) instead.
  * - `fit`: "height" scales the model to `size` units tall and keeps its own
  *   origin; "footprint" scales its longest side to `size` and centers it.
  * - `facing`: screen angle the model's front points at; `forward`: extra yaw
@@ -88,6 +94,10 @@ const SOLDIER_WEAPONS = [
  *   from props.js in place of the model's part `node` (hidden), on the same
  *   bone, shifted by `offset` ([x, y, z] in that node's units).
  * - `drill`: mounts the mining drill from drill.js on the model's front (+Z).
+ * - `knitCap`: replaces the soldier's helmet with the knit cap from
+ *   grenadier-kit.js; `grenadeBelt`: hangs its grenade belt across the chest;
+ *   `twoHanded`: puts the left hand on the grenade launcher after the pose.
+ * - `bulk`: widens a "height"-fitted figure across its shoulders and depth.
  * - `recolor`: "green", "depleted", "armored" or "stone", applied to the rendered
  *   pixels.
  */
@@ -176,6 +186,36 @@ export const SHEETS = {
       ],
     }),
   },
+  // The Sentinel's model as a Grenadier (#192): a broader build with the team
+  // color on the vest and on a knit cap's cuff, dark olive trousers, a belt of
+  // grenade shells across the chest, and the model's own grenade launcher held
+  // in both hands instead of the rifle (parts from grenadier-kit.js). A larger
+  // frame at the Sentinel's pixel density keeps the launcher inside it in every
+  // direction.
+  grenadier: {
+    frame: 136,
+    half: 1.02,
+    lookAt: 0.5,
+    teams: true,
+    paint: "Character_Main",
+    colors: { Pants: "#4a5233" },
+    ring: 17,
+    shadow: 19,
+    frames: directions({
+      model: "soldier",
+      fit: "height",
+      size: 1,
+      pose: { clip: "Idle_Shoot", time: 0 },
+      knitCap: true,
+      grenadeBelt: true,
+      twoHanded: true,
+      bulk: 1.15,
+      hide: [
+        "AK",
+        ...SOLDIER_WEAPONS.filter((name) => name !== "GrenadeLauncher"),
+      ],
+    }),
+  },
   harvester: {
     frame: 80,
     half: 0.72,
@@ -185,6 +225,18 @@ export const SHEETS = {
     ring: 20,
     shadow: 22,
     frames: directions({ model: "harvester", fit: "footprint", size: 0.95 }),
+  },
+  // The strike drone (#159), built in code (procedural.js). No ring or
+  // shadow: the game draws its shadow on the ground below its flight height.
+  drone: {
+    frame: 64,
+    half: 0.62,
+    lookAt: 0.15,
+    teams: true,
+    paint: "Drone_Paint",
+    ring: 0,
+    shadow: 0,
+    frames: directions({ procedural: "drone", fit: "footprint", size: 1 }),
   },
   // The Harvester's model as the Harvester 3000 Pro Max (#251): larger, with
   // darker armor plating, a stronger team tint and a big drill on the front.
@@ -215,15 +267,39 @@ export const SHEETS = {
     shadow: 26,
     frames: directions({ model: "tank", fit: "footprint", size: 1.05 }),
   },
-  headquarters: {
-    frame: 256,
-    half: 0.9,
-    lookAt: 0.55,
+  // The Attack Helicopter (#328): body only, nose towards the heading. Its
+  // main and tail blades and ground shadow are drawn by the game, which lifts the body
+  // to its flying height, so the sheet has no ring or shadow of its own.
+  "attack-helicopter": {
+    frame: 96,
+    half: 0.72,
+    lookAt: 0.3,
     teams: true,
-    paint: "Blue",
+    paint: "Heli_Paint",
     ring: 0,
-    shadow: 72,
-    frames: [{ model: "headquarters", fit: "footprint", size: 1.1, yaw: 0.6 }],
+    shadow: 0,
+    frames: directions({
+      model: "attack-helicopter",
+      fit: "footprint",
+      size: 1.25,
+      // The game spins the tail blades; hidden, they still set the fit.
+      hide: ["Tail_Rotor"],
+    }),
+  },
+  headquarters: {
+    frame: 368,
+    half: 1.3,
+    lookAt: 0.42,
+    teams: true,
+    paint: "TeamPaint",
+    ring: 0,
+    shadow: 0,
+    // The fortified army compound from compound.js (#316). It is drawn larger
+    // than the 3×3 footprint: the sandbag ring and outbuildings stand on the
+    // army yard the game draws around it.
+    frames: [
+      { build: "army-headquarters", fit: "footprint", size: 1.45, yaw: 0 },
+    ],
   },
   // A ship is drawn with its bow towards the heading; its foam ring stands in
   // for the contact shadow, so there is no ring or shadow of the baker's own.

@@ -29,7 +29,8 @@ export interface RangeRingOptions {
  * ring never suggests reach that no selected unit has (a shared ring at the
  * group's center would, once units spread out). Rings that would be drawn
  * exactly on top of each other (same range, same rounded position) are drawn
- * once. Entities without a range (Harvesters, headquarters) add none.
+ * once. Entities without a range (Harvesters, headquarters) and underground
+ * units add none: a surface circle would misrepresent underground reach.
  * Artillery reaches across most of the map, so its ring appears only when
  * every selected entity is Artillery.
  */
@@ -43,6 +44,7 @@ export function rangeRings(
     own.length > 0 && own.every((e) => e.kind === "artillery");
   const rings = new Map<string, RangeRing>();
   for (const entity of own) {
+    if (entity.tunnel) continue;
     const range = DEFINITIONS[entity.kind].range;
     if (range <= 0) continue;
     if (entity.kind === "artillery" && !onlyArtillery) continue;

@@ -8,7 +8,7 @@ export const SHROUD_COLOR = "#3e4652";
  * Above every terrain and entity sprite (their depth is their screen y), and
  * below the overlays that carry selection, orders and placement feedback.
  */
-const SHROUD_DEPTH = 9000;
+export const SHROUD_DEPTH = 9000;
 const TEXTURE = "shroud-clouds";
 
 /** Texture pixels per tile; the image is scaled up to the battlefield. */

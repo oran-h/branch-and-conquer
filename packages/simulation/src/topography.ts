@@ -1,4 +1,4 @@
-import { isHarvester } from "@bac/content";
+import { DEFINITIONS, isHarvester } from "@bac/content";
 import {
   ELEVATION_PLAIN,
   ELEVATION_VALLEY,
@@ -10,11 +10,24 @@ import {
   VANTAGE_CONTROL_RADIUS,
   VANTAGE_RANGE_BONUS,
   type Entity,
+  type EntityKind,
   type GameState,
   type PlayerId,
   type Point,
   type VantagePoint,
 } from "@bac/shared";
+
+/** A position, and optionally the kind of entity standing or flying there. */
+type Placed = Pick<Entity, "x" | "y"> & { kind?: EntityKind };
+
+/**
+ * Whether the terrain under this entity counts for combat. A flyer is above
+ * the hills, so elevation and vantage give it no bonus or penalty, and a
+ * shot at it is not uphill or downhill (#328). A bare position counts.
+ */
+function onTerrain(entity: Placed): boolean {
+  return !entity.kind || DEFINITIONS[entity.kind].layer !== "air";
+}
 
 export function tileElevation(
   state: Readonly<GameState>,
@@ -73,7 +86,8 @@ export function vantageOwner(
   let bluePresent = false;
   let redPresent = false;
   for (const entity of state.entities) {
-    if (entity.health <= 0 || isHarvester(entity.kind)) continue;
+    if (entity.health <= 0 || entity.tunnel || isHarvester(entity.kind))
+      continue;
     const dx = entity.x - vantage.x;
     const dy = entity.y - vantage.y;
     if (dx * dx + dy * dy <= rSq) {
@@ -97,8 +111,9 @@ export function controlledVantagePoints(
 
 export function hasVantageBonus(
   state: Readonly<GameState>,
-  entity: Pick<Entity, "x" | "y" | "owner">,
+  entity: Pick<Entity, "x" | "y" | "owner"> & { kind?: EntityKind },
 ): boolean {
+  if (!onTerrain(entity)) return false;
   if (entityElevation(state, entity) <= ELEVATION_PLAIN) return false;
   const vps = state.map.vantagePoints;
   if (!vps || vps.length === 0) return false;
@@ -140,11 +155,16 @@ export function isVantageTile(
 
 export function effectiveAttackRange(
   state: Readonly<GameState>,
-  attacker: Pick<Entity, "x" | "y" | "owner">,
-  target: Pick<Entity, "x" | "y">,
+  attacker: Pick<Entity, "x" | "y" | "owner"> & { kind?: EntityKind },
+  target: Placed,
   baseRange: number,
 ): number {
   if (baseRange <= 0) return 0;
+  if (!onTerrain(attacker)) return baseRange;
+  if (!onTerrain(target))
+    return (
+      baseRange + (hasVantageBonus(state, attacker) ? VANTAGE_RANGE_BONUS : 0)
+    );
   const deltaE =
     entityElevation(state, attacker) - entityElevation(state, target);
   const vantageBonus = hasVantageBonus(state, attacker)
@@ -165,10 +185,11 @@ export function effectiveAttackRange(
 
 export function maxEffectiveRange(
   state: Readonly<GameState>,
-  attacker: Pick<Entity, "x" | "y" | "owner">,
+  attacker: Pick<Entity, "x" | "y" | "owner"> & { kind?: EntityKind },
   baseRange: number,
 ): number {
   if (baseRange <= 0) return 0;
+  if (!onTerrain(attacker)) return baseRange;
   const attackerE = entityElevation(state, attacker);
   const { elevation, width, height } = state.map;
   const levelRange =
@@ -207,11 +228,12 @@ export function maxEffectiveRange(
 
 export function effectiveAttackDamage(
   state: Readonly<GameState>,
-  attacker: Pick<Entity, "x" | "y">,
-  target: Pick<Entity, "x" | "y">,
+  attacker: Placed,
+  target: Placed,
   baseDamage: number,
 ): number {
   if (baseDamage <= 0) return 0;
+  if (!onTerrain(attacker) || !onTerrain(target)) return baseDamage;
   const deltaE =
     entityElevation(state, attacker) - entityElevation(state, target);
   if (deltaE > 0) {
