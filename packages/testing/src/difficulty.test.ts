@@ -4,6 +4,7 @@ import {
   DEFAULT_BATTLEFIELD,
   DEFINITIONS,
   UPGRADES,
+  UPGRADE_KINDS,
   tileCenter,
 } from "@bac/content";
 import {
@@ -13,6 +14,7 @@ import {
   hashState,
   headquarters,
   isExplored,
+  researchComplete,
   restore,
   serialize,
   siteCheck,
@@ -167,8 +169,8 @@ describe("opponent difficulty and snapshot persistence", () => {
         1,
         tileCenter(redHome.tileX - 4, redHome.tileY + 3 + i),
       );
-    // Mark research already complete so surplus goes directly to unit + turret.
-    state.players[1].upgrades["sentinel-weapons"] = 0;
+    // Mark all research already complete so surplus goes directly to unit + turret.
+    for (const upgrade of UPGRADE_KINDS) state.players[1].upgrades[upgrade] = 0;
 
     // Credits for 1 turret + 2 Sentinels (HQ starts empty, leaving a Sentinel
     // buffer after queuing): Hard orders BOTH unit production and turret build.
@@ -700,5 +702,29 @@ describe("opponent difficulty and snapshot persistence", () => {
         "Invalid opponent difficulty in snapshot",
       );
     }
+  });
+
+  it("hard researches every available upgrade, not only Sentinel Weapons, from surplus", () => {
+    const hard = createWithDifficulty(2026, "hard");
+    const cmds = runOpponentTicks(hard, 3000);
+    const researched = cmds.filter((c) => c.type === "research");
+
+    // It now researches both existing upgrades, not only Sentinel Weapons.
+    expect(researched.some((c) => c.upgrade === "sentinel-weapons")).toBe(true);
+    expect(researched.some((c) => c.upgrade === "production-efficiency")).toBe(
+      true,
+    );
+    expect(researchComplete(hard, 1, "sentinel-weapons")).toBe(true);
+    expect(researchComplete(hard, 1, "production-efficiency")).toBe(true);
+
+    // Surplus-only: production is never starved, so the opponent still fields
+    // its full economy and a combat army alongside the research spend.
+    const red = hard.entities.filter((e) => e.owner === 1 && e.health > 0);
+    expect(
+      red.filter((e) => e.kind === "harvester").length,
+    ).toBeGreaterThanOrEqual(3);
+    expect(
+      red.filter((e) => DEFINITIONS[e.kind].behavior === "combat").length,
+    ).toBeGreaterThanOrEqual(6);
   });
 });
