@@ -70,6 +70,7 @@ export function mountLayout(root: HTMLElement): void {
             <div id="shield-track" class="health-track shield-track" hidden><span id="shield-fill"></span></div>
           </div>
         </div>
+        <div id="unit-type-filter" class="unit-type-filter" role="group" aria-label="Filter selected units by type" hidden></div>
         ${damageStat()}
         ${classesStat()}
         <p id="selection-ability" class="selection-ability" hidden></p>

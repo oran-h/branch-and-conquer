@@ -30,6 +30,7 @@ import { updateControlHint } from "./control-hint";
 import { updateResearchButton } from "./research-button";
 import { updateDamageStat } from "./selection-damage";
 import { updateClassesStat } from "./selection-classes";
+import { updateUnitTypeFilter } from "./unit-type-filter";
 export class SelectionPanel {
   private portraitKey = "";
   private statsKind?: Entity["kind"];
@@ -192,6 +193,7 @@ export class SelectionPanel {
     updateResearchButton(selected);
     updateDamageStat(selected);
     updateClassesStat(selected);
+    updateUnitTypeFilter();
     airstrike.setAttribute("aria-pressed", String(targeting));
     airstrike.classList.toggle("active", targeting);
     if (!airstrike.hidden && first) {

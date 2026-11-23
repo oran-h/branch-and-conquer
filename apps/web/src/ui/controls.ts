@@ -27,6 +27,7 @@ import { bindResearchButton } from "./research-button";
 import { bindIdleHarvestersButton } from "./idle-harvesters-button";
 import { bindTunnelControls } from "./tunnel-panel";
 import { bindEventFeed } from "./event-feed-panel";
+import { bindUnitTypeFilter } from "./unit-type-filter";
 import { bindRestartConfirmation } from "./restart-confirmation";
 export function bindControls(battle: BattleScene): void {
   guardStaleFocus(document);
@@ -39,6 +40,7 @@ export function bindControls(battle: BattleScene): void {
   bindMainMenu(battle);
   bindIdleHarvestersButton(() => battle.camera);
   bindEventFeed(() => battle.camera);
+  bindUnitTypeFilter();
   bindResultInspection();
   bindPersonalBests();
   $("restart").addEventListener("click", () => {
