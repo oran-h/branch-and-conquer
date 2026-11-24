@@ -184,6 +184,39 @@ test("build a Port on a river bank, train a Gunboat there, and it sails on the w
   await expect(page.locator("#production-detail")).toHaveText(
     "Point or tab to a unit for details.",
   );
+
+  // Switching producers with a control-group key hides the tile under a
+  // resting pointer; the line must not keep describing it (#403).
+  const detail = page.locator("#production-detail");
+  await page.keyboard.press("Shift+Digit2");
+  const hqNow = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
+  await page.mouse.click(hqNow.x, hqNow.y);
+  await expect(page.locator("#selection-title")).toHaveText("Headquarters");
+  await page.keyboard.press("Shift+Digit1");
+  await page.keyboard.press("Digit2");
+  await expect(page.locator("#production-title")).toHaveText("Port production");
+  await frames(page);
+  await gunboat.hover();
+  await expect(detail).toContainText(DEFINITIONS.gunboat.name);
+  await page.keyboard.press("Digit1");
+  await expect(page.locator("#production-title")).toHaveText("Base production");
+  // (It shows the idle summary, or a base unit if the browser re-checks
+  // the element under the resting pointer.)
+  await expect(detail).not.toContainText(DEFINITIONS.gunboat.name);
+  // The other way: hover Sentinel at the headquarters (the sidebar scrolls
+  // to it), then recall the Port. At 1366x768 the pointer then rests inside
+  // the Port's grid without a pointer move, and main kept saying Sentinel.
+  await page.locator("#produce-soldier").hover();
+  await expect(detail).toContainText(DEFINITIONS.soldier.name);
+  await page.keyboard.press("Digit2");
+  await expect(page.locator("#production-title")).toHaveText("Port production");
+  await expect(detail).not.toContainText(DEFINITIONS.soldier.name);
+  // Moving onto Gunboat describes it again.
+  await frames(page);
+  const tile = (await gunboat.boundingBox())!;
+  await page.mouse.move(tile.x + tile.width / 2 + 4, tile.y + tile.height / 2);
+  await expect(detail).toContainText(DEFINITIONS.gunboat.name);
+
   const credits = (await snapshot(page)).players[0].credits as number;
   await gunboat.click();
   await expect

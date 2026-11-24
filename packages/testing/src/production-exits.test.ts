@@ -20,10 +20,10 @@ function setup(owner: PlayerId = 0) {
   const { tileX, tileY } = tileOf(hq);
   const sign = owner === 0 ? 1 : -1;
   const position = (forward: number, down: number) =>
-    tileCenter(tileX + sign * forward, tileY + down);
+    tileCenter(tileX + sign * forward, tileY + sign * down);
   const terrain = (forward: number, down: number, blocked: boolean) => {
     state.map.terrain[
-      (tileY + down) * state.map.width + tileX + sign * forward
+      (tileY + sign * down) * state.map.width + tileX + sign * forward
     ] = Number(blocked);
   };
   const ringTerrain = (blocked: boolean) => {

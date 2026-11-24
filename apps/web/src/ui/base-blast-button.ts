@@ -21,7 +21,7 @@ export const CONFIRM_DELAY_MS = 500;
 let armedFor: number | undefined;
 let armedAt = 0;
 
-const RULE = `${BASE_BLAST_DAMAGE} damage to every unit within ${BASE_BLAST_RADIUS / TILE} tiles, yours too, after ${BASE_BLAST_CHARGE_TICKS / TICKS_PER_SECOND} seconds. The headquarters loses a quarter of its health.`;
+const RULE = `${BASE_BLAST_DAMAGE} damage to every unit above ground within ${BASE_BLAST_RADIUS / TILE} tiles, yours too, after ${BASE_BLAST_CHARGE_TICKS / TICKS_PER_SECOND} seconds. The headquarters loses a quarter of its health.`;
 
 export function baseBlastButton(): string {
   return `<button id="base-blast" class="base-blast" type="button" hidden><span id="base-blast-label">Base Blast</span><span>Once</span></button>`;

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  BASE_PRICE_HARVESTERS,
+  DEFINITIONS,
+  HARVESTER_PRICE_STEP,
+  POPULATION_LIMIT,
+} from "@bac/content";
+import {
   createGame,
   headquarters,
   productionRefund,
@@ -169,5 +175,112 @@ describe("production identity in snapshots", () => {
     expect(headquarters(saved, 0)!.queue.map((item) => item.id)).toEqual([
       second!.id,
     ]);
+  });
+});
+
+describe("stored production prices in snapshots (#278)", () => {
+  // One owned Harvester, then a Sentinel and two Harvesters: the second
+  // Harvester is the third harvest unit and costs 320.
+  const priced = () => queue(["soldier", "harvester", "harvester"]);
+  const items = (snapshot: { entities: { queue: unknown[] }[] }) =>
+    snapshot.entities[0]!.queue as Record<string, unknown>[];
+
+  it("restores the price each queued item was charged", () => {
+    const { state } = priced();
+    const restored = restore(serialize(state));
+    expect(headquarters(restored, 0)!.queue.map((item) => item.price)).toEqual([
+      90, 220, 320,
+    ]);
+    step(restored);
+    step(state);
+    expect(serialize(restored)).toBe(serialize(state));
+  });
+
+  it("gives every item of a legacy snapshot its base price, as charged then", () => {
+    const { state } = priced();
+    const legacy = JSON.parse(serialize(state));
+    for (const entity of legacy.entities)
+      for (const item of entity.queue) delete item.price;
+    const restored = restore(JSON.stringify(legacy));
+    const hq = headquarters(restored, 0)!;
+    expect(hq.queue.map((item) => item.price)).toEqual([
+      DEFINITIONS.soldier.cost,
+      DEFINITIONS.harvester.cost,
+      DEFINITIONS.harvester.cost,
+    ]);
+    // Cancelling the waiting legacy Harvester returns the 220 it cost.
+    const credits = restored.players[0].credits;
+    expect(cancel(restored, hq.queue[2]!.id).ok).toBe(true);
+    step(restored);
+    expect(restored.players[0].credits - credits).toBe(220);
+  });
+
+  // Validation keeps units + queued + pending below POPULATION_LIMIT, so at
+  // most POPULATION_LIMIT - 1 harvest units exist before an order and its
+  // surcharge is at most POPULATION_LIMIT - BASE_PRICE_HARVESTERS steps.
+  const maxSteps = POPULATION_LIMIT - BASE_PRICE_HARVESTERS;
+  it.each<UnitKind>(["harvester", "heavy-harvester"])(
+    "accepts exactly the largest escalation the population limit allows for %s",
+    (kind) => {
+      const { state } = priced();
+      const snapshot = JSON.parse(serialize(state));
+      const price = DEFINITIONS[kind].cost + HARVESTER_PRICE_STEP * maxSteps;
+      items(snapshot)[2]!.kind = kind;
+      items(snapshot)[2]!.price = price;
+      expect(
+        headquarters(restore(JSON.stringify(snapshot)), 0)!.queue[2]!.price,
+      ).toBe(price);
+    },
+  );
+
+  it.each<UnitKind>(["harvester", "heavy-harvester"])(
+    "rejects one step beyond the population bound for %s",
+    (kind) => {
+      const { state } = priced();
+      const snapshot = JSON.parse(serialize(state));
+      items(snapshot)[2]!.kind = kind;
+      items(snapshot)[2]!.price =
+        DEFINITIONS[kind].cost + HARVESTER_PRICE_STEP * (maxSteps + 1);
+      expect(() => restore(JSON.stringify(snapshot))).toThrow(
+        "Invalid production price in snapshot",
+      );
+    },
+  );
+
+  it.each<[string, (queue: Record<string, unknown>[]) => void]>([
+    [
+      "a partial snapshot (one item without a price)",
+      (q) => delete q[1]!.price,
+    ],
+    ["a null price", (q) => (q[1]!.price = null)],
+    ["a string price", (q) => (q[1]!.price = "220")],
+    ["a non-integer price", (q) => (q[1]!.price = 220.5)],
+    ["a price below the base", (q) => (q[1]!.price = 120)],
+    ["a negative price", (q) => (q[1]!.price = -220)],
+    ["a price off the step", (q) => (q[2]!.price = 370)],
+    ["a Sentinel priced above its cost", (q) => (q[0]!.price = 190)],
+    ["a Sentinel priced below its cost", (q) => (q[0]!.price = 0)],
+    [
+      "a price far beyond the population bound",
+      (q) => (q[2]!.price = 220 + 100 * (POPULATION_LIMIT + 1)),
+    ],
+    [
+      "an unsafe integer price",
+      (q) => (q[2]!.price = Number.MAX_SAFE_INTEGER + 1),
+    ],
+  ])("rejects %s", (_, corrupt) => {
+    const { state } = priced();
+    const snapshot = JSON.parse(serialize(state));
+    corrupt(items(snapshot));
+    expect(() => restore(JSON.stringify(snapshot))).toThrow(
+      "Invalid production price",
+    );
+  });
+
+  it("rejects a queued item of an unknown kind", () => {
+    const { state } = priced();
+    const snapshot = JSON.parse(serialize(state));
+    items(snapshot)[1]!.kind = "dragon";
+    expect(() => restore(JSON.stringify(snapshot))).toThrow();
   });
 });

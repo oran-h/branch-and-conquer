@@ -5,6 +5,7 @@ import { isBuilding, tileOf } from "../buildings/occupancy";
 import { shotDamage } from "../damage";
 import { canTarget } from "../targeting";
 import { effectiveAttackDamage } from "../topography";
+import { protectedTunnel } from "../tunnels/protection";
 
 /**
  * Whether a blast of `radius` around `center` reaches an entity: a unit when
@@ -54,6 +55,7 @@ export function explode(
     if (
       entity.owner !== shooter.owner &&
       entity.health > 0 &&
+      !protectedTunnel(state, entity) &&
       canTarget(shooter, entity) &&
       blastReaches(entity, center, radius)
     )

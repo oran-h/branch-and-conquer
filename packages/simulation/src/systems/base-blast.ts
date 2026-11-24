@@ -123,7 +123,10 @@ export function startBaseBlast(
 
 /**
  * Detonates each blast when its charge is complete: every living unit of
- * both players within the radius of its headquarters takes the damage once.
+ * both players above ground within the radius of its headquarters takes
+ * the damage once.
+ * Underground travellers are in a separate space; units that surface earlier
+ * in this tick are ordinary targets when the blast resolves.
  * Buildings, mines and headquarters are not damaged. A blast whose
  * headquarters was destroyed during the charge does nothing.
  */
@@ -140,6 +143,7 @@ export function resolveBaseBlasts(
     for (const target of state.entities)
       if (
         target.health > 0 &&
+        !target.tunnel &&
         isUnit(target) &&
         distance(target, hq) <= BASE_BLAST_RADIUS
       )

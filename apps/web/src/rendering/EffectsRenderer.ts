@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import { HIDDEN_SOURCE } from "@bac/simulation";
 import type { EntityKind, GameState } from "@bac/shared";
 import { altitudeOf, PRESENTATION } from "../art/presentation";
 import { view } from "../game/session";
@@ -8,6 +9,15 @@ import { muzzle } from "./buildings";
 import { drawArtilleryShot } from "./artillery-shot";
 import { shooterLiftOf, targetLiftOf } from "./shot-height";
 import { drawDroneImpact } from "./drone-impact";
+import { strikePlaneY } from "./airstrikes";
+import {
+  drawBlast,
+  drawRocketShot as drawSalvoShot,
+  ROCKET_BLAST_TICKS,
+  ROCKET_FLIGHT_TICKS,
+  SPLASH_BLAST_TICKS,
+  WRECK_BLAST_TICKS,
+} from "./rockets";
 import { drawRocketShot, ROCKET_LAUNCH_HEIGHT } from "./rocket-shot";
 import { drawGrenadeShot } from "./grenade-shot";
 import { SPLASH } from "@bac/content";
@@ -15,6 +25,9 @@ import { SPLASH } from "@bac/content";
 const SHOT_LIFETIME = 8;
 const IMPACT_LIFETIME = 12;
 const DESTRUCTION_LIFETIME = 24;
+/** Ticks the interceptor's trail lingers and the downed plane's fireball lasts. */
+const INTERCEPT_TRAIL = 8;
+const INTERCEPT_EXPLOSION = 26;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -51,11 +64,16 @@ export class EffectsRenderer {
     for (const e of state.entities) this.kinds.set(e.id, e.kind);
     const flyers = state.entities.some((e) => altitudeOf(e.kind) > 0);
     for (const event of state.events) {
+      if (event.tunnelId !== undefined) continue;
       const age = state.tick - event.tick;
+      const targetLift = targetLiftOf(
+        event,
+        this.kinds,
+        state.entities,
+        flyers,
+      );
       const x = event.to.x * scale,
-        y =
-          event.to.y * scale -
-          targetLiftOf(event, this.kinds, state.entities, flyers);
+        y = event.to.y * scale - targetLift;
       const shooter =
         event.type === "shot" ? this.kinds.get(event.entityId) : undefined;
       const shooterLift = shooterLiftOf(event, this.kinds);
@@ -64,6 +82,32 @@ export class EffectsRenderer {
         shooter !== undefined && PRESENTATION[shooter]?.tracer === "artillery";
       const heavy =
         shooter !== undefined && PRESENTATION[shooter]?.tracer === "heavy";
+      if (event.type === "splash-hit") {
+        // A victim's blast goes off when the rockets arrive, not on the
+        // damage tick, so it matches the drawn impact.
+        drawBlast(
+          g,
+          x,
+          y,
+          age - ROCKET_FLIGHT_TICKS,
+          SPLASH_BLAST_TICKS,
+          0.6,
+          event.to.x + event.to.y,
+          reduced,
+        );
+      }
+      if (event.type === "wreck-impact") {
+        drawBlast(
+          g,
+          x,
+          y,
+          age,
+          WRECK_BLAST_TICKS,
+          2.1,
+          event.to.x + event.to.y,
+          reduced,
+        );
+      }
       if (event.type === "strike-drone-impact" && age < 20) {
         // A drone blast: a hot core and a ring spreading over the 3 x 3 area.
         const fade = (20 - age) / 20;
@@ -90,8 +134,15 @@ export class EffectsRenderer {
         g.fillStyle(0x4b4f4c, (14 - age) / 18);
         g.fillCircle(x, y - 26, reduced ? 9 : 5 + age * 0.6);
       }
+      // Rockets are for the ground; at a flyer the helicopter's chin gun
+      // fires, drawn as an ordinary light tracer.
       const rocket =
-        shooter !== undefined && PRESENTATION[shooter]?.tracer === "rocket";
+        shooter !== undefined &&
+        PRESENTATION[shooter]?.tracer === "rocket" &&
+        targetLift === 0;
+
+      const salvo =
+        shooter !== undefined && PRESENTATION[shooter]?.tracer === "salvo";
       const grenade =
         shooter !== undefined && PRESENTATION[shooter]?.tracer === "grenade";
       if (event.type === "drone-impact" || event.type === "drone-splash-hit") {
@@ -107,6 +158,59 @@ export class EffectsRenderer {
         g.fillCircle(x, y, reduced ? 9 : 6 + age * 0.5);
         g.lineStyle(1.8, 0xffe3aa, fade);
         g.strokeCircle(x, y, reduced ? 12 : 8 + age * 0.6);
+      }
+      if (event.type === "airstrike-intercepted" && age < INTERCEPT_EXPLOSION) {
+        // The dome hits the bomber at once: a bright trail from its tubes
+        // fades while the plane breaks up in a fireball and its wings fall.
+        // The fog of war can redact either end (see `observe`). A hidden dome
+        // loses its id and leaves both ends on the plane, which still explodes
+        // with no trail. A hidden plane leaves both ends on the dome, so only
+        // the launch shows and nothing explodes over the dome.
+        const dome = this.kinds.get(event.entityId);
+        const mouth =
+          dome === undefined
+            ? null
+            : muzzle(dome, event.from.x * scale, event.from.y * scale, 0);
+        const fromX = mouth?.x ?? event.from.x * scale,
+          fromY = mouth?.y ?? event.from.y * scale,
+          planeHidden =
+            event.entityId !== HIDDEN_SOURCE &&
+            event.from.x === event.to.x &&
+            event.from.y === event.to.y,
+          planeY = strikePlaneY(y),
+          progress = age / INTERCEPT_EXPLOSION;
+        if (age < INTERCEPT_TRAIL) {
+          const fade = (INTERCEPT_TRAIL - age) / INTERCEPT_TRAIL;
+          if (planeHidden) {
+            g.fillStyle(0xffe5aa, 0.9 * fade);
+            g.fillCircle(fromX, fromY, reduced ? 6 : 4 + 5 * fade);
+          } else if (event.entityId !== HIDDEN_SOURCE) {
+            g.lineStyle(4, 0x18251b, 0.35 * fade);
+            g.lineBetween(fromX, fromY, x, planeY);
+            g.lineStyle(2, event.owner === 0 ? 0xbfe9ff : 0xffd0bd, fade);
+            g.lineBetween(fromX, fromY, x, planeY);
+          }
+        }
+        if (!planeHidden) {
+          g.fillStyle(0xff9a3c, (1 - progress) * 0.85);
+          g.fillCircle(x, planeY, reduced ? 24 : 10 + progress * 30);
+          g.fillStyle(0xfff0b0, (1 - progress) * 0.95);
+          g.fillCircle(x, planeY, reduced ? 12 : 5 + progress * 14);
+          if (!reduced) {
+            g.lineStyle(2, 0xffffff, 1 - progress);
+            g.strokeCircle(x, planeY, 14 + progress * 40);
+            // Wreckage thrown out and falling.
+            for (let piece = 0; piece < 7; piece++) {
+              const angle = piece * 0.9 + event.entityId,
+                spread = 8 + progress * 34 * (0.6 + 0.1 * (piece % 4)),
+                fall = progress * progress * 42,
+                px = x + Math.cos(angle) * spread,
+                py = planeY + Math.sin(angle) * spread * 0.6 + fall;
+              g.fillStyle(piece % 2 ? 0x243538 : 0x69accc, 1 - progress);
+              g.fillTriangle(px - 3, py, px + 3, py - 2, px, py + 4);
+            }
+          }
+        }
       }
       if (event.type === "shot") {
         const start = (shooter !== undefined
@@ -132,6 +236,18 @@ export class EffectsRenderer {
             { x: fromX, y: fromY - ROCKET_LAUNCH_HEIGHT },
             { x, y },
             age - 1 + interpolation,
+            reduced,
+          );
+        } else if (salvo) {
+          drawSalvoShot(g, { x: fromX, y: fromY }, { x, y }, age, reduced);
+          drawBlast(
+            g,
+            x,
+            y,
+            age - ROCKET_FLIGHT_TICKS,
+            ROCKET_BLAST_TICKS,
+            1,
+            event.entityId + event.tick,
             reduced,
           );
         } else if (grenade) {
@@ -279,17 +395,20 @@ export class EffectsRenderer {
         !view.paused &&
         (event.type === "shot" ||
           event.type === "destroyed" ||
+          event.type === "wreck-impact" ||
           event.type === "produced" ||
           event.type === "strike-drone-impact" ||
-          event.type === "intercept")
+          event.type === "intercept" ||
+          event.type === "airstrike-intercepted")
       )
         sound(
-          event.type === "strike-drone-impact"
+          event.type === "strike-drone-impact" || event.type === "wreck-impact"
             ? "destroyed"
-            : event.type === "intercept"
+            : event.type === "intercept" ||
+                event.type === "airstrike-intercepted"
               ? "shot"
               : event.type === "shot" &&
-                  (heavy || artillery || rocket || grenade)
+                  (heavy || artillery || rocket || salvo || grenade)
                 ? "heavy-shot"
                 : event.type,
         );

@@ -6,7 +6,8 @@ import meadowDetailUrl from "./meadow-detail.jpg";
 import type { TerrainStyle } from "../settings";
 import { TILE_PIXELS } from "../rendering/metrics";
 import { TEAM_COLORS } from "./entity-textures";
-import { BATTLEFIELDS } from "@bac/content";
+import { BATTLEFIELDS, DEFAULT_BATTLEFIELD } from "@bac/content";
+import { preloadAlpine } from "./alpine-surface";
 import {
   drawCopperSurface,
   preloadCopperSurface,
@@ -22,6 +23,7 @@ export function preloadSurface(scene: Phaser.Scene): void {
   preloadCopperSurface(scene);
   scene.load.image(MEADOW, meadowUrl);
   scene.load.image(MEADOW_DETAIL, meadowDetailUrl);
+  preloadAlpine(scene);
 }
 
 function createUnderlayStamp(
@@ -526,61 +528,184 @@ export function bridgeDeckPatches(map: Battlefield): TileRegion[] {
   return patches;
 }
 
-function motorPool(
+/**
+ * The ground of a headquarters (#316): a sandy army yard with tonal
+ * variation, wind ripples, grain, mud, tire tracks and a painted launch lane
+ * on the side its new units leave from. It is drawn on its own
+ * canvas and cut out with a blurred, irregular mask, so its edge fades into
+ * the grass instead of ending at a hard border. It stays inside the
+ * headquarters' clearance ring. Deterministic: every variation comes from a
+ * fixed hash, not the surface's random generator.
+ */
+function armyYard(
   c: CanvasRenderingContext2D,
   x: number,
   y: number,
   team: 0 | 1,
 ) {
-  c.save();
-  c.translate(x, y);
-  const pad = new Path2D();
-  pad.moveTo(-71, -56);
-  pad.lineTo(-59, -68);
-  pad.lineTo(59, -68);
-  pad.lineTo(71, -56);
-  pad.lineTo(71, 56);
-  pad.lineTo(59, 68);
-  pad.lineTo(-59, 68);
-  pad.lineTo(-71, 56);
-  pad.closePath();
-  c.fillStyle = "#363d39";
-  c.fill(pad);
-  c.lineWidth = 4;
-  c.strokeStyle = "#464437";
-  c.stroke(pad);
-  c.save();
-  c.clip(pad);
-  for (let row = 0; row < 4; row++)
-    for (let col = 0; col < 4; col++) {
-      const sx = -72 + col * 36,
-        sy = -68 + row * 34;
-      c.fillStyle = (row + col) % 3 === 0 ? "#676c61" : "#62675d";
-      c.fillRect(sx + 1, sy + 1, 35, 33);
-      c.fillStyle = "#a8ad9638";
-      c.fillRect(sx + 2, sy + 2, 33, 1);
-      c.fillStyle = "#363f3b";
-      c.fillRect(sx + 4, sy + 4, 2, 2);
-    }
-  for (const sign of [-1, 1]) {
-    c.fillStyle = "#303932";
-    c.fillRect(sign < 0 ? -73 : 62, -38, 11, 76);
-    for (let j = -35; j < 36; j += 13) {
-      c.fillStyle = "#b5a772";
-      c.save();
-      c.translate(sign < 0 ? -71 : 64, j);
-      c.transform(1, -0.5, 0, 1, 0, 0);
-      c.fillRect(0, 0, 7, 5);
-      c.restore();
-    }
-    c.fillStyle = TEAM_COLORS[team];
-    c.fillRect(-18, sign * 59 - 1, 36, 3);
-    c.fillStyle = "#d1d2af";
-    c.fillRect(-30, sign * 59 - 1, 6, 3);
-    c.fillRect(24, sign * 59 - 1, 6, 3);
+  const R = 110,
+    margin = 40,
+    size = (R + margin) * 2;
+  const hash = (n: number) => {
+    const v = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+    return v - Math.floor(v);
+  };
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const g = canvas.getContext("2d")!;
+  g.translate(size / 2, size / 2);
+  // New units leave a headquarters on its enemy-facing side (east for blue,
+  // west for red; see productionExits), so red's yard is drawn mirrored and
+  // its launch lane faces west.
+  g.scale(team === 0 ? 1 : -1, 1);
+  const blob = (
+    bx: number,
+    by: number,
+    radius: number,
+    color: string,
+    alpha: number,
+  ) => {
+    const gradient = g.createRadialGradient(bx, by, 0, bx, by, radius);
+    gradient.addColorStop(0, color + alpha.toString(16).padStart(2, "0"));
+    gradient.addColorStop(1, color + "00");
+    g.fillStyle = gradient;
+    g.fillRect(bx - radius, by - radius, radius * 2, radius * 2);
+  };
+  const span = R + margin;
+  g.fillStyle = "#b39c6c";
+  g.fillRect(-span, -span, span * 2, span * 2);
+  // Broad tonal variation: sun-bleached and darker, damper sand.
+  for (let i = 0; i < 90; i++) {
+    const bx = (hash(i) * 2 - 1) * span,
+      by = (hash(i + 700) * 2 - 1) * span,
+      light = hash(i + 1400) < 0.5;
+    blob(
+      bx,
+      by,
+      16 + hash(i + 2100) * 34,
+      light ? "#d2bc8c" : "#8e7a52",
+      light ? 0x55 : 0x40,
+    );
   }
-  c.restore();
-  c.restore();
+  // Wind ripples: short wavy crests with a lit side and a shaded side.
+  g.lineWidth = 1;
+  for (let i = 0; i < 52; i++) {
+    const rx = (hash(i + 3000) * 2 - 1) * R,
+      ry = (hash(i + 3100) * 2 - 1) * R,
+      length = 14 + hash(i + 3200) * 22;
+    for (const [dy, color] of [
+      [0, "#e0cfa255"],
+      [1.2, "#7c6a4655"],
+    ] as const) {
+      g.strokeStyle = color;
+      g.beginPath();
+      g.moveTo(rx, ry + dy);
+      g.quadraticCurveTo(rx + length / 2, ry + dy - 3, rx + length, ry + dy);
+      g.stroke();
+    }
+  }
+  // Fine grain: single light and dark sand grains.
+  for (let i = 0; i < 3400; i++) {
+    const gx = (hash(i + 5000) * 2 - 1) * span,
+      gy = (hash(i + 9000) * 2 - 1) * span,
+      tone = hash(i + 13000);
+    g.fillStyle =
+      tone < 0.4 ? "#7d6a4677" : tone < 0.75 ? "#d8c595aa" : "#a28b5e99";
+    g.fillRect(gx, gy, tone > 0.92 ? 2 : 1, tone > 0.92 ? 2 : 1);
+  }
+  // Mud where vehicles churn the ground: wet dark centres, drier rims.
+  for (const [mx, my, rx, ry] of [
+    [-58, 62, 28, 15],
+    [40, 72, 30, 12],
+    [74, -6, 15, 24],
+  ] as const) {
+    g.fillStyle = "#7d65408c";
+    g.beginPath();
+    g.ellipse(mx, my, rx, ry, 0.3, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = "#5a4529b0";
+    g.beginPath();
+    g.ellipse(mx + 2, my + 1, rx * 0.6, ry * 0.55, 0.3, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = "#c9b48a66";
+    g.beginPath();
+    g.ellipse(
+      mx - rx * 0.2,
+      my - ry * 0.25,
+      rx * 0.25,
+      ry * 0.15,
+      0.3,
+      0,
+      Math.PI * 2,
+    );
+    g.fill();
+  }
+  // Tire tracks running out through the front of the yard, with treads.
+  for (const offset of [-9, 9]) {
+    g.lineWidth = 4;
+    g.strokeStyle = "#7a664488";
+    g.beginPath();
+    g.moveTo(span, 40 + offset);
+    g.bezierCurveTo(60, 40 + offset, 30, 70 + offset, -20 + offset, span);
+    g.stroke();
+    g.lineWidth = 1;
+    g.setLineDash([2, 3]);
+    g.strokeStyle = "#5f4f3399";
+    g.stroke();
+    g.setLineDash([]);
+  }
+  // The launch lane on the side new units leave from: two dashed edge lines
+  // and team-colored chevrons pointing out, readable when units gather there.
+  g.lineWidth = 2;
+  g.setLineDash([6, 5]);
+  g.strokeStyle = "#ece2c0aa";
+  for (const ly of [-34, 34]) {
+    g.beginPath();
+    g.moveTo(58, ly);
+    g.lineTo(R + 6, ly);
+    g.stroke();
+  }
+  g.setLineDash([]);
+  g.fillStyle = TEAM_COLORS[team];
+  for (const cx of [66, 82, 98]) {
+    g.beginPath();
+    g.moveTo(cx, -16);
+    g.lineTo(cx + 9, 0);
+    g.lineTo(cx, 16);
+    g.lineTo(cx - 5, 16);
+    g.lineTo(cx + 4, 0);
+    g.lineTo(cx - 5, -16);
+    g.closePath();
+    g.fill();
+  }
+  // Cut the yard out with an irregular, blurred mask: a rounded square whose
+  // edge wanders, softened so the sand fades into the grass.
+  const edge = new Path2D();
+  const points = 96;
+  for (let i = 0; i <= points; i++) {
+    const a = (i / points) * Math.PI * 2,
+      cos = Math.cos(a),
+      sin = Math.sin(a);
+    // A superellipse: square-ish with rounded corners.
+    const square = Math.pow(
+      Math.pow(Math.abs(cos), 5) + Math.pow(Math.abs(sin), 5),
+      -1 / 5,
+    );
+    const radius =
+      R * square * 0.97 +
+      (hash(i + 20000) - 0.5) * 18 +
+      Math.sin(a * 7 + team) * 5;
+    if (i === 0) edge.moveTo(cos * radius, sin * radius);
+    else edge.lineTo(cos * radius, sin * radius);
+  }
+  edge.closePath();
+  g.globalCompositeOperation = "destination-in";
+  g.filter = "blur(9px)";
+  g.fillStyle = "#000";
+  g.fill(edge);
+  g.filter = "none";
+  g.globalCompositeOperation = "source-over";
+  c.drawImage(canvas, x - size / 2, y - size / 2);
 }
 
 export function drawSurface(
@@ -594,7 +719,7 @@ export function drawSurface(
     drawCopperSurface(scene, c, random, map);
     for (const team of [0, 1] as const) {
       const [x, y] = BATTLEFIELDS[map.id].headquarters[team];
-      motorPool(c, (x + 0.5) * TILE_PIXELS, (y + 0.5) * TILE_PIXELS, team);
+      armyYard(c, (x + 0.5) * TILE_PIXELS, (y + 0.5) * TILE_PIXELS, team);
     }
     return;
   }
@@ -632,10 +757,13 @@ export function drawSurface(
   }
   biomeUnderlays(c, map);
   topographyRelief(c, map);
-  roadNetwork(c, random, map);
+  const battlefieldId = map.id ?? DEFAULT_BATTLEFIELD;
+  if (battlefieldId === "verdant-divide") roadNetwork(c, random, map);
   waterAndBridges(c, random, map);
-  motorPool(c, 8.5 * TILE_PIXELS, 37.5 * TILE_PIXELS, 0);
-  motorPool(c, 63.5 * TILE_PIXELS, 10.5 * TILE_PIXELS, 1);
+  for (const team of [0, 1] as const) {
+    const [x, y] = BATTLEFIELDS[battlefieldId].headquarters[team];
+    armyYard(c, (x + 0.5) * TILE_PIXELS, (y + 0.5) * TILE_PIXELS, team);
+  }
 }
 
 function hash2(ix: number, iy: number, seed: number): number {

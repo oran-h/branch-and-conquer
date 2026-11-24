@@ -142,8 +142,11 @@ function shotsToKill(state: GameState, attacker: Entity): number {
 }
 
 describe("Sentinel Weapons research", () => {
-  it("defines one frozen upgrade with the approved numbers", () => {
-    expect(UPGRADE_KINDS).toEqual(["sentinel-weapons"]);
+  it("retains the frozen Sentinel upgrade alongside Production Efficiency", () => {
+    expect(UPGRADE_KINDS).toEqual([
+      "sentinel-weapons",
+      "production-efficiency",
+    ]);
     expect(UPGRADES["sentinel-weapons"]).toMatchObject({
       name: "Sentinel Weapons",
       cost: COST,

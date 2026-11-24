@@ -122,7 +122,7 @@ test("a confirmed Base Blast charges a visible zone, the opponent retreats and u
   // The countdown is written out, not only drawn in red.
   await expect(button).toContainText(/Base Blast in [1-4] s/);
   await expect(page.locator("#base-blast-alert")).toHaveText(
-    /^Your Base Blast in [1-4] s: units within 6.5 tiles of your headquarters are hit, yours too\.$/,
+    /^Your Base Blast in [1-4] s: units above ground within 6.5 tiles of your headquarters are hit, yours too\.$/,
   );
   await capture(page, info, "base-blast-charging.png");
 

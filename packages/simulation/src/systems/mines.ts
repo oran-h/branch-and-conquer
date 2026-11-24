@@ -30,6 +30,7 @@ function placement(
     (e) =>
       e.id === sentinelId &&
       e.owner === owner &&
+      !e.tunnel &&
       (e.kind === "soldier" || e.kind === "shielded-sentinel") &&
       e.health > 0,
   );

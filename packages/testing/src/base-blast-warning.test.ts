@@ -48,7 +48,7 @@ describe("the Base Blast warning text", () => {
     );
     start(state, 0);
     expect(baseBlastWarning(state)).toMatch(
-      /^Your Base Blast in 4 s: units within 6.5 tiles of your headquarters are hit, yours too\. Enemy Base Blast in 4 s/,
+      /^Your Base Blast in 4 s: units above ground within 6.5 tiles of your headquarters are hit, yours too\. Enemy Base Blast in 4 s/,
     );
   });
 });

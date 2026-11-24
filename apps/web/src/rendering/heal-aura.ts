@@ -39,7 +39,11 @@ export function drawHealAura(
   if (!profile) return;
   let pulse = -Infinity;
   for (const event of state.events)
-    if (event.type === "heal-pulse" && event.entityId === entity.id)
+    if (
+      event.type === "heal-pulse" &&
+      event.tunnelId === undefined &&
+      event.entityId === entity.id
+    )
       pulse = Math.max(pulse, event.tick);
   // The event is stamped with the tick it happened in; step() has advanced
   // past it, so a pulse starts at age 0 on the first frame that shows it.

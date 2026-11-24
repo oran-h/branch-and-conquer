@@ -43,6 +43,12 @@ export interface Point {
 export interface ResourceDeposit extends Point {
   id: number;
   amount: number;
+  /**
+   * A salvage pile: the cargo a Harvester was carrying when it was destroyed.
+   * Collected like any deposit, but only on an explicit harvest order, and
+   * removed once empty. Absent on the map's own crystal fields.
+   */
+  salvage?: true;
 }
 
 export interface VantagePoint extends Point {
@@ -53,11 +59,33 @@ export interface VantagePoint extends Point {
   radius: number;
 }
 
-export type BattlefieldId = "verdant-divide" | "copper-spring";
+export type BattlefieldId =
+  "verdant-divide" | "copper-spring" | "alpine-spring" | "random";
+
+export interface SupplySite {
+  tileX: number;
+  tileY: number;
+}
+
+export interface BattlefieldSupplySites {
+  centre: SupplySite;
+  /** Row-major; later crates index it with the seed hash, so the order is part of the schedule. */
+  region: SupplySite[];
+}
 
 export interface Battlefield {
   /** Older Verdant Divide snapshots have no map identifier. */
   id?: BattlefieldId;
+  /** Procedural generator version for `"random"` maps; omitted on fixed maps. */
+  generatorVersion?: number;
+  /**
+   * Immutable initial supply-drop catalogue for `"random"` maps, serialized
+   * with match state so later terrain changes (such as Bulldozer rock clearing)
+   * never shift future drop schedules or invalidate an active crate.
+   * Omitted on fixed maps, which use their static `SUPPLY_SITES` table.
+   */
+  supplySites?: BattlefieldSupplySites;
+  cableCar?: { stations: [Point, Point] };
   width: number;
   height: number;
   terrain: number[];

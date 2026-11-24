@@ -1,5 +1,9 @@
 import { pieceStatsText } from "./piece-stats";
-import { TICKS_PER_SECOND, type Entity } from "@bac/shared";
+import {
+  TICKS_PER_SECOND,
+  type ConstructibleKind,
+  type Entity,
+} from "@bac/shared";
 import {
   BUILD_COOLDOWN_TICKS,
   CONSTRUCTIBLE_KINDS,
@@ -15,9 +19,11 @@ import {
   repairCheck,
   repairCooldownRemaining,
   repairPrice,
+  tunnelRefund,
 } from "@bac/simulation";
 import { issue, view } from "../game/session";
 import { placingBuilding, togglePlacement } from "../input/building";
+import { BUILD_SHORTCUTS } from "../input/action-shortcuts";
 import { $ } from "./dom";
 
 /**
@@ -43,12 +49,18 @@ function markPortHintSeen(): void {
   }
 }
 
+/** The key hint shown after a Build button's label, if it has a shortcut. */
+function shortcutHint(kind: ConstructibleKind): string {
+  const key = BUILD_SHORTCUTS[kind];
+  return key ? ` <kbd title="Headquarters selected">${key}</kbd>` : "";
+}
+
 /** One Build button per constructible kind, plus Cancel construction. */
 export function buildButtons(): string {
   return (
     CONSTRUCTIBLE_KINDS.map(
       (kind) =>
-        `<button id="build-${kind}" class="build-button" aria-pressed="false" hidden><span>Build ${DEFINITIONS[kind].name}</span><span id="build-${kind}-cost">◆ ${DEFINITIONS[kind].cost}</span></button>`,
+        `<button id="build-${kind}" class="build-button" aria-pressed="false" hidden><span>Build ${DEFINITIONS[kind].name}${shortcutHint(kind)}</span><span id="build-${kind}-cost">◆ ${DEFINITIONS[kind].cost}</span></button>`,
     ).join("") +
     `<button id="cancel-build" hidden><span>Cancel construction</span><span id="cancel-build-refund"></span></button>` +
     `<button id="repair" hidden><span>Repair</span><span id="repair-cost"></span></button>`
@@ -136,7 +148,7 @@ export function updateBuildButtons(selected: Entity[]): void {
     const def = DEFINITIONS[site.kind];
     cancel.disabled = !active;
     $("cancel-build-refund").textContent =
-      `+◆ ${Math.floor((def.cost * site.construction) / def.buildTicks)}`;
+      `+◆ ${site.kind === "tunnel-entrance" ? tunnelRefund(view.state, site.id) : Math.floor((def.cost * site.construction) / def.buildTicks)}`;
   }
   const building = selectedOwnBuilding();
   const repair = $<HTMLButtonElement>("repair");

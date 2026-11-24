@@ -50,6 +50,21 @@
   border-color: #c9dfaa;
   background: #27362b;
 }
+#continue-game small {
+  display: block;
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 400;
+  color: #a8b69e;
+}
+.continue-note {
+  margin: 0;
+  color: #f0d68a;
+  font-size: 12px;
+}
+.continue-note:empty {
+  display: none;
+}
 .result-menu {
   width: 100%;
   margin-top: 10px;
@@ -58,12 +73,15 @@
 .pause-actions {
   display: flex !important;
   justify-content: center;
-  gap: 18px;
+  /* At narrow widths the row wraps between buttons, not inside a label. */
+  flex-wrap: wrap;
+  gap: 6px 18px;
   margin-top: 6px !important;
 }
 .pause-actions .text-button {
   font-size: 11px;
   letter-spacing: 0.3px;
+  white-space: nowrap;
 }
 /* Restart skirmish waiting for its confirming second activation (#191). Only
    the colour changes, so the centred row does not shift under the pointer. */
@@ -178,4 +196,106 @@
   border: 1px solid #a7bc8155;
   border-radius: 3px;
   padding: 6px 9px;
+}
+
+.battlefield-choice select:focus-visible {
+  outline: 2px solid #c9dfaa;
+  outline-offset: 2px;
+}
+
+.battlefield-seed-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: #c4cebb;
+  font-size: 12px;
+}
+
+.battlefield-seed-row[hidden] {
+  display: none;
+}
+
+.battlefield-seed-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.battlefield-seed-controls input {
+  width: 108px;
+  color: #d5e3c4;
+  background: #1f2b23;
+  border: 1px solid #a7bc8155;
+  border-radius: 3px;
+  padding: 5px 8px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.battlefield-seed-controls input:focus-visible {
+  outline: 2px solid #c9dfaa;
+  outline-offset: 1px;
+}
+
+/* Short laptop screens (#404): compact the main menu so every control fits
+   without scrolling. Scoped to #start-screen so the result screen and the
+   shared .start-card rules keep their look; nothing changes at >= 900px. */
+@media (max-height: 899px) {
+  #start-screen {
+    padding-block: 12px;
+  }
+  #start-screen .start-card {
+    padding: 24px 32px;
+  }
+  #start-screen .start-card h2 {
+    font-size: 48px;
+    margin: 8px 0 10px;
+  }
+  #start-screen .briefing {
+    margin: 14px 0;
+  }
+  #start-screen .briefing p {
+    margin: 8px 0;
+  }
+  #start-screen .menu-difficulty {
+    padding: 8px 0;
+  }
+  #start-screen .menu-actions,
+  #start-screen .menu-secondary {
+    gap: 8px;
+  }
+  #start-screen .primary-button {
+    padding-block: 11px;
+  }
+  #start-screen .secondary-button {
+    padding-block: 8px;
+  }
+  #start-screen .tutorial-button {
+    margin-top: 0;
+    padding-block: 9px;
+  }
+  #start-screen .start-footnote {
+    margin-top: 8px;
+  }
+}
+/* Starts above responsive.css's 730 px step: between 731 and 740 px the first
+   step alone still overflowed by a few pixels. */
+@media (max-height: 740px) {
+  #start-screen .start-card {
+    padding: 18px 32px;
+  }
+  #start-screen .start-card h2 {
+    font-size: 42px;
+    margin: 4px 0 6px;
+  }
+  #start-screen .briefing {
+    margin: 10px 0;
+  }
+  #start-screen .start-intro {
+    line-height: 1.45;
+  }
+  #start-screen .briefing p {
+    margin: 6px 0;
+  }
 }

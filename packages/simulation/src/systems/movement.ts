@@ -13,6 +13,8 @@ import { isAirborne } from "../targeting";
 import { fly } from "./flight";
 
 export const ARRIVAL_DISTANCE = 160;
+/** How far from its destination a blocked unit may settle beside idle units. */
+export const CROWD_ARRIVAL_DISTANCE = 3 * TILE;
 
 /**
  * Blocked ticks after which a Harvester may slip through its own side's other
@@ -74,8 +76,18 @@ export function occupiedTiles(state: GameState, entity: Entity): Set<number> {
 
 export type MovementResult = "arrived" | "moving" | "blocked" | "unreachable";
 
+export interface MoveOptions {
+  /**
+   * Only for a move or attack-move order's own destination: may end the
+   * order in a crowd (#183). Callers that follow an entity (an escort
+   * following its Harvester) leave it off, because the entity they follow
+   * always stands on their destination.
+   */
+  settleInCrowd?: boolean;
+}
+
 type MovementGoal =
-  | { kind: "point"; destination: Point }
+  | { kind: "point"; destination: Point; settleInCrowd: boolean }
   | {
       kind: "area";
       key: string;
@@ -89,8 +101,13 @@ export function move(
   state: GameState,
   entity: Entity,
   destination: Point,
+  options: MoveOptions = {},
 ): MovementResult {
-  return navigate(state, entity, { kind: "point", destination });
+  return navigate(state, entity, {
+    kind: "point",
+    destination,
+    settleInCrowd: options.settleInCrowd ?? false,
+  });
 }
 
 export function moveIntoArea(
@@ -163,16 +180,16 @@ function navigate(
       crowded || (goal.kind === "area" && !point)
         ? occupiedTiles(state, entity)
         : undefined;
-    let path = point ? findPath(state, entity, point, occupied, domain) : [];
+    let path = point ? findPath(state, entity, point, occupied, entity) : [];
     if (point && occupied && !path.length)
-      path = findPath(state, entity, point, undefined, domain);
+      path = findPath(state, entity, point, undefined, entity);
     if (goal.kind === "area") {
       const end = path.at(-1);
       if (!end || !goal.accepts(end)) {
         const traffic = occupied ?? occupiedTiles(state, entity);
-        path = findPathTo(state, entity, goal.accepts, traffic, domain);
+        path = findPathTo(state, entity, goal.accepts, traffic, entity);
         if (!path.length)
-          path = findPathTo(state, entity, goal.accepts, undefined, domain);
+          path = findPathTo(state, entity, goal.accepts, undefined, entity);
       }
     }
     entity.path = path;
@@ -191,6 +208,7 @@ function navigate(
       domain,
       Math.floor(goal.destination.x / TILE),
       Math.floor(goal.destination.y / TILE),
+      entity,
     ) &&
     (domain === "water" ||
       canTraverseElevation(
@@ -202,7 +220,8 @@ function navigate(
       ))
   )
     target = goal.destination;
-  const direct = stepAlongWaypoint(state, entity, target);
+  const result = stepAlongWaypoint(state, entity, target, undefined, goal);
+  if (result === "arrived") return result;
   if (accepts(entity)) {
     entity.path = [];
     entity.pathGoal = "";
@@ -214,7 +233,7 @@ function navigate(
     distance(entity, target) < ARRIVAL_DISTANCE
   )
     entity.path.shift();
-  return direct ? "moving" : "blocked";
+  return result;
 }
 
 /** Follow the Dog's chosen route without sidestepping onto a different tile. */
@@ -234,7 +253,8 @@ function stepAlongWaypoint(
   entity: Entity,
   target: Point,
   canEnterTile?: (x: number, y: number) => boolean,
-): boolean {
+  goal?: MovementGoal,
+): MovementResult {
   const domain = domainOf(entity.kind);
   const curTileX = Math.floor(entity.x / TILE);
   const curTileY = Math.floor(entity.y / TILE);
@@ -262,24 +282,27 @@ function stepAlongWaypoint(
     domainOf(e.kind) === domain &&
     Math.hypot(e.x - x, e.y - y) <
       DEFINITIONS[e.kind].radius + DEFINITIONS[entity.kind].radius;
-  const canOccupy = (x: number, y: number): boolean => {
+  // Terrain, water and elevation (#131) for a step to (x, y), ignoring units.
+  const standable = (x: number, y: number): boolean => {
     const nextTileX = Math.floor(x / TILE);
     const nextTileY = Math.floor(y / TILE);
     if (
-      !canStand(state, domain, nextTileX, nextTileY) ||
+      !canStand(state, domain, nextTileX, nextTileY, entity) ||
       (canEnterTile && !canEnterTile(nextTileX, nextTileY))
     )
       return false;
-    if (
-      domain === "ground" &&
-      !canTraverseElevation(state, curTileX, curTileY, nextTileX, nextTileY)
-    )
-      return false;
-    return !state.entities.some(
-      (e) =>
-        overlaps(x, y, e) && !passesThrough(entity, e) && !movesApart(x, y, e),
+    return (
+      domain !== "ground" ||
+      canTraverseElevation(state, curTileX, curTileY, nextTileX, nextTileY)
     );
   };
+  // The one rule for whether unit `e` keeps this unit from standing at
+  // (x, y): same domain and overlapping, not one it may pass through (#226),
+  // and not one it is already stepping away from. Crowd settling uses it too.
+  const blocks = (x: number, y: number, e: Entity): boolean =>
+    overlaps(x, y, e) && !passesThrough(entity, e) && !movesApart(x, y, e);
+  const canOccupy = (x: number, y: number): boolean =>
+    standable(x, y) && !state.entities.some((e) => blocks(x, y, e));
   // A unit already overlapping another (a Harvester that stopped while
   // passing its own Sentinel, say) may always step away from it, never
   // deeper; otherwise neither could ever move again.
@@ -302,10 +325,19 @@ function stepAlongWaypoint(
   } else {
     if (canEnterTile) {
       entity.blockedTicks++;
-      return false;
+      return "blocked";
     }
-    // Deterministic sidesteps and backoff let head-on traffic yield without physics timing.
-    const sign = entity.id % 2 === 0 ? 1 : -1;
+    // Deterministic sidesteps and backoff let head-on traffic yield without
+    // physics timing. The side tried first alternates with the unit's place
+    // among its own side's entities (in id order), so neighbours in a crowd
+    // step different ways and the crowd settles (#183). A unit and its
+    // half-turn twin hold the same place on their sides, while their ids
+    // can differ in parity, so they step the mirrored way (a half turn
+    // keeps left as left; #343).
+    let ordinal = 0;
+    for (const other of state.entities)
+      if (other.owner === entity.owner && other.id < entity.id) ordinal++;
+    const sign = ordinal % 2 === 0 ? 1 : -1;
     const offsets = [
       [-dy * sign, dx * sign],
       [dy * sign, -dx * sign],
@@ -318,11 +350,37 @@ function stepAlongWaypoint(
       }
     }
     entity.blockedTicks++;
+    // #183: another unit already stands on the destination and an idle unit
+    // blocks the way, so settle here instead of stepping back and forth
+    // forever. Both checks use `blocks`, the same rule as the step itself,
+    // so a unit this one may pass through (#226) never counts. An idle enemy
+    // counts as a blocker on purpose: the unit settles and, now idle, fires
+    // at it. Moving blockers and a free destination still get the sidesteps
+    // and the re-plan around units, so traffic keeps flowing and free spots
+    // are used.
+    const step = { x: entity.x + dx, y: entity.y + dy };
+    if (
+      goal?.kind === "point" &&
+      goal.settleInCrowd &&
+      entity.blockedTicks >= REPLAN_TICKS &&
+      distance(entity, goal.destination) <= CROWD_ARRIVAL_DISTANCE &&
+      state.entities.some((e) =>
+        blocks(goal.destination.x, goal.destination.y, e),
+      ) &&
+      standable(step.x, step.y) &&
+      state.entities.some(
+        (e) => e.order.type === "idle" && blocks(step.x, step.y, e),
+      )
+    ) {
+      entity.path = [];
+      entity.pathGoal = "";
+      return "arrived";
+    }
   }
   if (chosen) {
     entity.facing = Math.atan2(chosen.y - entity.y, chosen.x - entity.x);
     entity.x = chosen.x;
     entity.y = chosen.y;
   }
-  return direct;
+  return direct ? "moving" : "blocked";
 }

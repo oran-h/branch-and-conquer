@@ -121,9 +121,26 @@ describe("Base Blast", () => {
     plane.nextAttack = Number.MAX_SAFE_INTEGER;
     expect(blast(state, 0, hq.id).ok).toBe(true);
     steps(state, BASE_BLAST_CHARGE_TICKS + 3);
-    // The Aircraft (90 health) takes the full damage (110) and is destroyed.
-    expect(DEFINITIONS.aircraft.health).toBeLessThan(BASE_BLAST_DAMAGE);
+    // The Attack Helicopter (#328) is tougher than one blast: it takes the
+    // full damage like any other unit and survives with the rest.
+    expect(DEFINITIONS.aircraft.health).toBeGreaterThan(BASE_BLAST_DAMAGE);
+    expect(health(state, plane.id)).toBe(
+      DEFINITIONS.aircraft.health - BASE_BLAST_DAMAGE,
+    );
+  });
+
+  it("a helicopter the blast destroys falls like one that was shot down", () => {
+    const { state, hq } = siege();
+    const plane = spawnEntity(state, "aircraft", 1, {
+      x: hq.x + TILE,
+      y: hq.y,
+    });
+    plane.nextAttack = Number.MAX_SAFE_INTEGER;
+    plane.health = BASE_BLAST_DAMAGE - 1;
+    expect(blast(state, 0, hq.id).ok).toBe(true);
+    steps(state, BASE_BLAST_CHARGE_TICKS + 3);
     expect(health(state, plane.id)).toBe(0);
+    expect(state.wrecks.some((w) => w.id === plane.id)).toBe(true);
   });
 
   it("can be used once per match and only from your own headquarters", () => {

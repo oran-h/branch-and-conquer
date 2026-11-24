@@ -29,7 +29,7 @@ export function baseBlastWarning(
     .map((blast) => {
       const seconds = secondsUntilBaseBlast(state, blast.startTick);
       return blast.owner === viewer
-        ? `Your Base Blast in ${seconds} s: units within ${tiles} tiles of your headquarters are hit, yours too.`
+        ? `Your Base Blast in ${seconds} s: units above ground within ${tiles} tiles of your headquarters are hit, yours too.`
         : `Enemy Base Blast in ${seconds} s: leave the zone, ${tiles} tiles around its headquarters.`;
     })
     .join(" ");

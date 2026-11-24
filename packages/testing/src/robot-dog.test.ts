@@ -718,3 +718,80 @@ describe("Robot Dog", () => {
     expect(dog.order.type).toBe("idle");
   });
 });
+
+describe("Robot Dog snapshot validation", () => {
+  function snapshotWithDisarm(owner: PlayerId = 0) {
+    const state = scenario();
+    const dog = spawnEntity(state, "robot-dog", owner, tileCenter(16, 10));
+    const enemy = owner === 0 ? 1 : 0;
+    const mine = addMine(state, enemy, 17, 10);
+    expect(orderDisarm(state, dog, mine.id).ok).toBe(true);
+    const finish = waitForDisarm(state, dog);
+    if (dog.order.type !== "disarm-mine") throw new Error("Expected disarm");
+    return { state, dog, mine, finish, order: dog.order };
+  }
+
+  it.each([null, "11", 0, -1, 1.5, Number.MAX_SAFE_INTEGER])(
+    "rejects a present invalid mine ID %s",
+    (id) => {
+      const { state } = snapshotWithDisarm();
+      const snapshot = serialize(state);
+      const corrupted = JSON.parse(snapshot);
+      corrupted.mines[0].id = id;
+      expect(() => restore(JSON.stringify(corrupted))).toThrow(
+        "Invalid mine identity",
+      );
+    },
+  );
+
+  it("rejects a mine ID shared with another mine or an allocated entity", () => {
+    const { state, dog, mine } = snapshotWithDisarm();
+    state.mines.unshift({ ...mine, owner: dog.owner, tileX: 22 });
+    expect(() => restore(serialize(state))).toThrow("Invalid mine identity");
+    state.mines[0]!.id = dog.id;
+    expect(() => restore(serialize(state))).toThrow("Invalid mine identity");
+  });
+
+  it.each([0, 1] as const)(
+    "rejects invalid disarm orders and continues the final countdown tick for player %i",
+    (owner) => {
+      const { state, dog, mine, finish } = snapshotWithDisarm(owner);
+      advance(state, finish - state.tick);
+      const snapshot = serialize(state);
+      const invalidOrders = [
+        { mineId: state.nextId },
+        { mineId: "1" },
+        { mineId: -1 },
+        { completesAt: String(finish) },
+        { completesAt: finish - 1 },
+        { completesAt: finish + ROBOT_DOG_DISARM_TICKS + 1 },
+        { completesAt: undefined },
+        { mineTile: { tileX: mine.tileX + 1, tileY: mine.tileY } },
+      ];
+      for (const fields of invalidOrders) {
+        const edited = JSON.parse(snapshot);
+        Object.assign(
+          edited.entities.find((e: Entity) => e.id === dog.id).order,
+          fields,
+        );
+        expect(() => restore(JSON.stringify(edited))).toThrow(
+          /Invalid (disarm|mine)/,
+        );
+      }
+      dog.kind = "soldier";
+      expect(() => restore(serialize(state))).toThrow("Invalid disarm order");
+      const restored = restore(snapshot);
+      step(restored);
+      expect(restored.mines).toHaveLength(0);
+
+      // A legitimate target may already be gone. A legacy mine at the same
+      // tile is allocated a new identity even if a saved order remembers it.
+      const stale = JSON.parse(snapshot);
+      delete stale.mines[0].id;
+      const resumed = restore(JSON.stringify(stale));
+      expect(resumed.mines[0]?.id).not.toBe(mine.id);
+      step(resumed);
+      expect(resumed.mines).toHaveLength(1);
+    },
+  );
+});

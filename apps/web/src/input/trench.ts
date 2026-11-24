@@ -1,0 +1,108 @@
+import { TILE, type Entity, type Point } from "@bac/shared";
+import { trenchReadiness, validateTrench } from "@bac/simulation";
+import { issue, view } from "../game/session";
+import { enterTargeting, registerTargeting } from "./targeting";
+
+let diggingSentinel: number | undefined;
+let trenchHover: { tileX: number; tileY: number } | undefined;
+
+export function hoveredTrenchTile():
+  { tileX: number; tileY: number } | undefined {
+  return trenchHover;
+}
+
+export function updateTrenchHover(world: Point | undefined): void {
+  if (targetingTrench() === undefined || !world) {
+    trenchHover = undefined;
+    return;
+  }
+  trenchHover = {
+    tileX: Math.floor(world.x / TILE),
+    tileY: Math.floor(world.y / TILE),
+  };
+}
+
+function selectedSentinel(): Entity | undefined {
+  if (view.selected.length !== 1) return undefined;
+  return view.state.entities.find(
+    (e) =>
+      e.id === view.selected[0] &&
+      e.owner === 0 &&
+      (e.kind === "soldier" || e.kind === "shielded-sentinel") &&
+      e.health > 0 &&
+      !e.tunnel,
+  );
+}
+
+/** Active Sentinel ID while aiming a trench, or undefined when not targeting. */
+export function targetingTrench(): number | undefined {
+  if (
+    diggingSentinel !== undefined &&
+    (selectedSentinel()?.id !== diggingSentinel ||
+      view.state.outcome !== "playing")
+  ) {
+    diggingSentinel = undefined;
+    trenchHover = undefined;
+  }
+  return diggingSentinel;
+}
+
+export function cancelTrench(): void {
+  diggingSentinel = undefined;
+  trenchHover = undefined;
+}
+registerTargeting("trench", cancelTrench);
+
+export function toggleTrench(): void {
+  if (targetingTrench() !== undefined) {
+    cancelTrench();
+    view.message = "Trench digging cancelled.";
+    return;
+  }
+  const sentinel = selectedSentinel();
+  if (
+    !sentinel ||
+    !view.started ||
+    view.paused ||
+    view.state.outcome !== "playing"
+  )
+    return;
+  const ready = trenchReadiness(view.state, 0, sentinel.id);
+  if (!ready.ok) {
+    view.message = ready.reason;
+    return;
+  }
+  enterTargeting("trench");
+  diggingSentinel = sentinel.id;
+  view.message =
+    "Click an open tile within 2 tiles to dig a trench. Escape or right click cancels.";
+}
+
+export function handleTrenchClick(
+  button: number,
+  dragged: boolean,
+  destination: Point,
+): boolean {
+  const sentinelId = targetingTrench();
+  if (sentinelId === undefined) return false;
+  if (button === 2) {
+    cancelTrench();
+    view.message = "Trench digging cancelled.";
+    return true;
+  }
+  if (button === 0 && !dragged) {
+    const tileX = Math.floor(destination.x / TILE);
+    const tileY = Math.floor(destination.y / TILE);
+    const check = validateTrench(view.state, 0, sentinelId, tileX, tileY);
+    if (!check.ok) {
+      view.message = check.reason;
+      return true;
+    }
+    if (issue({ type: "dig-trench", sentinelId, tileX, tileY })) {
+      view.message = "Trench dug.";
+      cancelTrench();
+    }
+    return true;
+  }
+  return false;
+}

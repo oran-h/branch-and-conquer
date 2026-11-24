@@ -543,13 +543,15 @@ describe("Medic healing", () => {
   });
 
   it("lets a Medic swing a fight that 3 Sentinels alone lose to 4", () => {
-    // With diagonal approaches (#221) this fixture's side bias mostly went:
-    // a 4-against-4 mirror ended 4-0 for blue with straight-line paths and
-    // ends 2-0 now. Without a Medic, 4 Sentinels still beat 3; with one, the
-    // 3 now win. Before #221 the 4 won either way (see #221's discussion).
-    expect(fight(sentinels(4), sentinels(3))).toMatchObject({ red: 0 });
-    expect(fight(sentinels(4), [...sentinels(3), "medic"])).toMatchObject({
-      blue: 0,
+    // This fixture mirrors the squads left to right, not by the maps' half
+    // turn, so a unit's "step left" on one side is "step right" on the
+    // other, and blue gets the better sidesteps (#343): 4 against 4 ends
+    // 4-0 for blue. The smaller squad therefore takes blue's side in both
+    // fights. Without a Medic, 4 Sentinels still beat 3; with one, the 3 win.
+    // Before #221 the 4 won either way (see #221's discussion).
+    expect(fight(sentinels(3), sentinels(4))).toMatchObject({ blue: 0 });
+    expect(fight([...sentinels(3), "medic"], sentinels(4))).toMatchObject({
+      red: 0,
     });
   });
 });

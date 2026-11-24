@@ -1,0 +1,238 @@
+import {
+  TILE,
+  type CommandResult,
+  type Entity,
+  type EntityKind,
+  type GameCommand,
+  type GameState,
+  type PlayerId,
+  type Trench,
+} from "@bac/shared";
+import {
+  HEADQUARTERS_CLEARANCE_TILES,
+  TRENCH_COST,
+  TRENCH_LIMIT,
+  TRENCH_RANGE_TILES,
+} from "@bac/content";
+import { availableCredits } from "../commands/available-credits";
+import {
+  structureAt,
+  footprintCovers,
+  isBuilding,
+  isUnit,
+  tileOf,
+} from "../buildings/occupancy";
+import { keepsMapConnected } from "../buildings/placement";
+
+export function isInfantry(kind: EntityKind): boolean {
+  return kind === "soldier" || kind === "shielded-sentinel" || kind === "medic";
+}
+
+export function trenchAt(
+  state: Readonly<GameState>,
+  tileX: number,
+  tileY: number,
+): Trench | undefined {
+  return state.trenches.find((t) => t.tileX === tileX && t.tileY === tileY);
+}
+
+export function hasTrench(
+  state: Readonly<GameState>,
+  tileX: number,
+  tileY: number,
+): boolean {
+  return trenchAt(state, tileX, tileY) !== undefined;
+}
+
+/** Friendly infantry may enter and hold their own team's trenches; enemies and vehicles cannot. */
+export function canEnterTrench(
+  state: Readonly<GameState>,
+  entity: Pick<Entity, "kind" | "owner">,
+  tileX: number,
+  tileY: number,
+): boolean {
+  const trench = trenchAt(state, tileX, tileY);
+  return (
+    trench !== undefined &&
+    trench.owner === entity.owner &&
+    isInfantry(entity.kind)
+  );
+}
+
+/** True when an infantry unit is standing on the surface inside one of its own team's trenches. */
+export function isEntrenched(
+  state: Readonly<GameState>,
+  entity: Pick<Entity, "kind" | "owner" | "x" | "y" | "tunnel">,
+): boolean {
+  if (!isInfantry(entity.kind) || entity.tunnel) return false;
+  const { tileX, tileY } = tileOf(entity);
+  return canEnterTrench(state, entity, tileX, tileY);
+}
+
+/** Stable ground and footprint requirements shared by digging and snapshot restore. */
+export function trenchSiteCheck(
+  state: Readonly<GameState>,
+  x: number,
+  y: number,
+): CommandResult {
+  if (state.map.terrain[y * state.map.width + x] !== 0)
+    return { ok: false, reason: "Terrain blocks digging there." };
+  for (const entity of state.entities) {
+    if (
+      isBuilding(entity) &&
+      entity.kind === "headquarters" &&
+      footprintCovers(entity, x, y, HEADQUARTERS_CLEARANCE_TILES)
+    )
+      return { ok: false, reason: "Keep the headquarters exits clear." };
+  }
+  if (structureAt(state, x, y))
+    return { ok: false, reason: "A building is in the way." };
+  return { ok: true };
+}
+
+function findSentinel(
+  state: Readonly<GameState>,
+  owner: PlayerId,
+  sentinelId: unknown,
+): Entity | undefined {
+  return state.entities.find(
+    (e) =>
+      e.id === sentinelId &&
+      e.owner === owner &&
+      (e.kind === "soldier" || e.kind === "shielded-sentinel") &&
+      e.health > 0 &&
+      !e.tunnel,
+  );
+}
+
+/** Checks whether a Sentinel can start digging a trench (before choosing a tile). */
+export function trenchReadiness(
+  state: Readonly<GameState>,
+  owner: PlayerId,
+  sentinelId: unknown,
+  queued = true,
+): CommandResult {
+  if (!findSentinel(state, owner, sentinelId))
+    return { ok: false, reason: "Select one of your Sentinels." };
+  const pending = queued
+    ? state.commands.filter(
+        (c) => c.playerId === owner && c.type === "dig-trench",
+      )
+    : [];
+  if (
+    pending.length + state.trenches.filter((t) => t.owner === owner).length >=
+    TRENCH_LIMIT
+  )
+    return { ok: false, reason: "Active trench limit reached." };
+  const credits = queued
+    ? availableCredits(state, owner)
+    : state.players[owner].credits;
+  if (credits < TRENCH_COST)
+    return { ok: false, reason: "Not enough credits." };
+  return { ok: true };
+}
+
+function evaluateTrench(
+  state: Readonly<GameState>,
+  owner: PlayerId,
+  sentinelId: unknown,
+  tileX: unknown,
+  tileY: unknown,
+  queued: boolean,
+) {
+  const ready = trenchReadiness(state, owner, sentinelId, queued);
+  if (!ready.ok) return ready;
+  const sentinel = findSentinel(state, owner, sentinelId)!;
+  if (!Number.isSafeInteger(tileX) || !Number.isSafeInteger(tileY))
+    return {
+      ok: false,
+      reason: "Choose a tile inside the battlefield.",
+    } as const;
+  const x = tileX as number;
+  const y = tileY as number;
+  const { width, height } = state.map;
+  if (x < 0 || y < 0 || x >= width || y >= height)
+    return {
+      ok: false,
+      reason: "Choose a tile inside the battlefield.",
+    } as const;
+  const from = tileOf(sentinel);
+  const dx = x - from.tileX;
+  const dy = y - from.tileY;
+  if (dx * dx + dy * dy > TRENCH_RANGE_TILES * TRENCH_RANGE_TILES)
+    return {
+      ok: false,
+      reason: "Too far from the selected Sentinel.",
+    } as const;
+  const site = trenchSiteCheck(state, x, y);
+  if (!site.ok) return site;
+  if (hasTrench(state, x, y))
+    return { ok: false, reason: "This tile already has a trench." } as const;
+  if (
+    queued &&
+    state.commands.some(
+      (c) =>
+        c.playerId === owner &&
+        c.type === "dig-trench" &&
+        c.tileX === x &&
+        c.tileY === y,
+    )
+  )
+    return { ok: false, reason: "A trench is already queued there." } as const;
+  if (
+    state.mines.some((m) => m.owner === owner && m.tileX === x && m.tileY === y)
+  )
+    return { ok: false, reason: "Mine occupies this tile." } as const;
+  if (
+    state.map.deposits.some(
+      (d) =>
+        d.amount > 0 &&
+        Math.floor(d.x / TILE) === x &&
+        Math.floor(d.y / TILE) === y,
+    )
+  )
+    return { ok: false, reason: "Crystals are in the way." } as const;
+  if (
+    state.entities.some((e) => {
+      if (!isUnit(e) || e.health <= 0 || e.tunnel || e.id === sentinel.id)
+        return false;
+      const t = tileOf(e);
+      return t.tileX === x && t.tileY === y;
+    })
+  )
+    return { ok: false, reason: "Units are in the way." } as const;
+  if (!keepsMapConnected(state, [{ x, y }]))
+    return {
+      ok: false,
+      reason: "That would wall off part of the map.",
+    } as const;
+  return { ok: true, trench: { owner, tileX: x, tileY: y } } as const;
+}
+
+export function validateTrench(
+  state: Readonly<GameState>,
+  owner: PlayerId,
+  sentinelId: unknown,
+  tileX: unknown,
+  tileY: unknown,
+): CommandResult {
+  const result = evaluateTrench(state, owner, sentinelId, tileX, tileY, true);
+  return result.ok ? { ok: true } : result;
+}
+
+export function digTrench(
+  state: GameState,
+  command: Extract<GameCommand, { type: "dig-trench" }>,
+): void {
+  const result = evaluateTrench(
+    state,
+    command.playerId,
+    command.sentinelId,
+    command.tileX,
+    command.tileY,
+    false,
+  );
+  if (!result.ok) return;
+  state.players[command.playerId].credits -= TRENCH_COST;
+  state.trenches.push(result.trench);
+}

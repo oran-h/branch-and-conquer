@@ -23,6 +23,8 @@ let lastInput: "pointer" | "focus" = "pointer";
  */
 let pointerAt: { x: number; y: number } | null = null;
 let drawn = "";
+/** The latest reasons, one per tile the current producer shows. */
+let latest: Readonly<Record<string, string>> = {};
 
 function kindOf(target: Element | null): UnitKind | null {
   const kind = target
@@ -35,18 +37,28 @@ function kindOf(target: Element | null): UnitKind | null {
  * The tile whose details are shown: whichever input the player used last,
  * so tabbing to a tile shows it even while the pointer rests on another
  * one, and moving the pointer again takes the line back.
+ *
+ * With `shown` (the current reasons, keyed by the tiles on screen), a
+ * remembered tile the current producer does not show is ignored: switching
+ * from a Port to the headquarters with a hotkey hides the Gunboat tile under
+ * a resting pointer, and the line must not keep describing it (#403).
  */
 export function chooseDetail(
   pointed: UnitKind | null,
   focused: UnitKind | null,
   lastInput: "pointer" | "focus",
+  shown?: Readonly<Record<string, string>>,
 ): UnitKind | null {
-  if (lastInput === "focus" && focused) return focused;
-  return pointed ?? focused;
+  const visible = (kind: UnitKind | null) =>
+    kind && (!shown || kind in shown) ? kind : null;
+  const point = visible(pointed);
+  const focus = visible(focused);
+  if (lastInput === "focus" && focus) return focus;
+  return point ?? focus;
 }
 
 export function detailedKind(): UnitKind | null {
-  return chooseDetail(pointed, focused, lastInput);
+  return chooseDetail(pointed, focused, lastInput, latest);
 }
 
 /**
@@ -92,8 +104,6 @@ export function detailMarkup(kind: UnitKind | null, reason: string): string {
   const definition = DEFINITIONS[kind];
   return `<strong>${escapeHtml(definition.name)}</strong> ${escapeHtml(definition.description)}${reason ? `<em>${escapeHtml(reason)}</em>` : ""}`;
 }
-
-let latest: Readonly<Record<string, string>> = {};
 
 /** Redraws the line; called with each tile's current reason ("" when free). */
 export function updateProductionDetail(

@@ -16,6 +16,7 @@ import { applyRally } from "./rally";
 import { productionRefund } from "../systems/production";
 import { placeMine } from "../systems/mines";
 import { orderDisarm } from "../systems/robot-dog";
+import { digTrench } from "../systems/trenches";
 
 import { scheduleAirstrike } from "../systems/airstrikes";
 import { startBaseBlast } from "../systems/base-blast";
@@ -26,12 +27,31 @@ import { canTarget } from "../targeting";
 import { startRepair } from "../buildings/repair";
 import { startResearch } from "../research";
 import { sellEntities } from "./sell";
+import { buildTunnel } from "../tunnels/construction";
+import { orderTunnelEntry } from "../tunnels/transit";
+import { sameBattlefield } from "../layers";
+import { protectedTunnel } from "../tunnels/protection";
 import { applyReturnCargo } from "./return-cargo";
+import { productionPrice } from "../production-price";
+import {
+  applyCableCarBoarding,
+  countCableCarPassengers,
+} from "../systems/cable-car";
 
 export function applyCommand(state: GameState, command: GameCommand): void {
+  if (command.type === "build-tunnel")
+    return buildTunnel(state, command.playerId, command.start, command.end);
+  if (command.type === "enter-tunnel")
+    return orderTunnelEntry(
+      state,
+      command.playerId,
+      command.entityIds,
+      command.entranceId,
+    );
   if (command.type === "place-mine")
     return placeMine(state, command.playerId, command.sentinelId);
   if (command.type === "disarm-mine") return orderDisarm(state, command);
+  if (command.type === "dig-trench") return digTrench(state, command);
   if (command.type === "airstrike") return scheduleAirstrike(state, command);
   if (command.type === "launch-drone") return launchDrone(state, command);
   if (command.type === "research") return startResearch(state, command);
@@ -41,6 +61,8 @@ export function applyCommand(state: GameState, command: GameCommand): void {
   if (command.type === "cancel-build") return cancelBuilding(state, command);
   if (command.type === "repair") return startRepair(state, command);
   if (command.type === "sell") return sellEntities(state, command);
+  if (command.type === "board-cable-car")
+    return applyCableCarBoarding(state, command);
   if (command.type === "return-cargo")
     return applyReturnCargo(state, command.playerId, command.harvesterId);
   if (command.type === "produce" || command.type === "cancel") {
@@ -62,18 +84,25 @@ export function applyCommand(state: GameState, command: GameCommand): void {
     const population = state.entities.filter(
       (e) => e.owner === command.playerId && isUnit(e),
     ).length;
+    // Priced now, after any unit died or finished since it was submitted.
+    const price = productionPrice(state, command.playerId, command.kind);
     if (
-      state.players[command.playerId].credits < def.cost ||
+      state.players[command.playerId].credits < price ||
       hq.queue.length >= QUEUE_LIMIT ||
-      population + queuedUnits(state, command.playerId) >= POPULATION_LIMIT
+      population +
+        countCableCarPassengers(state, command.playerId) +
+        queuedUnits(state, command.playerId) >=
+        POPULATION_LIMIT
     )
       return;
-    state.players[command.playerId].credits -= def.cost;
+    state.players[command.playerId].credits -= price;
     hq.queue.push({
       id: state.nextProductionId++,
       kind: command.kind,
       total: def.buildTicks,
       remaining: def.buildTicks,
+      price,
+      started: false,
     });
     return;
   }
@@ -85,7 +114,8 @@ export function applyCommand(state: GameState, command: GameCommand): void {
   const entities = [...new Set(command.entityIds)]
     .map((id) => state.entities.find((e) => e.id === id))
     .filter(
-      (e): e is Entity => !!e && e.owner === command.playerId && isUnit(e),
+      (e): e is Entity =>
+        !!e && !e.tunnel && e.owner === command.playerId && isUnit(e),
     );
   if (command.type === "move" || command.type === "attack-move")
     return applyMoveOrders(state, command, entities);
@@ -103,7 +133,9 @@ export function applyCommand(state: GameState, command: GameCommand): void {
         if (
           canAttack(entity.kind) &&
           (!target ||
-            (canTarget(entity, target) &&
+            (sameBattlefield(entity, target) &&
+              !protectedTunnel(state, target) &&
+              canTarget(entity, target) &&
               orderTargetCheck(entity.kind, target.kind).ok))
         )
           setOrder(entity, { type: "attack", targetId: command.targetId });

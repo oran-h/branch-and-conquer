@@ -169,7 +169,13 @@ export function baseBlastRetreat(
     .filter((hq): hq is Entity => !!hq);
   const commands: GameCommand[] = [];
   for (const unit of state.entities) {
-    if (unit.owner !== playerId || unit.health <= 0 || !isUnit(unit)) continue;
+    if (
+      unit.owner !== playerId ||
+      unit.health <= 0 ||
+      unit.tunnel ||
+      !isUnit(unit)
+    )
+      continue;
     const order = heading(state, unit);
     for (const center of centers) {
       const inDanger =
@@ -227,7 +233,13 @@ export function regroupAfterBlast(
     });
   const commands: GameCommand[] = [];
   for (const unit of state.entities) {
-    if (unit.owner !== playerId || unit.health <= 0 || !fighter(unit)) continue;
+    if (
+      unit.owner !== playerId ||
+      unit.health <= 0 ||
+      unit.tunnel ||
+      !fighter(unit)
+    )
+      continue;
     if (distance(unit, own) <= HOME + 2 * TILE) continue;
     const order = unit.order;
     if (order.type === "attack" || order.type === "attack-move") continue;
@@ -259,6 +271,7 @@ export function siegeBlast(
   const besiegers = state.entities.filter(
     (e) =>
       e.owner !== playerId &&
+      !e.tunnel &&
       e.health > 0 &&
       fighter(e) &&
       distance(e, hq) <= BASE_BLAST_RADIUS,

@@ -8,6 +8,7 @@ import {
 } from "@bac/shared";
 import {
   ARMOR_LABELS,
+  BASE_PRICE_HARVESTERS,
   DRONE_INFANTRY_IMPACT,
   buildRadius,
   DAMAGE_PERCENT,
@@ -18,13 +19,20 @@ import {
   HARVEST_TICKS,
   HEADQUARTERS_CLEARANCE_TILES,
   ROBOT_DOG_DISARM_TICKS,
+  HARVESTER_PRICE_STEP,
   HEALERS,
+  REFINERY_RADIUS_TILES,
   isBuildingKind,
   isConstructibleKind,
+  TUNNEL_TILE_COST,
+  TUNNEL_BUILD_TICKS_PER_TILE,
+  isHarvester,
+  SELL_REFUND_RATIO,
   WEAPON_LABELS,
 } from "@bac/content";
 import { canTarget } from "@bac/simulation";
 import { weaponNote } from "./damage-class-text";
+import { countWord } from "./number-words";
 
 /**
  * Almanac entries derived from the merged content definitions, so new kinds
@@ -65,7 +73,7 @@ const ROLES: Partial<Record<EntityKind, string>> = {
   "shielded-sentinel":
     "A durable Sentinel variant. Its 100-point shield never recharges and overflow damages health, making it ideal for absorbing the opening volley.",
   aircraft:
-    "A fast raider that flies over rocks, buildings and ground units. It hits ground targets only, so use it to strike Harvesters and slip away. Any piece whose Targets row reads Ground and air can shoot it down; mines and airstrikes miss it.",
+    "A heavy gunship that flies over rocks, buildings and ground units and fires rocket salvos that also hit the enemies next to its target. It hunts Tanks well, and fights other flyers with a weaker chin gun. Infantry rifles cannot reach it: only Tanks, Turrets and other helicopters can shoot it down (each card's Targets row shows this), and mines and airstrikes miss it. When it is shot down it spins to the ground, and the falling wreck damages everything beneath it, yours included.",
   artillery:
     "A mobile siege gun that can hit the enemy base from friendly territory. Right-click an enemy to prioritize it during the long reload cycle.",
   medic:
@@ -84,8 +92,12 @@ const ROLES: Partial<Record<EntityKind, string>> = {
     "The Harvester 3000 Pro Max, a Heavy Harvester. It carries three loads per trip, so it makes fewer of the slow trips to a far crystal field, and its heavy armor shrugs off rifle fire. It is slower and much more expensive, and it fills up no faster than a Harvester, so close to your base a regular Harvester earns as much for far less.",
   headquarters:
     "Your base. Produces every unit and receives crystal deliveries. If it falls, the match is lost.",
+  refinery:
+    "A forward drop-off for your Harvesters. Build near crystals to shorten their trips and escort them if the expansion is exposed.",
   turret:
     "A fixed gun that guards your base on its own. Place it where attacks arrive; it outranges a Sentinel but cannot move, so a large enough group still overwhelms it.",
+  "iron-dome":
+    "The answer to the air. One shot destroys an Attack Helicopter, and it shoots down an enemy airstrike's plane, so the plane drops no more missiles (any already falling still land). The plane arrives from the enemy's side, so place it toward that approach: it protects what lies behind it. It cannot hit anything on the ground, so pair it with a Turret or Sentinels.",
   "sniper-tower":
     "A lookout that covers far more ground than a Turret. It picks off lone raiders before they get close, which suits guarding Harvesters, but its long reload leaves an opening: a group that rushes it between shots destroys it.",
 };
@@ -165,6 +177,11 @@ export function damagePerSecond(kind: EntityKind): number | undefined {
   return (def.damage * TICKS_PER_SECOND) / def.cooldown;
 }
 
+/** The escalating price of harvest units (#278), from the content rule. */
+function harvestPriceNote(): string {
+  return `Your first ${countWord(BASE_PRICE_HARVESTERS)} harvest units (Harvesters and Heavy Harvesters, alive or queued) cost their base price; beyond that the price rises by +◆${HARVESTER_PRICE_STEP} for each further one. Losing, selling or cancelling one lowers the price again. Selling refunds at most ${SELL_REFUND_RATIO * 100}% of the base price, whatever you paid.`;
+}
+
 export function almanacEntry(kind: EntityKind): AlmanacEntry {
   const def = DEFINITIONS[kind];
   const isUnit = def.category === "unit";
@@ -220,8 +237,7 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
       label: "Fills a load in",
       value: seconds((cargoCapacity(kind) / HARVEST_AMOUNT) * HARVEST_TICKS),
     });
-    note =
-      "Gather rate counts only time spent at a deposit. Travel and delivery to your headquarters take extra, so income is lower the farther the crystals are.";
+    note = `Gather rate counts only time spent at a deposit. Travel to the nearest reachable drop-off takes extra time, so income is lower the farther the crystals are. ${harvestPriceNote()}`;
   }
 
   if (def.behavior === "disarm") {
@@ -242,12 +258,34 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
   }
   // How far it reveals the battlefield through the fog of war.
   details.push({ label: "Sight", value: tiles(def.vision) });
-  if (def.cost > 0) headline.push({ label: "Cost", value: `◆ ${def.cost}` });
-  if (def.buildTicks > 0)
+  if (def.cost > 0)
+    headline.push({
+      label: isHarvester(kind) ? "Base cost" : "Cost",
+      value: `◆ ${def.cost}`,
+    });
+  if (kind === "tunnel-entrance") {
+    headline.push({
+      label: "Cost",
+      value: `${TUNNEL_TILE_COST} credits / underground block`,
+    });
+    details.push({
+      label: "Build time",
+      value: `${seconds(TUNNEL_BUILD_TICKS_PER_TILE)} / underground block`,
+    });
+    note =
+      "Both entrances share the route's construction time and remain protected from enemy attacks until both finish. Either side's Sentinels and Medics can then enter.";
+  } else if (def.buildTicks > 0)
     details.push({ label: "Build time", value: seconds(def.buildTicks) });
   if (isBuildingKind(kind))
     details.push({ label: "Footprint", value: footprint(FOOTPRINT[kind]) });
-  if (isConstructibleKind(kind)) {
+  if (kind === "refinery") {
+    details.push({
+      label: "Deposit radius",
+      value: `${REFINERY_RADIUS_TILES} tiles`,
+    });
+    note =
+      "Build on explored ground near explored, active crystals. A completed Refinery accepts crystals after the deposit runs dry. It can be repaired or sold at its outpost.";
+  } else if (isConstructibleKind(kind)) {
     const radius = buildRadius(kind);
     details.push({ label: "Build radius", value: `${radius} tiles` });
     note =

@@ -499,7 +499,7 @@ describe("Harvesters and their own side's units (#221, #222)", () => {
     // elsewhere instead of on top of it.
     const exit = productionExitTiles(hq).next().value!;
     Object.assign(harvester, tileCenter(exit.tileX, exit.tileY));
-    hq.queue = [{ kind: "soldier", remaining: 1, total: 1, id: 1 }];
+    hq.queue = [{ kind: "soldier", remaining: 1, total: 1, id: 1, price: 90 }];
     step(state);
     const recruit = state.entities.at(-1)!;
     expect(recruit.kind).toBe("soldier");

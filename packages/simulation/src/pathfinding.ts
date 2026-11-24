@@ -2,11 +2,13 @@ import {
   TERRAIN_RAMP,
   TILE,
   type Domain,
+  type Entity,
   type GameState,
   type Point,
 } from "@bac/shared";
-import { FOOTPRINT, terrainPassable, tileCenter } from "@bac/content";
-import { blockedByStructure, isBuilding, tileOf } from "./buildings/occupancy";
+import { FOOTPRINT, domainOf, terrainPassable, tileCenter } from "@bac/content";
+import { structureAt, isBuilding, tileOf } from "./buildings/occupancy";
+import { canEnterTrench, hasTrench } from "./systems/trenches";
 import { canTraverseElevation } from "./topography";
 
 /** Terrain codes (see `content/src/maps/terrain.ts`). */
@@ -24,9 +26,22 @@ function enterable(tile: number | undefined, domain: Domain): boolean {
     : tile === TERRAIN_RAMP || (tile !== undefined && terrainPassable(tile));
 }
 
+function resolveTarget(
+  target: Domain | Pick<Entity, "kind" | "owner"> = "ground",
+): { domain: Domain; mover?: Pick<Entity, "kind" | "owner"> } {
+  return typeof target === "string"
+    ? { domain: target }
+    : { domain: domainOf(target.kind), mover: target };
+}
+
 /** Whether a ground unit can stand on tile (x, y). */
-export function walkable(state: GameState, x: number, y: number): boolean {
-  return canStand(state, "ground", x, y);
+export function walkable(
+  state: GameState,
+  x: number,
+  y: number,
+  mover?: Pick<Entity, "kind" | "owner">,
+): boolean {
+  return canStand(state, "ground", x, y, mover);
 }
 
 /** Whether a ship can sail on tile (x, y): water, or water under a bridge. */
@@ -40,18 +55,40 @@ export function canStand(
   domain: Domain,
   x: number,
   y: number,
+  mover?: Pick<Entity, "kind" | "owner">,
 ): boolean {
   const { width, height, terrain } = state.map;
   if (x < 0 || y < 0 || x >= width || y >= height) return false;
   if (!enterable(terrain[y * width + x], domain)) return false;
-  return !blockedByStructure(state, x, y);
+  if (structureAt(state, x, y)) return false;
+  if (domain !== "water" && hasTrench(state, x, y))
+    return mover !== undefined && canEnterTrench(state, mover, x, y);
+  return true;
 }
 
+/**
+ * Whether a search made for `from` breaks ties in the half-turn mirrored
+ * order. The battlefields are point symmetric, so the second player's unit
+ * scans, expands and breaks ties exactly like its twin on the other side
+ * would, and neither side's paths lean toward a fixed compass direction
+ * (#343). `from` is a unit for the searches units make for themselves.
+ */
+export function mirroredFor(from: object): boolean {
+  return (from as { owner?: unknown }).owner === 1;
+}
+
+/**
+ * The center of the standable tile nearest `point`. Equally near tiles are
+ * decided in row-major order, or in the reverse order when `mirrored`.
+ */
 export function nearestWalkable(
   state: GameState,
   point: Point,
-  domain: Domain = "ground",
+  target: Domain | Pick<Entity, "kind" | "owner"> = "ground",
+  mirrored = false,
 ): Point | null {
+  const { domain, mover } = resolveTarget(target);
+  const flip = mirrored ? -1 : 1;
   const x = Math.max(
     0,
     Math.min(state.map.width - 1, Math.floor(point.x / TILE)),
@@ -67,11 +104,16 @@ export function nearestWalkable(
   ) {
     let best: Point | null = null;
     let bestDistSq = Infinity;
-    for (let dy = -radius; dy <= radius; dy++) {
-      for (let dx = -radius; dx <= radius; dx++) {
-        if (Math.max(Math.abs(dx), Math.abs(dy)) !== radius) continue;
+    for (let sy = -radius; sy <= radius; sy++) {
+      for (let sx = -radius; sx <= radius; sx++) {
+        if (Math.max(Math.abs(sx), Math.abs(sy)) !== radius) continue;
+        const dx = flip * sx,
+          dy = flip * sy;
         const distSq = dx * dx + dy * dy;
-        if (distSq < bestDistSq && canStand(state, domain, x + dx, y + dy)) {
+        if (
+          distSq < bestDistSq &&
+          canStand(state, domain, x + dx, y + dy, mover)
+        ) {
           bestDistSq = distSq;
           best = tileCenter(x + dx, y + dy);
         }
@@ -126,10 +168,11 @@ function octile(ax: number, ay: number, bx: number, by: number): number {
 
 /**
  * A min-heap of open tiles ordered by estimated total cost, then by the
- * estimate to the goal, then by tile index, so ties always resolve the same
- * way and paths are deterministic.
+ * estimate to the goal, then by tile index (highest first when mirrored),
+ * so ties always resolve the same way and paths are deterministic.
  */
 class OpenTiles {
+  constructor(private readonly mirrored: boolean) {}
   private readonly f: number[] = [];
   private readonly h: number[] = [];
   private readonly tile: number[] = [];
@@ -141,7 +184,10 @@ class OpenTiles {
       this.f[i]! < this.f[j]! ||
       (this.f[i] === this.f[j] &&
         (this.h[i]! < this.h[j]! ||
-          (this.h[i] === this.h[j] && this.tile[i]! < this.tile[j]!)))
+          (this.h[i] === this.h[j] &&
+            (this.mirrored
+              ? this.tile[i]! > this.tile[j]!
+              : this.tile[i]! < this.tile[j]!))))
     );
   }
   private swap(i: number, j: number): void {
@@ -195,23 +241,33 @@ class OpenTiles {
  *
  * Building footprints are marked once per search and the search's arrays
  * are reused between calls (#137), so it allocates nothing per tile.
+ *
+ * When `from` is a unit of the second player, every tie is broken in the
+ * half-turn mirrored order (see `mirroredFor`).
  */
 export function findPath(
   state: GameState,
   from: Point,
   destination: Point,
   occupied = new Set<number>(),
-  domain: Domain = "ground",
+  target: Domain | Pick<Entity, "kind" | "owner"> = "ground",
 ): Point[] {
-  const goal = nearestWalkable(state, destination, domain);
+  const { domain, mover } = resolveTarget(target);
+  const goal = nearestWalkable(state, destination, target, mirroredFor(from));
   if (!goal) return [];
   const { width } = state.map;
   const endX = Math.floor(goal.x / TILE),
     endY = Math.floor(goal.y / TILE);
   const end = endY * width + endX;
-  return searchPath(state, from, (tile) => tile === end, occupied, domain, [
-    end,
-  ]);
+  return searchPath(
+    state,
+    from,
+    (tile) => tile === end,
+    occupied,
+    domain,
+    [end],
+    mover,
+  );
 }
 
 /**
@@ -227,6 +283,7 @@ export function findPathToNearest(
   goals: readonly number[],
   occupied = new Set<number>(),
   domain: Domain = "ground",
+  mover?: Pick<Entity, "kind" | "owner">,
 ): Point[] {
   if (!goals.length) return [];
   const targets = new Set(goals);
@@ -237,6 +294,7 @@ export function findPathToNearest(
     occupied,
     domain,
     goals,
+    mover,
   );
 }
 
@@ -246,8 +304,9 @@ export function findPathTo(
   from: Point,
   accepts: (point: Point) => boolean,
   occupied = new Set<number>(),
-  domain: Domain = "ground",
+  target: Domain | Pick<Entity, "kind" | "owner"> = "ground",
 ): Point[] {
+  const { domain, mover } = resolveTarget(target);
   const { width } = state.map;
   return searchPath(
     state,
@@ -255,6 +314,8 @@ export function findPathTo(
     (index) => accepts(tileCenter(index % width, Math.floor(index / width))),
     occupied,
     domain,
+    undefined,
+    mover,
   );
 }
 
@@ -265,6 +326,7 @@ function searchPath(
   occupied: ReadonlySet<number>,
   domain: Domain,
   goals: readonly number[] = [],
+  mover?: Pick<Entity, "kind" | "owner">,
 ): Point[] {
   const { width, height, terrain } = state.map;
   const start = Math.floor(from.y / TILE) * width + Math.floor(from.x / TILE);
@@ -298,6 +360,13 @@ function searchPath(
       )
         blocked[by * width + bx] = 1;
   }
+  for (const trench of state.trenches) {
+    if (
+      domain !== "water" &&
+      (!mover || !canEnterTrench(state, mover, trench.tileX, trench.tileY))
+    )
+      blocked[trench.tileY * width + trench.tileX] = 1;
+  }
   const passable = (x: number, y: number): boolean => {
     if (x < 0 || y < 0 || x >= width || y >= height) return false;
     const i = y * width + x;
@@ -306,7 +375,8 @@ function searchPath(
   const cost = costBuf.fill(-1, 0, total);
   const parents = parentsBuf.fill(-1, 0, total);
   const done = closedBuf.fill(0, 0, total);
-  const frontier = new OpenTiles();
+  const mirrored = mirroredFor(from);
+  const frontier = new OpenTiles(mirrored);
   cost[start] = 0;
   frontier.push(heuristic(start % width, Math.floor(start / width)), 0, start);
   while (frontier.size) {

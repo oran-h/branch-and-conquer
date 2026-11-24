@@ -24,3 +24,33 @@ describe("harvester status label", () => {
     expect(describeOrder(h)).toBe("Returning resources · 300/300 carried");
   });
 });
+
+describe("manual Return cargo status label", () => {
+  it("shows a full ordinary Harvester's cargo and capacity", () => {
+    const state = createGame();
+    const h = spawnEntity(state, "harvester", 0, tileCenter(8, 13));
+    h.order = { type: "return-cargo", depositId: null };
+    h.cargo = 100;
+    expect(describeOrder(h)).toBe(
+      "Returning to headquarters · 100/100 carried",
+    );
+  });
+
+  it("shows a partly loaded Harvester's cargo and capacity", () => {
+    const state = createGame();
+    const h = spawnEntity(state, "harvester", 0, tileCenter(8, 13));
+    h.order = { type: "return-cargo", depositId: null };
+    h.cargo = 35;
+    expect(describeOrder(h)).toBe("Returning to headquarters · 35/100 carried");
+  });
+
+  it("uses the Heavy Harvester's own capacity", () => {
+    const state = createGame();
+    const h = spawnEntity(state, "heavy-harvester", 0, tileCenter(8, 13));
+    h.order = { type: "return-cargo", depositId: null };
+    h.cargo = 200;
+    expect(describeOrder(h)).toBe(
+      "Returning to headquarters · 200/300 carried",
+    );
+  });
+});

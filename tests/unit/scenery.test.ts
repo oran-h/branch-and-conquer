@@ -63,7 +63,12 @@ describe("battlefield scenery", () => {
 
   test("is presentation only: the game state does not contain it", () => {
     const state = createGame();
-    expect(serialize(state)).not.toMatch(/crater|wreck|scenery/);
+    // `wrecks` is the gameplay list of falling helicopters (#328), not
+    // scenery. It starts empty, and only its key is left out of the check.
+    expect(state.wrecks).toEqual([]);
+    expect(serialize(state).replace('"wrecks":[]', "")).not.toMatch(
+      /crater|wreck|scenery/,
+    );
     expect(hashState(state)).toBe(hashState(createGame()));
   });
 });

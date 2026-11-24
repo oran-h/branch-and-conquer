@@ -16,7 +16,7 @@ export function productionQueueStatuses(
       exitBlocked = true;
       return "Exit blocked";
     }
-    remainingTicks += index === 0 ? item.remaining : item.total;
+    remainingTicks += index === 0 || item.started ? item.remaining : item.total;
     return `${Math.ceil(remainingTicks / TICKS_PER_SECOND)}s`;
   });
 }

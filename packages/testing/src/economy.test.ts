@@ -86,6 +86,7 @@ describe("economy scenarios", () => {
         kind: "soldier" as const,
         total: 100,
         remaining,
+        price: 90,
       };
       hq.queue.push(item);
       const before = state.players[0].credits;

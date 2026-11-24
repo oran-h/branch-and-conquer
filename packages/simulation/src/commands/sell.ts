@@ -49,6 +49,11 @@ export function sellCheck(
   );
   if (!entity)
     return { ok: false, reason: "Select your own units or buildings." };
+  if (entity.tunnel || entity.kind === "tunnel-entrance")
+    return {
+      ok: false,
+      reason: "Tunnels and underground units cannot be sold.",
+    };
   if (entity.kind === "headquarters")
     return { ok: false, reason: "The headquarters cannot be sold." };
   if (entity.construction > 0)
@@ -59,6 +64,8 @@ export function sellCheck(
   if (entity.repair) return { ok: false, reason: "Repair in progress." };
   const hq = headquarters(state, owner);
   if (!hq) return { ok: false, reason: "Your headquarters is required." };
+  // Refineries can be sold where they operate, including beyond the HQ radius.
+  if (entity.kind === "refinery") return { ok: true };
   // The same tile distance as the construction radius (siteCheck).
   const home = tileOf(hq);
   const here = tileOf(entity);

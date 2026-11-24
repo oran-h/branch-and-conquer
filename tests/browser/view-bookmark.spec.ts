@@ -141,7 +141,7 @@ const orders = (page: Page) =>
     };
   });
 
-test("B returns to the view H left, at its zoom, once, without touching selection or orders", async ({
+test("B returns to the view H left, at its zoom, once, without touching orders", async ({
   page,
 }) => {
   const errors = await start(page);
@@ -155,7 +155,16 @@ test("B returns to the view H left, at its zoom, once, without touching selectio
 
   await pressAndSettle(page, "b", (v) => sameView(v, fight));
   await expect(message(page)).toHaveText(RETURNED);
-  expect(await orders(page)).toEqual(before);
+  // H selected the headquarters, like its button (#127); B leaves that
+  // selection and every order as they were.
+  const hqId = await page.evaluate(
+    () =>
+      window
+        .__BAC__!.snapshot()
+        .state.entities.find((e) => e.owner === 0 && e.kind === "headquarters")!
+        .id,
+  );
+  expect(await orders(page)).toEqual({ ...before, selected: [hqId] });
 
   // The bookmark is used up: a second B changes nothing and says so.
   await page.keyboard.press("b");

@@ -94,6 +94,9 @@ describe("fog of war: exploration", () => {
     expect(isExplored(state, 0, 20, 14)).toBe(false);
   });
 
+  // An exhaustive sweep (every attacker, 256 directions, every tile in reach):
+  // about 5 s alone, and the Attack Helicopter's longer reach (#328) can take
+  // it past the default 10 s on a loaded machine (as the skirmish tests).
   it("lets every attacker see any enemy its weapon can reach", () => {
     // Measured with the real rules rather than inferred from the numbers:
     // the attacker stands at many points inside a tile; a target unit stands
@@ -147,7 +150,7 @@ describe("fog of war: exploration", () => {
       }
     }
     expect(checked).toBeGreaterThan(1000);
-  });
+  }, 60000);
 
   it("refuses a definition whose sight would not cover its weapon's reach", () => {
     // Sentinel range + the largest unit's radius + half a tile's diagonal.

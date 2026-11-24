@@ -16,10 +16,11 @@ test("native desktop journey: menu, settings, orders, pause, camera and reset", 
   );
 
   await menu.getByRole("button", { name: "Settings" }).click();
-  await page.getByLabel("Sound effects").uncheck();
-  await expect(page.getByRole("slider", { name: "Volume" })).toBeDisabled();
-  await page.getByLabel("Sound effects").check();
-  await page.getByRole("slider", { name: "Volume" }).fill("35");
+  const masterVolume = page.getByRole("slider", { name: "Master volume" });
+  await page.getByLabel("Sound", { exact: true }).uncheck();
+  await expect(masterVolume).toBeDisabled();
+  await page.getByLabel("Sound", { exact: true }).check();
+  await masterVolume.fill("35");
   await page.getByText("Fast", { exact: true }).click();
   expect(
     await page.evaluate(() =>
@@ -85,7 +86,7 @@ test("native desktop journey: menu, settings, orders, pause, camera and reset", 
     .locator("#paused-banner")
     .getByRole("button", { name: "Settings" })
     .click();
-  await expect(page.getByRole("slider", { name: "Volume" })).toHaveValue("35");
+  await expect(masterVolume).toHaveValue("35");
   await page.keyboard.press("Escape");
   await expect(page.locator("#paused-banner")).toBeVisible();
   expect(

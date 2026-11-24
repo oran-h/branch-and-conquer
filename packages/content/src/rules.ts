@@ -19,6 +19,22 @@ export const MINE_COST = 50;
 export const MINE_DAMAGE = 45;
 export const MINE_LIMIT = 4;
 
+export const TRENCH_COST = 60;
+export const TRENCH_LIMIT = 8;
+/** Maximum tile distance from the digging Sentinel to the trench tile. */
+export const TRENCH_RANGE_TILES = 2;
+/** Percentage of incoming shot damage taken by infantry inside a friendly trench (35% reduction). */
+export const TRENCH_COVER_PERCENT = 65;
+
+/** Share of an entity's base (definition) price returned when it is sold at full health and shield. */
+export const SELL_REFUND_RATIO = 0.5;
+
+/** Harvest units (alive plus queued) an owner may hold before the price rises. */
+export const BASE_PRICE_HARVESTERS = 2;
+
+/** Credits added to a harvest unit's price for each one beyond the base count. */
+export const HARVESTER_PRICE_STEP = 100;
+
 /** Movement speed percentage for ground units moving through forest tiles. */
 export const FOREST_SPEED_PERCENT = 70;
 /** Movement speed percentage for ground units moving through mud tiles. */
@@ -47,9 +63,6 @@ export function terrainLabel(tile: number): string | null {
   if (tile === TERRAIN_MUD) return "In mud (−45% speed)";
   return null;
 }
-
-/** Share of an entity's price returned when it is sold at full health and shield. */
-export const SELL_REFUND_RATIO = 0.5;
 
 /** Ticks a Bulldozer spends working beside a clearable obstacle to remove it. */
 export const OBSTACLE_CLEAR_TICKS = 60;

@@ -136,6 +136,7 @@ async function overlappingControls(page: Page): Promise<string[]> {
   for (let slot = 1; slot <= 9; slot++)
     controls[`group ${slot}`] = `#control-group-${slot}`;
   const battlefield = (await page.locator(".battlefield").boundingBox())!;
+  const sidebar = (await page.locator(".sidebar").boundingBox())!;
   const boxes: [string, Box][] = [];
   for (const [name, selector] of Object.entries(controls)) {
     const box = await page.locator(selector).boundingBox();
@@ -144,13 +145,15 @@ async function overlappingControls(page: Page): Promise<string[]> {
   }
   const problems: string[] = [];
   boxes.forEach(([name, box], i) => {
+    const container = name === "minimap" ? sidebar : battlefield;
+    const containerName = name === "minimap" ? "sidebar" : "battlefield";
     if (
-      box.x < battlefield.x ||
-      box.y < battlefield.y ||
-      box.x + box.width > battlefield.x + battlefield.width ||
-      box.y + box.height > battlefield.y + battlefield.height
+      box.x < container.x ||
+      box.y < container.y ||
+      box.x + box.width > container.x + container.width ||
+      box.y + box.height > container.y + container.height
     )
-      problems.push(`${name} leaves the battlefield`);
+      problems.push(`${name} leaves the ${containerName}`);
     for (const [other, otherBox] of boxes.slice(i + 1))
       if (overlaps(box, otherBox)) problems.push(`${name} overlaps ${other}`);
   });

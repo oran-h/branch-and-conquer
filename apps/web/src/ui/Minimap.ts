@@ -1,5 +1,6 @@
 import type { Battlefield, GameState, Point } from "@bac/shared";
 import { AttackAlertDisplay } from "./attack-alert-display";
+import { minimapFraction } from "./minimap-pointer";
 import { baseBlastWarning } from "./base-blast-warning";
 import { $ } from "./dom";
 import { SupplyDropMinimap } from "./supply-drop-minimap";
@@ -86,11 +87,12 @@ export class Minimap {
   }
 
   private pointerFraction(e: PointerEvent): Point {
-    const rect = this.canvas.getBoundingClientRect();
-    return {
-      x: Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)),
-      y: Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height)),
-    };
+    return minimapFraction(
+      this.canvas,
+      getComputedStyle(this.canvas),
+      e.clientX,
+      e.clientY,
+    );
   }
 
   /** Converts a pointer position on the minimap to a battlefield position in screen pixels at zoom 1. */
@@ -125,11 +127,12 @@ export class Minimap {
     layer.height = map.height * TILE_SIZE;
     const c = layer.getContext("2d")!;
     const copper = map.id === "copper-spring";
-    c.fillStyle = copper ? "#ac7951" : "#3d5638";
+    const alpine = map.id === "alpine-spring";
+    c.fillStyle = alpine ? "#afc0c7" : copper ? "#ac7951" : "#3d5638";
     c.fillRect(0, 0, layer.width, layer.height);
     const colors: Record<number, string> = {
-      [TERRAIN_ROCK]: copper ? "#703e32" : "#8b9686",
-      [TERRAIN_LAKE]: copper ? "#2aa9a0" : "#225a75",
+      [TERRAIN_ROCK]: alpine ? "#677c86" : copper ? "#703e32" : "#8b9686",
+      [TERRAIN_LAKE]: alpine ? "#256976" : copper ? "#2aa9a0" : "#225a75",
       3: "#b79e76",
       [TERRAIN_FOREST]: "#244222",
       5: "#a89166",
@@ -154,6 +157,20 @@ export class Minimap {
           c.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
         }
       }
+    if (map.cableCar) {
+      const [start, end] = map.cableCar.stations;
+      const scale = TILE_SIZE / TILE;
+      c.strokeStyle = "#243940";
+      c.setLineDash([2, 2]);
+      c.beginPath();
+      c.moveTo(start.x * scale, start.y * scale);
+      c.lineTo(end.x * scale, end.y * scale);
+      c.stroke();
+      c.setLineDash([]);
+      c.fillStyle = "#ac4d29";
+      for (const { x, y } of [start, end])
+        c.fillRect(x * scale - 2, y * scale - 2, 4, 4);
+    }
     return layer;
   }
 
@@ -201,7 +218,28 @@ export class Minimap {
     const toMini = TILE_SIZE / TILE;
     c.drawImage(this.terrain!, 0, 0);
 
+    for (const trench of state.trenches) {
+      c.fillStyle = "#4b3826";
+      c.fillRect(
+        trench.tileX * TILE_SIZE,
+        trench.tileY * TILE_SIZE,
+        TILE_SIZE,
+        TILE_SIZE,
+      );
+    }
+
     for (const deposit of map.deposits) {
+      if (deposit.salvage) {
+        // A salvage pile: an amber square, unlike a field's round green dot.
+        const x = deposit.x * toMini,
+          y = deposit.y * toMini;
+        c.fillStyle = "#d9a441";
+        c.fillRect(x - 2.5, y - 2.5, 5, 5);
+        c.strokeStyle = "#2a2014";
+        c.lineWidth = 1;
+        c.strokeRect(x - 2.5, y - 2.5, 5, 5);
+        continue;
+      }
       c.fillStyle = deposit.amount > 0 ? "#d4ec8c" : "#6d7b63";
       c.beginPath();
       c.arc(deposit.x * toMini, deposit.y * toMini, 3, 0, Math.PI * 2);
@@ -234,6 +272,11 @@ export class Minimap {
         continue;
       }
       c.fillStyle = TEAM_COLORS[entity.owner];
+      if (entity.tunnel) {
+        c.strokeStyle = TEAM_COLORS[entity.owner];
+        c.strokeRect(x - 2, y - 2, 4, 4);
+        continue;
+      }
       if (building) {
         c.fillRect(x - 5, y - 5, 10, 10);
         c.strokeStyle = "#0b1410";
