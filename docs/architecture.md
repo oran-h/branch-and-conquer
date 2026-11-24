@@ -192,6 +192,18 @@ The renderer draws a flyer's body at `altitude` pixels above its simulation posi
 
 To add another flyer, give its definition `layer: "air"` and the `targets` it can hit, and give its presentation an `altitude`. To add an anti-air weapon, list `air` in its `targets`. A weapon that should not hit aircraft lists only `ground`.
 
+A plain Move order for a mixed group of Sentinels and Tanks uses single-file
+movement when their routes share a straight, one-tile-wide passage. Units queue
+as they approach, gather at separate positions beyond the opening, and then
+move to free positions near the chosen destination at the group's pace. Passage detection, route searches and slot
+reservations use terrain and entities observable to the issuer. Physical
+movement still checks collisions against all units and structures. A
+member already inside the opening heads straight out before the rest enter. If a
+settled ally blocks the exact final position, a unit that has already crossed
+can stop nearby. A replacement order or Stop releases the selected unit
+immediately. Shift-queued orders still run after arrival. The crossing plan
+resumes from snapshots and is private to the owner during a match.
+
 ## Anti-air: the Iron Dome
 
 The Iron Dome (`content/src/units/iron-dome.ts`) is a `defense` building with `targets: ["air"]` and one shot (400 damage) above any flyer's health (the Attack Helicopter has 350), so a hit destroys an Aircraft. An airstrike is not an entity but an `AirstrikeFlight` record, so `resolveAirstrikes` asks `shootDownStrikePlane` (`simulation/src/systems/interception.ts`) once per tick for each strike whose plane is still flying. The plane is on the strike's row at `aircraftColumn`, so a dome engages it as soon as it comes within range of that point, from simulation positions and ticks only. What is drawn never decides a hit.

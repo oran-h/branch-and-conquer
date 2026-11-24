@@ -409,19 +409,6 @@ describe("saved game round trip", () => {
     expect(hashState(loaded.state)).toBe(hashState(original));
   });
 
-  it("continues to exactly the state an uninterrupted match reaches", () => {
-    const state = midMatch();
-    const store = memoryStore();
-    expect(saveGame(state, store, 1234)).toBe(true);
-    const loaded = loadSavedGame(store);
-    if (!loaded.ok) throw new Error(loaded.reason);
-    expect(hashState(loaded.state)).toBe(hashState(state));
-    expect(loaded.saved.tick).toBe(state.tick);
-    advance(state, 600, [1]);
-    advance(loaded.state, 600, [1]);
-    expect(hashState(loaded.state)).toBe(hashState(state));
-  });
-
   it("resumes a Survival match from its wave progress", () => {
     const state = createGame(5, "verdant-divide", "survival");
     advance(state, 1500, [1]);

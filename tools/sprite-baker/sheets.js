@@ -33,6 +33,10 @@ export const MODELS = {
   "rock-large-1":
     "a67266c78c6a1c76c2355a00642ed2d4bf829ecda2972cdf708c744de79e50fc",
   tank: "54362a8834bf2920a1de44fc9cdbd258730c6498bbe223f3a0d49001b1474a4f",
+  "sniper-tower":
+    "243c02ee88b725de132531aee7dfb9f57b4c1bd3335e59da085c5be3719dc244",
+  turret: "1f734f4ea8a07899a32fc8afa91a888902c1a3fe8c4120bfeeefe2eaac8e79db",
+  shield: "0421c6a6bcca2cdd5a18f72f6436e5679a423744979c6019b60bb3139347180f",
 };
 
 /** Models published as binary glTF; they keep the .glb of the original. */
@@ -43,6 +47,9 @@ const BINARY_MODELS = [
   "attack-helicopter",
   "gunboat",
   "port",
+  "sniper-tower",
+  "turret",
+  "shield",
 ];
 
 /** File name of a model in models/. */
@@ -285,6 +292,65 @@ export const SHEETS = {
       // The game spins the tail blades; hidden, they still set the fit.
       hide: ["Tail_Rotor"],
     }),
+  },
+  // The Sentinel's model behind a wooden heater shield held on its left side.
+  "shielded-sentinel": {
+    frame: 96,
+    half: 0.72,
+    lookAt: 0.5,
+    teams: true,
+    paint: "Character_Main",
+    ring: 17,
+    shadow: 19,
+    frames: directions({
+      model: "soldier",
+      fit: "height",
+      size: 1,
+      pose: { clip: "Idle_Shoot", time: 0 },
+      hide: SOLDIER_WEAPONS,
+      attach: [
+        {
+          model: "shield",
+          size: 0.5,
+          position: [0.18, 0.24, 0.24],
+          rotation: [0, -0.35, 0],
+        },
+      ],
+    }),
+  },
+  // A rotating gun on a round base; the gun follows the target.
+  turret: {
+    frame: 112,
+    half: 0.72,
+    lookAt: 0.3,
+    teams: true,
+    paint: "Orange",
+    tint: 0.25,
+    ring: 0,
+    shadow: 30,
+    frames: directions({ model: "turret", fit: "footprint", size: 1.1 }),
+  },
+  // A wooden guard tower with a team-colored roof.
+  "sniper-tower": {
+    frame: 160,
+    half: 0.95,
+    lookAt: 0.75,
+    teams: true,
+    paint: "Celing",
+    ring: 0,
+    shadow: 38,
+    frames: [{ model: "sniper-tower", fit: "footprint", size: 0.75, yaw: 0.6 }],
+  },
+  // The Bulldozer (#412): a tracked dozer with a front blade, built in code.
+  bulldozer: {
+    frame: 96,
+    half: 0.72,
+    lookAt: 0.25,
+    teams: true,
+    paint: "Dozer_Paint",
+    ring: 24,
+    shadow: 26,
+    frames: directions({ procedural: "bulldozer", fit: "footprint", size: 1 }),
   },
   headquarters: {
     frame: 368,

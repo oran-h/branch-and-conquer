@@ -16,6 +16,7 @@ import { resolveCrystals } from "./systems/crystals";
 import { maintainTunnels, updateTunnelUnit } from "./tunnels/transit";
 import { resolveSupplyDrops } from "./systems/supply-drops";
 import { revealVision } from "./systems/vision";
+import { passageActions, updatePassageMove } from "./systems/passage-move";
 import { resolveCableCar } from "./systems/cable-car";
 import {
   creditSurvivalWaves,
@@ -35,6 +36,7 @@ export function step(state: GameState, observer?: DamageObserver): void {
   // Drones fly before units act: a rifle that fires at a drone this tick has
   // spent its shot on it.
   resolveDrones(state, observer);
+  const passages = passageActions(state);
   for (const entity of state.entities)
     if (
       entity.kind !== "headquarters" &&
@@ -43,7 +45,11 @@ export function step(state: GameState, observer?: DamageObserver): void {
     ) {
       if (entity.tunnel || entity.order.type === "enter-tunnel")
         updateTunnelUnit(state, entity, observer);
-      else updateUnit(state, entity, observer);
+      else {
+        const action = passages?.get(entity.id);
+        if (action) updatePassageMove(state, entity, action);
+        else updateUnit(state, entity, observer);
+      }
     }
   // After every unit has moved: helicopters keep their distance (#328).
   separateFlyers(state);

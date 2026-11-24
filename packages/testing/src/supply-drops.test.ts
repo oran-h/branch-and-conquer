@@ -334,33 +334,6 @@ describe("supply drop content", () => {
     expect(() => validateSupplySites(createBattlefield(), sites)).toThrow();
   });
 
-  it("each region tile is as far from one headquarters as its mirror is from the other", () => {
-    const state = createGame();
-    const ring = FOOTPRINT.headquarters + 1;
-    // The exit facing the enemy: east of Blue's base, west of Red's.
-    const facing = (owner: PlayerId) => {
-      const hq = headquarters(state, owner)!;
-      return tileCenter(
-        Math.floor(hq.x / 1000) + (owner === 0 ? ring : -ring),
-        Math.floor(hq.y / 1000),
-      );
-    };
-    const steps = (owner: PlayerId, t: Tile) =>
-      findPath(state, facing(owner), tileCenter(t.tileX, t.tileY)).length;
-    const lengths = VERDANT_DIVIDE_SUPPLY_REGION.map((t) => {
-      const blue = steps(0, t);
-      expect(blue, key(t)).toBeGreaterThan(0);
-      expect(steps(1, mirror(t)), key(t)).toBe(blue);
-      return Math.min(blue, steps(1, t));
-    });
-    // Nothing in the region is a short walk from either base.
-    expect(Math.min(...lengths)).toBeGreaterThanOrEqual(8);
-    // The centre is as fair as a 72x48 half-turn map allows.
-    expect(
-      Math.abs(steps(0, SUPPLY_CENTRE) - steps(1, SUPPLY_CENTRE)),
-    ).toBeLessThanOrEqual(1);
-  });
-
   it("over the two centre tiles each side is nearer once, from the exits and from the starting Sentinels", () => {
     const state = createGame();
     const ring = FOOTPRINT.headquarters + 1;
@@ -431,23 +404,6 @@ describe("supply drop sites", () => {
     sites.forEach((s, i) => expect(s).toBe(key(firstSite(i + 1))));
   });
 
-  // Recorded on the 72x48 map, after drop 0 began to alternate (the
-  // earlier record from before the alternation was for the 40x28 map) and
-  // after combining the canal crossings with the high ground:
-  // the pairs of drops 1 to 6 are a fixed function of the seed.
-  it.each([
-    [1, "35,24 36,23 36,10 35,37 44,11 27,36"],
-    [2, "22,9 49,38 43,14 28,33 31,7 40,40"],
-    [2026, "35,28 36,19 26,36 45,11 26,34 45,13"],
-    [0xffffffff, "40,3 31,44 46,28 25,19 21,9 50,38"],
-  ])("seed %i keeps its recorded pairs for drops 1 to 6", (seed, sites) => {
-    expect(
-      Array.from({ length: 6 }, (_, i) =>
-        key(supplyDropSite(seed, i + 1)),
-      ).join(" "),
-    ).toBe(sites);
-  });
-
   it.each([
     { hills: false, channels: false, tileX: 30, tileY: 35 },
     { hills: false, channels: true, tileX: 24, tileY: 11 },
@@ -494,38 +450,6 @@ describe("supply drop sites", () => {
           mirror(sites[k]!),
         );
     }
-  });
-
-  it("the simulation lands each crate on the site of its seed and index", () => {
-    for (const seed of [5, 2026, 0xdeadbeef]) {
-      const drops = schedule(seed, 5);
-      expect(drops).toHaveLength(5);
-      drops.forEach((drop, k) => {
-        expect(drop.landTick).toBe(landTickOf(k));
-        expect(tile(drop)).toEqual(supplyDropSite(seed, k));
-      });
-      expect(tile(drops[2]!)).toEqual(mirror(drops[1]!));
-      expect(tile(drops[4]!)).toEqual(mirror(drops[3]!));
-    }
-  });
-
-  it("the same seed gives the same sequence, different seeds different ones", () => {
-    const sequence = (seed: number) =>
-      Array.from({ length: 8 }, (_, k) => key(supplyDropSite(seed, k))).join(
-        " ",
-      );
-    const seeds = [1, 2, 3, 4, 5, 6, 7, 8];
-    for (const seed of seeds) expect(sequence(seed)).toBe(sequence(seed));
-    expect(schedule(42, 3)).toEqual(schedule(42, 3));
-    // Distinct seeds almost always differ; allow one accidental match.
-    expect(new Set(seeds.map(sequence)).size).toBeGreaterThanOrEqual(
-      seeds.length - 1,
-    );
-    // Within a match the pairs move around: the first two pairs differ.
-    const moving = seeds.filter(
-      (seed) => key(supplyDropSite(seed, 1)) !== key(supplyDropSite(seed, 3)),
-    );
-    expect(moving.length).toBeGreaterThanOrEqual(seeds.length - 1);
   });
 
   it("spreads crates over the region across seeds and across pairs", () => {

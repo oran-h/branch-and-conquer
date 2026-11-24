@@ -13,10 +13,7 @@ import { TILE, type Entity, type GameState, type PlayerId } from "@bac/shared";
 import {
   canTarget,
   createGame,
-  hashState,
   headquarters,
-  restore,
-  serialize,
   siteCheck,
   spawnEntity,
   step,
@@ -349,20 +346,5 @@ describe("Iron Dome against airstrikes", () => {
     strike(s, 20, 10);
     expect(runPass(s)).toHaveLength(0);
     for (const t of targets) expect(damageTaken(t)).toBe(AIRSTRIKE_DAMAGE);
-  });
-
-  it("continues identically after a snapshot is restored mid-pass", () => {
-    const { s } = scenario(2);
-    advance(s, 40);
-    const copy = restore(serialize(s));
-    expect(hashState(copy)).toBe(hashState(s));
-    const rest = airstrikeDuration(s.map.width);
-    advance(s, rest);
-    advance(copy, rest);
-    expect(hashState(copy)).toBe(hashState(s));
-    expect(s.airstrikes).toHaveLength(0);
-    expect(s.entities.filter((e) => e.kind === "harvester")).toHaveLength(3);
-    for (const h of s.entities.filter((e) => e.kind === "harvester"))
-      expect(damageTaken(h)).toBe(0);
   });
 });

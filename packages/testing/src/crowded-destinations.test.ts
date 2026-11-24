@@ -3,10 +3,7 @@ import { DEFINITIONS, UNIT_KINDS, domainOf, tileCenter } from "@bac/content";
 import {
   createGame,
   distance,
-  hashState,
   move,
-  restore,
-  serialize,
   spawnEntity,
   submitCommand,
   walkable,
@@ -248,18 +245,6 @@ describe("destinations crowded by other units (#183)", () => {
     advance(state, 600);
     expect(traveller.order.type).toBe("idle");
     expect(distance(traveller, destination)).toBeLessThan(160);
-  });
-
-  it("settles a crowd deterministically, including after a restore", () => {
-    const first = secondWave("soldier", 4);
-    const second = secondWave("soldier", 4);
-    advance(first.state, 100);
-    const restored = restore(serialize(first.state));
-    advance(first.state, 500);
-    advance(second.state, 600);
-    advance(restored, 500);
-    expect(hashState(first.state)).toBe(hashState(second.state));
-    expect(hashState(restored)).toBe(hashState(first.state));
   });
 
   it.each([0, 1] as const)(

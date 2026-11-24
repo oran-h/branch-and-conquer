@@ -256,3 +256,31 @@ repeating a fixed-winner battle for every seed/owner/difficulty. Add a whole
 match only when the integration failure cannot be demonstrated by a focused
 scenario. Feature-specific native rendering diagnostics remain available for
 actual UI changes; they are not silently part of every routine gate.
+
+## Follow-up audit (#551)
+
+The instructor requested another pass over the remaining suite after #528.
+This removes 51 executed cases in 27 files: calibrated Medic/Turret/Sniper
+Tower battle winners and kill deadlines; copied aircraft/armor/label/price
+catalogues; nonempty prose command tables; generic feature-by-feature
+replay/continuation copies; four full scheduler/capture/expiry matches around
+the presentation reducer; recorded crate PRNG sequences and repeated
+multi-seed schedule runs; pathfinding across all 370 crate sites; and the
+attacker/target/offset/256-angle visibility sweep. Unused test helpers and
+prose tables are removed with them.
+
+This deliberately loses those fixed-balance, full-region path fairness,
+exhaustive visibility and feature-specific generic continuation samples.
+The retained tests do not have identical coverage. Keep the canonical replay,
+actual scheduled-command save continuation, invalid/legacy save boundaries,
+stateful lockout/wreck/airstrike/passage-cache restoration, direct fog and
+minimum-sight validation, actual crate announcement/capture/payment, and
+focused healing/damage/range/collision/ownership/spending checks. Survival
+blocked exits and generated-map terrain-clearing/save regressions remain.
+The optional native feature diagnostics and all required browser commands
+and sizes are unchanged. No runtime rules, test ceilings or retries change.
+
+Use the measured before/after report on #551 for this pass. Earlier #528
+measurements used an older source revision and are not a comparable baseline
+for the follow-up. Removing tests is not a fix for a previously recorded
+failure and cannot clear integration or release quarantine.

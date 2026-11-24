@@ -1,13 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SkirmishOpponent } from "@bac/computer-ai";
-import {
-  BASE_PRICE_HARVESTERS,
-  DEFINITIONS,
-  HARVESTER_PRICE_STEP,
-  UPGRADES,
-  harvestPrice,
-  isHarvester,
-} from "@bac/content";
+import { DEFINITIONS, UPGRADES, harvestPrice, isHarvester } from "@bac/content";
 import {
   createGame,
   harvestUnits,
@@ -537,11 +530,6 @@ describe("escalating Harvester price (#278)", () => {
 });
 
 describe("shared price rule API (#278)", () => {
-  it("exposes the tunable rule constants", () => {
-    expect(BASE_PRICE_HARVESTERS).toBe(2);
-    expect(HARVESTER_PRICE_STEP).toBe(STEP);
-  });
-
   it("prices harvest kinds by the number already owned or queued", () => {
     expect([0, 1, 2, 3, 4, 5].map((n) => harvestPrice("harvester", n))).toEqual(
       [220, 220, 320, 420, 520, 620],

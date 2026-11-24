@@ -14,6 +14,7 @@ import { structureAt, tileOf } from "../buildings/occupancy";
 import { footprintTiles } from "../buildings/placement";
 import { queueWaypoint, setOrder } from "../orders";
 import { canStand, mirroredFor, nearestWalkable } from "../pathfinding";
+import { planPassageMove } from "../systems/passage-move";
 
 /** Distance between neighboring formation slots of ground units. */
 const FORMATION_GAP = 650;
@@ -51,6 +52,12 @@ export function applyMoveOrders(
     command.type === "attack-move"
       ? units.filter((unit) => DEFINITIONS[unit.kind].behavior !== "intercept")
       : units;
+  if (
+    command.type === "move" &&
+    !command.queued &&
+    planPassageMove(state, command.playerId, moving, command.destination)
+  )
+    return;
   const columns = Math.ceil(Math.sqrt(moving.length));
   const center = tileOf(command.destination);
   const targeted = structureAt(state, center.tileX, center.tileY);

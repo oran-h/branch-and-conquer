@@ -2,9 +2,6 @@ import { describe, expect, it } from "vitest";
 import { DEFINITIONS, tileCenter } from "@bac/content";
 import {
   createGame,
-  hashState,
-  restore,
-  serialize,
   shotDamage,
   siegeStatus,
   spawnEntity,
@@ -120,17 +117,5 @@ describe("Artillery under fog of war: no spotter, no fire", () => {
     Object.assign(second, at(21, 13));
     step(state);
     expect(tank.health).toBeLessThan(tank.maxHealth);
-  });
-
-  it("continues identically from a snapshot taken while it holds fire", () => {
-    const { state, at, attack } = siege(0);
-    attack();
-    advance(state, 30);
-    const copy = restore(serialize(state));
-    for (const s of [state, copy]) {
-      spawnEntity(s, "soldier", 0, at(21, 13));
-      advance(s, gun.cooldown * 2);
-    }
-    expect(hashState(copy)).toBe(hashState(state));
   });
 });

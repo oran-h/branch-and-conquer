@@ -45,9 +45,10 @@ interface EntityPresentation {
   symbol: string;
   /**
    * Gun drawn over a defensive building, aimed along its facing: the pivot
-   * sits `pivotY` screen pixels above the building's position.
+   * sits `pivotY` screen pixels above the building's position. `baked` means
+   * the 3D sprite already shows the gun turning, so only the muzzle is used.
    */
-  barrel?: { pivotY: number; length: number; width: number };
+  barrel?: { pivotY: number; length: number; width: number; baked?: boolean };
   /**
    * Where shots and interceptors leave a defensive building whose launcher
    * does not turn (no `barrel`): screen pixels from the building's position.
@@ -234,7 +235,8 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     selectionRadius: 24,
     hitRadius: 600,
     symbol: "◈",
-    barrel: { pivotY: 10, length: 22, width: 6 },
+    // Muzzle height of the baked turret's gun.
+    barrel: { pivotY: 16, length: 24, width: 6, baked: true },
     damageMarks: true,
     wreckSmoke: true,
   },
@@ -245,7 +247,8 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     selectionRadius: 24,
     hitRadius: 650,
     symbol: "⌾",
-    barrel: { pivotY: 13, length: 30, width: 4 },
+    // The rifle rests on the baked tower's platform, under the roof.
+    barrel: { pivotY: 40, length: 30, width: 4 },
     reloadRing: true,
     tracer: "heavy",
     damageMarks: true,

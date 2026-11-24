@@ -7,20 +7,15 @@ import {
 } from "@bac/content";
 import {
   createGame,
-  hashState,
-  restore,
-  serialize,
   siteCheck,
   spawnEntity,
   step,
   submitCommand,
 } from "@bac/simulation";
 import { TILE, type GameState, type PlayerId } from "@bac/shared";
-import { advance } from "./index";
 import { exploreAll } from "./explore";
 
 const SNIPER = DEFINITIONS["sniper-tower"];
-const TURRET = DEFINITIONS.turret;
 
 const build = (
   s: GameState,
@@ -64,26 +59,6 @@ function shotTicks(s: GameState, id: number, ticks: number): number[] {
   }
   return fired;
 }
-
-describe("Sniper Tower content", () => {
-  it("outranges the Turret and Sentinel, hits harder and reloads slower", () => {
-    expect(SNIPER.category).toBe("building");
-    expect(SNIPER.behavior).toBe("defense");
-    expect(SNIPER.range).toBeGreaterThan(TURRET.range);
-    expect(SNIPER.range).toBeGreaterThan(DEFINITIONS.soldier.range);
-    // Two shots kill a Sentinel, one does not.
-    expect(SNIPER.damage).toBeLessThan(DEFINITIONS.soldier.health);
-    expect(SNIPER.damage * 2).toBeGreaterThanOrEqual(
-      DEFINITIONS.soldier.health,
-    );
-    expect(SNIPER.cooldown).toBeGreaterThan(TURRET.cooldown * 4);
-    // Its damage per second is lower than the Turret's: it is not a strictly
-    // better Turret, only a longer reaching one.
-    expect(SNIPER.damage / SNIPER.cooldown).toBeLessThan(
-      TURRET.damage / TURRET.cooldown,
-    );
-  });
-});
 
 describe("building a Sniper Tower", () => {
   it.each([
@@ -212,120 +187,5 @@ describe("Sniper Tower combat", () => {
     expect(fires("turret", 6)).toBe(false);
     expect(fires("sniper-tower", SNIPER.range / TILE)).toBe(true);
     expect(fires("sniper-tower", SNIPER.range / TILE + 0.5)).toBe(false);
-  });
-
-  it("protects a Harvester from a lone raider the Turret could not reach", () => {
-    // The raider shoots from three tiles north of the Harvester: five tiles
-    // from the tower, past a Turret's reach but well inside the tower's.
-    const raid = (kind: "sniper-tower" | "turret") => {
-      const s = emptyGame();
-      spawnEntity(s, kind, 0, tileCenter(12, 37));
-      const harvester = spawnEntity(s, "harvester", 0, tileCenter(16, 37));
-      harvester.order = { type: "idle" };
-      const raider = spawnEntity(s, "soldier", 1, tileCenter(16, 29));
-      submitCommand(s, {
-        type: "attack",
-        playerId: 1,
-        tick: 0,
-        entityIds: [raider.id],
-        targetId: harvester.id,
-      });
-      advance(s, 600);
-      return {
-        harvester: s.entities.includes(harvester),
-        raider: s.entities.includes(raider),
-      };
-    };
-    expect(raid("sniper-tower")).toEqual({ harvester: true, raider: false });
-    expect(raid("turret")).toEqual({ harvester: false, raider: true });
-  });
-
-  it("kills a lone attacker on the approach but falls to a group of three", () => {
-    const results = [1, 2, 3, 4].map((count) => {
-      const s = emptyGame();
-      const tower = spawnEntity(s, "sniper-tower", 0, tileCenter(12, 37));
-      const ids = Array.from(
-        { length: count },
-        (_, i) => spawnEntity(s, "soldier", 1, tileCenter(21, 35 + i)).id,
-      );
-      submitCommand(s, {
-        type: "attack",
-        playerId: 1,
-        tick: 0,
-        entityIds: ids,
-        targetId: tower.id,
-      });
-      advance(s, 1500);
-      return {
-        destroyed: !s.entities.includes(tower),
-        lost: count - s.entities.filter((e) => ids.includes(e.id)).length,
-        health: tower.health,
-      };
-    });
-    expect(results.map((r) => r.destroyed)).toEqual([false, false, true, true]);
-    expect(results.map((r) => r.lost).slice(0, 2)).toEqual([1, 2]);
-    // A lone Sentinel barely scratches it; two do real damage.
-    expect(results[0]!.health).toBeGreaterThan(SNIPER.health * 0.8);
-    expect(results[1]!.health).toBeLessThan(SNIPER.health * 0.6);
-    // Three Sentinels cost less than the tower and win, losing one.
-    expect(DEFINITIONS.soldier.cost * 3).toBeLessThan(SNIPER.cost);
-    expect(results[2]!.lost).toBeLessThanOrEqual(1);
-  });
-
-  it("cannot make a base unassailable: a cheaper group destroys two side by side", () => {
-    const s = emptyGame();
-    const pair = [13, 14].map((y) =>
-      spawnEntity(s, "sniper-tower", 0, tileCenter(12, y)),
-    );
-    // The largest group that costs no more than the two towers.
-    const count = Math.floor((SNIPER.cost * 2) / DEFINITIONS.soldier.cost);
-    expect(count * DEFINITIONS.soldier.cost).toBeLessThanOrEqual(
-      SNIPER.cost * 2,
-    );
-    const ids = Array.from(
-      { length: count },
-      (_, i) => spawnEntity(s, "soldier", 1, tileCenter(21, 9 + i)).id,
-    );
-    for (const target of pair)
-      submitCommand(s, {
-        type: "attack",
-        playerId: 1,
-        tick: s.tick,
-        entityIds: ids,
-        targetId: target.id,
-      });
-    // The second order replaces the first; send the survivors on afterwards.
-    advance(s, 1500);
-    const left = pair.filter((t) => s.entities.includes(t));
-    if (left.length)
-      submitCommand(s, {
-        type: "attack",
-        playerId: 1,
-        tick: s.tick,
-        entityIds: ids.filter((id) => s.entities.some((e) => e.id === id)),
-        targetId: left[0]!.id,
-      });
-    advance(s, 1500);
-    expect(pair.filter((t) => s.entities.includes(t))).toEqual([]);
-  });
-
-  it("continues identically from a snapshot taken mid-reload", () => {
-    const s = emptyGame();
-    spawnEntity(s, "sniper-tower", 0, tileCenter(12, 13));
-    const ids = [11, 12, 13].map(
-      (y) => spawnEntity(s, "soldier", 1, tileCenter(21, y)).id,
-    );
-    submitCommand(s, {
-      type: "attack-move",
-      playerId: 1,
-      tick: 0,
-      entityIds: ids,
-      destination: tileCenter(12, 13),
-    });
-    advance(s, 130);
-    const copy = restore(serialize(s));
-    advance(s, 400);
-    advance(copy, 400);
-    expect(hashState(copy)).toBe(hashState(s));
   });
 });

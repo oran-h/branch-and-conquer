@@ -1,12 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   AIRSTRIKE_DAMAGE,
-  ARMOR_LABELS,
   DAMAGE_PERCENT,
   DEFINITIONS,
   HEALERS,
   MINE_DAMAGE,
-  WEAPON_LABELS,
   airstrikeDuration,
   tileCenter,
   validateDefinitions,
@@ -179,34 +177,6 @@ function duel(
     destroyed: !state.entities.some((e) => e.id === target.id),
   };
 }
-
-describe("armor and damage types: content", () => {
-  it("gives every definition the approved weapon and armor class", () => {
-    expect([...KINDS].sort()).toEqual(Object.keys(EXPECTED_CLASSES).sort());
-    for (const kind of KINDS) {
-      const def = DEFINITIONS[kind];
-      expect({ kind, armor: def.armor, weapon: def.weapon }).toEqual({
-        kind,
-        ...EXPECTED_CLASSES[kind],
-      });
-      // An unarmed piece has no weapon class; an armed one always has one.
-      expect(def.weapon === null).toBe(def.damage === 0);
-    }
-  });
-
-  it("names every class for players", () => {
-    expect(WEAPON_LABELS).toEqual({
-      rifle: "Rifle",
-      cannon: "Cannon",
-      explosive: "Explosive",
-    });
-    expect(ARMOR_LABELS).toEqual({
-      light: "Light",
-      heavy: "Heavy",
-      structure: "Structure",
-    });
-  });
-});
 
 describe("armor and damage types: validation", () => {
   /** The real definitions with one field of one kind replaced. */

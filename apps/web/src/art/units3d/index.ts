@@ -31,6 +31,14 @@ import terrain from "./terrain.png";
 import mossRocks from "./moss-rocks.png";
 import strikeDrone0 from "./drone-0.png";
 import strikeDrone1 from "./drone-1.png";
+import bulldozer0 from "./bulldozer-0.png";
+import bulldozer1 from "./bulldozer-1.png";
+import shieldedSentinel0 from "./shielded-sentinel-0.png";
+import shieldedSentinel1 from "./shielded-sentinel-1.png";
+import turret0 from "./turret-0.png";
+import turret1 from "./turret-1.png";
+import sniperTower0 from "./sniper-tower-0.png";
+import sniperTower1 from "./sniper-tower-1.png";
 
 /**
  * Pre-rendered 3D sprites. Sheets are baked offline by tools/sprite-baker from
@@ -106,6 +114,49 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
     displaySize: 84,
     origin: { x: 0.5, y: 0.619 },
     height: 22,
+    silhouette: true,
+  },
+  "shielded-sentinel": {
+    urls: { 0: shieldedSentinel0, 1: shieldedSentinel1 },
+    frame: 96,
+    directional: true,
+    standing: true,
+    displaySize: 80,
+    origin: { x: 0.5, y: 0.699 },
+    height: 37,
+  },
+  turret: {
+    urls: { 0: turret0, 1: turret1 },
+    frame: 112,
+    directional: true,
+    standing: false,
+    displaySize: 92,
+    origin: { x: 0.5, y: 0.619 },
+    height: 30,
+    // The baked gun reaches past the hit radius, so clicks on it use the
+    // sprite's visible pixels (the drawn barrel's picker is off for it).
+    silhouette: true,
+  },
+  "sniper-tower": {
+    urls: { 0: sniperTower0, 1: sniperTower1 },
+    frame: 160,
+    directional: false,
+    standing: false,
+    displaySize: 120,
+    origin: { x: 0.5, y: 0.726 },
+    height: 84,
+    // The tower rises far above the hit radius, so clicks on it use the sprite.
+    silhouette: true,
+  },
+  // A tracked dozer with a front blade, built in code (#412).
+  bulldozer: {
+    urls: { 0: bulldozer0, 1: bulldozer1 },
+    frame: 96,
+    directional: true,
+    standing: false,
+    displaySize: 84,
+    origin: { x: 0.5, y: 0.6 },
+    height: 30,
     silhouette: true,
   },
   medic: {

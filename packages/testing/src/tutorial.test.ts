@@ -304,14 +304,6 @@ describe("tutorial: a guided first match in strict order (#182)", () => {
     expect(hashState(tutorial)).toBe(hashState(skirmish));
   });
 
-  it("plays identically for the same orders", () => {
-    const a = createTutorialGame(),
-      b = createTutorialGame();
-    playThrough(a, new Tutorial(a));
-    playThrough(b, new Tutorial(b));
-    expect(hashState(a)).toBe(hashState(b));
-  });
-
   it("reads what it teaches from content, so new units and prices follow", () => {
     const armed = (k: keyof typeof DEFINITIONS) =>
       DEFINITIONS[k].behavior === "combat" && DEFINITIONS[k].weapon !== null;

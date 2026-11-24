@@ -136,7 +136,15 @@ export function observe(
   const seen = (point: Point) => pointExplored(state, player, point);
   const car = state.cableCar;
   const journey = car?.journey;
-  const entities = state.entities.filter((e) => canObserve(state, player, e));
+  const entities = state.entities
+    .filter((e) => canObserve(state, player, e))
+    .map((e) => {
+      if (e.owner === player || !e.passageMove) return e;
+      // A formation's private plan can identify members still in the shroud.
+      const visible = { ...e };
+      delete visible.passageMove;
+      return visible;
+    });
   return {
     ...state,
     map: {

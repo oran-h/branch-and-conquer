@@ -7,13 +7,7 @@ import {
   MINE_DAMAGE,
   tileCenter,
 } from "@bac/content";
-import {
-  TILE,
-  type Entity,
-  type GameCommand,
-  type GameState,
-  type Order,
-} from "@bac/shared";
+import { TILE, type Entity, type GameState } from "@bac/shared";
 import {
   canTarget,
   createGame,
@@ -21,8 +15,6 @@ import {
   hashState,
   headquarters,
   placementCheck,
-  restore,
-  serialize,
   spawnEntity,
   step,
   submitCommand,
@@ -66,21 +58,6 @@ const attack = (s: GameState, entity: Entity, target: Entity) =>
   });
 
 const AIRCRAFT = DEFINITIONS.aircraft;
-
-describe("aircraft definition", () => {
-  it("is a fast, tough, expensive gunship that flies and also fights flyers with a weaker gun", () => {
-    expect(AIRCRAFT.name).toBe("Attack Helicopter");
-    expect(AIRCRAFT.layer).toBe("air");
-    expect(AIRCRAFT.targets).toEqual(["ground", "air"]);
-    expect(AIRCRAFT.airDamagePercent).toBeLessThan(100);
-    expect(AIRCRAFT.speed).toBeGreaterThan(DEFINITIONS.soldier.speed);
-    expect(AIRCRAFT.health).toBeGreaterThan(DEFINITIONS.soldier.health);
-    expect(AIRCRAFT.cost).toBeGreaterThan(DEFINITIONS.tank.cost);
-    expect(AIRCRAFT.weapon).toBe("cannon");
-    expect(AIRCRAFT.splash).toBeDefined();
-    expect(AIRCRAFT.crash).toBeDefined();
-  });
-});
 
 const patrol = (
   s: GameState,
@@ -800,83 +777,7 @@ describe("the Artillery", () => {
   });
 });
 
-describe("snapshots and replay", () => {
-  it("continues identically from a snapshot taken mid-flight", () => {
-    const s = createGame();
-    s.players[0].credits = 1000;
-    submitCommand(s, {
-      type: "produce",
-      playerId: 0,
-      tick: 0,
-      headquartersId: headquarters(s, 0)!.id,
-      kind: "aircraft",
-    });
-    advance(s, AIRCRAFT.buildTicks + 20, [1]);
-    const plane = s.entities.find((e) => e.kind === "aircraft")!;
-    move(s, plane, 29, 12);
-    advance(s, 10, [1]);
-    const copy = restore(serialize(s));
-    advance(s, 200, [1]);
-    advance(copy, 200, [1]);
-    expect(hashState(copy)).toBe(hashState(s));
-  });
-});
-
-/**
- * Every command and every order type, classified for a flyer. These records
- * are typed over the shared unions, so a new command or order type from main
- * fails the typecheck here until someone decides what it means for an
- * Aircraft. That is how a rule written for ground units (a patrol that ended
- * for lack of a path) gets caught at the merge instead of in play.
- */
-const COMMAND_FOR_FLYERS: Record<GameCommand["type"], string> = {
-  "enter-tunnel": "n/a: surface Sentinels and Medics only",
-  "build-tunnel": "n/a: shared structures",
-  move: "every-order test",
-  "attack-move": "every-order test",
-  patrol: "every-order test",
-  attack: "every-order test",
-  escort: "every-order test",
-  stop: "every-order test",
-  produce: "production tests",
-  cancel: "n/a: production queue",
-  "set-rally": "rally tests",
-  "clear-obstacle": "n/a: Bulldozer only",
-  "place-mine": "n/a: Sentinel only",
-  "dig-trench": "n/a: Sentinel only",
-  airstrike: "n/a: headquarters ability",
-  "base-blast":
-    "n/a: headquarters ability; it hits every unit in its zone, a flyer too",
-  "launch-drone": "n/a: headquarters ability",
-  harvest: "n/a: Harvester only",
-  "return-cargo": "n/a: Harvester only",
-  "board-cable-car": "n/a: Infantry only",
-  sell: "n/a: structures and idle units, no layer rule",
-  build: "n/a: structures",
-  "cancel-build": "n/a: structures",
-  repair: "n/a: structures",
-  research: "n/a: headquarters",
-};
-const ORDER_FOR_FLYERS: Record<Order["type"], string> = {
-  "enter-tunnel": "n/a: surface Sentinels and Medics only",
-  clear: "n/a: Bulldozer only",
-  idle: "every-order test",
-  move: "every-order test",
-  "attack-move": "every-order test",
-  patrol: "every-order test",
-  attack: "every-order test",
-  escort: "every-order test",
-  harvest: "n/a: Harvester only",
-  "return-cargo": "n/a: Harvester only",
-  "board-cable-car": "n/a: Infantry only",
-};
-
 describe("every order, given to an Aircraft", () => {
-  it("classifies every command and order type", () => {
-    expect(Object.keys(COMMAND_FOR_FLYERS).length).toBeGreaterThan(0);
-    expect(Object.keys(ORDER_FOR_FLYERS).length).toBeGreaterThan(0);
-  });
-
   /** A goal over open ground, over a rock, and over a building. */
   const GOALS = [
     { name: "open ground", tile: [18, 12] as const, building: false },
