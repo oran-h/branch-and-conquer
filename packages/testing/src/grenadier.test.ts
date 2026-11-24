@@ -4,9 +4,8 @@ import { TILE } from "@bac/shared";
 import {
   DEFINITIONS,
   FOOTPRINT,
-  SPLASH,
   tileCenter,
-  validateSplash,
+  validateDefinitions,
 } from "@bac/content";
 import {
   createGame,
@@ -21,7 +20,7 @@ import { advance } from "./index";
 import { exploreAll } from "./explore";
 
 const grenadier = DEFINITIONS.grenadier;
-const blast = SPLASH.grenadier!.radius;
+const blast = grenadier.splash!.radius;
 const sentinelReach = blast + DEFINITIONS.soldier.radius;
 
 /**
@@ -374,16 +373,23 @@ describe("Grenadier", () => {
   });
 
   it("rejects a blast without a positive whole radius or without a weapon", () => {
-    expect(() =>
-      validateSplash(DEFINITIONS, { grenadier: { radius: 0 } }),
-    ).toThrow();
-    expect(() =>
-      validateSplash(DEFINITIONS, { grenadier: { radius: 7.5 } }),
-    ).toThrow();
-    expect(() =>
-      validateSplash(DEFINITIONS, { harvester: { radius: 750 } }),
-    ).toThrow();
-    expect(() => validateSplash(DEFINITIONS, SPLASH)).not.toThrow();
+    const withBlast = (kind: "grenadier" | "harvester", radius: number) => ({
+      ...DEFINITIONS,
+      [kind]: {
+        ...DEFINITIONS[kind],
+        splash: { ...grenadier.splash!, radius },
+      },
+    });
+    expect(() => validateDefinitions(withBlast("grenadier", 0))).toThrow(
+      "Invalid grenadier.splash",
+    );
+    expect(() => validateDefinitions(withBlast("grenadier", 7.5))).toThrow(
+      "Invalid grenadier.splash",
+    );
+    expect(() => validateDefinitions(withBlast("harvester", 750))).toThrow(
+      "Invalid harvester.splash",
+    );
+    expect(() => validateDefinitions(DEFINITIONS)).not.toThrow();
   });
 
   it.each([0, 1] as const)(

@@ -34,7 +34,8 @@ import { exploreAll } from "./explore";
 
 /** Rockets with splash, the crash and its falling wreck (#328). */
 const HELI = DEFINITIONS.aircraft;
-const SPLASH = HELI.splash!;
+// The helicopter's splash is capped, so `maxTargets` is set.
+const SPLASH = { ...HELI.splash!, maxTargets: HELI.splash!.maxTargets! };
 const CRASH = HELI.crash!;
 
 function emptyGame(): GameState {
@@ -338,7 +339,9 @@ describe("content validation of the splash and crash rules", () => {
     for (const splash of [
       { ...SPLASH, percent: 0 },
       { ...SPLASH, percent: 101 },
-      { ...SPLASH, tileRadius: -1 },
+      { ...SPLASH, radius: -1 },
+      { ...SPLASH, reach: "edge" },
+      { ...SPLASH, primary: "none" },
       { ...SPLASH, maxTargets: 1.5 },
     ])
       expect(() => validateDefinitions(withHeli({ splash }))).toThrow(

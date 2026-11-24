@@ -24,7 +24,7 @@ import {
   vantageOwner,
 } from "@bac/simulation";
 import { resolveDrones } from "../../simulation/src/systems/drones";
-import { explode } from "../../simulation/src/systems/splash";
+import { splashShot } from "../../simulation/src/systems/splash";
 import { resolveSupplyDrops } from "../../simulation/src/systems/supply-drops";
 import { entrant, tunnelGame } from "./tunnel-fixtures";
 import { advance } from "./index";
@@ -146,7 +146,10 @@ describe("tunnels composed with current surface systems", () => {
       x: a.unit.x + 1000,
       y: a.unit.y,
     });
-    explode(g.s, grenadier, a.unit, 1000);
+    splashShot(g.s, grenadier, a.unit, {
+      ...DEFINITIONS.grenadier.splash!,
+      radius: 1000,
+    });
     expect(a.unit.health).toBe(a.unit.maxHealth);
     const control = spawnEntity(g.s, "tank", 0, { x: site.x, y: site.y });
     control.order = { type: "idle" };

@@ -1,9 +1,16 @@
-import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
+import {
+  TILE,
+  type Entity,
+  type GameState,
+  type Point,
+  type SplashProfile,
+} from "@bac/shared";
 import { DEFINITIONS, FOOTPRINT } from "@bac/content";
 import { applyDamage, type DamageObserver } from "../entities";
 import { isBuilding, tileOf } from "../buildings/occupancy";
 import { shotDamage } from "../damage";
-import { canTarget } from "../targeting";
+import { canTarget, layerOf } from "../targeting";
+import { distance } from "../geometry";
 import { effectiveAttackDamage } from "../topography";
 import { protectedTunnel } from "../tunnels/protection";
 
@@ -35,38 +42,76 @@ export function blastReaches(
 }
 
 /**
- * Bursts a shot from `shooter` at `center`: every living enemy unit and
- * building the blast reaches takes the shooter's shot damage once, scaled for
- * its own armor and including research, exactly as if it were the target
- * (`shotDamage`), adjusted for the height between the shooter and that
- * entity (`effectiveAttackDamage`); shields absorb first, as for any hit. The shooter's own
- * side is never damaged, and neither is anything its weapon cannot target
- * (`canTarget`): a ground-only grenade passes under aircraft and drones.
- * Entities are visited in stable state order, so the result is deterministic.
+ * The enemies a splash weapon hits around `target` (see `SplashProfile`):
+ * living, on the target's layer, hittable by the weapon, not protected tunnel
+ * entrances, and reached by the blast. The target is one of them only when
+ * the profile includes it. A capped profile keeps the nearest, ties by id;
+ * otherwise victims are in stable state order, so the result is deterministic.
  */
-export function explode(
-  state: GameState,
+export function splashVictims(
+  state: Readonly<GameState>,
   shooter: Entity,
-  center: Point,
-  radius: number,
-  observer?: DamageObserver,
-): void {
-  for (const entity of state.entities)
-    if (
+  target: Entity,
+  splash: SplashProfile,
+): Entity[] {
+  const layer = layerOf(target.kind);
+  const centre = { x: target.x, y: target.y };
+  const victims = state.entities.filter(
+    (entity) =>
+      (splash.primary === "included" || entity.id !== target.id) &&
       entity.owner !== shooter.owner &&
       entity.health > 0 &&
-      !protectedTunnel(state, entity) &&
+      layerOf(entity.kind) === layer &&
       canTarget(shooter, entity) &&
-      blastReaches(entity, center, radius)
-    )
-      applyDamage(
-        entity,
-        effectiveAttackDamage(
-          state,
-          shooter,
-          entity,
-          shotDamage(state, shooter, entity),
-        ),
-        observer,
-      );
+      // An enemy tunnel entrance stays protected until the whole connection
+      // is built; the filter runs before the cap, so it takes no victim slot.
+      !protectedTunnel(state, entity) &&
+      (splash.reach === "body"
+        ? blastReaches(entity, centre, splash.radius)
+        : distance(entity, target) <= splash.radius),
+  );
+  if (splash.maxTargets === undefined) return victims;
+  return victims
+    .sort((a, b) => distance(a, target) - distance(b, target) || a.id - b.id)
+    .slice(0, splash.maxTargets);
+}
+
+/**
+ * Applies `shooter`'s splash around `target`: each victim takes the profile's
+ * share of the damage a direct shot would deal it (`shotDamage`, then the
+ * height between shooter and victim), and shields absorb first, as for any
+ * hit. With the target excluded, each victim's hit also emits a `splash-hit`
+ * event from the impact point, so the effect spreads outwards.
+ */
+export function splashShot(
+  state: GameState,
+  shooter: Entity,
+  target: Entity,
+  splash: SplashProfile,
+  observer?: DamageObserver,
+): void {
+  for (const victim of splashVictims(state, shooter, target, splash)) {
+    const direct = effectiveAttackDamage(
+      state,
+      shooter,
+      victim,
+      shotDamage(state, shooter, victim),
+    );
+    applyDamage(
+      victim,
+      splash.percent === 100
+        ? direct
+        : Math.max(1, Math.floor((direct * splash.percent + 50) / 100)),
+      observer,
+    );
+    if (splash.primary === "excluded")
+      state.events.push({
+        tick: state.tick,
+        type: "splash-hit",
+        entityId: shooter.id,
+        from: { x: target.x, y: target.y },
+        to: { x: victim.x, y: victim.y },
+        owner: shooter.owner,
+      });
+  }
 }

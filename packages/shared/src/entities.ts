@@ -61,6 +61,42 @@ export type WeaponClass = "rifle" | "cannon" | "explosive";
 /** How a piece's armor reduces or amplifies incoming shots. */
 export type ArmorClass = "light" | "heavy" | "structure";
 
+/**
+ * One rule for every weapon whose shot also hurts enemies around its target
+ * (#375). Victims are living enemies on the target's layer that the weapon
+ * can hit and that are not protected tunnel entrances; the shooter's own side
+ * is never hit. Each takes `percent` of what a direct shot would deal it, so
+ * armor, research, height and shields apply as for a direct hit.
+ */
+export interface SplashProfile {
+  /** Reach around the target's centre, in world units. */
+  radius: number;
+  /**
+   * `"body"`: reaches a unit whose body, or a building any part of whose
+   * footprint, is within `radius` (the Grenadier's blast).
+   * `"centre"`: reaches an entity whose centre is within `radius` of the
+   * target's centre (the helicopter's rockets).
+   */
+  reach: "body" | "centre";
+  /**
+   * `"included"`: the blast replaces the direct hit and the target is one of
+   * its victims, all hit at once with no extra event.
+   * `"excluded"`: the target takes the direct hit; each other victim is hit
+   * afterwards with a `splash-hit` event from the impact point.
+   */
+  primary: "included" | "excluded";
+  /**
+   * Share of a direct shot each victim takes, 1 to 100. 100 deals exactly a
+   * direct shot; a smaller share is rounded half up and is at least 1.
+   */
+  percent: number;
+  /**
+   * At most this many victims, nearest first, ties by id. Without it every
+   * victim reached is hit, in stable state order.
+   */
+  maxTargets?: number;
+}
+
 export interface UnitDefinition {
   name: string;
   description: string;
@@ -103,16 +139,11 @@ export interface UnitDefinition {
    */
   needsSpotter?: boolean;
   /**
-   * Each shot also hits up to `maxTargets` other enemies on the target's
-   * layer within `tileRadius` tiles of the target, nearest first, for
-   * `percent` of the damage a direct shot would deal each of them.
-   *
-   * This is the Attack Helicopter's rocket splash: a few nearby victims for a
-   * share of the damage. It is separate from the Grenadier's blast (`SPLASH`
-   * in content), which hits every enemy in a radius for full damage. No kind
-   * uses both.
+   * Area damage around the target of every shot of the main weapon (see
+   * `SplashProfile`): the Grenadier's grenade and the Attack Helicopter's
+   * rockets. A secondary anti-air shot (`airDamagePercent`) never splashes.
    */
-  splash?: { percent: number; tileRadius: number; maxTargets: number };
+  splash?: SplashProfile;
   /**
    * A secondary gun for flyers: against a target in the air a shot deals
    * this percent of its damage and never splashes (the splash belongs to the
