@@ -1,8 +1,10 @@
 import {
+  TERRAIN_RAMP,
+  TERRAIN_SPARSE_FOREST,
+  TERRAIN_MUD,
   ELEVATION_HIGH_GROUND,
   ELEVATION_PLAIN,
   ELEVATION_VALLEY,
-  TERRAIN_RAMP,
   VANTAGE_AURA_RADIUS,
   type Battlefield,
   type VantagePoint,
@@ -208,6 +210,21 @@ export function createBattlefield(
   setSymmetric(34, 19, TERRAIN_FOREST);
   setSymmetric(35, 19, TERRAIN_FOREST);
   setSymmetric(36, 19, TERRAIN_FOREST);
+
+  // Slow terrain borders the flanking woods and canal without opening the dense groves.
+  for (const [cx, cy, kind] of [
+    [13, 18, TERRAIN_SPARSE_FOREST],
+    [14, 11, TERRAIN_SPARSE_FOREST],
+    [15, 25, TERRAIN_MUD],
+  ] as const) {
+    for (let y = cy - 1; y <= cy + 1; y++)
+      for (let x = cx - 1; x <= cx + 1; x++)
+        if (
+          terrain[y * width + x] === TERRAIN_OPEN &&
+          terrain[(height - 1 - y) * width + width - 1 - x] === TERRAIN_OPEN
+        )
+          setSymmetric(x, y, kind);
+  }
 
   // 6. Deposits + safety apron cleanup so HQs, spawns, bridge approaches, and crystals stay clear
   const deposits = [

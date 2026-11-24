@@ -1,4 +1,31 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+
+async function expectHintUnclipped(page: Page, hint: Locator): Promise<void> {
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
+  });
+  const metrics = await hint.evaluate((el) => {
+    const header = el.closest(".topbar")!.getBoundingClientRect();
+    const box = el.getBoundingClientRect();
+    return {
+      scrollWidth: el.scrollWidth,
+      clientWidth: el.clientWidth,
+      scrollHeight: el.scrollHeight,
+      clientHeight: el.clientHeight,
+      top: box.top,
+      bottom: box.bottom,
+      headerTop: header.top,
+      headerBottom: header.bottom,
+    };
+  });
+  expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
+  expect(metrics.scrollHeight).toBeLessThanOrEqual(metrics.clientHeight + 1);
+  expect(metrics.top).toBeGreaterThanOrEqual(metrics.headerTop - 1);
+  expect(metrics.bottom).toBeLessThanOrEqual(metrics.headerBottom + 1);
+}
 
 test("shows the next battlefield action without intercepting orders or hiding feedback", async ({
   page,
@@ -10,21 +37,23 @@ test("shows the next battlefield action without intercepting orders or hiding fe
   await expect(hint).toBeHidden();
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await expect(hint).toContainText("Click a unit");
-  const bounds = await hint.boundingBox();
-  expect(bounds).not.toBeNull();
+  await expectHintUnclipped(page, hint);
+  const hintBounds = await hint.boundingBox();
+  const gameBounds = await page.locator("#game canvas").boundingBox();
+  expect(hintBounds).not.toBeNull();
+  expect(gameBounds).not.toBeNull();
+  // Control hint sits in the top bar above the battlefield, never covering the map.
+  expect(hintBounds!.y + hintBounds!.height).toBeLessThanOrEqual(
+    gameBounds!.y + 1,
+  );
   const point = {
-    x: bounds!.x + bounds!.width / 2,
-    y: bounds!.y + bounds!.height / 2,
+    x: gameBounds!.x + gameBounds!.width / 2,
+    y: gameBounds!.y + gameBounds!.height / 2,
   };
-  expect(
-    await page.evaluate(
-      ({ x, y }) => document.elementFromPoint(x, y)?.matches("#game canvas"),
-      point,
-    ),
-  ).toBe(true);
 
   await page.getByRole("button", { name: "Select combat units" }).click();
   await expect(hint).toContainText("an enemy to attack");
+  await expectHintUnclipped(page, hint);
   await page.getByRole("button", { name: "Attack move" }).click();
   await expect(hint).toContainText("destination to attack-move");
   await page.mouse.click(point.x, point.y);

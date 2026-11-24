@@ -1,5 +1,11 @@
-import type { Entity, GameState, Point, Production } from "@bac/shared";
-import { DEFINITIONS, domainOf, tileCenter } from "@bac/content";
+import type {
+  Entity,
+  GameState,
+  Point,
+  Production,
+  UnitKind,
+} from "@bac/shared";
+import { DEFINITIONS, UPGRADES, domainOf, tileCenter } from "@bac/content";
 import { distance } from "../geometry";
 import { spawnEntity } from "../entities";
 import { event } from "../events";
@@ -9,11 +15,32 @@ import { portExitTiles, productionExitTiles } from "./spawn-perimeter";
 import { isGroundUnit, tileOf } from "../buildings/occupancy";
 import { isAirborne } from "../targeting";
 import { rallyPosition } from "./rally-formation";
+import { researchComplete } from "../research";
 
+/** Duration for a job starting now, shared with production previews. */
+export function productionDuration(
+  state: Readonly<GameState>,
+  producer: Pick<Entity, "kind" | "owner"> | undefined,
+  kind: UnitKind,
+  base = DEFINITIONS[kind].buildTicks,
+): number {
+  if (
+    producer?.kind !== "headquarters" ||
+    !researchComplete(state, producer.owner, "production-efficiency")
+  )
+    return base;
+  const percent = UPGRADES["production-efficiency"].productionDurationPercent!;
+  return Math.max(1, Math.ceil((base * percent) / 100));
+}
+
+/** Older snapshots identify running jobs by progress already made. */
+export function productionHasStarted(item: Production): boolean {
+  return item.started ?? item.remaining < item.total;
+}
+
+/** The unbuilt share of what `item` was charged when it was ordered. */
 export function productionRefund(item: Production): number {
-  return Math.floor(
-    (DEFINITIONS[item.kind].cost * item.remaining) / item.total,
-  );
+  return Math.floor((item.price * item.remaining) / item.total);
 }
 
 /**
@@ -25,6 +52,11 @@ export function productionRefund(item: Production): number {
 export function production(state: GameState, hq: Entity): void {
   const item = hq.queue[0];
   if (!item) return;
+  if (!productionHasStarted(item)) {
+    item.total = productionDuration(state, hq, item.kind, item.total);
+    item.remaining = item.total;
+  }
+  item.started = true;
   item.remaining = Math.max(0, item.remaining - 1);
   if (item.remaining > 0) return;
   let position: Point | undefined;

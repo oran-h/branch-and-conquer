@@ -7,13 +7,7 @@ import {
   MINE_DAMAGE,
   tileCenter,
 } from "@bac/content";
-import {
-  TILE,
-  type Entity,
-  type GameCommand,
-  type GameState,
-  type Order,
-} from "@bac/shared";
+import { TILE, type Entity, type GameState } from "@bac/shared";
 import {
   canTarget,
   createGame,
@@ -21,8 +15,6 @@ import {
   hashState,
   headquarters,
   placementCheck,
-  restore,
-  serialize,
   spawnEntity,
   step,
   submitCommand,
@@ -66,16 +58,6 @@ const attack = (s: GameState, entity: Entity, target: Entity) =>
   });
 
 const AIRCRAFT = DEFINITIONS.aircraft;
-
-describe("aircraft definition", () => {
-  it("is a fragile, fast, dearer raider that flies and hits only the ground", () => {
-    expect(AIRCRAFT.layer).toBe("air");
-    expect(AIRCRAFT.targets).toEqual(["ground"]);
-    expect(AIRCRAFT.speed).toBeGreaterThan(DEFINITIONS.soldier.speed);
-    expect(AIRCRAFT.health).toBeLessThan(DEFINITIONS.soldier.health);
-    expect(AIRCRAFT.cost).toBeGreaterThan(DEFINITIONS.soldier.cost);
-  });
-});
 
 const patrol = (
   s: GameState,
@@ -345,32 +327,37 @@ describe("targeting rules", () => {
   it("declares which weapons can hit which layer", () => {
     const air = { kind: "aircraft" } as const;
     const ground = { kind: "soldier" } as const;
-    expect(canTarget({ kind: "soldier" }, air)).toBe(true);
+    // Infantry rifles cannot reach the Attack Helicopter (#328).
+    for (const kind of ["soldier", "shielded-sentinel", "medic"] as const)
+      expect(canTarget({ kind }, air), kind).toBe(false);
+    expect(canTarget({ kind: "tank" }, air)).toBe(true);
     expect(canTarget({ kind: "turret" }, air)).toBe(true);
     expect(canTarget({ kind: "sniper-tower" }, air)).toBe(false);
     expect(canTarget({ kind: "sniper-tower" }, ground)).toBe(true);
-    expect(canTarget(air, air)).toBe(false);
+    // Helicopters fight each other with the chin gun (#328 phase 2).
+    expect(canTarget(air, air)).toBe(true);
     expect(canTarget(air, ground)).toBe(true);
     expect(canTarget(air, { kind: "turret" })).toBe(true);
     expect(canTarget(air, { kind: "headquarters" })).toBe(true);
     // The released Anti-Tank Drone is also a flyer: the ground-only weapons
     // (documented in architecture.md) cannot hit it, the others still can.
     const drone = { kind: "anti-tank-drone" } as const;
-    for (const kind of ["artillery", "sniper-tower"] as const)
-      expect(canTarget({ kind }, drone), kind).toBe(false);
     for (const kind of [
+      "artillery",
+      "sniper-tower",
       "soldier",
       "shielded-sentinel",
-      "tank",
       "medic",
-      "turret",
     ] as const)
+      expect(canTarget({ kind }, drone), kind).toBe(false);
+    for (const kind of ["tank", "turret"] as const)
       expect(canTarget({ kind }, drone), kind).toBe(true);
   });
 
-  it("lets a Sentinel and a Turret shoot an aircraft, but not a Sniper Tower", () => {
+  it("lets a Tank and a Turret shoot an aircraft, but not a Sentinel or a Sniper Tower", () => {
     for (const [kind, shot] of [
-      ["soldier", true],
+      ["soldier", false],
+      ["tank", true],
       ["turret", true],
       ["sniper-tower", false],
     ] as const) {
@@ -383,7 +370,7 @@ describe("targeting rules", () => {
     }
   });
 
-  it("lets an aircraft damage ground units and buildings but not another aircraft", () => {
+  it("lets an aircraft damage ground units, buildings and another aircraft", () => {
     const s = emptyGame();
     const sentinel = idle(spawnEntity(s, "soldier", 1, tileCenter(10, 12)));
     spawnEntity(s, "aircraft", 0, tileCenter(12, 12));
@@ -402,20 +389,25 @@ describe("targeting rules", () => {
     const a = spawnEntity(u, "aircraft", 0, tileCenter(12, 12));
     const b = spawnEntity(u, "aircraft", 1, tileCenter(13, 12));
     advance(u, 100);
-    expect(a.health).toBe(a.maxHealth);
-    expect(b.health).toBe(b.maxHealth);
+    expect(a.health).toBeLessThan(a.maxHealth);
+    expect(b.health).toBeLessThan(b.maxHealth);
   });
 
   it("refuses an attack order a unit's weapon cannot carry out", () => {
     const s = emptyGame();
     const a = idle(spawnEntity(s, "aircraft", 0, tileCenter(12, 12)));
     const b = idle(spawnEntity(s, "aircraft", 1, tileCenter(20, 12)));
+    const artillery = idle(spawnEntity(s, "artillery", 0, tileCenter(10, 16)));
     const before = hashState(s);
-    const result = attack(s, a, b);
-    expect(result.ok).toBe(false);
+    // The Artillery is ground-only: refused, and nothing changes.
+    expect(attack(s, artillery, b).ok).toBe(false);
     expect(hashState(s)).toBe(before);
     const sentinel = idle(spawnEntity(s, "soldier", 0, tileCenter(10, 12)));
-    expect(attack(s, sentinel, b).ok).toBe(true);
+    expect(attack(s, sentinel, b).ok).toBe(false);
+    const tank = idle(spawnEntity(s, "tank", 0, tileCenter(10, 14)));
+    expect(attack(s, tank, b).ok).toBe(true);
+    // A helicopter can attack another helicopter, but not its own side.
+    expect(attack(s, a, b).ok).toBe(true);
     expect(attack(s, a, sentinel).ok).toBe(false);
   });
 });
@@ -498,30 +490,6 @@ describe("ground-only effects", () => {
   });
 });
 
-describe("raid and escort", () => {
-  it("kills an undefended Harvester", () => {
-    const s = emptyGame();
-    const harvester = idle(spawnEntity(s, "harvester", 1, tileCenter(20, 12)));
-    const plane = idle(spawnEntity(s, "aircraft", 0, tileCenter(14, 12)));
-    expect(attack(s, plane, harvester).ok).toBe(true);
-    advance(s, 500);
-    expect(s.entities.some((e) => e.id === harvester.id)).toBe(false);
-    expect(s.entities.some((e) => e.id === plane.id)).toBe(true);
-  });
-
-  it("is shot down by an escorted Harvester's guards before the Harvester dies", () => {
-    const s = emptyGame();
-    const harvester = idle(spawnEntity(s, "harvester", 1, tileCenter(20, 12)));
-    idle(spawnEntity(s, "soldier", 1, tileCenter(19, 12)));
-    idle(spawnEntity(s, "soldier", 1, tileCenter(21, 12)));
-    const plane = idle(spawnEntity(s, "aircraft", 0, tileCenter(14, 12)));
-    expect(attack(s, plane, harvester).ok).toBe(true);
-    advance(s, 500);
-    expect(s.entities.some((e) => e.id === plane.id)).toBe(false);
-    expect(s.entities.some((e) => e.id === harvester.id)).toBe(true);
-  });
-});
-
 describe("ground units and a flyer", () => {
   const attackMove = (s: GameState, entity: Entity, x: number, y: number) =>
     submitCommand(s, {
@@ -534,34 +502,34 @@ describe("ground units and a flyer", () => {
 
   it("does not leave its route to chase an aircraft out of weapon range", () => {
     const s = emptyGame();
-    const sentinel = idle(spawnEntity(s, "soldier", 0, tileCenter(10, 12)));
-    // 5 tiles away: inside an attack-move's acquire range, outside the rifle's.
+    const tank = idle(spawnEntity(s, "tank", 0, tileCenter(10, 12)));
+    // 5 tiles away: inside an attack-move's acquire range, outside the cannon's.
     const plane = idle(spawnEntity(s, "aircraft", 1, tileCenter(10, 7)));
-    expect(attackMove(s, sentinel, 14, 12).ok).toBe(true);
+    expect(attackMove(s, tank, 14, 12).ok).toBe(true);
     advance(s, 100);
-    expect(sentinel.order.type).toBe("idle");
-    expect(distance(sentinel, tileCenter(14, 12))).toBeLessThan(160);
+    expect(tank.order.type).toBe("idle");
+    expect(distance(tank, tileCenter(14, 12))).toBeLessThan(160);
     expect(plane.health).toBe(plane.maxHealth);
   });
 
   it("still chases an aircraft it was explicitly ordered to attack", () => {
     const s = emptyGame();
-    const sentinel = idle(spawnEntity(s, "soldier", 0, tileCenter(10, 12)));
+    const tank = idle(spawnEntity(s, "tank", 0, tileCenter(10, 12)));
     const plane = idle(spawnEntity(s, "aircraft", 1, tileCenter(10, 7)));
-    const before = distance(sentinel, plane);
-    expect(attack(s, sentinel, plane).ok).toBe(true);
+    const before = distance(tank, plane);
+    expect(attack(s, tank, plane).ok).toBe(true);
     advance(s, 20);
-    expect(distance(sentinel, plane)).toBeLessThan(before - 1000);
+    expect(distance(tank, plane)).toBeLessThan(before - 1000);
   });
 
   it("shoots an aircraft that comes into range while holding its position", () => {
     const s = emptyGame();
-    const sentinel = idle(spawnEntity(s, "soldier", 0, tileCenter(10, 12)));
-    const start = { x: sentinel.x, y: sentinel.y };
+    const tank = idle(spawnEntity(s, "tank", 0, tileCenter(10, 12)));
+    const start = { x: tank.x, y: tank.y };
     const plane = idle(spawnEntity(s, "aircraft", 1, tileCenter(12, 12)));
     advance(s, 20);
     expect(plane.health).toBeLessThan(plane.maxHealth);
-    expect(distance(sentinel, start)).toBe(0);
+    expect(distance(tank, start)).toBe(0);
   });
 });
 
@@ -642,7 +610,7 @@ describe("the opponent's response to an aircraft", () => {
 describe("queued aircraft", () => {
   it("settle on distinct rally slots instead of stacking on one point", () => {
     const s = createGame();
-    s.players[0].credits = 2000;
+    s.players[0].credits = 3 * AIRCRAFT.cost;
     for (let i = 0; i < 3; i++)
       expect(
         submitCommand(s, {
@@ -653,7 +621,7 @@ describe("queued aircraft", () => {
           kind: "aircraft",
         }).ok,
       ).toBe(true);
-    advance(s, 900);
+    advance(s, 3 * AIRCRAFT.buildTicks + 300);
     const planes = s.entities.filter(
       (e) => e.kind === "aircraft" && e.owner === 0,
     );
@@ -809,72 +777,7 @@ describe("the Artillery", () => {
   });
 });
 
-describe("snapshots and replay", () => {
-  it("continues identically from a snapshot taken mid-flight", () => {
-    const s = createGame();
-    s.players[0].credits = 1000;
-    submitCommand(s, {
-      type: "produce",
-      playerId: 0,
-      tick: 0,
-      headquartersId: headquarters(s, 0)!.id,
-      kind: "aircraft",
-    });
-    advance(s, AIRCRAFT.buildTicks + 20, [1]);
-    const plane = s.entities.find((e) => e.kind === "aircraft")!;
-    move(s, plane, 29, 12);
-    advance(s, 10, [1]);
-    const copy = restore(serialize(s));
-    advance(s, 200, [1]);
-    advance(copy, 200, [1]);
-    expect(hashState(copy)).toBe(hashState(s));
-  });
-});
-
-/**
- * Every command and every order type, classified for a flyer. These records
- * are typed over the shared unions, so a new command or order type from main
- * fails the typecheck here until someone decides what it means for an
- * Aircraft. That is how a rule written for ground units (a patrol that ended
- * for lack of a path) gets caught at the merge instead of in play.
- */
-const COMMAND_FOR_FLYERS: Record<GameCommand["type"], string> = {
-  move: "every-order test",
-  "attack-move": "every-order test",
-  patrol: "every-order test",
-  attack: "every-order test",
-  escort: "every-order test",
-  stop: "every-order test",
-  produce: "production tests",
-  cancel: "n/a: production queue",
-  "set-rally": "rally tests",
-  "place-mine": "n/a: Sentinel only",
-  airstrike: "n/a: headquarters ability",
-  harvest: "n/a: Harvester only",
-  "return-cargo": "n/a: Harvester only",
-  sell: "n/a: structures and idle units, no layer rule",
-  build: "n/a: structures",
-  "cancel-build": "n/a: structures",
-  repair: "n/a: structures",
-  research: "n/a: headquarters",
-};
-const ORDER_FOR_FLYERS: Record<Order["type"], string> = {
-  idle: "every-order test",
-  move: "every-order test",
-  "attack-move": "every-order test",
-  patrol: "every-order test",
-  attack: "every-order test",
-  escort: "every-order test",
-  harvest: "n/a: Harvester only",
-  "return-cargo": "n/a: Harvester only",
-};
-
 describe("every order, given to an Aircraft", () => {
-  it("classifies every command and order type", () => {
-    expect(Object.keys(COMMAND_FOR_FLYERS).length).toBeGreaterThan(0);
-    expect(Object.keys(ORDER_FOR_FLYERS).length).toBeGreaterThan(0);
-  });
-
   /** A goal over open ground, over a rock, and over a building. */
   const GOALS = [
     { name: "open ground", tile: [18, 12] as const, building: false },

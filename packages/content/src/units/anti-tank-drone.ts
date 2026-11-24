@@ -13,14 +13,16 @@ export const DRONE_INFANTRY_IMPACT = {
 /**
  * Foot soldiers: the Drone's infantry targets (75% of maximum health on the
  * primary target, 50% on up to three observed infantry neighbours). Every new
- * infantry kind belongs here; the Grenadier is infantry (#192).
+ * infantry kind belongs here; the Grenadier (#192) and the RPG soldier (#237)
+ * are infantry.
  */
 export function isInfantry(kind: EntityKind): boolean {
   return (
     kind === "soldier" ||
     kind === "shielded-sentinel" ||
     kind === "medic" ||
-    kind === "grenadier"
+    kind === "grenadier" ||
+    kind === "rpg-soldier"
   );
 }
 

@@ -1,4 +1,4 @@
-import type { EntityKind, Layer } from "@bac/shared";
+import type { Entity, EntityKind, Layer } from "@bac/shared";
 import { DEFINITIONS, isDroneTarget } from "@bac/content";
 
 const ALL_LAYERS: readonly Layer[] = ["ground", "air"];
@@ -22,9 +22,10 @@ export function isAirborne(entity: { kind: EntityKind }): boolean {
  * allows (Tanks and infantry).
  */
 export function canTarget(
-  attacker: { kind: EntityKind },
-  target: { kind: EntityKind },
+  attacker: Pick<Entity, "kind" | "tunnel">,
+  target: Pick<Entity, "kind" | "tunnel">,
 ): boolean {
+  if (attacker.tunnel?.id !== target.tunnel?.id) return false;
   const def = DEFINITIONS[attacker.kind];
   if (def.behavior === "intercept" && !isDroneTarget(target.kind)) return false;
   return (def.targets ?? ALL_LAYERS).includes(layerOf(target.kind));

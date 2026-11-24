@@ -1,34 +1,33 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { setSpatialIndexEnabled } from "../../simulation/src/spatial-index";
 import {
   attackMove,
   crowdMove,
   legalCrowd,
   melee,
-  runScenario,
   skirmish,
+  tickHashes,
 } from "./crowd-scenarios";
 
-// Recorded on main 9018adb with the spatial index removed (#260), then
-// checked with it: both give these exact values. The
-// digest folds the state hash of every tick, so it changes if any single tick
-// differs, not only the final state. A pure speed-up must keep all of them.
-describe("simulation results stay identical tick for tick (#260)", () => {
-  it.each([
-    {
-      scenario: crowdMove,
-      expected: { digest: "6a7cd497", final: "8110c580" },
+// Each workload runs twice in the same process: once with a plain scan of
+// every entity and once with the spatial index (#260). The state hash of every
+// tick must match, so the test checks the whole run, not only the end, and it
+// does not depend on the platform: a difference between macOS and Linux would
+// show up in both runs alike and cancel out.
+describe("the spatial index changes no tick (#260)", () => {
+  afterEach(() => setSpatialIndexEnabled(true));
+
+  it.each([crowdMove, legalCrowd, melee, attackMove, skirmish])(
+    "$name",
+    (scenario) => {
+      setSpatialIndexEnabled(false);
+      const plain = tickHashes(scenario);
+      setSpatialIndexEnabled(true);
+      const indexed = tickHashes(scenario);
+      expect(plain).toHaveLength(scenario.ticks);
+      // The first differing tick, not a 600-entry diff, is what a reader needs.
+      const first = plain.findIndex((hash, tick) => hash !== indexed[tick]);
+      expect(first).toBe(-1);
     },
-    {
-      scenario: legalCrowd,
-      expected: { digest: "19837df3", final: "8f3dbeec" },
-    },
-    { scenario: melee, expected: { digest: "44093bdb", final: "80e7ef83" } },
-    {
-      scenario: attackMove,
-      expected: { digest: "fdbead58", final: "7c5274b9" },
-    },
-    { scenario: skirmish, expected: { digest: "79b786a3", final: "6a9ac6a5" } },
-  ])("$scenario.name", ({ scenario, expected }) => {
-    expect(runScenario(scenario)).toEqual(expected);
-  });
+  );
 });

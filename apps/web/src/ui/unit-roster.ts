@@ -1,0 +1,89 @@
+import type { UnitKind } from "@bac/shared";
+import {
+  ARMOR_LABELS,
+  DEFINITIONS,
+  WEAPON_LABELS,
+  producerKindOf,
+} from "@bac/content";
+import { escapeHtml } from "./dom";
+import { groupProductionUnits } from "./production-groups";
+
+/**
+ * Hand-written Field manual advice: how to use a unit or what it is good
+ * against. Optional on purpose: every trainable unit gets an entry generated
+ * from its definition whether or not it has a tip, so a new unit can never be
+ * missing from the manual (#346).
+ */
+export const TIPS: Partial<Record<UnitKind, string>> = {
+  tank: "It costs more and takes longer to build than a Sentinel, but hits harder.",
+  "rpg-soldier":
+    "Its rockets hit enemy Tanks, Artillery and Harvesters, and buildings you order it to attack, but never infantry. Right-clicking enemy infantry with RPG soldiers selected sends them along with the rest of your selection without firing at it.",
+  grenadier:
+    "Each grenade bursts on its target and damages units and buildings on the ground alike, but never your own or anything flying. It reloads more slowly than a Sentinel, so use it against groups.",
+  "heavy-harvester":
+    "Its armor halves rifle fire, but it costs more and fills up no faster than a Harvester, so it pays off on far crystal fields, where it makes fewer trips. Tanks and other cannons still beat it.",
+  artillery:
+    "It hits enemy units and buildings across the map, wherever one of your units or buildings currently sees them. Right-click an enemy to prioritize it.",
+  "shielded-sentinel": `Its ${DEFINITIONS["shielded-sentinel"].shield}-point shield never recharges; damage beyond it reaches health.`,
+};
+
+export interface RosterEntry {
+  kind: UnitKind;
+  name: string;
+  text: string;
+}
+
+const producerName = (kind: UnitKind) =>
+  producerKindOf(kind) === "port" ? "a Port" : "your headquarters";
+
+/**
+ * One Field manual entry per trainable unit, in the sidebar's production
+ * order. The facts (armor, weapon, cost, producer) come from the definition,
+ * so they cannot drift from the game the way hand-written text did (#385).
+ */
+export function unitRoster(): RosterEntry[] {
+  return groupProductionUnits().flatMap(({ kinds }) =>
+    kinds.map((kind) => {
+      const def = DEFINITIONS[kind];
+      // The Anti-Tank Drone has no weapon class: it damages by crashing.
+      const weapon = def.weapon
+        ? WEAPON_LABELS[def.weapon]
+        : def.behavior === "intercept"
+          ? "Single-use impact"
+          : "Unarmed";
+      const facts = `${ARMOR_LABELS[def.armor]} armor · ${weapon} · ◆ ${def.cost} at ${producerName(kind)}.`;
+      const tip = TIPS[kind];
+      return {
+        kind,
+        name: def.name,
+        text: [`${def.description}.`, tip, facts].filter(Boolean).join(" "),
+      };
+    }),
+  );
+}
+
+/** The roster as `<dt>`/`<dd>` pairs for the Field manual's searchable list. */
+export function unitRosterHtml(): string {
+  return unitRoster()
+    .map(
+      ({ kind, name, text }) =>
+        `<dt data-unit="${kind}">${escapeHtml(name)}</dt><dd>${escapeHtml(text)}</dd>`,
+    )
+    .join("\n      ");
+}
+
+/**
+ * The main-menu briefing's production line, "Produce Sentinels, Tanks and
+ * N more unit types at your headquarters.", with N counted from the
+ * definitions so it grows with the roster instead of naming two units.
+ */
+export function productionBriefing(): string {
+  const atHeadquarters = unitRoster().filter(
+    ({ kind }) => producerKindOf(kind) === "headquarters",
+  );
+  const named = [DEFINITIONS.soldier.name, DEFINITIONS.tank.name];
+  const more = atHeadquarters.length - named.length;
+  return more > 0
+    ? `Produce ${named[0]}s, ${named[1]}s and ${more} more unit types at your headquarters.`
+    : `Produce ${named[0]}s and ${named[1]}s at your headquarters.`;
+}

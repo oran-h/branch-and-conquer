@@ -17,7 +17,9 @@ export function pickAt(
   onSprite: (entity: Entity) => boolean = () => false,
 ): Entity | undefined {
   const reach = (e: Entity) => clickDistance(e, point);
-  const byReach = [...entities].sort((a, b) => reach(a) - reach(b));
+  const byReach = [...entities]
+    .filter((e) => !e.tunnel)
+    .sort((a, b) => reach(a) - reach(b));
   // A flyer is drawn above everything on the ground, so a click on its body
   // picks it even when a ground unit is nearer or ties; its shadow is not part
   // of the body, so a click there still falls through to what is on the ground.

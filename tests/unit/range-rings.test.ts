@@ -116,6 +116,34 @@ describe("range rings", () => {
     ).toEqual([]);
   });
 
+  test("selected underground Sentinels and Medics have no surface ring", () => {
+    const tunnel = { id: 100, entry: 0 as const, progress: 1000 };
+    expect(
+      rangeRings(
+        [
+          entity("soldier", 5000, 6000, { tunnel }),
+          entity("medic", 8000, 6000, { tunnel }),
+        ],
+        shown,
+      ),
+    ).toEqual([]);
+  });
+
+  test("mixed selections retain surface rings and a unit's ring returns after exiting", () => {
+    const surface = entity("tank", 2000, 3000);
+    const traveller = entity("soldier", 9000, 6000, {
+      tunnel: { id: 100, entry: 0, progress: 1000 },
+    });
+    expect(rangeRings([surface, traveller], shown)).toEqual([
+      { range: DEFINITIONS.tank.range, x: surface.x, y: surface.y },
+    ]);
+    delete traveller.tunnel;
+    expect(rangeRings([surface, traveller], shown)).toEqual([
+      { range: DEFINITIONS.soldier.range, x: traveller.x, y: traveller.y },
+      { range: DEFINITIONS.tank.range, x: surface.x, y: surface.y },
+    ]);
+  });
+
   test("ring centers follow the drawn (interpolated) position when given", () => {
     const sentinel = entity("soldier", 1000, 1000);
     expect(

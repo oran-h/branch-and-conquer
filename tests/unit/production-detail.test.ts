@@ -60,6 +60,28 @@ test("the latest input decides which tile the line describes", () => {
   expect(chooseDetail(null, null, "focus")).toBeNull();
 });
 
+test("a remembered tile the current producer does not show is never described (#403)", () => {
+  // The reasons list only the tiles shown: base units at the headquarters,
+  // ships at a Port.
+  const atHeadquarters = { soldier: "", tank: "Not enough credits." };
+  const atPort = { gunboat: "" };
+  // The pointer rested on Gunboat at the Port, then a control-group key
+  // selected the headquarters without moving it: no Gunboat details.
+  expect(chooseDetail("gunboat", null, "pointer", atHeadquarters)).toBeNull();
+  // The other way: Tab focused Tank at the headquarters, then the Port.
+  expect(chooseDetail(null, "tank", "focus", atPort)).toBeNull();
+  // A stale input gives way to the other one when that tile is shown.
+  expect(chooseDetail("gunboat", "tank", "pointer", atHeadquarters)).toBe(
+    "tank",
+  );
+  expect(chooseDetail("soldier", "gunboat", "focus", atHeadquarters)).toBe(
+    "soldier",
+  );
+  // Shown tiles behave as before.
+  expect(chooseDetail("soldier", "tank", "focus", atHeadquarters)).toBe("tank");
+  expect(chooseDetail("gunboat", null, "pointer", atPort)).toBe("gunboat");
+});
+
 test("a pointer event at the cursor's last position is not a move", () => {
   // Content scrolling or reflowing under a resting cursor fires pointer
   // events at the same spot; only a real change of position is a move.

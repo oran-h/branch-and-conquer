@@ -1,3 +1,32 @@
+.menu-difficulty {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px solid #ffffff12;
+  padding: 12px 0;
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: #d0dfb8;
+}
+.difficulty-choice {
+  background: transparent;
+  border: 1px solid #a7bc8155;
+  border-radius: 3px;
+  padding: 6px 10px;
+  font-size: 12px;
+  color: #a8b69e;
+  cursor: pointer;
+}
+.difficulty-choice[aria-pressed="true"] {
+  background: #bdd68c;
+  border-color: #c9dfaa;
+  color: #192616;
+  font-weight: 600;
+}
+.difficulty-choice:focus-visible {
+  outline: 2px solid #c9dfaa;
+  outline-offset: 2px;
+}
 .menu-actions {
   display: grid;
   gap: 10px;
@@ -21,6 +50,21 @@
   border-color: #c9dfaa;
   background: #27362b;
 }
+#continue-game small {
+  display: block;
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 400;
+  color: #a8b69e;
+}
+.continue-note {
+  margin: 0;
+  color: #f0d68a;
+  font-size: 12px;
+}
+.continue-note:empty {
+  display: none;
+}
 .result-menu {
   width: 100%;
   margin-top: 10px;
@@ -29,12 +73,15 @@
 .pause-actions {
   display: flex !important;
   justify-content: center;
-  gap: 18px;
+  /* At narrow widths the row wraps between buttons, not inside a label. */
+  flex-wrap: wrap;
+  gap: 6px 18px;
   margin-top: 6px !important;
 }
 .pause-actions .text-button {
   font-size: 11px;
   letter-spacing: 0.3px;
+  white-space: nowrap;
 }
 /* Restart skirmish waiting for its confirming second activation (#191). Only
    the colour changes, so the centred row does not shift under the pointer. */
@@ -149,4 +196,212 @@
   border: 1px solid #a7bc8155;
   border-radius: 3px;
   padding: 6px 9px;
+}
+
+.battlefield-choice select:focus-visible {
+  outline: 2px solid #c9dfaa;
+  outline-offset: 2px;
+}
+
+.battlefield-seed-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: #c4cebb;
+  font-size: 12px;
+}
+
+.battlefield-seed-row[hidden] {
+  display: none;
+}
+
+.battlefield-seed-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.battlefield-seed-controls input {
+  width: 108px;
+  color: #d5e3c4;
+  background: #1f2b23;
+  border: 1px solid #a7bc8155;
+  border-radius: 3px;
+  padding: 5px 8px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.battlefield-seed-controls input:focus-visible {
+  outline: 2px solid #c9dfaa;
+  outline-offset: 1px;
+}
+
+/* Short laptop screens (#404): compact the main menu so every control fits
+   without scrolling. Scoped to #start-screen so the result screen and the
+   shared .start-card rules keep their look; nothing changes at >= 900px. */
+@media (max-height: 899px) {
+  #start-screen {
+    padding-block: 12px;
+  }
+  #start-screen .start-card {
+    padding: 24px 32px;
+  }
+  #start-screen .start-card h2 {
+    font-size: 48px;
+    margin: 8px 0 10px;
+  }
+  #start-screen .briefing {
+    margin: 14px 0;
+  }
+  #start-screen .briefing p {
+    margin: 8px 0;
+  }
+  #start-screen .menu-difficulty {
+    padding: 8px 0;
+  }
+  #start-screen .menu-actions,
+  #start-screen .menu-secondary {
+    gap: 8px;
+  }
+  #start-screen .primary-button {
+    padding-block: 11px;
+  }
+  #start-screen .secondary-button {
+    padding-block: 8px;
+  }
+  #start-screen .tutorial-button {
+    margin-top: 0;
+    padding-block: 9px;
+  }
+  #start-screen .start-footnote {
+    margin-top: 8px;
+  }
+}
+/* Starts above responsive.css's 730 px step: between 731 and 740 px the first
+   step alone still overflowed by a few pixels. */
+@media (max-height: 740px) {
+  #start-screen .start-card {
+    padding: 18px 32px;
+  }
+  #start-screen .start-card h2 {
+    font-size: 42px;
+    margin: 4px 0 6px;
+  }
+  #start-screen .briefing {
+    margin: 10px 0;
+  }
+  #start-screen .start-intro {
+    line-height: 1.45;
+  }
+  #start-screen .briefing p {
+    margin: 6px 0;
+  }
+}
+
+/* A separate mode entry keeps its fixed island map distinct from map selection. */
+.naval-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  border-color: #3b8eaa;
+  background: linear-gradient(110deg, #123548, #10242f);
+}
+.naval-entry strong {
+  color: #a8e5f1;
+  font-size: 15px;
+}
+.naval-entry small {
+  display: block;
+  margin-top: 4px;
+  color: #9eb7c4;
+  font-size: 11px;
+}
+.naval-entry > span:last-child {
+  color: #82cddd;
+  font-size: 25px;
+}
+
+#start-screen .start-card[aria-labelledby="start-title"] {
+  width: min(820px, calc(100vw - 48px));
+  max-height: 100%;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: 1fr 1.12fr;
+  gap: 32px;
+}
+.menu-overview {
+  align-self: center;
+}
+.menu-controls {
+  min-width: 0;
+}
+.menu-controls .menu-difficulty {
+  border-top: 0;
+  padding-top: 0;
+}
+.naval-chart {
+  height: 128px;
+  margin-top: 30px;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid #518da544;
+  border-radius: 4px;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 23px, #9ccbd409 23px 24px),
+    repeating-linear-gradient(90deg, #102b38 0 23px, #9ccbd409 23px 24px);
+}
+.chart-island {
+  position: absolute;
+  z-index: 1;
+  top: 30px;
+  width: 52px;
+  height: 54px;
+  border: 1px solid #70957b;
+  border-radius: 35% 20% 40% 24%;
+  background: #435f4d;
+  box-shadow: 0 0 0 5px #70957b18;
+}
+.chart-home {
+  left: 22px;
+  border-right: 3px solid #7bd3ee;
+}
+.chart-enemy {
+  right: 22px;
+  border-left: 3px solid #e98d7b;
+  transform: rotate(180deg);
+}
+.chart-centre {
+  width: 26px;
+  height: 28px;
+  left: calc(50% - 13px);
+  top: 43px;
+}
+.chart-route {
+  position: absolute;
+  left: 57px;
+  right: 57px;
+  top: 21px;
+  height: 73px;
+  border: 1px dashed #a5cbd47a;
+  border-radius: 40%;
+}
+.naval-chart small {
+  position: absolute;
+  bottom: 8px;
+  left: 12px;
+  color: #9cbcc7;
+  font-size: 9px;
+  letter-spacing: 1px;
+}
+@media (max-width: 900px) {
+  #start-screen .start-card[aria-labelledby="start-title"] {
+    display: block;
+    width: 430px;
+  }
+  .naval-chart {
+    display: none;
+  }
 }

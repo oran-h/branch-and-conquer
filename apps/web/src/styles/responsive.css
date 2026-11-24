@@ -1,19 +1,35 @@
 @media (min-height: 900px) {
   .portrait-wrap {
-    height: 155px;
+    height: 70px;
+    margin-top: 8px;
   }
   .portrait-wrap canvas {
-    width: 138px;
-    height: 138px;
+    width: 64px;
+    height: 64px;
   }
   .selection-panel {
-    padding-top: 24px;
+    padding-top: 12px;
   }
   .selection-title h1 {
-    font-size: 28px;
+    font-size: 22px;
   }
   .order-actions {
-    margin-bottom: 26px;
+    margin: 9px 0 14px;
+  }
+  .order-actions button {
+    padding: 7px 10px;
+  }
+  .production-panel {
+    padding-top: 10px;
+  }
+  .production-panel .section-heading {
+    margin-bottom: 8px;
+  }
+  .queue-heading {
+    margin-top: 9px;
+  }
+  .queue {
+    margin-top: 5px;
   }
   .sidebar {
     padding: 0 24px;
@@ -21,11 +37,15 @@
   .command-layout {
     grid-template-columns: minmax(0, 1fr) 320px;
   }
-  .objective {
-    margin-bottom: 24px;
-  }
   .selection-panel #selection-description {
-    margin: 17px 0;
+    min-height: 22px;
+    margin: 6px 0;
+    line-height: 1.35;
+  }
+}
+@media (max-width: 1520px) {
+  .operation {
+    display: none;
   }
 }
 @media (max-width: 1100px) {
@@ -48,21 +68,16 @@
 }
 @media (max-height: 730px) {
   .selection-panel {
-    padding-top: 12px;
-  }
-  .selection-panel #selection-description {
-    min-height: 28px;
-    margin: 8px 0;
+    padding-top: 6px;
   }
   .objective {
-    padding-top: 12px;
-    margin-bottom: 10px;
+    padding: 5px 0;
   }
   .topbar {
-    height: 64px;
+    height: 56px;
   }
   .screen-overlay {
-    inset: 64px 0 35px;
+    inset: 56px 0 35px;
   }
   .start-card {
     padding: 25px 32px;
@@ -103,49 +118,117 @@
 
 /* Keep the command queue in reach when the roster spans three rows. */
 @media (max-height: 899px) {
+  .selection-panel {
+    padding-top: 5px;
+  }
+  .selection-panel #selection-description {
+    min-height: 16px;
+    margin: 3px 0;
+    line-height: 1.2;
+  }
+  .health-track {
+    margin-top: 4px;
+  }
   .order-actions {
-    margin: 10px 0 13px;
+    margin: 4px 0 5px;
+    gap: 3px;
+  }
+  .order-actions button {
+    padding: 3px 7px;
+    font-size: 11px;
   }
   .sidebar-header {
-    height: 34px;
+    height: 20px;
   }
   .portrait-wrap {
-    height: 50px;
+    height: 30px;
+    margin-top: 3px;
   }
   .portrait-wrap canvas {
-    width: 50px;
-    height: 50px;
+    width: 28px;
+    height: 28px;
   }
   .production-panel {
-    padding-top: 10px;
+    padding-top: 4px;
   }
   .production-panel .section-heading {
-    margin-bottom: 6px;
+    margin-bottom: 3px;
   }
-  .production-grid {
-    gap: 4px;
+  .production-groups {
+    gap: 3px;
+  }
+  .production-group-toggle {
+    padding: 3px 7px;
+  }
+  .production-group-grid {
+    gap: 3px;
+    padding: 3px;
   }
   .production-button {
     gap: 1px;
-    padding: 3px 2px;
+    padding: 2px;
+  }
+  .production-button strong {
+    font-size: 13px;
+    min-height: 1.9em;
   }
   .unit-symbol {
-    width: 22px;
-    height: 22px;
+    width: 18px;
+    height: 18px;
   }
   .production-button strong kbd {
     margin-left: 3px;
   }
   .production-detail {
-    margin-top: 5px;
+    margin-top: 3px;
+    min-height: 5.1em;
+    font-size: 10.5px;
+    line-height: 1.25;
   }
   .queue-heading {
-    margin-top: 6px;
+    margin-top: 3px;
   }
   .queue {
-    margin-top: 4px;
+    margin-top: 2px;
+    min-height: 24px;
   }
   .queue-item {
-    padding-block: 6px;
+    padding-block: 3px;
+  }
+  .objective {
+    padding-top: 3px;
+    margin-bottom: 3px;
+    gap: 6px;
+  }
+  .objective-icon {
+    font-size: 16px;
+    line-height: 16px;
+  }
+  .objective h2 {
+    font-size: 10.5px;
+    margin: 0;
+  }
+  .objective p {
+    font-size: 8.5px;
+    line-height: 1.15;
+  }
+  .army-button {
+    margin-bottom: 3px;
+    padding: 3px 8px;
+  }
+  .minimap-panel {
+    padding: 3px 0 4px;
+    gap: 2px;
+  }
+  .minimap {
+    width: 147px;
+  }
+  .camera-controls {
+    padding: 3px;
+    gap: 2px;
+  }
+  .camera-controls button,
+  .camera-controls .fit-map {
+    height: 19px;
   }
 }

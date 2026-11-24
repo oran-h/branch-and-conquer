@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { TILE, type GameState } from "@bac/shared";
 import { tileCenter } from "@bac/content";
-import { createGame, spawnEntity } from "@bac/simulation";
+import { createGame, spawnEntity, step, submitCommand } from "@bac/simulation";
 import { structureAt } from "../../simulation/src/buildings/occupancy";
 import { move } from "../../simulation/src/systems/movement";
 import { updateInterceptor } from "../../simulation/src/systems/interceptor";
@@ -9,7 +9,10 @@ import {
   entitiesNear,
   withSpatialIndex,
 } from "../../simulation/src/spatial-index";
+import { updateTunnelUnit } from "../../simulation/src/tunnels/transit";
+import { tunnelLength } from "@bac/content";
 import { advance } from "./index";
+import { entrant, tunnelGame } from "./tunnel-fixtures";
 
 // The tick-by-tick hashes in crowd-equivalence.test.ts show that results do
 // not change. These cases pin the index itself, where a stale entry could hide
@@ -59,6 +62,25 @@ describe("per-tick spatial index (#260)", () => {
     });
     for (const unit of [aircraft, drone])
       expect(Math.floor(unit.y / TILE)).toBeGreaterThan(8);
+  });
+
+  it("follows a unit that leaves a tunnel, which moves it a long way at once", () => {
+    const g = tunnelGame(),
+      traveler = entrant(g, 0, 0);
+    submitCommand(g.s, traveler.command);
+    step(g.s);
+    expect(traveler.unit.tunnel).toBeDefined();
+    // At the far end: the next update puts the unit on the surface.
+    traveler.unit.tunnel!.progress = tunnelLength(g.t.route);
+    const before = { x: traveler.unit.x, y: traveler.unit.y };
+    withSpatialIndex(g.s, () => {
+      updateTunnelUnit(g.s, traveler.unit);
+      expect(traveler.unit.tunnel).toBeUndefined();
+      expect(traveler.unit.x).not.toBe(before.x);
+      expect(near(g.s, traveler.unit.x, traveler.unit.y)).toContain(
+        traveler.unit.id,
+      );
+    });
   });
 
   it("sees units spawned and removed while it is active", () => {

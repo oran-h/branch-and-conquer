@@ -1,6 +1,7 @@
 import type { PlayerId, Point } from "./world";
 import type { ConstructibleKind, UnitKind } from "./entities";
-import type { UpgradeKind } from "./state";
+import type { TunnelTile } from "./tunnels";
+import type { CableCarStation, UpgradeKind } from "./state";
 
 export interface CommandBase {
   playerId: PlayerId;
@@ -8,9 +9,28 @@ export interface CommandBase {
 }
 
 export type GameCommand =
+  | (CommandBase & { type: "build-tunnel"; start: TunnelTile; end: TunnelTile })
+  | (CommandBase & {
+      type: "enter-tunnel";
+      entityIds: number[];
+      entranceId: number;
+    })
   | (CommandBase & { type: "place-mine"; sentinelId: number })
+  | (CommandBase & { type: "base-blast"; headquartersId: number })
+  | (CommandBase & {
+      type: "dig-trench";
+      sentinelId: number;
+      tileX: number;
+      tileY: number;
+    })
   | (CommandBase & {
       type: "airstrike";
+      headquartersId: number;
+      tileX: number;
+      tileY: number;
+    })
+  | (CommandBase & {
+      type: "launch-drone";
       headquartersId: number;
       tileX: number;
       tileY: number;
@@ -25,8 +45,19 @@ export type GameCommand =
   | (CommandBase & { type: "attack"; entityIds: number[]; targetId: number })
   | (CommandBase & { type: "escort"; entityIds: number[]; targetId: number })
   | (CommandBase & { type: "harvest"; entityIds: number[]; depositId: number })
+  | (CommandBase & {
+      type: "clear-obstacle";
+      entityIds: number[];
+      tileX: number;
+      tileY: number;
+    })
   | (CommandBase & { type: "return-cargo"; harvesterId: number })
   | (CommandBase & { type: "stop"; entityIds: number[] })
+  | (CommandBase & {
+      type: "board-cable-car";
+      station: CableCarStation;
+      entityIds: number[];
+    })
   | (CommandBase & { type: "sell"; entityIds: number[] })
   | (CommandBase & { type: "produce"; headquartersId: number; kind: UnitKind })
   | (CommandBase & {

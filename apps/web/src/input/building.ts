@@ -3,6 +3,8 @@ import { DEFINITIONS } from "@bac/content";
 
 /** What the status line says while a site is chosen. */
 function siteHint(kind: ConstructibleKind): string {
+  if (kind === "refinery")
+    return "Choose explored ground near active crystals. Escape or right click cancels.";
   return kind === "port"
     ? "Choose a site for the Port on a river bank. Escape or right click cancels."
     : `Choose a site for the ${DEFINITIONS[kind].name} near your headquarters. Escape or right click cancels.`;
@@ -10,6 +12,7 @@ function siteHint(kind: ConstructibleKind): string {
 import { buildReadiness, reachableWater, siteCheck } from "@bac/simulation";
 import { issue, view } from "../game/session";
 import { enterTargeting, registerTargeting } from "./targeting";
+import { buildShortcutDecision } from "./action-shortcuts";
 
 /** Building being placed, if the player is choosing a site. */
 let placing: ConstructibleKind | undefined;
@@ -52,8 +55,23 @@ export function togglePlacement(kind: ConstructibleKind): void {
     return;
   }
   enterTargeting("placement");
+  hover = undefined;
   placing = kind;
   view.message = siteHint(kind);
+}
+
+/**
+ * Keyboard building (F, Q, Z): only while the headquarters is selected, then
+ * exactly what the Build button does, so a second press cancels and an
+ * unaffordable building shows the same reason.
+ */
+export function buildFromShortcut(kind: ConstructibleKind): void {
+  const decision = buildShortcutDecision(view);
+  if (!decision.ok) {
+    if (decision.reason) view.message = decision.reason;
+    return;
+  }
+  togglePlacement(kind);
 }
 
 /**

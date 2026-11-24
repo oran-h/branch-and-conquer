@@ -29,6 +29,14 @@ function sourceOf(
   kind: EntityKind | undefined,
 ): SmokeSource | undefined {
   const at = { x: event.to.x, y: event.to.y, tick: event.tick };
+  // A crashed helicopter's wreck burns where it lands (#328).
+  if (event.type === "wreck-impact")
+    return {
+      kind: "plume",
+      ...at,
+      lifetime: PLUME_TICKS,
+      seed: at.x + at.y,
+    };
   if (event.type === "airstrike-impact")
     return { kind: "puff", ...at, lifetime: PUFF_TICKS, seed: at.x + at.y };
   if (event.type === "destroyed" && kind && PRESENTATION[kind].wreckSmoke)

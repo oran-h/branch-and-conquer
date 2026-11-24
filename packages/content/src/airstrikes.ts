@@ -33,3 +33,15 @@ export function airstrikeDrops(flight: AirstrikeFlight, width: number) {
   }
   return drops;
 }
+
+/**
+ * Whether the plane had released this missile. An Iron Dome shoots before the
+ * plane releases anything on the same tick, so a missile whose release age is
+ * the age the plane was shot down was never released.
+ */
+export function missileReleased(
+  flight: AirstrikeFlight,
+  drop: { releaseAge: number },
+): boolean {
+  return flight.downedAge === undefined || drop.releaseAge < flight.downedAge;
+}

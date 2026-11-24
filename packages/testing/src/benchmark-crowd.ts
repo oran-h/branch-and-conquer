@@ -1,11 +1,15 @@
 import { performance } from "node:perf_hooks";
 import { hashState } from "@bac/simulation";
+import { setSpatialIndexEnabled } from "../../simulation/src/spatial-index";
 import { crowdMove, legalCrowd, type Scenario } from "./crowd-scenarios";
 
 // The #260 workloads: 120 Sentinels walking to one tile through each other,
 // as one owner (a stress case above the population limit) and as 60 per side.
 // Reports the median of several runs, because single runs vary by a few percent.
 const RUNS = 5;
+// `--no-index` times the same workloads with a plain scan, to compare (#260).
+const indexed = !process.argv.includes("--no-index");
+setSpatialIndexEnabled(indexed);
 
 const median = (values: number[]): number =>
   [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)]!;
@@ -45,6 +49,7 @@ console.log(
   JSON.stringify(
     {
       runs: RUNS,
+      spatialIndex: indexed,
       results: [measure(crowdMove), measure(legalCrowd)],
       node: process.version,
     },

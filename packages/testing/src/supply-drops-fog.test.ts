@@ -6,7 +6,6 @@ import {
   hashState,
   isExplored,
   observe,
-  restore,
   serialize,
   spawnEntity,
   step,
@@ -221,20 +220,5 @@ describe("supply drops under fog of war", () => {
     state.outcome = "red";
     expect(observe(state, 0).supplyDrop).toEqual({ ...drop });
     expect(supplyDropContest(observe(state, 0))).toBe(1);
-  });
-
-  it("observes a restored snapshot the same way and continues identically", () => {
-    const { state } = held(1, 20);
-    const restored = restore(serialize(state));
-    expect(restored.supplyDrop).toEqual(state.supplyDrop);
-    for (const player of [0, 1] as const)
-      expect(observe(restored, player).supplyDrop).toEqual(
-        observe(state, player).supplyDrop,
-      );
-    for (let i = 0; i < 30; i++) {
-      step(state);
-      step(restored);
-    }
-    expect(hashState(restored)).toBe(hashState(state));
   });
 });

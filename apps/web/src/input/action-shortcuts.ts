@@ -1,4 +1,4 @@
-import type { GameState, UnitKind } from "@bac/shared";
+import type { ConstructibleKind, GameState, UnitKind } from "@bac/shared";
 import { headquarters, validateCommand } from "@bac/simulation";
 
 /**
@@ -14,17 +14,35 @@ export const PRODUCTION_SHORTCUTS: Partial<Record<UnitKind, string>> = {
   harvester: "C",
 };
 
+/**
+ * Build shortcuts by building kind; the letter is shown on the Build button.
+ * F, Q and Z are the free keys the left hand reaches without leaving WASD.
+ */
+export const BUILD_SHORTCUTS: Partial<Record<ConstructibleKind, string>> = {
+  turret: "F",
+  "sniper-tower": "Q",
+  port: "Z",
+};
+
 /** Letter for the Select combat units button. */
 export const SELECT_ARMY_SHORTCUT = "G";
 
 export type ShortcutAction =
-  { type: "produce"; kind: UnitKind } | { type: "select-army" };
+  | { type: "produce"; kind: UnitKind }
+  | { type: "build"; kind: ConstructibleKind }
+  | { type: "select-army" };
 
 const ACTIONS = new Map<string, ShortcutAction>([
   ...Object.entries(PRODUCTION_SHORTCUTS).map(
     ([kind, key]): [string, ShortcutAction] => [
       `Key${key}`,
       { type: "produce", kind: kind as UnitKind },
+    ],
+  ),
+  ...Object.entries(BUILD_SHORTCUTS).map(
+    ([kind, key]): [string, ShortcutAction] => [
+      `Key${key}`,
+      { type: "build", kind: kind as ConstructibleKind },
     ],
   ),
   [`Key${SELECT_ARMY_SHORTCUT}`, { type: "select-army" }],
@@ -78,10 +96,9 @@ export function productionShortcutDecision(
   context: ShortcutContext,
   kind: UnitKind,
 ): ProductionShortcutDecision {
-  const { state, selected } = context;
+  const { state } = context;
   const hq = headquarters(state, 0);
-  if (!hq || selected.length !== 1 || selected[0] !== hq.id)
-    return { ok: false };
+  if (!hq || !headquartersIsSelection(context)) return { ok: false };
   if (!context.started || state.outcome !== "playing") return { ok: false };
   if (context.paused)
     return { ok: false, reason: "Resume the match to produce units." };
@@ -95,6 +112,31 @@ export function productionShortcutDecision(
   return validation.ok
     ? { ok: true }
     : { ok: false, reason: validation.reason };
+}
+
+/** True when the player's own headquarters is the whole selection. */
+function headquartersIsSelection(
+  context: Pick<ShortcutContext, "state" | "selected">,
+): boolean {
+  const hq = headquarters(context.state, 0);
+  return !!hq && context.selected.length === 1 && context.selected[0] === hq.id;
+}
+
+/**
+ * Whether a build shortcut may run: only while the headquarters is the whole
+ * selection, which is when the Build buttons are shown. Credits, cooldown and
+ * cancelling are left to `togglePlacement`, the function the button calls, so
+ * the key shows the same reasons and a second press cancels placement.
+ */
+export function buildShortcutDecision(
+  context: ShortcutContext,
+): ProductionShortcutDecision {
+  if (!headquartersIsSelection(context)) return { ok: false };
+  if (!context.started || context.state.outcome !== "playing")
+    return { ok: false };
+  if (context.paused)
+    return { ok: false, reason: "Resume the match to build." };
+  return { ok: true };
 }
 
 /**

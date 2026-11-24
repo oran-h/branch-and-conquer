@@ -210,3 +210,14 @@ export function runScenario(scenario: Scenario): {
     final: hashState(state),
   };
 }
+
+/** The state hash after every tick, so a mismatch names the first tick that differs. */
+export function tickHashes(scenario: Scenario): string[] {
+  const state = scenario.setup();
+  const hashes: string[] = [];
+  for (let i = 0; i < scenario.ticks; i++) {
+    scenario.tick(state);
+    hashes.push(hashState(state));
+  }
+  return hashes;
+}

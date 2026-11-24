@@ -275,3 +275,39 @@ describe("the Grenadier is infantry for the Drone (#192)", () => {
     },
   );
 });
+
+describe("the RPG soldier is infantry for the Drone (#237)", () => {
+  it("is classified as infantry, so it is a legal Drone target", () => {
+    expect(isInfantry("rpg-soldier")).toBe(true);
+    expect(isDroneTarget("rpg-soldier")).toBe(true);
+  });
+
+  it.each([0, 1] as const)(
+    "intercepts an observed enemy RPG soldier for three quarters of its maximum health, for player %i",
+    (owner) => {
+      const { state, drone, add, attack } = encounter(owner);
+      const rpg = add("rpg-soldier", tileCenter(18, 11));
+      expect(attack(rpg)).toEqual({ ok: true });
+      step(state);
+      advance(state, 15);
+      // ceil(130 × 0.75) = 98
+      expect(rpg.health).toBe(rpg.maxHealth - 98);
+      expect(state.entities.some((e) => e.id === drone.id)).toBe(false);
+    },
+  );
+
+  it.each([0, 1] as const)(
+    "splashes an RPG soldier next to an infantry target for half of its maximum health, for player %i",
+    (owner) => {
+      const { state, add, attack } = encounter(owner);
+      const target = add("soldier", tileCenter(18, 11));
+      const rpg = add("rpg-soldier", tileCenter(19, 11));
+      expect(attack(target)).toEqual({ ok: true });
+      step(state);
+      advance(state, 15);
+      expect(target.health).toBe(27); // ceil(110 × 0.75) = 83
+      // ceil(130 × 0.5) = 65
+      expect(rpg.health).toBe(rpg.maxHealth - 65);
+    },
+  );
+});

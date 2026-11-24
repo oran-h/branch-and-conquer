@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { exploreBattlefield } from "./fog";
 import type Phaser from "phaser";
 import { WORLD_TO_SCREEN } from "../../apps/web/src/rendering/metrics";
 import type { Entity } from "../../packages/shared/src";
@@ -11,6 +12,9 @@ test("Sentinels on both teams run only while covering ground", async ({
   await page.goto("/");
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.getByRole("button", { name: /^Pause/ }).click();
+  // Red's lane is mid-map on the 72x48 battlefield, outside what blue has
+  // explored, so its Sentinel would not be drawn (#418).
+  await exploreBattlefield(page);
 
   const sample = await page.evaluate(async (worldToScreen) => {
     const scenePath = "/src/game/create-renderer.ts";
@@ -25,9 +29,11 @@ test("Sentinels on both teams run only while covering ground", async ({
     const blue = state.entities.find(
       (e) => e.kind === "soldier" && e.owner === 0,
     )!;
-    const red = state.entities.find(
-      (e) => e.kind === "soldier" && e.owner === 1,
-    )!;
+    // Not red's oldest Sentinel: the computer sends that one scouting
+    // whenever it is idle, which would take over the staged lane (#418).
+    const red = state.entities
+      .filter((e) => e.kind === "soldier" && e.owner === 1)
+      .at(-1)!;
     const drawn = () =>
       new Promise<void>((resolve) =>
         battle.sys.game.events.once("postrender", resolve),
@@ -96,8 +102,9 @@ test("Sentinels on both teams run only while covering ground", async ({
     await advance(40);
     const afterArrival = [pose(blue), pose(red)];
 
-    // Enclose the blue Sentinel's tile. The destination is legal and the
-    // movement order remains active, but pathfinding cannot take a step.
+    // Enclose the blue Sentinel's tile. The destination is legal, but no
+    // path leads there, so the order ends (#284) without the Sentinel
+    // taking a step or running in place (#418).
     const tileX = Math.floor(blue.x / 1000),
       tileY = Math.floor(blue.y / 1000);
     for (const [dx, dy] of [
@@ -152,5 +159,5 @@ test("Sentinels on both teams run only while covering ground", async ({
   });
   expect(Math.abs(sample.afterArrival[1]!.x - 30500)).toBeLessThan(160);
   expect(sample.ordered).toBe(true);
-  expect(sample.blocked).toEqual({ ...sample.stoppedBlue, order: "move" });
+  expect(sample.blocked).toEqual(sample.stoppedBlue);
 });

@@ -1,3 +1,5 @@
+import { availableInMode } from "@bac/content";
+import { orderTargetCheck } from "../target-rules";
 import {
   TILE,
   type CommandResult,
@@ -11,25 +13,39 @@ import {
   POPULATION_LIMIT,
   QUEUE_LIMIT,
   isDroneTarget,
+  isHarvester,
   isUnitKind,
   producerKindOf,
 } from "@bac/content";
 import { validateRally } from "./rally";
 import { isProducer, queuedUnits } from "./producers";
 import { availableCredits } from "./available-credits";
+import { productionPrice } from "../production-price";
 import { validateMine } from "../systems/mines";
+import { validateTrench } from "../systems/trenches";
 import { airstrikeAvailability, validStrikeTile } from "../systems/airstrikes";
+import { baseBlastAvailability } from "../systems/base-blast";
+import { droneAvailability, droneTargetExplored } from "../systems/drones";
 import { escortTarget } from "../entities";
 import { placementCheck } from "../buildings/placement";
 import { validateCancelBuild } from "../buildings/construction";
 import { isUnit } from "../buildings/occupancy";
 import { canTarget } from "../targeting";
 import { repairCheck } from "../buildings/repair";
-import { canObserve } from "../observation";
+import { canObserve, pointExplored } from "../observation";
 import { researchCheck } from "../research";
 import { validateSell } from "./sell";
+import { tunnelQuote } from "../tunnels/construction";
+import { validateTunnelEntry } from "../tunnels/transit";
+import { sameBattlefield } from "../layers";
+import { protectedTunnel } from "../tunnels/protection";
 import { validatePatrol } from "./patrol";
 import { validateReturnCargo } from "./return-cargo";
+import {
+  countCableCarPassengers,
+  validateCableCarBoarding,
+} from "../systems/cable-car";
+import { validateClearObstacle } from "../systems/clearing";
 
 export function validateCommand(
   state: GameState,
@@ -41,10 +57,15 @@ export function validateCommand(
     return { ok: false, reason: "Invalid command." };
   const c = input as Record<string, unknown>;
   const fields: Record<string, string[]> = {
+    "build-tunnel": ["start", "end"],
+    "enter-tunnel": ["entityIds", "entranceId"],
     produce: ["headquartersId", "kind"],
     "place-mine": ["sentinelId"],
+    "dig-trench": ["sentinelId", "tileX", "tileY"],
     airstrike: ["headquartersId", "tileX", "tileY"],
+    "launch-drone": ["headquartersId", "tileX", "tileY"],
     research: ["headquartersId", "upgrade"],
+    "base-blast": ["headquartersId"],
     cancel: ["headquartersId", "productionId"],
     build: ["buildingKind", "tileX", "tileY"],
     "cancel-build": ["buildingId"],
@@ -56,9 +77,11 @@ export function validateCommand(
     attack: ["entityIds", "targetId"],
     escort: ["entityIds", "targetId"],
     harvest: ["entityIds", "depositId"],
+    "clear-obstacle": ["entityIds", "tileX", "tileY"],
     "return-cargo": ["harvesterId"],
     stop: ["entityIds"],
     sell: ["entityIds"],
+    "board-cable-car": ["entityIds", "station"],
   };
   const requiredFields: Record<string, string[]> = {
     move: ["entityIds", "destination"],
@@ -86,13 +109,34 @@ export function validateCommand(
     return { ok: false, reason: "Invalid player or command tick." };
   if (state.commands.length >= 512)
     return { ok: false, reason: "Command queue is full." };
+  if (c.type === "build-tunnel")
+    return tunnelQuote(state, c.playerId, c.start, c.end);
+  if (c.type === "enter-tunnel")
+    return validateTunnelEntry(state, c.playerId, c.entityIds, c.entranceId);
   if (c.type === "airstrike") {
     if (!validStrikeTile(state, c.tileX, c.tileY))
       return { ok: false, reason: "Choose a tile inside the battlefield." };
     return airstrikeAvailability(state, c.playerId, c.headquartersId);
   }
+  if (c.type === "launch-drone") {
+    if (!validStrikeTile(state, c.tileX, c.tileY))
+      return { ok: false, reason: "Choose a tile inside the battlefield." };
+    // validStrikeTile has confirmed both are integers on the battlefield.
+    if (
+      !droneTargetExplored(
+        state,
+        c.playerId,
+        c.tileX as number,
+        c.tileY as number,
+      )
+    )
+      return { ok: false, reason: "Choose ground you have explored." };
+    return droneAvailability(state, c.playerId, c.headquartersId);
+  }
   if (c.type === "research")
     return researchCheck(state, c.playerId, c.headquartersId, c.upgrade);
+  if (c.type === "base-blast")
+    return baseBlastAvailability(state, c.playerId, c.headquartersId);
   if (c.type === "set-rally") return validateRally(state, c);
   if (c.type === "build")
     return placementCheck(state, c.playerId, c.buildingKind, c.tileX, c.tileY);
@@ -101,11 +145,23 @@ export function validateCommand(
   if (c.type === "repair") return repairCheck(state, c.playerId, c.buildingId);
   if (c.type === "place-mine")
     return validateMine(state, c.playerId, c.sentinelId);
+  if (c.type === "dig-trench")
+    return validateTrench(state, c.playerId, c.sentinelId, c.tileX, c.tileY);
   if (c.type === "sell") return validateSell(state, c.playerId, c.entityIds);
+  if (c.type === "board-cable-car")
+    return validateCableCarBoarding(state, c.playerId, c.station, c.entityIds);
   if (c.type === "return-cargo") {
     const result = validateReturnCargo(state, c.playerId, c.harvesterId);
     return result.ok ? { ok: true } : result;
   }
+  if (c.type === "clear-obstacle")
+    return validateClearObstacle(
+      state,
+      c.playerId,
+      c.entityIds,
+      c.tileX,
+      c.tileY,
+    );
   if (c.type === "produce" || c.type === "cancel") {
     // The command field is `headquartersId`, but a port trains units too.
     const hq = state.entities.find((e) => e.id === c.headquartersId);
@@ -127,6 +183,11 @@ export function validateCommand(
         : { ok: false, reason: "Production queue is empty." };
     }
     if (!isUnitKind(c.kind)) return { ok: false, reason: "Unknown unit type." };
+    if (!availableInMode(c.kind, state.mode))
+      return {
+        ok: false,
+        reason: "This unit is unavailable in Naval Warfare.",
+      };
     if (producerKindOf(c.kind) !== hq.kind)
       return {
         ok: false,
@@ -143,10 +204,18 @@ export function validateCommand(
     );
     if (hq.queue.length + pendingHere.length >= QUEUE_LIMIT)
       return { ok: false, reason: "Production queue is full." };
-    if (availableCredits(state, c.playerId) < DEFINITIONS[c.kind].cost)
+    // Earlier harvest orders still waiting to apply raise this one's price.
+    const pendingHarvests = pending.filter(
+      (cmd) => cmd.type === "produce" && isHarvester(cmd.kind),
+    ).length;
+    if (
+      availableCredits(state, c.playerId) <
+      productionPrice(state, c.playerId, c.kind, pendingHarvests)
+    )
       return { ok: false, reason: "Not enough credits." };
     if (
       state.entities.filter((e) => e.owner === c.playerId && isUnit(e)).length +
+        countCableCarPassengers(state, c.playerId) +
         queuedUnits(state, c.playerId) +
         pending.length >=
       POPULATION_LIMIT
@@ -178,6 +247,11 @@ export function validateCommand(
   );
   if (units.some((e) => !e || e.owner !== c.playerId || !isUnit(e)))
     return { ok: false, reason: "Orders require your own units." };
+  if (units.some((e) => e?.tunnel))
+    return {
+      ok: false,
+      reason: "Underground units automatically continue to the opposite exit.",
+    };
   if (
     c.type === "escort" &&
     (!escortTarget(state, c.playerId, c.targetId) ||
@@ -235,16 +309,41 @@ export function validateCommand(
       };
     if (units.some((e) => !canTarget(e!, target)))
       return { ok: false, reason: "Selected units cannot hit that target." };
+    // Restricted weapons (TARGET_RULES) refuse illegal targets with a reason.
+    for (const unit of units) {
+      const check = orderTargetCheck(unit!.kind, target.kind);
+      if (!check.ok) return check;
+    }
   }
-  if (
-    c.type === "harvest" &&
-    (units.some((e) => DEFINITIONS[e!.kind].behavior !== "harvest") ||
-      !state.map.deposits.some((d) => d.id === c.depositId && d.amount > 0))
-  )
-    return {
-      ok: false,
-      reason: "Choose a harvester and an active resource deposit.",
-    };
+  if (c.type === "attack") {
+    const target = state.entities.find((e) => e.id === c.targetId);
+    if (target && protectedTunnel(state, target))
+      return {
+        ok: false,
+        reason:
+          "Tunnel entrances are protected from enemy attacks until construction finishes.",
+      };
+    if (target && units.some((e) => !sameBattlefield(e!, target)))
+      return { ok: false, reason: "That target is underground." };
+  }
+  if (c.type === "harvest") {
+    const player = c.playerId;
+    if (
+      units.some((e) => DEFINITIONS[e!.kind].behavior !== "harvest") ||
+      !state.map.deposits.some(
+        (d) =>
+          d.id === c.depositId &&
+          d.amount > 0 &&
+          // A salvage pile exists only where the player has explored, so an
+          // order on a hidden pile is refused like a missing deposit.
+          (!d.salvage || pointExplored(state, player, d)),
+      )
+    )
+      return {
+        ok: false,
+        reason: "Choose a harvester and an active resource deposit.",
+      };
+  }
   return { ok: true };
 }
 

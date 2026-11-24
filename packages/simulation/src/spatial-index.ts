@@ -54,6 +54,15 @@ export const MAX_RANGE_BONUS =
  * state, so nested calls or another GameState fall back to a plain scan.
  */
 let active: SpatialIndex | undefined;
+let enabled = true;
+
+/**
+ * Turns the index off (or back on) so a test can run the same scenario with a
+ * plain scan and compare it tick for tick. Never used by the game itself.
+ */
+export function setSpatialIndexEnabled(on: boolean): void {
+  enabled = on;
+}
 
 const keyOf = (x: number, y: number): number =>
   Math.floor(y / TILE) * 65536 + Math.floor(x / TILE);
@@ -99,6 +108,7 @@ function current(state: GameState): SpatialIndex | undefined {
 
 /** Runs `update` with an index of `state`'s entities active. */
 export function withSpatialIndex(state: GameState, update: () => void): void {
+  if (!enabled) return update();
   const previous = active;
   active = build(state);
   try {

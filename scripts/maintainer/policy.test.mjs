@@ -167,22 +167,76 @@ test("the combined required browser budget fails closed on absent, duplicate, in
 });
 
 // The instructor requested test-deadline maintenance, including this explicit case.
-test("full-skirmish test maintenance needs control review and a complete match", () => {
-  const path = "packages/testing/src/opponent.test.ts";
-  assert.deepEqual(controlChanges([{ filename: path }]), [path]);
-  assert.equal(maintenanceOnly([{ filename: path }]), true);
-  assert.equal(requirementsFor([{ filename: path }]).fullMatch, true);
+test("named full-skirmish test maintenance needs control review and a complete match", () => {
+  for (const path of [
+    "packages/testing/src/opponent.test.ts",
+    "packages/testing/src/supply-drops.test.ts",
+  ]) {
+    assert.deepEqual(controlChanges([{ filename: path }]), [path]);
+    assert.equal(maintenanceOnly([{ filename: path }]), true);
+    assert.equal(requirementsFor([{ filename: path }]).fullMatch, true);
+    const moved = [
+      { filename: "tests/unit/moved.test.ts", previous_filename: path },
+    ];
+    assert.deepEqual(controlChanges(moved), [path]);
+    assert.equal(requirementsFor(moved).fullMatch, true);
+    assert.equal(
+      maintenanceOnly([
+        {
+          filename: path,
+          previous_filename: "packages/simulation/src/systems/combat.ts",
+        },
+      ]),
+      false,
+    );
+    assert.equal(
+      maintenanceOnly([
+        { filename: path },
+        { filename: "packages/computer-ai/src/opponent.ts" },
+      ]),
+      false,
+    );
+  }
   for (const filename of [
     "packages/testing/src/index.ts",
+    "packages/simulation/src/new-feature.test.ts",
     "packages/computer-ai/src/opponent.ts",
     "packages/simulation/src/systems/combat.ts",
   ])
     assert.equal(maintenanceOnly([{ filename }]), false);
-  const renamed = [
-    {
-      filename: path,
-      previous_filename: "packages/simulation/src/systems/combat.ts",
-    },
-  ];
-  assert.equal(maintenanceOnly(renamed), false);
+});
+
+// Owner-authored work still needs checkedControlReview in run.mjs regardless of isControl.
+test("test-only scenario maintenance excludes runtime, helper, mixed and renamed gameplay", () => {
+  for (const path of [
+    "packages/testing/src/difficulty.test.ts",
+    "packages/testing/src/survival.test.ts",
+  ]) {
+    assert.equal(maintenanceOnly([{ filename: path }]), true);
+    assert.equal(requirementsFor([{ filename: path }]).fullMatch, true);
+    assert.equal(
+      maintenanceOnly([
+        {
+          filename: path,
+          previous_filename: "packages/computer-ai/src/opponent.ts",
+        },
+      ]),
+      false,
+    );
+    assert.equal(
+      maintenanceOnly([
+        { filename: path },
+        { filename: "packages/simulation/src/step.ts" },
+      ]),
+      false,
+    );
+  }
+  for (const filename of [
+    "packages/testing/src/index.ts",
+    "packages/testing/src/benchmark.ts",
+    "packages/testing/src/fixture.ts",
+    "packages/simulation/src/combat.test.ts",
+    "packages/computer-ai/src/opponent.ts",
+  ])
+    assert.equal(maintenanceOnly([{ filename }]), false);
 });

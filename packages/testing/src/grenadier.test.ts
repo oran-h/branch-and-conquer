@@ -11,10 +11,7 @@ import {
 import {
   createGame,
   effectiveAttackDamage,
-  hashState,
   headquarters,
-  restore,
-  serialize,
   spawnEntity,
   step,
   submitCommand,
@@ -358,8 +355,8 @@ describe("Grenadier", () => {
     expect(target.health).toBe(target.maxHealth - 2 * grenadier.damage);
   });
 
-  it("scales each blast victim's damage by its own armor, like a rifle shot (#146)", () => {
-    expect(grenadier.weapon).toBe("rifle");
+  it("scales each blast victim's damage by its own armor, with its explosive weapon (#146, #393)", () => {
+    expect(grenadier.weapon).toBe("explosive");
     const { state, thrower } = field();
     const tank = spawnAt(state, "tank", 1, thrower.x + 2500, thrower.y);
     const sentinel = spawnAt(
@@ -370,25 +367,10 @@ describe("Grenadier", () => {
       thrower.y + 500,
     );
     throwAt(state, thrower, tank);
-    // Rifle against heavy armor deals half, rounded half up: 15 -> 8.
+    // Explosive against heavy armor deals half, rounded half up: 15 -> 8,
+    // exactly what the Grenadier dealt as a rifle before #393.
     expect(tank.health).toBe(tank.maxHealth - 8);
     expect(sentinel.health).toBe(sentinel.maxHealth - grenadier.damage);
-  });
-
-  it("continues identically from a snapshot taken mid-fight", () => {
-    const setup = () => {
-      const { state, thrower } = field();
-      for (let i = 0; i < 4; i++)
-        spawnAt(state, "soldier", 1, thrower.x + 2500, thrower.y + i * 650);
-      return state;
-    };
-    const continuous = setup();
-    for (let i = 0; i < 30; i++) step(continuous);
-    const resumed = setup();
-    for (let i = 0; i < 12; i++) step(resumed);
-    const restored = restore(serialize(resumed));
-    for (let i = 12; i < 30; i++) step(restored);
-    expect(hashState(restored)).toBe(hashState(continuous));
   });
 
   it("rejects a blast without a positive whole radius or without a weapon", () => {

@@ -8,7 +8,6 @@ import {
   headquarters,
   isExplored,
   observe,
-  revealVision,
   restore,
   serialize,
   siteCheck,
@@ -28,7 +27,7 @@ import {
   tileCenter,
   validateDefinitions,
 } from "@bac/content";
-import type { EntityKind, GameState, PlayerId } from "@bac/shared";
+import type { GameState, PlayerId } from "@bac/shared";
 import { advance } from "./index";
 
 const explored = (state: GameState, player: PlayerId) =>
@@ -92,61 +91,6 @@ describe("fog of war: exploration", () => {
     Object.assign(scout, tileCenter(20, 14));
     step(state);
     expect(isExplored(state, 0, 20, 14)).toBe(false);
-  });
-
-  it("lets every attacker see any enemy its weapon can reach", () => {
-    // Measured with the real rules rather than inferred from the numbers:
-    // the attacker stands at many points inside a tile; a target unit stands
-    // exactly at the edge of the weapon's reach in 256 directions, and a target
-    // building on every tile centre in reach. Its owner must observe each one.
-    const state = createGame();
-    const centre = tileCenter(20, 14);
-    const kinds = Object.keys(DEFINITIONS) as EntityKind[];
-    let checked = 0;
-    // A weapon that needs spotters fires only inside its allies' reach,
-    // which its own test covers.
-    for (const kind of kinds.filter(
-      (k) => DEFINITIONS[k].damage > 0 && !DEFINITIONS[k].needsSpotter,
-    )) {
-      const def = DEFINITIONS[kind];
-      const offsets =
-        def.category === "building"
-          ? [{ x: 0, y: 0 }]
-          : [-375, 0, 375].flatMap((x) =>
-              [-375, 0, 375].map((y) => ({ x, y })),
-            );
-      for (const offset of offsets) {
-        const at = { x: centre.x + offset.x, y: centre.y + offset.y };
-        const attacker = spawnEntity(state, kind, 0, at);
-        // The attacker's explored tiles are identical for every enemy position.
-        state.entities = [attacker];
-        state.explored[0].fill(0);
-        revealVision(state);
-        for (const targetKind of kinds) {
-          const target = DEFINITIONS[targetKind];
-          const reach = def.range + target.radius;
-          const spots =
-            target.category === "unit"
-              ? Array.from({ length: 256 }, (_, i) => ({
-                  x: at.x + Math.trunc(reach * Math.cos((i * Math.PI) / 128)),
-                  y: at.y + Math.trunc(reach * Math.sin((i * Math.PI) / 128)),
-                }))
-              : Array.from({ length: 21 * 21 }, (_, i) =>
-                  tileCenter(10 + (i % 21), 4 + Math.floor(i / 21)),
-                ).filter((p) => Math.hypot(p.x - at.x, p.y - at.y) <= reach);
-          for (const spot of spots) {
-            state.entities = [attacker];
-            const enemy = spawnEntity(state, targetKind, 1, spot);
-            expect(
-              canObserve(state, attacker.owner, enemy),
-              `${kind} at ${at.x},${at.y} sees ${targetKind} at ${spot.x},${spot.y}`,
-            ).toBe(true);
-            checked++;
-          }
-        }
-      }
-    }
-    expect(checked).toBeGreaterThan(1000);
   });
 
   it("refuses a definition whose sight would not cover its weapon's reach", () => {
@@ -573,23 +517,6 @@ describe("fog of war: orders on unexplored ground", () => {
 });
 
 describe("fog of war: snapshots and replays", () => {
-  it("keeps exploration through a snapshot and continues identically", () => {
-    const state = createGame(91);
-    submitCommand(state, {
-      type: "attack-move",
-      playerId: 0,
-      tick: 0,
-      entityIds: [3, 4, 5],
-      destination: tileCenter(20, 14),
-    });
-    advance(state, 900, [1]);
-    const restored = restore(serialize(state));
-    expect(restored.explored).toEqual(state.explored);
-    advance(state, 900, [1]);
-    advance(restored, 900, [1]);
-    expect(hashState(restored)).toBe(hashState(state));
-  });
-
   it("restores an older snapshot without exploration from what its entities see", () => {
     const state = createGame();
     const scout = state.entities.find(

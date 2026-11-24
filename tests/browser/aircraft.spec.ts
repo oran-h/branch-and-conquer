@@ -106,8 +106,8 @@ test("a click on the Aircraft's drawn body selects it when it is drawn over a Se
   await page.getByRole("button", { name: /^Pause/ }).click();
   const simulation =
     "/@fs/" + resolve("packages/simulation/src/index.ts").replaceAll("\\", "/");
-  // The Aircraft's body is drawn 850 simulation units above its ground
-  // position, so at (12500, 34350) it covers the Sentinel at (12500, 33500).
+  // The Attack Helicopter's body is drawn 950 simulation units above its
+  // ground position, so at (12500, 34450) it covers the Sentinel at (12500, 33500).
   const { sentinel, plane } = await page.evaluate(async (path) => {
     const session = "/src/game/session.ts";
     const { view }: { view: typeof View } = await import(
@@ -122,7 +122,7 @@ test("a click on the Aircraft's drawn body selects it when it is drawn over a Se
     });
     const plane = spawnEntity(view.state, "aircraft", 0, {
       x: 12500,
-      y: 34350,
+      y: 34450,
     });
     return { sentinel: sentinel.id, plane: plane.id };
   }, simulation);
@@ -139,7 +139,9 @@ test("a click on the Aircraft's drawn body selects it when it is drawn over a Se
   );
   await page.mouse.click(body.x, body.y);
   await expect.poll(() => selected(page)).toEqual([plane]);
-  await expect(page.locator("#selection-title")).toHaveText("Aircraft");
+  await expect(page.locator("#selection-title")).toHaveText(
+    "Attack Helicopter",
+  );
 });
 
 test("produces an Aircraft, selects it by its drawn body, and sends it over a rock a Sentinel cannot cross", async ({
@@ -148,7 +150,15 @@ test("produces an Aircraft, selects it by its drawn body, and sends it over a ro
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
 
-  // Produce it from the headquarters like any unit.
+  // Produce it from the headquarters like any unit. It costs more than the
+  // starting credits, so give the player enough first.
+  await page.evaluate(async () => {
+    const session = "/src/game/session.ts";
+    const { view }: { view: typeof View } = await import(
+      /* @vite-ignore */ session
+    );
+    view.state.players[0].credits = 1000;
+  });
   const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
   await page.mouse.click(hq.x, hq.y);
   const credits = (await state(page)).players[0].credits;
@@ -165,12 +175,12 @@ test("produces an Aircraft, selects it by its drawn body, and sends it over a ro
         queued: s.entities
           .find((e) => e.id === 1)!
           .queue.some((item) => item.kind === "aircraft"),
-        paid: s.players[0].credits <= credits - 220 + 40,
+        paid: s.players[0].credits <= credits - 550 + 40,
       };
     })
     .toEqual({ queued: true, paid: true });
   await page.getByRole("button", { name: /^Pause/ }).click();
-  await page.evaluate(() => window.__BAC__!.advance(240));
+  await page.evaluate(() => window.__BAC__!.advance(420));
   const plane = (await aircraft(page))!;
   expect(plane).toBeDefined();
   await page.getByRole("button", { name: /^Resume/ }).click();
@@ -187,7 +197,9 @@ test("produces an Aircraft, selects it by its drawn body, and sends it over a ro
   const body = await bodyPoint(page, plane.id);
   await page.mouse.click(body.x, body.y);
   await expect.poll(() => selected(page)).toEqual([plane.id]);
-  await expect(page.locator("#selection-title")).toHaveText("Aircraft");
+  await expect(page.locator("#selection-title")).toHaveText(
+    "Attack Helicopter",
+  );
   await evidence(page, testInfo, "selected", body);
 
   // Order it onto a rock tile. A Sentinel given the same order is sent to

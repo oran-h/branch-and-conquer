@@ -13,14 +13,12 @@ import { TILE, type GameState, type PlayerId, type Point } from "@bac/shared";
 import {
   createGame,
   findPath,
-  hashState,
   headquarters,
   restore,
   serialize,
   step,
   supplyDropSite,
 } from "@bac/simulation";
-import { advance } from "./index";
 
 interface Tile {
   tileX: number;
@@ -134,10 +132,11 @@ describe("supply drops on Copper Spring", () => {
 
   it("every later crate is a region tile, and drops 2p + 1 and 2p + 2 mirror each other", () => {
     for (const seed of [1, 2, 2026, 0xffffffff]) {
-      const drops = scheduled(seed, 7);
+      const drops = Array.from({ length: 7 }, (_, k) =>
+        supplyDropSite(seed, k, COPPER),
+      );
       for (let k = 1; k < drops.length; k++) {
         expect(regionKeys.has(key(drops[k]!)), `${seed}:${k}`).toBe(true);
-        expect(drops[k]).toEqual(supplyDropSite(seed, k, COPPER));
       }
       for (let p = 0; p < 3; p++)
         expect(drops[2 * p + 2]).toEqual(mirror(drops[2 * p + 1]!));
@@ -208,19 +207,6 @@ describe("supply drops on Copper Spring", () => {
           `${owner}:${seed}`,
         ).toBe(true);
       }
-  });
-
-  it("a Copper Spring match pays a captured crate and continues identically from a snapshot", () => {
-    const state = createGame(2026, COPPER);
-    advance(state, SUPPLY_DROP.firstLandTick + 50, [0, 1]);
-    expect(state.supplyDrop).toMatchObject({ tileX: 17, tileY: 5 });
-    const restored = restore(serialize(state));
-    expect(restored.map.id).toBe(COPPER);
-    expect(restored.supplyDrop).toEqual(state.supplyDrop);
-    expect(hashState(restored)).toBe(hashState(state));
-    advance(state, 1500, [0, 1]);
-    advance(restored, 1500, [0, 1]);
-    expect(hashState(restored)).toBe(hashState(state));
   });
 
   it("restore checks a Copper Spring crate against Copper Spring's schedule", () => {

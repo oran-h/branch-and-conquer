@@ -291,6 +291,7 @@ test("is not stranded by a full production queue", async ({ page }) => {
       remaining: 200,
       total: 200,
       id: 100 + i,
+      price: 220,
     }));
   });
   await expect(card(page)).toContainText("IN PROGRESS");

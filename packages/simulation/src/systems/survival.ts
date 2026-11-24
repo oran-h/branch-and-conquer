@@ -6,6 +6,7 @@ import {
   survivalWaveCost,
 } from "@bac/content";
 import { headquarters } from "../entities";
+import { countCableCarPassengers } from "./cable-car";
 
 /**
  * Credits red the budget of each survival wave on the wave's tick. Runs at
@@ -61,6 +62,7 @@ export function survivedAllWaves(state: Readonly<GameState>): boolean {
   if (hq && hq.queue.length > 0) return false;
   if (state.commands.some((c) => c.playerId === 1 && c.type === "produce"))
     return false;
+  if (countCableCarPassengers(state, 1) > 0) return false;
   return !state.entities.some(
     (e) =>
       e.owner === 1 &&
@@ -76,7 +78,11 @@ export function survivedAllWaves(state: Readonly<GameState>): boolean {
  */
 export function restoreSurvival(state: GameState): void {
   const raw = state as { mode?: unknown; survival?: unknown };
-  if (raw.mode === undefined && raw.survival === undefined) return;
+  if (
+    (raw.mode === undefined || raw.mode === "naval") &&
+    raw.survival === undefined
+  )
+    return;
   if (raw.mode !== "survival") throw new Error("Invalid game mode");
   const survival = raw.survival as
     { credited?: unknown; units?: unknown } | undefined;

@@ -1,16 +1,29 @@
+import { diagnosticReport } from "../../apps/web/src/diagnostics";
 import { beforeEach, expect, test, vi } from "vitest";
-import { createGame, hashState } from "../../packages/simulation/src/index";
+import {
+  createGame,
+  hashState,
+  restore,
+} from "../../packages/simulation/src/index";
 import { formatMatchTime } from "../../apps/web/src/ui/match-summary";
 import { MatchLoop } from "../../apps/web/src/game/MatchLoop";
 import { view } from "../../apps/web/src/game/session";
 
+vi.mock("../../apps/web/src/build-info", () => ({
+  BUILD_INFO: { version: "0.0.0", revision: "test", builtAt: "2026-01-01" },
+  REPOSITORY_URL: "https://example.invalid/repo",
+}));
 vi.mock("../../apps/web/src/game/session", async () => {
   const { createGame } = await import("../../packages/simulation/src/index");
   return {
     view: { state: createGame(), started: false, paused: false, selected: [] },
   };
 });
-vi.mock("../../apps/web/src/diagnostics", () => ({ recordCommand: vi.fn() }));
+vi.mock("../../apps/web/src/diagnostics", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("../../apps/web/src/diagnostics")>();
+  return { ...actual, recordCommand: vi.fn() };
+});
 
 beforeEach(() => {
   vi.stubGlobal("document", { hidden: false });
@@ -68,9 +81,13 @@ test("stepping observes start, works while paused, and stops at an actual match 
     tick: 25,
     outcome: "playing",
   });
+  // Exercise the real terminal-step boundary without an unrelated full match.
+  view.state.entities.find(
+    (e) => e.kind === "headquarters" && e.owner === 0,
+  )!.health = 0;
   const end = loop.stepTicks(12000);
   expect(end.outcome).toBe("red");
-  expect(end.advanced).toBeLessThan(12000);
+  expect(end.advanced).toBe(1);
   expect(loop.stepTicks(10)).toEqual({ ...end, advanced: 0 });
 });
 
@@ -145,4 +162,13 @@ test("the match clock reports game time: one real second at Fast is 1.5 game sec
   // 40 real seconds at 1.5x is one minute of game time.
   expect(view.state.tick).toBe(60 * 20);
   expect(formatMatchTime(view.state.tick)).toBe("01:00");
+});
+
+test("diagnostic snapshots retain Hard difficulty metadata", () => {
+  vi.stubGlobal("navigator", { userAgent: "vitest" });
+  view.state = createGame(2026, undefined, "skirmish", "hard");
+  const report = diagnosticReport(view.state);
+  expect(report.difficulty).toBe("hard");
+  expect(report.state.difficulty).toBe("hard");
+  expect(restore(JSON.stringify(report.state)).difficulty).toBe("hard");
 });
