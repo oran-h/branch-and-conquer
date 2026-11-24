@@ -48,6 +48,7 @@ function match(): { tracker: SmokeTracker; view: View } {
         entity(6, "harvester"),
         entity(7, "artillery"),
         entity(8, "medic"),
+        entity(9, "iron-dome"),
       ],
       events: [],
     };
@@ -60,7 +61,7 @@ describe("smoke", () => {
     const { tracker, view } = match();
     // The destroyed entities have already left the state.
     view.entities = [];
-    view.events = [1, 2, 3, 4, 5, 6, 7, 8].map((id) =>
+    view.events = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((id) =>
       happened("destroyed", id, view.tick),
     );
     play(tracker, view, 1);
@@ -71,6 +72,7 @@ describe("smoke", () => {
       ["plume", 5],
       ["plume", 6],
       ["plume", 7],
+      ["plume", 9],
     ]);
   });
 

@@ -23,6 +23,50 @@ async function tilePoint(page: Page, tileX: number, tileY: number) {
 const state = (page: Page) =>
   page.evaluate(() => window.__BAC__!.snapshot().state);
 
+/**
+ * The open tile nearest a point on the minimap (as fractions of its size),
+ * with open ground all around and no crystals or units nearby, so a click on
+ * its centre is a legal rally point whatever the terrain beside it (#331).
+ */
+async function openTileNear(
+  page: Page,
+  near: { x: number; y: number },
+  minTileX: number,
+) {
+  return page.evaluate(
+    ({ near, minTileX }) => {
+      const s = window.__BAC__!.snapshot().state;
+      const { width, height, terrain, deposits } = s.map;
+      const open = (x: number, y: number) =>
+        x >= 0 &&
+        y >= 0 &&
+        x < width &&
+        y < height &&
+        terrain[y * width + x] === 0;
+      const cx = near.x * width,
+        cy = near.y * height;
+      let best: { x: number; y: number } | null = null,
+        bestDistance = Infinity;
+      for (let y = 1; y < height - 1; y++)
+        for (let x = Math.max(1, minTileX); x < width - 1; x++) {
+          let clear = true;
+          for (let dy = -1; dy <= 1 && clear; dy++)
+            for (let dx = -1; dx <= 1 && clear; dx++)
+              clear = open(x + dx, y + dy);
+          const centre = { x: (x + 0.5) * 1000, y: (y + 0.5) * 1000 };
+          const near2 = (p: { x: number; y: number }) =>
+            Math.hypot(p.x - centre.x, p.y - centre.y) < 2500;
+          if (!clear || deposits.some(near2) || s.entities.some(near2))
+            continue;
+          const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
+          if (d < bestDistance) [best, bestDistance] = [{ x, y }, d];
+        }
+      return { tile: best!, width, height };
+    },
+    { near, minTileX },
+  );
+}
+
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
   await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
@@ -70,18 +114,94 @@ test("minimap right-click orders units, sets HQ rally, and cancels targeting wit
 
   // Minimap right-click while HQ is selected sets rally without moving camera,
   // and right-clicking minimap while targeting cancels targeting cleanly.
+  // The rally lands on the tile drawn under the pointer: aim at the centre
+  // of an open tile, measured inside the minimap's border (#331).
   const hqPt = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
   await page.mouse.click(hqPt.x, hqPt.y);
+  const { tile, width, height } = await openTileNear(
+    page,
+    { x: 0.45, y: 0.6 },
+    16,
+  );
+  // The drawing's size: the bounding rectangle less the computed border,
+  // since clientWidth/clientHeight round the minimap's fractional height.
+  const drawing = await minimap.evaluate((c) => {
+    const r = c.getBoundingClientRect(),
+      css = getComputedStyle(c);
+    return {
+      width:
+        r.width -
+        parseFloat(css.borderLeftWidth) -
+        parseFloat(css.borderRightWidth),
+      height:
+        r.height -
+        parseFloat(css.borderTopWidth) -
+        parseFloat(css.borderBottomWidth),
+    };
+  });
+  // Playwright's position is measured from the padding box, which is the
+  // minimap's content box: it has a border but no padding.
   await minimap.click({
     button: "right",
-    position: { x: box.width * 0.45, y: box.height * 0.6 },
+    position: {
+      x: ((tile.x + 0.5) / width) * drawing.width,
+      y: ((tile.y + 0.5) / height) * drawing.height,
+    },
   });
   await expect
     .poll(async () => {
       const s = await state(page);
-      return s.entities.find((e) => e.id === 1)!.rally.x;
+      const rally = s.entities.find((e) => e.id === 1)!.rally;
+      return { x: Math.floor(rally.x / 1000), y: Math.floor(rally.y / 1000) };
     })
-    .toBeGreaterThan(15_000);
+    .toEqual(tile);
+
+  // Near the minimap's edges, a click just inside a tile still lands on it.
+  // Measured from the border box, these were about a third of a tile off,
+  // toward the centre of the minimap. Measured with the rounded
+  // clientHeight, the bottom rows were still up to about 0.13 of a tile too
+  // high, so one click is just inside a tile near the bottom edge. The
+  // pointer events carry exact fractional positions, which mouse clicks
+  // would round.
+  for (const [near, inside] of [
+    [{ x: 0.92, y: 0.85 }, 0.12],
+    [{ x: 0.08, y: 0.15 }, 0.88],
+    [{ x: 0.5, y: 0.97 }, 0.06],
+  ] as const) {
+    const edge = await openTileNear(page, near, 1);
+    await minimap.evaluate(
+      (c, at) => {
+        const r = c.getBoundingClientRect(),
+          css = getComputedStyle(c);
+        const left = parseFloat(css.borderLeftWidth),
+          top = parseFloat(css.borderTopWidth);
+        const width = r.width - left - parseFloat(css.borderRightWidth),
+          height = r.height - top - parseFloat(css.borderBottomWidth);
+        c.dispatchEvent(
+          new PointerEvent("pointerdown", {
+            button: 2,
+            bubbles: true,
+            clientX: r.left + left + at.x * width,
+            clientY: r.top + top + at.y * height,
+          }),
+        );
+      },
+      {
+        x: (edge.tile.x + inside) / width,
+        y: (edge.tile.y + inside) / height,
+      },
+    );
+    await expect
+      .poll(async () => {
+        const s = await state(page);
+        const rally = s.entities.find((e) => e.id === 1)!.rally;
+        return {
+          x: Math.floor(rally.x / 1000),
+          y: Math.floor(rally.y / 1000),
+        };
+      })
+      .toEqual(edge.tile);
+  }
 
   const buildBtn = page.getByRole("button", { name: /Build Turret/ });
   await buildBtn.click();

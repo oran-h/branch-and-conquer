@@ -203,3 +203,56 @@ describe("research button view", () => {
     });
   });
 });
+
+describe("Production Efficiency research button", () => {
+  it("shows its own cost and start-time effect", () => {
+    const { state, hq } = game();
+    const model = researchButtonView(
+      state,
+      hq,
+      false,
+      true,
+      "production-efficiency",
+    );
+    expect(model).toMatchObject({
+      hidden: false,
+      disabled: false,
+      status: "◆ 300",
+    });
+    expect(model.title).toContain("20% less time");
+    expect(model.title).toContain("Waiting jobs benefit when they start");
+    state.players[0].credits = 299;
+    expect(
+      researchButtonView(state, hq, false, true, "production-efficiency"),
+    ).toMatchObject({ disabled: true, title: "Not enough credits." });
+  });
+
+  it("shows research progress and completion independently of Sentinel Weapons", () => {
+    const { state, hq } = game();
+    expect(
+      submitCommand(state, {
+        type: "research",
+        playerId: 0,
+        tick: state.tick,
+        headquartersId: hq,
+        upgrade: "production-efficiency",
+      }).ok,
+    ).toBe(true);
+    expect(
+      researchButtonView(state, hq, false, true, "production-efficiency"),
+    ).toMatchObject({ disabled: true, status: "30 s" });
+    advance(state, 600);
+    expect(
+      researchButtonView(state, hq, false, true, "production-efficiency"),
+    ).toMatchObject({
+      disabled: true,
+      status: "Researched",
+      title: "Production Efficiency is already researched.",
+    });
+    expect(state.players[0].upgrades["sentinel-weapons"]).toBeUndefined();
+    expect(
+      researchButtonView(state, undefined, false, true, "production-efficiency")
+        .hidden,
+    ).toBe(true);
+  });
+});

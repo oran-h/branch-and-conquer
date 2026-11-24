@@ -1,6 +1,7 @@
 import type { Entity, GameState, PlayerId, Point } from "@bac/shared";
 import { isBuilding, tileOf, footprintCovers } from "./buildings/occupancy";
-import { FOOTPRINT } from "@bac/content";
+import { DEFINITIONS, FOOTPRINT } from "@bac/content";
+import { battleDistance } from "./layers";
 import { isExplored } from "./systems/vision";
 import { inBuildArea } from "./buildings/placement";
 
@@ -40,6 +41,20 @@ export function canObserve(
   entity: Entity,
 ): boolean {
   if (entity.owner === player) return true;
+  if (entity.tunnel)
+    return state.entities.some(
+      (own) =>
+        own.owner === player &&
+        own.health > 0 &&
+        !!own.tunnel &&
+        battleDistance(own, entity) <= DEFINITIONS[own.kind].vision,
+    );
+  if (entity.kind === "tunnel-entrance") {
+    const connection = state.tunnels.find((t) =>
+      t.entrances.includes(entity.id),
+    );
+    if (connection && knownTunnel(state, player, connection)) return true;
+  }
   if (!isBuilding(entity)) return pointExplored(state, player, entity);
   const { tileX, tileY } = tileOf(entity),
     half = FOOTPRINT[entity.kind];
@@ -48,6 +63,19 @@ export function canObserve(
       if (footprintCovers(entity, x, y) && isExplored(state, player, x, y))
         return true;
   return false;
+}
+
+/** Discovering either entrance reveals the shared connection and its paired exit. */
+function knownTunnel(
+  state: Readonly<GameState>,
+  player: PlayerId,
+  t: GameState["tunnels"][number],
+): boolean {
+  return (
+    t.owner === player ||
+    pointExplored(state, player, t.route[0]!) ||
+    pointExplored(state, player, t.route.at(-1)!)
+  );
 }
 
 /**
@@ -59,8 +87,13 @@ export function canObserve(
  *   inside that player's own build area. No new mine may be laid there, so
  *   this only shows mines from older snapshots, which building placement
  *   would otherwise detect.
+ * - Another player's Base Blast is kept only while its headquarters is seen.
  * - Only the player's own pending commands, credits, research and exploration
  *   are kept.
+ * - The supply crate is a public objective: its tile, landing tick and so its
+ *   phase and countdown are always kept. Who holds it, and for how long, is
+ *   kept only once the player has explored the crate's tile; until then a
+ *   copy reports `holder: null, progress: 0`.
  * - Another player's battle events appear when they start or end on an
  *   explored tile. An end on unexplored ground is moved onto the visible end,
  *   and a hidden origin also loses its shooter id (0, never an entity id), so
@@ -86,25 +119,55 @@ export function observe(
     produced: 0,
     nextBuildTick: 0,
     upgrades: {},
+    // The other player's drone stock is as private as their credits.
+    drones: 0,
+    nextDroneTick: 0,
   };
   const players: GameState["players"] =
     player === 0 ? [state.players[0], hidden] : [hidden, state.players[1]];
   const explored: GameState["explored"] =
     player === 0 ? [state.explored[0], []] : [[], state.explored[1]];
   const seen = (point: Point) => pointExplored(state, player, point);
+  const car = state.cableCar;
+  const journey = car?.journey;
+  const entities = state.entities.filter((e) => canObserve(state, player, e));
   return {
     ...state,
     map: {
       ...state.map,
       deposits: state.map.deposits.filter(seen),
     },
-    entities: state.entities.filter((e) => canObserve(state, player, e)),
+    ...(car && journey
+      ? {
+          cableCar: {
+            ...car,
+            journey: {
+              ...journey,
+              passengers: journey.passengers.filter(
+                (unit) => unit.owner === player,
+              ),
+            },
+          },
+        }
+      : {}),
+    entities,
+    tunnels: state.tunnels.filter((t) => knownTunnel(state, player, t)),
     mines: state.mines.filter(
       (m) => m.owner === player || inBuildArea(state, player, m.tileX, m.tileY),
+    ),
+    trenches: state.trenches.filter(
+      (t) => t.owner === player || isExplored(state, player, t.tileX, t.tileY),
     ),
     commands: state.commands.filter((c) => c.playerId === player),
     events: state.events.flatMap((e) => {
       if (e.owner === player) return [e];
+      if (e.tunnelId !== undefined) {
+        const source = state.entities.find((unit) => unit.id === e.entityId);
+        return source?.tunnel?.id === e.tunnelId &&
+          canObserve(state, player, source)
+          ? [e]
+          : [];
+      }
       const from = seen(e.from),
         to = seen(e.to);
       if (from && to) return [e];
@@ -115,10 +178,50 @@ export function observe(
       if (to) return [{ ...bare, from: e.to, entityId: HIDDEN_SOURCE }];
       return [];
     }),
+    // A Base Blast is seen with its headquarters.
+    baseBlasts: state.baseBlasts.filter(
+      (b) =>
+        b.owner === player || entities.some((e) => e.id === b.headquartersId),
+    ),
     airstrikes: state.airstrikes.filter(
       (a) => a.owner === player || isExplored(state, player, a.tileX, a.tileY),
     ),
+    wrecks: state.wrecks.filter((w) => w.owner === player || seen(w)),
+    // Strike drones (#159): your own always; an enemy drone while it flies
+    // over explored ground or is aimed at an explored tile, so the warning
+    // marker reaches a defender who has seen that ground. Its launching
+    // headquarters stays anonymous unless that headquarters is observed.
+    drones: state.drones.flatMap((d) => {
+      if (d.owner === player) return [d];
+      if (!seen(d) && !isExplored(state, player, d.tileX, d.tileY)) return [];
+      const base = state.entities.find((e) => e.id === d.headquartersId);
+      return [
+        base && canObserve(state, player, base)
+          ? d
+          : { ...d, headquartersId: HIDDEN_SOURCE },
+      ];
+    }),
+    supplyDrop: observedSupplyDrop(state, player),
     players,
     explored,
+    // Survival (#230): the wave schedule and credited budgets are public, but
+    // which red units exist is hidden information. Only red, which owns the
+    // wave units, sees their ids; the player sees enemies through `entities`.
+    ...(state.survival && {
+      survival: {
+        credited: state.survival.credited,
+        units: player === 1 ? state.survival.units : [],
+      },
+    }),
   };
+}
+
+/** The crate as `player` knows it; see `observe`. Never mutates `state`. */
+function observedSupplyDrop(
+  state: Readonly<GameState>,
+  player: PlayerId,
+): GameState["supplyDrop"] {
+  const drop = state.supplyDrop;
+  if (!drop || isExplored(state, player, drop.tileX, drop.tileY)) return drop;
+  return { ...drop, holder: null, progress: 0 };
 }

@@ -1,11 +1,38 @@
-import type { UnitDefinition } from "@bac/shared";
+import type { EntityKind, UnitDefinition } from "@bac/shared";
 import { tankDefinition } from "./tank";
 
 export const ANTI_TANK_DRONE_IMPACT_FRACTION = 0.5;
 
+export const DRONE_INFANTRY_IMPACT = {
+  directFraction: 0.75,
+  splashFraction: 0.5,
+  tileRadius: 1,
+  maxNeighbors: 3,
+} as const;
+
+/**
+ * Foot soldiers: the Drone's infantry targets (75% of maximum health on the
+ * primary target, 50% on up to three observed infantry neighbours). Every new
+ * infantry kind belongs here; the Grenadier (#192) and the RPG soldier (#237)
+ * are infantry.
+ */
+export function isInfantry(kind: EntityKind): boolean {
+  return (
+    kind === "soldier" ||
+    kind === "shielded-sentinel" ||
+    kind === "medic" ||
+    kind === "grenadier" ||
+    kind === "rpg-soldier"
+  );
+}
+
+export function isDroneTarget(kind: EntityKind): boolean {
+  return kind === "tank" || isInfantry(kind);
+}
+
 export const antiTankDroneDefinition: UnitDefinition = {
   name: "Anti-Tank Drone",
-  description: "Single-use interceptor against Tanks",
+  description: "Single-use interceptor against Tanks and infantry",
   category: "unit",
   layer: "air",
   armor: "light",

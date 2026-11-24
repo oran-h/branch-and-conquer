@@ -21,6 +21,8 @@ export const commanderDefinition: UnitDefinition = {
   shield: 0,
   armor: "light",
   weapon: "rifle",
+  // A rifle, like every infantry weapon: it cannot reach a flyer (#131).
+  targets: ["ground"],
   // A leader sees a little farther than its 3.5-tile rifle reaches.
   vision: 5500,
 };

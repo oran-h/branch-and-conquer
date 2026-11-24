@@ -29,7 +29,8 @@ export interface RangeRingOptions {
  * ring never suggests reach that no selected unit has (a shared ring at the
  * group's center would, once units spread out). Rings that would be drawn
  * exactly on top of each other (same range, same rounded position) are drawn
- * once. Entities without a range (Harvesters, headquarters) add none.
+ * once. Entities without a range (Harvesters, headquarters) and underground
+ * units add none: a surface circle would misrepresent underground reach.
  * Artillery reaches across most of the map, so its ring appears only when
  * every selected entity is Artillery.
  */
@@ -43,6 +44,7 @@ export function rangeRings(
     own.length > 0 && own.every((e) => e.kind === "artillery");
   const rings = new Map<string, RangeRing>();
   for (const entity of own) {
+    if (entity.tunnel) continue;
     const range = DEFINITIONS[entity.kind].range;
     if (range <= 0) continue;
     if (entity.kind === "artillery" && !onlyArtillery) continue;
@@ -70,4 +72,36 @@ export function drawRangeRings(
     g.lineStyle(1.5, 0xbad787, 0.45);
     g.strokeCircle(ring.x * scale, ring.y * scale, ring.range * scale);
   }
+}
+
+/**
+ * A hovered enemy has its own warning ring. Only observed enemies reach this
+ * function: callers must use the fog-filtered observation, never the full
+ * simulation state.
+ */
+export function enemyHoverRangeRing(
+  enemy: Entity | undefined,
+  options: RangeRingOptions,
+): RangeRing | null {
+  if (options.hidden || !enemy || enemy.owner !== 1 || enemy.health <= 0)
+    return null;
+  const range = DEFINITIONS[enemy.kind].range;
+  if (range <= 0) return null;
+  const at = options.position?.(enemy) ?? enemy;
+  return { range, x: Math.round(at.x), y: Math.round(at.y) };
+}
+
+/** Last-frame enemy ring, for native tests. */
+let drawnEnemy: RangeRing | null = null;
+export const drawnEnemyHoverRing = (): RangeRing | null => drawnEnemy;
+
+/** Distinct, unobtrusive warning color; never modifies targeting or range. */
+export function drawEnemyHoverRing(
+  g: Phaser.GameObjects.Graphics,
+  ring: RangeRing | null,
+): void {
+  drawnEnemy = ring;
+  if (!ring) return;
+  g.lineStyle(1.5, 0xe98c80, 0.55);
+  g.strokeCircle(ring.x * scale, ring.y * scale, ring.range * scale);
 }

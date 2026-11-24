@@ -1,30 +1,71 @@
-import type { GameState, PlayerId } from "@bac/shared";
+import type { GameState, PlayerCommand, PlayerId } from "@bac/shared";
 import {
   AIRSTRIKE_COST,
   DEFINITIONS,
   MINE_COST,
+  TRENCH_COST,
   UPGRADES,
+  isHarvester,
   repairCost,
+  tunnelCost,
+  tunnelRoute,
 } from "@bac/content";
+import { productionPrice } from "../production-price";
+
+/**
+ * The credits a command spends once applied, 0 for one that spends none.
+ * A repair's price depends on the building's damage now, and a harvest
+ * unit's on how many its owner has (#278): `pendingHarvests` counts earlier
+ * harvest orders of `owner` not yet applied. Without `owner`, a `produce`
+ * is priced for the owner of its producer.
+ */
+export function commandCost(
+  state: Readonly<GameState>,
+  c: PlayerCommand,
+  owner?: PlayerId,
+  pendingHarvests = 0,
+): number {
+  switch (c.type) {
+    case "build-tunnel":
+      return tunnelCost(tunnelRoute(c.start, c.end));
+    case "place-mine":
+      return MINE_COST;
+    case "dig-trench":
+      return TRENCH_COST;
+    case "airstrike":
+      return AIRSTRIKE_COST;
+    case "research":
+      return UPGRADES[c.upgrade].cost;
+    case "produce": {
+      const buyer =
+        owner ?? state.entities.find((e) => e.id === c.headquartersId)?.owner;
+      return buyer === undefined
+        ? DEFINITIONS[c.kind].cost
+        : productionPrice(state, buyer, c.kind, pendingHarvests);
+    }
+    case "build":
+      return DEFINITIONS[c.buildingKind].cost;
+    case "repair": {
+      const building = state.entities.find((e) => e.id === c.buildingId);
+      return building
+        ? repairCost(building.kind, building.maxHealth - building.health)
+        : 0;
+    }
+    default:
+      return 0;
+  }
+}
 
 export function availableCredits(state: GameState, owner: PlayerId): number {
   let credits = state.players[owner].credits;
+  // Pending harvest orders are priced in submission order: the k-th one
+  // follows k earlier ones, so it reserves the price of the next unit.
+  let pendingHarvests = 0;
   for (const command of state.commands) {
     if (command.playerId !== owner) continue;
-    if (command.type === "place-mine") credits -= MINE_COST;
-    if (command.type === "airstrike") credits -= AIRSTRIKE_COST;
-    if (command.type === "research") credits -= UPGRADES[command.upgrade].cost;
-    if (command.type === "produce") credits -= DEFINITIONS[command.kind].cost;
-    if (command.type === "build")
-      credits -= DEFINITIONS[command.buildingKind].cost;
-    if (command.type === "repair") {
-      const building = state.entities.find((e) => e.id === command.buildingId);
-      if (building)
-        credits -= repairCost(
-          building.kind,
-          building.maxHealth - building.health,
-        );
-    }
+    credits -= commandCost(state, command, owner, pendingHarvests);
+    if (command.type === "produce" && isHarvester(command.kind))
+      pendingHarvests++;
   }
   return credits;
 }

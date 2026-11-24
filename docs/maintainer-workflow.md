@@ -152,6 +152,29 @@ The helper records command wall time including server/browser startup and fails 
 
 This budget is per exact-revision verification. Actual-main verification and hosted production smoke/capture are independent additional observations; do not claim the entire review/publication cycle is ten minutes. `pnpm test:browser:feature <file>` runs focused diagnostic browser cases when the changed behavior needs them. `pnpm test:soak` retains the longer real-time autoplay match as an explicit diagnostic, outside the routine ten-minute gate. Document those additional checks and their timings honestly. New pure rules should be tested headlessly; add a routine browser case only for an essential integration gap, keeping the combined budget. Reviewers still inspect changed gameplay/UI at both sizes and keep useful feature evidence.
 
-### Full-skirmish test harness maintenance
+### Functional production checks and performance diagnostics
 
-`packages/testing/src/opponent.test.ts` is a control path for the instructor-directed test-deadline maintenance in #257. Owner-authored changes to that test require a focused control review, exact-candidate checks and a complete match. This permits maintenance of the test harness; simulation, opponent implementation and gameplay features remain student-owned. Renames or mixed changes involving gameplay paths retain the stricter requirements. It does not permit removing outcome assertions to make a failing implementation pass.
+The production smoke keeps both sizes, real WebGL, native portrait selection,
+production controls, precise paused-action feedback, revision/issue/diagnostic
+export and restart. Its economy assertions use exported gathered income and a
+paused snapshot instead of assuming the live bank cannot change. Both-owner
+headless cases pin insufficient-credit reason/no-spend boundaries.
+
+The strict first-selection <800 ms longest-task assertion remains in
+`playwright.production-performance.config.ts` as an explicit production
+performance diagnostic at both sizes. Run it for performance work under a
+comparable workload and preserve failures. This is an intentional coverage
+reduction in routine functional verification: hardware-sensitive latency no
+longer gates every unrelated contribution, and the literal no-income bank
+fixture is replaced. It does not fix a slow player-facing selection or reclassify
+old failures. All required commands, isolation, the 600-second browser budget,
+WebGL recovery, exact receipts, native student approval and recovery guards remain.
+A failed actual main still needs a new reviewed and verified repair commit.
+
+### Instructor-directed test maintenance
+
+The instructor requested major removal of low-value test work in #528. Owner maintenance may change or delete scenario files matching `packages/testing/src/*.test.ts`, in addition to existing control/document/browser-test paths. This authorizes test maintenance only; runtime implementations, benchmark/fixture helpers and mixed or renamed gameplay remain outside the exception. Student-authored PRs still require native approval. Every owner-authored PR still requires the helper's separate exact control review, receipt, both GitHub gates, tested/actual-tree comparison and independent actual-main verification, even when a test is not a named control path. The named `opponent.test.ts` and `supply-drops.test.ts` controls remain recognized if reintroduced or renamed.
+
+The routine browser gate is now deliberately narrow: native canvas selection/movement in development, real production WebGL/portrait/one accepted purchase/paused rejection, genuine disabled-WebGL keyboard recovery, and a separate normal-engine actual outcome/native result restart. Both required viewport sizes and all six commands when policy selects a complete match remain. Menu/settings/fullscreen/camera tours, repeated purchases, Field manual/reporter/diagnostic download, production credit-accounting and bundled pause-restart are removed from the routine browser smoke. Fast rule/storage tests and explicit feature diagnostics remain where present; they do not provide identical browser coverage. Retain full revision/asset verification, existing timing ceilings, retries, isolation and recovery history. See [testing coverage](testing.md) for the exact reductions and measurements.
+
+The broad #528 follow-up removes the repeated whole-match/balance/replay scenarios listed in the testing guide and uses direct boundary fixtures for the few decisions that need replacement. Development and accelerated-match setup no longer repeat the native Pause observation; production still exercises that input and paused rejection. This is explicitly reduced coverage. The helper still runs every currently selected command on exact candidates and actual main; no failed receipt, frozen release, quarantine or failed actual-main record can be cleared by removing unrelated tests.

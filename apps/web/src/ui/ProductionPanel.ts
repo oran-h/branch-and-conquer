@@ -1,3 +1,4 @@
+import { availableInMode } from "@bac/content";
 import { pieceStatsText } from "./piece-stats";
 import {
   TICKS_PER_SECOND,
@@ -5,11 +6,24 @@ import {
   type GameState,
   type Entity,
 } from "@bac/shared";
-import { productionRefund, validateCommand } from "@bac/simulation";
-import { DEFINITIONS, UNIT_KINDS, QUEUE_LIMIT } from "@bac/content";
+import {
+  productionDuration,
+  productionHasStarted,
+  productionPrice,
+  productionRefund,
+  validateCommand,
+} from "@bac/simulation";
+import {
+  DEFINITIONS,
+  UNIT_KINDS,
+  QUEUE_LIMIT,
+  isHarvester,
+} from "@bac/content";
 import { view } from "../game/session";
 import { $ } from "./dom";
 import { updateProductionDetail } from "./production-detail";
+import { productionQueueStatuses } from "./production-queue-eta";
+import { productionGroupOf } from "./production-groups";
 function createQueueRow(id: number) {
   const element = document.createElement("div");
   element.className = "queue-item";
@@ -31,8 +45,30 @@ function createQueueRow(id: number) {
 export class ProductionPanel {
   private readonly rows = new Map<number, ReturnType<typeof createQueueRow>>();
 
+  /**
+   * `hq` is the building that trains units now: the headquarters, or the
+   * Port that is selected. A port lists only ships, the headquarters
+   * everything else.
+   */
   update(state: GameState, hq: Entity | undefined): void {
+    const atPort = hq?.kind === "port";
+    for (const section of document.querySelectorAll<HTMLElement>(
+      ".production-group",
+    ))
+      section.hidden =
+        (section.dataset.group === "ships") !== atPort ||
+        (state.mode === "naval" &&
+          !["ships", "infantry", "support"].includes(
+            section.dataset.group ?? "",
+          ));
+    $("production-title").textContent = atPort
+      ? "Port production"
+      : "Base production";
     const reasons: Record<string, string> = {};
+    // Orders sent but not applied yet already count toward the next price.
+    const pendingHarvests = state.commands.filter(
+      (c) => c.type === "produce" && c.playerId === 0 && isHarvester(c.kind),
+    ).length;
     for (const kind of UNIT_KINDS) {
       const validation = validateCommand(state, {
         type: "produce",
@@ -49,23 +85,54 @@ export class ProductionPanel {
             ? ""
             : validation.reason;
       const button = $<HTMLButtonElement>(`produce-${kind}`);
+      button.hidden = !availableInMode(kind, state.mode);
       button.disabled = !!reason;
+      const duration = productionDuration(state, hq, kind) / TICKS_PER_SECOND;
+      button.querySelector<HTMLElement>(".unit-time")!.textContent =
+        `${duration} sec`;
       const description = DEFINITIONS[kind].description;
       const stats = pieceStatsText(kind);
-      button.title = reason || `Produce ${DEFINITIONS[kind].name} · ${stats}`;
+      // Harvest units grow dearer beyond the first two (#278).
+      const price = productionPrice(state, 0, kind, pendingHarvests);
+      const cost = button.querySelector(".unit-cost");
+      if (isHarvester(kind) && cost && cost.textContent !== `◆ ${price}`)
+        cost.textContent = `◆ ${price}`;
+      const priced = isHarvester(kind) ? ` · ◆ ${price}` : "";
+      const timing = `${duration} sec training`;
+      button.title =
+        reason ||
+        `Produce ${DEFINITIONS[kind].name}${priced} · ${timing} · ${stats}`;
       button.setAttribute(
         "aria-description",
-        reason ? `${description}. ${reason}` : `${description}. ${stats}`,
+        reason
+          ? `${description}. ${reason}`
+          : `${description}. ${timing}. ${stats}`,
       );
-      reasons[kind] = reason;
+      // The detail line speaks only for the tiles shown: ships at a port,
+      // everything else at the headquarters (#347).
+      if (!button.hidden && (productionGroupOf(kind) === "ships") === atPort)
+        reasons[kind] = reason;
       const feedback = $(`unavailable-${kind}`);
       feedback.textContent = reason;
       feedback.hidden = !reason;
     }
+    for (const section of document.querySelectorAll<HTMLElement>(
+      ".production-group",
+    )) {
+      const count = section.querySelector(".production-group-count");
+      if (count)
+        count.textContent = String(
+          section.querySelectorAll(".production-button:not([hidden])").length,
+        );
+    }
     updateProductionDetail(reasons);
     $("queue-count").textContent = `${hq?.queue.length ?? 0} / ${QUEUE_LIMIT}`;
     this.updateQueue(
-      hq?.queue ?? [],
+      (hq?.queue ?? []).map((item) => {
+        if (productionHasStarted(item)) return item;
+        const total = productionDuration(state, hq, item.kind, item.total);
+        return { ...item, total, remaining: total };
+      }),
       view.paused || !view.started || state.outcome !== "playing",
     );
   }
@@ -86,23 +153,21 @@ export class ProductionPanel {
       return;
     }
     queue.querySelector(".empty-queue")?.remove();
+    const statuses = productionQueueStatuses(items);
     items.forEach((item, index) => {
       let row = this.rows.get(item.id);
       if (!row) {
         row = createQueueRow(item.id);
         this.rows.set(item.id, row);
-        queue.append(row.element);
       }
+      // Preserve queue order without moving unchanged DOM rows every frame.
+      if (queue.children[index] !== row.element)
+        queue.insertBefore(row.element, queue.children[index] ?? null);
       const name = DEFINITIONS[item.kind].name;
       const refund = productionRefund(item);
       row.number.textContent = String(index + 1).padStart(2, "0");
       row.name.textContent = name;
-      row.status.textContent =
-        index > 0
-          ? "Queued"
-          : item.remaining === 0
-            ? "Exit blocked"
-            : `${Math.ceil(item.remaining / TICKS_PER_SECOND)}s`;
+      row.status.textContent = statuses[index]!;
       row.cancel.textContent = `Cancel · Refund ${refund}`;
       row.cancel.setAttribute(
         "aria-label",

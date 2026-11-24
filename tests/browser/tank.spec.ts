@@ -172,7 +172,9 @@ async function standOnOpenGround(
       let entity = template;
       if (kind) {
         // A new unit (the enemy tank): a fresh entity, so its sprite is
-        // created with that kind's sheet.
+        // created with that kind's sheet. Movement state is reset as in
+        // spawnEntity: the template may be walking (e.g. to a supply crate),
+        // and its heading would pick a different sprite frame.
         entity = {
           ...structuredClone(template),
           id: s.nextId++,
@@ -183,6 +185,8 @@ async function standOnOpenGround(
           // spawnEntity's starting facing, not the template's: red's first
           // Sentinel may be out scouting and facing any direction.
           facing: template.owner === 0 ? 0 : Math.PI,
+          pathGoal: "",
+          blockedTicks: 0,
         };
         s.entities.push(entity);
       }
@@ -248,6 +252,7 @@ test("produces a Tank from the command panel, selects it at three zoom levels, a
 
   // The button shows the tank's cost and build time, and is affordable at the
   // start (360 credits).
+  await page.locator("#production-group-toggle-vehicles").click();
   const button = page.locator("#produce-tank");
   await expect(button).toContainText("Tank");
   await expect(button).toContainText("15 sec");
@@ -351,6 +356,7 @@ for (const [name, steps] of [
       view.state.players[0].credits = 1000;
     });
     await page.getByRole("button", { name: /^Resume/ }).click();
+    await page.locator("#production-group-toggle-vehicles").click();
     await page.locator("#produce-tank").click();
     await page.getByRole("button", { name: /^Pause/ }).click();
     await advance(page, 320);

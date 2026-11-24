@@ -2,13 +2,56 @@ export { createGame } from "./create-game";
 export { spawnEntity, headquarters, closestDeposit } from "./entities";
 export { distance, other } from "./geometry";
 export { submitCommand, validateCommand } from "./commands/validation";
+export { commandCost } from "./commands/available-credits";
 export { sellCheck, sellRefund, sellSummary } from "./commands/sell";
 export type { SellSummary } from "./commands/sell";
-export { productionRefund } from "./systems/production";
+export {
+  productionRefund,
+  productionDuration,
+  productionHasStarted,
+} from "./systems/production";
+export { harvestUnits, productionPrice } from "./production-price";
 export { step } from "./step";
+export {
+  CABLE_CAR_CAPACITY,
+  canRideCableCar,
+  countCableCarPassengers,
+} from "./systems/cable-car";
+export { autoTargetable, orderTargetCheck } from "./target-rules";
+export { survivedAllWaves } from "./systems/survival";
+export { canTarget, isAirborne, layerOf } from "./targeting";
 export { airstrikeAvailability } from "./systems/airstrikes";
 export { rallied, rallyCryCheck, rallyCryRemaining } from "./systems/rally-cry";
+export {
+  canEnterTrench,
+  hasTrench,
+  isEntrenched,
+  isInfantry,
+  trenchReadiness,
+  validateTrench,
+} from "./systems/trenches";
+export {
+  droneAvailability,
+  droneBlastCanHit,
+  dronesReady,
+} from "./systems/drones";
+export {
+  resolveSupplyDrops,
+  restoreSupplyDrop,
+  supplyDropContest,
+  supplyDropPhase,
+} from "./systems/supply-drops";
+export type {
+  SupplyDropContest,
+  SupplyDropPhase,
+} from "./systems/supply-drops";
+export { supplyDropSite } from "./supply-drop-site";
 export { MAX_WAYPOINTS } from "./orders";
+export {
+  baseBlastAvailability,
+  baseBlastProgress,
+  chargingBaseBlasts,
+} from "./systems/base-blast";
 export { serialize, restore, hashState } from "./serialization";
 export { isExplored, revealVision, seesTile } from "./systems/vision";
 export { siegeStatus, spotted } from "./systems/siege";
@@ -25,11 +68,21 @@ export {
   weaponDamage,
 } from "./research";
 export { shotDamage } from "./damage";
-export { findPath, nearestWalkable, walkable } from "./pathfinding";
+export {
+  canStand,
+  findPath,
+  findPathToNearest,
+  mirroredFor,
+  navigable,
+  nearestWalkable,
+  walkable,
+} from "./pathfinding";
+export { isClearableTile } from "./systems/clearing";
 export {
   blockedByStructure,
   footprintCovers,
   isBuilding,
+  isGroundUnit,
   isUnit,
   occupiesTile,
   tileOf,
@@ -43,11 +96,43 @@ export {
   siteCheck,
   underConstruction,
 } from "./buildings/placement";
+export { reachableWater } from "./buildings/water-body";
 export {
   repairCheck,
   repairCooldownRemaining,
   repairPrice,
   repairStep,
 } from "./buildings/repair";
+export {
+  canTraverseElevation,
+  controlledVantagePoints,
+  effectiveAttackDamage,
+  effectiveAttackRange,
+  elevationAdjustedSpeed,
+  entityElevation,
+  hasVantageBonus,
+  inVantageBuildRadius,
+  isVantageTile,
+  maxEffectiveRange,
+  tileElevation,
+  vantageOwner,
+} from "./topography";
 
 export type { DamageObserver } from "./entities";
+export { sameBattlefield, battleDistance, tunnelEligible } from "./layers";
+export {
+  tunnelQuote,
+  tunnelReadiness,
+  tunnelForEntrance,
+  tunnelRefund,
+} from "./tunnels/construction";
+export { validateTunnelEntry, tunnelOpen } from "./tunnels/transit";
+export { protectedTunnel } from "./tunnels/protection";
+export { constructionTotal } from "./buildings/construction";
+export {
+  CROWD_ARRIVAL_DISTANCE,
+  HARVESTER_UNSTICK_TICKS,
+  move,
+  passesThrough,
+} from "./systems/movement";
+export { FLYER_SPACING } from "./systems/flight";

@@ -10,6 +10,19 @@ import { spawnEntity } from "../entities";
 import { redirectBlockedDestinations } from "./blocked-destinations";
 import { isBuilding } from "./occupancy";
 import { footprintTiles, placementCheck } from "./placement";
+import { cancelTunnel, tunnelForEntrance } from "../tunnels/construction";
+
+/** The actual bought duration for a tunnel pair, or ordinary content duration. */
+export function constructionTotal(
+  state: Readonly<GameState>,
+  entity: Entity,
+): number {
+  return (
+    (entity.kind === "tunnel-entrance"
+      ? tunnelForEntrance(state, entity.id)?.buildTicks
+      : undefined) ?? DEFINITIONS[entity.kind].buildTicks
+  );
+}
 
 type BuildCommand = Extract<GameCommand, { type: "build" }>;
 type CancelBuildCommand = Extract<GameCommand, { type: "cancel-build" }>;
@@ -28,6 +41,13 @@ export function placeBuilding(state: GameState, command: BuildCommand): void {
   const building = spawnEntity(state, kind, owner, tileCenter(tileX, tileY));
   building.construction = def.buildTicks;
   const footprint = footprintTiles(kind, tileX, tileY);
+  if (kind === "refinery") {
+    state.mines = state.mines.filter(
+      (mine) =>
+        mine.owner === owner ||
+        !footprint.some(({ x, y }) => mine.tileX === x && mine.tileY === y),
+    );
+  }
   redirectBlockedDestinations(
     state,
     footprint.map(({ x, y }) => ({ tileX: x, tileY: y })),
@@ -78,6 +98,8 @@ export function cancelBuilding(
 ): void {
   const site = constructionSite(state, command.playerId, command.buildingId);
   if (!site) return;
+  if (site.kind === "tunnel-entrance")
+    return cancelTunnel(state, command.playerId, site.id);
   const def = DEFINITIONS[site.kind];
   state.players[site.owner].credits += Math.floor(
     (def.cost * site.construction) / def.buildTicks,

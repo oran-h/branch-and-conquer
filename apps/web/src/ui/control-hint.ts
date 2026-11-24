@@ -1,9 +1,12 @@
-import type { Entity } from "@bac/shared";
-import { DEFINITIONS } from "@bac/content";
-import { isUnit } from "@bac/simulation";
+import type { ConstructibleKind, Entity } from "@bac/shared";
+import { DEFINITIONS, isHarvester } from "@bac/content";
+import { canRideCableCar, isUnit } from "@bac/simulation";
 import { view } from "../game/session";
+import { targetingClearObstacle } from "../input/clearing";
 import { settings, updateSettings } from "../settings";
+import { targetingDrone } from "../input/drone";
 import { $ } from "./dom";
+import { placingTunnel } from "../input/tunnels";
 
 export function bindControlHint(): void {
   const toggle = $("toggle-control-hint");
@@ -15,33 +18,55 @@ export function bindControlHint(): void {
 function nextAction(
   selected: Entity[],
   airstrike: boolean,
-  placement: boolean,
+  placement: ConstructibleKind | undefined,
 ): string {
+  if (placingTunnel())
+    return "Choose two entrances to preview the tunnel price. Both sides can enter. Esc cancels.";
+  if (selected.length && selected.every((e) => e.tunnel))
+    return "Underground troops fight en route and exit automatically.";
+  if (selected.length === 1 && selected[0]?.kind === "tunnel-entrance")
+    return "Right-click this entrance with Sentinels or Medics to travel. The enemy can use it too. E enables an attack on an enemy entrance.";
   if (airstrike) return "Click the center of the airstrike. Esc cancels.";
+  if (targetingDrone())
+    return "Click explored ground to target the strike drone. Esc cancels.";
+  if (placement === "port")
+    return "Click open ground on a river bank to build the Port. Esc cancels.";
   if (placement)
-    return "Click open ground near headquarters to build. Esc cancels.";
+    return placement === "refinery"
+      ? "Click explored ground near active crystals to build. Esc cancels."
+      : "Click open ground near headquarters to build. Esc cancels.";
+  if (targetingClearObstacle())
+    return "Click a rock obstacle to clear it. Esc cancels.";
+  if (view.patrolMode)
+    return "Click the far end of the patrol route. Esc cancels.";
   if (view.attackMode)
     return selected.some(isUnit)
       ? "Click a destination to attack-move. Esc cancels."
       : "Press Esc to leave attack-move, then select your units.";
+  if (selected.length === 1 && selected[0]?.kind === "port")
+    return "Train Gunboats in Port production. Ships sail only on water and under bridges.";
   if (selected.length === 1 && selected[0]?.kind === "headquarters")
     return "Train units in Base production. Right-click ground to set a rally point for combat units.";
   if (
     selected.length > 0 &&
     selected.every((e) => DEFINITIONS[e.kind].behavior === "intercept")
   )
-    return "Right-click an enemy Tank to intercept or ground to move. X cancels an order.";
+    return "Right-click an enemy Tank or infantry unit to intercept. Right-click ground to move. X cancels.";
+  if (view.state.map.cableCar && selected.some(canRideCableCar))
+    return "Right-click a cable car station to board infantry, or ground to move. X: stop.";
   if (selected.some((e) => isUnit(e) && DEFINITIONS[e.kind].damage > 0))
     return "Right-click ground to move or an enemy to attack. E: attack-move. Shift + 1–9: save a group.";
-  if (selected.some((e) => e.kind === "harvester"))
+  if (selected.some((e) => isHarvester(e.kind)))
     return "Right-click crystals to harvest or ground to move.";
+  if (selected.some((e) => e.kind === "bulldozer"))
+    return "Right-click a rock obstacle to clear it, or press C to target.";
   return "Click a unit to select it. Shift-click to add units or drag to select a group.";
 }
 
 export function updateControlHint(
   selected: Entity[],
   airstrike: boolean,
-  placement: boolean,
+  placement: ConstructibleKind | undefined,
 ): void {
   const toggle = $("toggle-control-hint");
   const hint = $("control-hint");

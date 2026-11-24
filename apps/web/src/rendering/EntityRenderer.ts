@@ -1,20 +1,40 @@
 import type Phaser from "phaser";
 import type { GameState } from "@bac/shared";
 import { entityTexture } from "../art";
-import { DEFINITIONS } from "@bac/content";
-import { PRESENTATION } from "../art/presentation";
-import { WORLD_TO_SCREEN as scale } from "./metrics";
+import { DEFINITIONS, OBSTACLE_CLEAR_TICKS, domainOf } from "@bac/content";
+import { altitudeOf, PRESENTATION } from "../art/presentation";
+import { droneFlightPose, drawDroneShadow } from "./drone-flight";
+import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
 import { entitySheet, sheetFrame, sheetTexture } from "../art/units3d";
-import { isBuilding } from "@bac/simulation";
+import {
+  entityElevation,
+  isBuilding,
+  isEntrenched,
+  maxEffectiveRange,
+  constructionTotal,
+  protectedTunnel,
+} from "@bac/simulation";
 import { drawBarrel, drawConstruction, drawRepair } from "./buildings";
+import { DamageEffects } from "./damage";
 import { activeRifleHits, drawRifleHit, recoil } from "./rifle-hit";
 import { sentinelFrame, type PreviousPosition } from "./sentinel-stride";
 import { HarvesterCargo } from "./harvester-cargo";
 import { drawHealAura, drawHealerBadge } from "./heal-aura";
 import { drawBattlefieldTeamMarker } from "./team-markers";
 import { settings } from "../settings";
+import { orient } from "./orientation";
+import { drawIronDomeEffects } from "./iron-dome";
+import { drawRotorWash, FallingWrecks, HelicopterRotors } from "./helicopter";
+import { drawPortPier } from "./port";
 
 const SHIELD_BREAK_TICKS = 10;
+/** Flyers sort above the overlay layer (depth 10000), so nothing hides them. */
+const AIR_DEPTH = 20000;
+/**
+ * Ships sail just below the bridge decks (depth 0, see TerrainRenderer) and
+ * above the ground texture, so a ship under a bridge is hidden by its deck.
+ */
+const SHIP_DEPTH = -0.25;
 
 function drawShieldOctagon(
   g: Phaser.GameObjects.Graphics,
@@ -45,9 +65,22 @@ export class EntityRenderer {
   private sprites = new Map<number, Phaser.GameObjects.Image>();
   private previousShields = new Map<number, number>();
   private shieldBreakTick = new Map<number, number>();
+  private readonly damage: DamageEffects;
+  private readonly motion = globalThis.matchMedia?.(
+    "(prefers-reduced-motion: reduce)",
+  );
   private readonly cargo: HarvesterCargo;
+  private readonly rotors: HelicopterRotors;
+  private readonly wrecks: FallingWrecks;
   constructor(private readonly scene: Phaser.Scene) {
+    this.damage = new DamageEffects(scene);
     this.cargo = new HarvesterCargo(scene);
+    this.rotors = new HelicopterRotors(scene);
+    this.wrecks = new FallingWrecks(scene);
+  }
+
+  spriteFor(id: number): Phaser.GameObjects.Image | undefined {
+    return this.sprites.get(id);
   }
   render(
     state: GameState,
@@ -58,11 +91,25 @@ export class EntityRenderer {
     ground: Phaser.GameObjects.Graphics = g,
     reduced = false,
   ): void {
+    // The camera's view in simulation units, to choose which fires to draw.
+    const view = this.scene.cameras?.main?.worldView;
+    this.damage.begin(
+      state.entities,
+      view && {
+        x: view.x / scale,
+        y: view.y / scale,
+        width: view.width / scale,
+        height: view.height / scale,
+      },
+    );
     const hits = activeRifleHits(state.events, state.tick);
     const teamMarkerZoom = settings().teamMarkers
       ? this.scene.cameras.main.zoom
       : null;
     const current = new Set(state.entities.map((e) => e.id));
+    // Fractional ticks, so rotors and falling wrecks move between ticks.
+    const time = state.tick + interpolation;
+    this.rotors.prune(current);
     for (const [id, sprite] of this.sprites)
       if (!current.has(id)) {
         sprite.destroy();
@@ -72,6 +119,10 @@ export class EntityRenderer {
         this.shieldBreakTick.delete(id);
       }
     for (const entity of state.entities) {
+      if (entity.tunnel) {
+        this.sprites.get(entity.id)?.setVisible(false);
+        continue;
+      }
       // Pre-rendered 3D sprites use one frame per direction instead of rotating.
       const sheet = entitySheet(entity.kind);
       let sprite = this.sprites.get(entity.id);
@@ -87,10 +138,25 @@ export class EntityRenderer {
         this.sprites.set(entity.id, sprite);
       }
       const previous = previousPositions.get(entity.id) ?? entity;
+      sprite.setVisible(true);
       const x = (previous.x + (entity.x - previous.x) * interpolation) * scale,
         y = (previous.y + (entity.y - previous.y) * interpolation) * scale;
+      const entrenched = isEntrenched(state, entity);
+      const renderY = entrenched ? y + 7 : y;
       const size = sheet?.displaySize ?? PRESENTATION[entity.kind].displaySize;
-      sprite.setPosition(x, y).setDisplaySize(size, size).setDepth(y);
+      // A flyer's body is lifted off its ground position and drawn above
+      // everything on the ground, including the overlay layer's shadows.
+      const lift = altitudeOf(entity.kind);
+      sprite
+        .setPosition(x, renderY - lift)
+        .setDisplaySize(size, size)
+        .setDepth(
+          lift > 0
+            ? AIR_DEPTH + y
+            : domainOf(entity.kind) === "water"
+              ? SHIP_DEPTH + y * 1e-6
+              : y,
+        );
       const hit = hits.get(entity.id);
       if (hit) {
         const shift = recoil(hit, reduced);
@@ -98,29 +164,96 @@ export class EntityRenderer {
           const angle = hit.angle;
           sprite.setPosition(
             x + Math.cos(angle) * shift,
-            y + Math.sin(angle) * shift,
+            renderY - lift + Math.sin(angle) * shift,
           );
         }
-        drawRifleHit(g, x, y, hit, reduced);
+        drawRifleHit(g, x, renderY - lift, hit, reduced);
         hits.delete(entity.id);
       }
       if (entity.kind === "soldier") {
         sprite.setFrame(
           sentinelFrame(entity.facing, previous, entity, interpolation),
         );
+      } else if (entity.kind === "anti-tank-drone") {
+        const flight = droneFlightPose(
+          entity.id,
+          entity.facing,
+          state.tick,
+          interpolation,
+          entity.x - previous.x,
+          this.motion?.matches ?? false,
+        );
+        drawDroneShadow(ground, x, y);
+        sprite
+          .setY(y - flight.lift)
+          .setDepth(state.map.height * TILE_PIXELS + y)
+          .setFrame(flight.frame)
+          .setRotation(flight.bank);
       } else if (sheet) sprite.setFrame(sheetFrame(entity.kind, entity.facing));
-      else if (!isBuilding(entity)) sprite.setRotation(entity.facing);
+      else if (!isBuilding(entity)) orient(sprite, entity.kind, entity.facing);
+      if (typeof sprite.setCrop === "function") {
+        if (entrenched && sprite.frame) {
+          sprite.setCrop(
+            0,
+            0,
+            sprite.frame.width,
+            Math.round(sprite.frame.height * 0.58),
+          );
+        } else {
+          sprite.setCrop();
+        }
+      }
       // Sites under construction are drawn faded until they become active.
       sprite.setAlpha(entity.construction > 0 ? 0.55 : 1);
+      if (entity.kind === "aircraft")
+        this.rotors.draw(entity, sprite, time, reduced);
+      if (entity.kind === "port") drawPortPier(ground, state, entity, x, y);
       drawHealAura(ground, state, entity, x, y, interpolation);
-      drawHealerBadge(g, entity, x, y - (sheet ? sheet.height : 20));
-      drawBarrel(g, entity, x, y, state.tick);
-      drawConstruction(g, entity, x, y);
+      drawHealerBadge(g, entity, x, renderY - (sheet ? sheet.height : 20));
+      drawBarrel(g, entity, x, renderY, state.tick);
+      drawIronDomeEffects(g, entity, x, renderY, state.tick);
+      drawConstruction(
+        g,
+        entity,
+        x,
+        y,
+        entity.construction > 0 ? constructionTotal(state, entity) : undefined,
+      );
+      if (protectedTunnel(state, entity)) {
+        g.lineStyle(2, 0x87c9ef, 0.9);
+        g.strokeEllipse(x, y, 52, 38);
+      }
       drawRepair(g, entity, x, y);
+      if (entity.order.type === "clear" && entity.clearProgress > 0) {
+        const progress = Math.min(
+          1,
+          entity.clearProgress / OBSTACLE_CLEAR_TICKS,
+        );
+        const barW = 36;
+        g.fillStyle(0x141b19, 0.85);
+        g.fillRect(x - barW / 2 - 1, y - 34, barW + 2, 6);
+        g.fillStyle(0xf0b842, 0.95);
+        g.fillRect(x - barW / 2, y - 33, Math.round(barW * progress), 4);
+        // Subtle dust pulse at the front blade while pushing rock.
+        const bladeX = x + Math.cos(entity.facing) * 20;
+        const bladeY = y + Math.sin(entity.facing) * 20;
+        const pulse = (state.tick % 8) / 8;
+        g.fillStyle(0xc8ba9c, 0.45 * (1 - pulse));
+        g.fillCircle(bladeX, bladeY, 4 + pulse * 6);
+      }
+      // A flyer burns on its lifted body, not on its ground shadow.
+      this.damage.draw(sprite, entity, x, y - lift, state.tick + interpolation);
       const selected = selectedIds.includes(entity.id);
       const radius = PRESENTATION[entity.kind].selectionRadius;
       // A baked sprite is anchored at its position; flat sprites are centered on it.
-      const ringY = sheet ? y : y + radius * 0.35;
+      const ringY = sheet ? renderY : renderY + radius * 0.35;
+      if (lift > 0) {
+        // The ground shadow shows where the flyer really is.
+        g.fillStyle(0x06100e, 0.5);
+        g.fillEllipse(x, ringY, radius * 2, radius * 0.85);
+        if (entity.kind === "aircraft" && !reduced)
+          drawRotorWash(ground, entity.id, x, ringY, radius, time);
+      }
       if (teamMarkerZoom !== null)
         drawBattlefieldTeamMarker(
           g,
@@ -168,10 +301,25 @@ export class EntityRenderer {
         }
       }
       if (selected) {
-        g.lineStyle(1.5, 0xbad787, 0.9);
-        g.strokeEllipse(x, ringY, radius * 2, radius * 0.85);
-        g.fillStyle(0xd1e6a4, 0.9);
-        g.fillCircle(x, ringY + radius * 0.43, 2);
+        const ring = entity.kind === "anti-tank-drone" ? ground : g;
+        ring.lineStyle(1.5, 0xbad787, 0.9);
+        ring.strokeEllipse(x, ringY, radius * 2, radius * 0.85);
+        ring.fillStyle(0xd1e6a4, 0.9);
+        ring.fillCircle(x, ringY + radius * 0.43, 2);
+        if (lift > 0) {
+          // Join the ground ring to the raised body.
+          g.lineStyle(1, 0xbad787, 0.5);
+          g.lineBetween(x, ringY, x, y - lift);
+        }
+        const baseRange = DEFINITIONS[entity.kind].range;
+        if (baseRange > 0 && entityElevation(state, entity) > 0) {
+          ground.lineStyle(1, 0xd8ec9c, 0.34);
+          ground.strokeCircle(
+            x,
+            y,
+            maxEffectiveRange(state, entity, baseRange) * scale,
+          );
+        }
         if (
           entity.order.type === "move" ||
           entity.order.type === "attack-move"
@@ -181,7 +329,7 @@ export class EntityRenderer {
           const activeColor =
             entity.order.type === "attack-move" ? 0xf4976c : 0xbad787;
           g.lineStyle(1, activeColor, 0.28);
-          g.lineBetween(x, y, prevX, prevY);
+          g.lineBetween(x, y - lift, prevX, prevY);
           const waypoints = entity.waypoints ?? [];
           if (waypoints.length) {
             g.fillStyle(activeColor, 0.55);
@@ -211,7 +359,19 @@ export class EntityRenderer {
       ) {
         const building = isBuilding(entity);
         const width = building ? 32 : entity.kind === "tank" ? 36 : 27;
-        const barY = y - (sheet ? sheet.height + 6 : building ? 30 : 20);
+        // The Drone positions its own body (see droneFlightPose); an Aircraft
+        // is lifted by its altitude.
+        const barOriginY =
+          entity.kind === "anti-tank-drone" ? sprite.y : y - lift;
+        const barY =
+          barOriginY -
+          (sheet
+            ? sheet.height + 6
+            : lift > 0
+              ? size / 2 + 4
+              : building
+                ? 30
+                : 20);
         g.fillStyle(0x0a1715, 0.9);
         g.fillRect(
           x - width / 2 - 1,
@@ -254,6 +414,7 @@ export class EntityRenderer {
       );
     }
     this.cargo.drawPickups(state, interpolation, g);
+    this.wrecks.render(state, time, ground, AIR_DEPTH, reduced);
   }
   reset(): void {
     for (const [id, sprite] of this.sprites) {
@@ -261,7 +422,10 @@ export class EntityRenderer {
       this.cargo.remove(id);
     }
     this.sprites.clear();
+    this.rotors.reset();
+    this.wrecks.reset();
     this.previousShields.clear();
     this.shieldBreakTick.clear();
+    this.damage.reset();
   }
 }

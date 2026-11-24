@@ -1,0 +1,266 @@
+import {
+  TILE,
+  type CommandResult,
+  type Entity,
+  type GameState,
+  type PlayerId,
+  type TunnelConnection,
+} from "@bac/shared";
+import {
+  DEFINITIONS,
+  TUNNEL_SPEED_PERCENT,
+  tileCenter,
+  tunnelLength,
+  tunnelPoint,
+} from "@bac/content";
+import { applyDamage, type DamageObserver } from "../entities";
+import { shotDamage } from "../damage";
+import { event } from "../events";
+import { distance } from "../geometry";
+import { battleDistance, tunnelEligible } from "../layers";
+import { setOrder } from "../orders";
+import { findPath, walkable } from "../pathfinding";
+import { moveIntoArea } from "../systems/movement";
+import { releaseHealPulse, treatWounded } from "../systems/healing";
+import { tunnelForEntrance } from "./construction";
+import { isGroundUnit } from "../buildings/occupancy";
+import { canTraverseElevation } from "../topography";
+import { canObserve } from "../observation";
+
+export function tunnelOpen(
+  state: Readonly<GameState>,
+  t: TunnelConnection,
+): boolean {
+  return (
+    !t.collapsed &&
+    t.entrances.every((id) =>
+      state.entities.some(
+        (e) => e.id === id && e.health > 0 && e.construction === 0,
+      ),
+    )
+  );
+}
+
+export function validateTunnelEntry(
+  state: Readonly<GameState>,
+  owner: PlayerId,
+  ids: unknown,
+  entranceId: unknown,
+): CommandResult {
+  if (
+    !Array.isArray(ids) ||
+    !ids.length ||
+    ids.length > 200 ||
+    ids.some((id) => !Number.isSafeInteger(id)) ||
+    new Set(ids).size !== ids.length ||
+    !Number.isSafeInteger(entranceId)
+  )
+    return {
+      ok: false,
+      reason: "Select your Sentinels or Medics and a tunnel entrance.",
+    };
+  const entrance = state.entities.find(
+    (e) => e.id === entranceId && e.kind === "tunnel-entrance",
+  );
+  const t = entrance && tunnelForEntrance(state, entrance.id);
+  if (
+    !entrance ||
+    !canObserve(state, owner, entrance) ||
+    !t ||
+    !tunnelOpen(state, t)
+  )
+    return {
+      ok: false,
+      reason: "Both tunnel entrances must be finished and intact.",
+    };
+  for (const id of ids) {
+    const e = state.entities.find((e) => e.id === id);
+    if (
+      !e ||
+      e.owner !== owner ||
+      e.health <= 0 ||
+      e.tunnel ||
+      !tunnelEligible(e)
+    )
+      return {
+        ok: false,
+        reason: "Only your surface Sentinels and Medics can enter tunnels.",
+      };
+    if (
+      distance(e, entrance) > 1400 &&
+      !findPath(state as GameState, e, entrance).length
+    )
+      return { ok: false, reason: "No surface route to that entrance." };
+  }
+  return { ok: true };
+}
+
+/** Same tick/execution revalidation as construction: no stale entrance orders. */
+export function orderTunnelEntry(
+  state: GameState,
+  owner: PlayerId,
+  ids: number[],
+  entranceId: number,
+): void {
+  if (!validateTunnelEntry(state, owner, ids, entranceId).ok) return;
+  for (const e of state.entities)
+    if (ids.includes(e.id)) setOrder(e, { type: "enter-tunnel", entranceId });
+}
+
+function exitAt(
+  state: GameState,
+  e: Entity,
+  t: TunnelConnection,
+  end: 0 | 1,
+): boolean {
+  const origin = end === 0 ? t.route[0]! : t.route.at(-1)!;
+  const tx = Math.floor(origin.x / TILE),
+    ty = Math.floor(origin.y / TILE);
+  for (const [dx, dy] of [
+    [1, 0],
+    [0, 1],
+    [-1, 0],
+    [0, -1],
+  ] as const) {
+    if (!walkable(state, tx + dx, ty + dy)) continue;
+    if (!canTraverseElevation(state, tx, ty, tx + dx, ty + dy)) continue;
+    const point = tileCenter(tx + dx, ty + dy);
+    if (
+      state.entities.some(
+        (other) =>
+          other.id !== e.id &&
+          other.health > 0 &&
+          isGroundUnit(other) &&
+          DEFINITIONS[other.kind].domain !== "water" &&
+          distance(point, other) <
+            DEFINITIONS[e.kind].radius + DEFINITIONS[other.kind].radius,
+      )
+    )
+      continue;
+    delete e.tunnel;
+    e.x = point.x;
+    e.y = point.y;
+    setOrder(e, { type: "idle" });
+    return true;
+  }
+  return false;
+}
+
+/** Construction and collapse run before and after units, so lost entrances close immediately. */
+export function maintainTunnels(state: GameState, construction = false): void {
+  for (const t of state.tunnels) {
+    const entrances = t.entrances.map((id) =>
+      state.entities.find((e) => e.id === id),
+    );
+    if (entrances.some((e) => !e || e.health <= 0)) t.collapsed = true;
+    if (t.collapsed) {
+      for (const e of entrances) if (e) e.health = 0;
+      for (const e of state.entities)
+        if (e.health > 0 && e.tunnel?.id === t.id)
+          exitAt(state, e, t, e.tunnel.entry);
+    } else if (construction)
+      for (const e of entrances) if (e && e.construction > 0) e.construction--;
+  }
+  state.tunnels = state.tunnels.filter(
+    (t) =>
+      !t.collapsed ||
+      state.entities.some((e) => e.health > 0 && e.tunnel?.id === t.id),
+  );
+}
+
+export function updateTunnelUnit(
+  state: GameState,
+  e: Entity,
+  observer?: DamageObserver,
+): void {
+  if (!e.tunnel) {
+    if (e.order.type !== "enter-tunnel") return;
+    const entrance = state.entities.find(
+      (other) =>
+        other.id ===
+        (e.order.type === "enter-tunnel" ? e.order.entranceId : -1),
+    );
+    const t = entrance && tunnelForEntrance(state, entrance.id);
+    if (!entrance || !t || !tunnelOpen(state, t) || !tunnelEligible(e)) {
+      setOrder(e, { type: "idle" });
+      return;
+    }
+    treatWounded(state, e);
+    if (distance(e, entrance) > 1400) {
+      moveIntoArea(
+        state,
+        e,
+        `tunnel:${entrance.id}`,
+        (point) => distance(point, entrance) <= 1400,
+      );
+      return;
+    }
+    const entry = t.entrances[0] === entrance.id ? 0 : 1;
+    const progress = entry === 0 ? 0 : tunnelLength(t.route);
+    if (
+      state.entities.some(
+        (other) =>
+          other.health > 0 &&
+          other.tunnel?.id === t.id &&
+          Math.abs(other.tunnel.progress - progress) <
+            DEFINITIONS[e.kind].radius + DEFINITIONS[other.kind].radius,
+      )
+    )
+      return;
+    e.tunnel = { id: t.id, entry, progress };
+    e.path = [];
+    Object.assign(e, tunnelPoint(t.route, progress));
+    return;
+  }
+  const transit = e.tunnel;
+  const t = state.tunnels.find((t) => t.id === transit.id);
+  if (!t || !tunnelOpen(state, t)) return; // Collapse recovery owns these units.
+  const length = tunnelLength(t.route);
+  const destination = transit.entry === 0 ? length : 0;
+  if (
+    transit.progress === destination &&
+    exitAt(state, e, t, transit.entry === 0 ? 1 : 0)
+  )
+    return;
+  const def = DEFINITIONS[e.kind];
+  const target = state.entities
+    .filter(
+      (other) =>
+        other.owner !== e.owner &&
+        other.health > 0 &&
+        other.tunnel?.id === t.id &&
+        battleDistance(e, other) <= def.range + DEFINITIONS[other.kind].radius,
+    )
+    .sort(
+      (a, b) => battleDistance(e, a) - battleDistance(e, b) || a.id - b.id,
+    )[0];
+  if (target) {
+    if (e.nextAttack <= state.tick) {
+      applyDamage(target, shotDamage(state, e, target), observer);
+      e.nextAttack = state.tick + def.cooldown;
+      event(state, "shot", e, target);
+      releaseHealPulse(state, e);
+    }
+    return;
+  }
+  treatWounded(state, e);
+  const direction = transit.entry === 0 ? 1 : -1;
+  let step = Math.min(
+    Math.floor((def.speed * TUNNEL_SPEED_PERCENT) / 100),
+    Math.abs(destination - transit.progress),
+  );
+  for (const other of state.entities) {
+    if (other.id === e.id || other.health <= 0 || other.tunnel?.id !== t.id)
+      continue;
+    const ahead = (other.tunnel.progress - transit.progress) * direction;
+    if (ahead > 0)
+      step = Math.min(
+        step,
+        Math.max(0, ahead - def.radius - DEFINITIONS[other.kind].radius),
+      );
+  }
+  const before = { x: e.x, y: e.y };
+  transit.progress += step * direction;
+  Object.assign(e, tunnelPoint(t.route, transit.progress));
+  if (step > 0) e.facing = Math.atan2(e.y - before.y, e.x - before.x);
+}

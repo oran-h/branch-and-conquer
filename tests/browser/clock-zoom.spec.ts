@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { restartFromPause } from "./match-controls";
 
 /** Read the drawn camera transform using the fixed headquarters positions. */
 async function transform(page: Page) {
@@ -129,13 +130,16 @@ test("clock stays in the header and wheel zoom follows the mouse across the batt
   await page.mouse.click(home.x, home.y);
   await page.locator("#build-turret").click();
   const beforePlacement = await transform(page);
+  // Tile (13, 39): open ground 5 tiles east of the blue headquarters (8, 37)
+  // on the 72×48 map (#137), inside a block of valid Turret sites, so the
+  // tile under the pointer after the zoom can be built on too.
   const pointer = {
     x:
       beforePlacement.origin.x +
-      (10500 - beforePlacement.world.x) * beforePlacement.scale,
+      (13500 - beforePlacement.world.x) * beforePlacement.scale,
     y:
       beforePlacement.origin.y +
-      (13500 - beforePlacement.world.y) * beforePlacement.scale,
+      (39500 - beforePlacement.world.y) * beforePlacement.scale,
   };
   await page.mouse.move(pointer.x, pointer.y);
   await expect(page.locator("#message")).toHaveText(
@@ -151,7 +155,7 @@ test("clock stays in the header and wheel zoom follows the mouse across the batt
     tileX: Math.floor(Math.round(clickedWorld.x) / 1000),
     tileY: Math.floor(Math.round(clickedWorld.y) / 1000),
   };
-  expect(clickedTile).not.toEqual({ tileX: 10, tileY: 13 });
+  expect(clickedTile).not.toEqual({ tileX: 13, tileY: 39 });
   const preview = await page.evaluate(async () => {
     const path = "/src/input/building.ts";
     const { hoveredTile } = await import(/* @vite-ignore */ path);
@@ -179,7 +183,7 @@ test("clock stays in the header and wheel zoom follows the mouse across the batt
     .toEqual(clickedTile);
   await page.screenshot({ path: info.outputPath("placement-after-zoom.png") });
   await page.getByRole("button", { name: /^Pause/ }).click();
-  await page.getByRole("button", { name: "Restart skirmish" }).click();
+  await restartFromPause(page);
   await expect(clock).toHaveText("00:00");
   expect(errors).toEqual([]);
 });

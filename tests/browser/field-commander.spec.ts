@@ -23,9 +23,30 @@ test("produces one Field Commander and rallies nearby troops", async ({
   const id = (
     await page.evaluate(() => window.__BAC__!.snapshot().state)
   ).entities.find((e) => e.kind === "commander" && e.owner === 0)!.id;
+  // Walk it a little east of the rally flag, clear of the headquarters
+  // sprite and the starting Sentinels, but still within Rally Cry's reach
+  // of them, so a click selects the Commander alone.
+  await page.evaluate(async (id) => {
+    const path = "/src/game/session.ts";
+    const { view } = await import(/* @vite-ignore */ path);
+    const commander = view.state.entities.find(
+      (e: { id: number }) => e.id === id,
+    );
+    commander.x += 2500;
+    commander.order = { type: "idle" };
+  }, id);
+  await page.evaluate(() => window.__BAC__!.advance(1));
   await page.getByRole("button", { name: /^Resume/ }).click();
   const at = await page.evaluate((id) => window.__BAC__!.screenPoint(id)!, id);
-  await page.mouse.click(at.x, at.y);
+  // The first click can land before the resumed game handles input, so
+  // click until the Commander is the selection.
+  await expect(async () => {
+    await page.mouse.click(at.x, at.y);
+    await expect(page.locator("#selection-title")).toHaveText(
+      /Field Commander/,
+      { timeout: 500 },
+    );
+  }).toPass({ timeout: 10000 });
   const button = page.getByRole("button", { name: /Rally Cry/ });
   await expect(button).toBeEnabled();
   await button.click();

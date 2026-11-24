@@ -14,6 +14,7 @@ test("completes a skirmish through the real interface", async ({
   await page.goto("/");
   await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
   await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.locator("#production-group-toggle-support").click();
   await page.locator("#produce-harvester").click();
   const result = page.locator("#result-screen");
   for (let turn = 0; turn < 32; turn++) {

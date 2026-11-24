@@ -42,7 +42,7 @@ test("researches Sentinel Weapons from headquarters alongside production and upg
   test.setTimeout(180000);
   const errors: string[] = [];
   await start(page, errors);
-  const research = page.getByRole("button", { name: /Sentinel Weapons/ });
+  const research = page.locator("#research-sentinel-weapons");
   const status = page.locator("#research-sentinel-weapons-status");
   const damage = page.locator("#selection-damage");
   const damageValue = page.locator("#damage-value");
