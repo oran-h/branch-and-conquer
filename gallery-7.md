@@ -4,7 +4,13 @@ Real screenshots of the deployed game, newest first. Each distinct production co
 
 [Play production](https://branch-and-conquer.david-kalmanson.workers.dev/) · [Course repository](https://github.com/dk8827/branch-and-conquer)
 
-121 captured versions · Pages: [1](README.md) · [2](gallery-2.md) · [3](gallery-3.md) · [4](gallery-4.md) · [5](gallery-5.md) · [6](gallery-6.md) · **7**
+122 captured versions · Pages: [1](README.md) · [2](gallery-2.md) · [3](gallery-3.md) · [4](gallery-4.md) · [5](gallery-5.md) · [6](gallery-6.md) · **7**
+
+## 2026-11-10 · 8ef8d03
+
+[Source revision](https://github.com/dk8827/branch-and-conquer/commit/8ef8d03fe1a1f42e247614971876f03b9588e10d) · [Deployment checks](https://github.com/dk8827/branch-and-conquer/actions/runs/42798888703) · [Capture metadata](captures/8ef8d03fe1a1f42e247614971876f03b9588e10d.json)
+
+![Production game at 8ef8d03](images/8ef8d03fe1a1f42e247614971876f03b9588e10d.jpg)
 
 ## 2026-11-10 · bc96b6c
 
