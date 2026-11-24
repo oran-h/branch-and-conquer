@@ -10,11 +10,15 @@ import {
   airstrikeDrops,
   airstrikeDuration,
   AIRSTRIKE_DAMAGE,
+  DEFINITIONS,
+  missileReleased,
   tileCenter,
 } from "@bac/content";
 import { availableCredits } from "../commands/available-credits";
 import { occupiesTile } from "../buildings/occupancy";
 import { applyDamage } from "../entities";
+import { shootDownStrikePlane } from "./interception";
+import { protectedTunnel } from "../tunnels/protection";
 
 export function airstrikeAvailability(
   state: GameState,
@@ -93,14 +97,25 @@ export function resolveAirstrikes(
   state.airstrikes = state.airstrikes.filter((strike) => {
     // Movement for this step is complete. state.tick increments after outcomes.
     const age = state.tick + 1 - strike.startTick;
+    // Order within a tick: first an enemy Iron Dome may shoot the plane down,
+    // then the missiles that were released land. A plane shot down on a tick
+    // releases nothing from that tick on, but every missile it had already
+    // released still lands, so a visible launch always keeps its promise.
+    if (
+      strike.downedAge === undefined &&
+      shootDownStrikePlane(state, strike, age)
+    )
+      strike.downedAge = age;
     for (const drop of airstrikeDrops(strike, state.map.width)) {
-      if (age !== drop.impactAge) continue;
+      if (age !== drop.impactAge || !missileReleased(strike, drop)) continue;
       // Units and buildings on the tile are hit; the headquarters is exempt,
       // so an airstrike can break defenses but cannot end the match.
       for (const target of state.entities) {
         if (
           target.kind !== "headquarters" &&
+          !DEFINITIONS[target.kind].evadesAirstrikes &&
           target.health > 0 &&
+          !(target.owner !== strike.owner && protectedTunnel(state, target)) &&
           occupiesTile(target, drop.tileX, strike.tileY)
         )
           applyDamage(target, AIRSTRIKE_DAMAGE, observer);
@@ -115,6 +130,9 @@ export function resolveAirstrikes(
         to: center,
       });
     }
+    // The record stays for the whole pass even when the plane was shot down:
+    // it is what stops its owner from calling another strike, so a dome must
+    // not shorten that wait.
     return age < airstrikeDuration(state.map.width);
   });
 }

@@ -200,6 +200,14 @@ const RECOLOR = {
     const [gr, gg, gb] = RECOLOR.green(r, g, b);
     return [(gr * 0x6f) / 255, (gg * 0x7a) / 255, (gb * 0x6a) / 255];
   },
+  /**
+   * Armor plating for the Heavy Harvester: the same hues, darker and less
+   * saturated, so the team tint still shows on a heavier-looking hull.
+   */
+  armored(r, g, b) {
+    const [h, s, l] = toHsl(r, g, b);
+    return fromHsl(h, s * 0.72, l * 0.66);
+  },
   /** Grey-green stone, like the rocks drawn by hand before. */
   stone(r, g, b) {
     const light = 0.3 * r + 0.59 * g + 0.11 * b;

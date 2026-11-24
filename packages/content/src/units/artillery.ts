@@ -2,7 +2,7 @@ import type { UnitDefinition } from "@bac/shared";
 
 export const artilleryDefinition: UnitDefinition = {
   name: "Artillery",
-  description: "Cross-map siege fire",
+  description: "Long-range siege fire",
   category: "unit",
   behavior: "combat",
   health: 240,
@@ -18,6 +18,10 @@ export const artilleryDefinition: UnitDefinition = {
   needsSpotter: true,
   cooldown: 160,
   shield: 0,
+  // A siege gun for buildings and ground troops. With a map-wide range and an
+  // instant hit it would otherwise delete any Aircraft (90 health) from across
+  // the battlefield, so, like the Sniper Tower, it cannot target flyers.
+  targets: ["ground"],
   armor: "light",
   weapon: "cannon",
 };

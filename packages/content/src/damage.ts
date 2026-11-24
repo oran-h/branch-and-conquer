@@ -10,11 +10,15 @@ export const DAMAGE_PERCENT: Readonly<
 > = Object.freeze({
   rifle: Object.freeze({ light: 100, heavy: 50, structure: 100 }),
   cannon: Object.freeze({ light: 100, heavy: 125, structure: 100 }),
+  // Grenades (#393). Same percentages as rifle when introduced, so the
+  // Grenadier's balance did not change; tune it here independently of rifles.
+  explosive: Object.freeze({ light: 100, heavy: 50, structure: 100 }),
 });
 
 export const WEAPON_CLASSES = Object.freeze([
   "rifle",
   "cannon",
+  "explosive",
 ] as const satisfies readonly WeaponClass[]);
 
 export const ARMOR_CLASSES = Object.freeze([
@@ -25,7 +29,11 @@ export const ARMOR_CLASSES = Object.freeze([
 
 /** Player-facing names of the weapon classes. */
 export const WEAPON_LABELS: Readonly<Record<WeaponClass, string>> =
-  Object.freeze({ rifle: "Rifle", cannon: "Cannon" });
+  Object.freeze({
+    rifle: "Rifle",
+    cannon: "Cannon",
+    explosive: "Explosive",
+  });
 
 /** Player-facing names of the armor classes. */
 export const ARMOR_LABELS: Readonly<Record<ArmorClass, string>> = Object.freeze(

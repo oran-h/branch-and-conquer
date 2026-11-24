@@ -10,12 +10,15 @@ import { showProductionPortraits } from "./ui/production-portraits";
 import { mountLayout } from "./ui/layout";
 import { bindControls } from "./ui/controls";
 import { CommandPanel } from "./ui/CommandPanel";
+import { TutorialCard } from "./ui/tutorial-card";
+import { returnToMenu } from "./ui/main-menu";
 import { installObservations } from "./debug/observations";
 import { Minimap } from "./ui/Minimap";
 import type { BattlefieldCamera } from "./camera/BattlefieldCamera";
 import { cancelAirstrike, targetingAirstrike } from "./input/airstrike";
 import { cancelPlacement, placingBuilding } from "./input/building";
 import { issueGroundOrder } from "./input/ground-order";
+import { handlePatrolClick } from "./input/patrol";
 import { observed, view } from "./game/session";
 import { $ } from "./ui/dom";
 import { initSettings } from "./settings";
@@ -26,12 +29,18 @@ if (game) {
   void battle.ready.then(() => {
     showProductionPortraits(battle);
     $<HTMLButtonElement>("start").disabled = false;
+    $<HTMLButtonElement>("start-survival").disabled = false;
+    $<HTMLButtonElement>("start-naval").disabled = false;
     $<HTMLButtonElement>("home").disabled = false;
   });
   $("game").querySelector("canvas")?.setAttribute("aria-label", "Battlefield");
   bindControls(battle);
   const panel = new CommandPanel(battle, () => battle.camera);
-  const uiTimer = window.setInterval(() => panel.update(), 100);
+  const tutorialCard = new TutorialCard(battle, () => returnToMenu(battle));
+  const uiTimer = window.setInterval(() => {
+    panel.update();
+    tutorialCard.update();
+  }, 100);
   const minimap = new Minimap(
     $<HTMLCanvasElement>("minimap"),
     () => battle.camera as BattlefieldCamera | undefined,
@@ -49,7 +58,25 @@ if (game) {
         }
         return;
       }
+      // Like a right-click on the battlefield, a minimap right-click cancels
+      // patrol targeting instead of sending a plain move (#380).
+      if (view.patrolMode) {
+        view.patrolMode = false;
+        return;
+      }
       if (issueGroundOrder(destination, queued)) battle.markOrder(destination);
+    },
+    // A left-click on the minimap sets the destination of an armed attack
+    // move or patrol, like a battlefield click, instead of moving the camera.
+    (destination, queued) => {
+      if (!view.started || view.paused || view.state.outcome !== "playing")
+        return false;
+      if (view.attackMode) {
+        if (issueGroundOrder(destination, queued))
+          battle.markOrder(destination);
+        return true;
+      }
+      return handlePatrolClick(0, false, destination);
     },
   );
   let minimapFrame = 0;

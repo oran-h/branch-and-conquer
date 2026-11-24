@@ -1,15 +1,29 @@
+import { diagnosticReport } from "../../apps/web/src/diagnostics";
 import { beforeEach, expect, test, vi } from "vitest";
-import { createGame } from "../../packages/simulation/src/index";
+import {
+  createGame,
+  hashState,
+  restore,
+} from "../../packages/simulation/src/index";
+import { formatMatchTime } from "../../apps/web/src/ui/match-summary";
 import { MatchLoop } from "../../apps/web/src/game/MatchLoop";
 import { view } from "../../apps/web/src/game/session";
 
+vi.mock("../../apps/web/src/build-info", () => ({
+  BUILD_INFO: { version: "0.0.0", revision: "test", builtAt: "2026-01-01" },
+  REPOSITORY_URL: "https://example.invalid/repo",
+}));
 vi.mock("../../apps/web/src/game/session", async () => {
   const { createGame } = await import("../../packages/simulation/src/index");
   return {
     view: { state: createGame(), started: false, paused: false, selected: [] },
   };
 });
-vi.mock("../../apps/web/src/diagnostics", () => ({ recordCommand: vi.fn() }));
+vi.mock("../../apps/web/src/diagnostics", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("../../apps/web/src/diagnostics")>();
+  return { ...actual, recordCommand: vi.fn() };
+});
 
 beforeEach(() => {
   vi.stubGlobal("document", { hidden: false });
@@ -67,8 +81,94 @@ test("stepping observes start, works while paused, and stops at an actual match 
     tick: 25,
     outcome: "playing",
   });
+  // Exercise the real terminal-step boundary without an unrelated full match.
+  view.state.entities.find(
+    (e) => e.kind === "headquarters" && e.owner === 0,
+  )!.health = 0;
   const end = loop.stepTicks(12000);
   expect(end.outcome).toBe("red");
-  expect(end.advanced).toBeLessThan(12000);
+  expect(end.advanced).toBe(1);
   expect(loop.stepTicks(10)).toEqual({ ...end, advanced: 0 });
+});
+
+test.each([
+  ["slow", 0.5, 10],
+  ["normal", 1, 20],
+  ["fast", 1.5, 30],
+] as const)(
+  "game speed %s runs %s× as many ticks per real second",
+  (_name, speed, ticks) => {
+    view.started = true;
+    const loop = new MatchLoop();
+    for (let frame = 0; frame < 40; frame++) loop.advance(25, speed);
+    expect(view.state.tick).toBe(ticks);
+  },
+);
+test("game speed changes only the pace: every speed, even switched mid-match, reaches the same state", () => {
+  view.started = true;
+  const TICKS = 600;
+  new MatchLoop().stepTicks(TICKS);
+  const expected = JSON.stringify(view.state);
+  const expectedHash = hashState(view.state);
+  for (const speeds of [[0.5], [1], [1.5], [1.5, 0.5, 1]]) {
+    view.state = createGame();
+    const loop = new MatchLoop();
+    // A 16 ms frame is under one tick at every speed, so the loop can stop
+    // exactly at TICKS.
+    for (let frame = 0; view.state.tick < TICKS; frame++)
+      loop.advance(16, speeds[Math.floor(frame / 200) % speeds.length]);
+    expect(view.state.tick).toBe(TICKS);
+    expect(JSON.stringify(view.state)).toBe(expected);
+    expect(hashState(view.state)).toBe(expectedHash);
+  }
+});
+test.each([0, -1, NaN, Infinity])(
+  "an invalid speed %s falls back to normal speed",
+  (speed) => {
+    view.started = true;
+    new MatchLoop().advance(250, speed);
+    expect(view.state.tick).toBe(5);
+  },
+);
+test("pause still stops time at any game speed", () => {
+  view.started = true;
+  view.paused = true;
+  new MatchLoop().advance(250, 1.5);
+  expect(view.state.tick).toBe(0);
+});
+
+test("fractional frame time carries over between frames at slow and fast speed", () => {
+  view.started = true;
+  // 30 ms frames: Slow adds 15 ms and Fast 45 ms of game time per frame;
+  // a 50 ms tick runs once enough has accumulated, never early or late.
+  const slow = new MatchLoop();
+  const slowTicks = Array.from({ length: 10 }, () => {
+    slow.advance(30, 0.5);
+    return view.state.tick;
+  });
+  expect(slowTicks).toEqual([0, 0, 0, 1, 1, 1, 2, 2, 2, 3]);
+  view.state = createGame();
+  const fast = new MatchLoop();
+  const fastTicks = Array.from({ length: 10 }, () => {
+    fast.advance(30, 1.5);
+    return view.state.tick;
+  });
+  expect(fastTicks).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+});
+test("the match clock reports game time: one real second at Fast is 1.5 game seconds", () => {
+  view.started = true;
+  const loop = new MatchLoop();
+  for (let frame = 0; frame < 40 * 40; frame++) loop.advance(25, 1.5);
+  // 40 real seconds at 1.5x is one minute of game time.
+  expect(view.state.tick).toBe(60 * 20);
+  expect(formatMatchTime(view.state.tick)).toBe("01:00");
+});
+
+test("diagnostic snapshots retain Hard difficulty metadata", () => {
+  vi.stubGlobal("navigator", { userAgent: "vitest" });
+  view.state = createGame(2026, undefined, "skirmish", "hard");
+  const report = diagnosticReport(view.state);
+  expect(report.difficulty).toBe("hard");
+  expect(report.state.difficulty).toBe("hard");
+  expect(restore(JSON.stringify(report.state)).difficulty).toBe("hard");
 });

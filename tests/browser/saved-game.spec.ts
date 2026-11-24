@@ -1,0 +1,153 @@
+import { expect, test, type Page } from "@playwright/test";
+import { TWO_RESTART_BUDGET, openGame } from "./keyboard-match";
+
+const SLOT = "bac-saved-game";
+const HEADQUARTERS = 1;
+
+const slot = (page: Page) =>
+  page.evaluate((key) => localStorage.getItem(key), SLOT);
+
+/** Starts a skirmish, queues a unit and sends the Sentinels away, then pauses. */
+async function startBusyMatchPaused(page: Page) {
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
+  await page.evaluate(
+    async ([hq]) => {
+      const path = "/src/game/session.ts";
+      const { issue } = await import(/* @vite-ignore */ path);
+      issue({ type: "produce", headquartersId: hq, kind: "soldier" });
+      issue({
+        type: "move",
+        entityIds: [3, 4, 5],
+        destination: { x: 20000, y: 12000 },
+      });
+    },
+    [HEADQUARTERS],
+  );
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await page.evaluate(() => window.__BAC__!.advance(60));
+  await expect(page.locator("#paused-banner")).toBeVisible();
+}
+
+test("Save and leave, then Continue, returns to the same paused match", async ({
+  page,
+}, info) => {
+  test.setTimeout(TWO_RESTART_BUDGET);
+  const errors = await openGame(page);
+  const menu = page.getByRole("navigation", { name: "Main menu" });
+  // Control: with an empty slot there is nothing to continue.
+  await expect(
+    menu.getByRole("button", { name: /Continue saved match/ }),
+  ).toBeHidden();
+
+  await startBusyMatchPaused(page);
+  // The banner gained a button: every action must still fit inside it, and
+  // the banner inside the window.
+  const banner = (await page.locator("#paused-banner").boundingBox())!;
+  const window_ = page.viewportSize()!;
+  expect(banner.x).toBeGreaterThanOrEqual(0);
+  expect(banner.x + banner.width).toBeLessThanOrEqual(window_.width);
+  for (const action of await page.locator(".pause-actions button").all()) {
+    const box = (await action.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(banner.x);
+    expect(box.x + box.width).toBeLessThanOrEqual(banner.x + banner.width);
+  }
+  await page.locator("#paused-banner").screenshot({
+    path: info.outputPath(
+      `pause-banner-${window_.width}x${window_.height}.png`,
+    ),
+  });
+  const before = await page.evaluate(() => window.__BAC__!.snapshot().state);
+  expect(before.entities.some((e) => e.queue.length > 0)).toBe(true);
+  expect(before.entities.some((e) => e.owner === 0 && e.path.length > 0)).toBe(
+    true,
+  );
+
+  await page.getByRole("button", { name: "Save and leave" }).click();
+  await expect(page.locator("#start-screen")).toBeVisible();
+  const continueButton = menu.getByRole("button", {
+    name: /Continue saved match/,
+  });
+  await expect(continueButton).toBeVisible();
+  await expect(continueButton).toContainText("Verdant Divide");
+  expect(await slot(page)).not.toBeNull();
+
+  await continueButton.click();
+  await expect(page.locator("#start-screen")).toBeHidden();
+  // It comes back paused, in exactly the saved state.
+  await expect(page.locator("#paused-banner")).toBeVisible();
+  const after = await page.evaluate(() => window.__BAC__!.snapshot().state);
+  expect(after).toEqual(before);
+
+  // Resuming runs the same match on from that tick.
+  await page.getByRole("button", { name: /^Resume/ }).click();
+  await page.waitForFunction(
+    (tick) => window.__BAC__!.snapshot().state.tick > tick,
+    before.tick,
+  );
+  expect(errors).toEqual([]);
+});
+
+test("a slot from other rules is refused with a reason and kept; the menu stays", async ({
+  page,
+}) => {
+  test.setTimeout(TWO_RESTART_BUDGET);
+  const errors = await openGame(page);
+  await startBusyMatchPaused(page);
+  await page.getByRole("button", { name: "Save and leave" }).click();
+  await expect(page.locator("#start-screen")).toBeVisible();
+
+  const edited = await page.evaluate((key) => {
+    const envelope = JSON.parse(localStorage.getItem(key)!);
+    envelope.rules = "00000000";
+    localStorage.setItem(key, JSON.stringify(envelope));
+    return localStorage.getItem(key);
+  }, SLOT);
+
+  await page.reload();
+  await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
+  const continueButton = page.getByRole("button", {
+    name: /Continue saved match/,
+  });
+  await expect(continueButton).toBeVisible();
+  await continueButton.click();
+  await expect(page.locator("#continue-note")).toContainText(
+    "different game rules",
+  );
+  await expect(page.locator("#start-screen")).toBeVisible();
+  expect(await slot(page)).toBe(edited);
+  // The title screen still starts a new match.
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
+  expect(errors).toEqual([]);
+});
+
+test("a continued match that ends clears the slot, so Continue is gone", async ({
+  page,
+}) => {
+  test.setTimeout(TWO_RESTART_BUDGET);
+  await openGame(page);
+  await startBusyMatchPaused(page);
+  await page.getByRole("button", { name: "Save and leave" }).click();
+  await page.getByRole("button", { name: /Continue saved match/ }).click();
+  await expect(page.locator("#paused-banner")).toBeVisible();
+  expect(await slot(page)).not.toBeNull();
+
+  // Staged loss: the next tick removes the headquarters (as in
+  // match-summary.spec.ts).
+  await page.evaluate(async () => {
+    const path = "/src/game/session.ts";
+    const { view } = await import(/* @vite-ignore */ path);
+    view.state.entities.find(
+      (e: { owner: number; kind: string }) =>
+        e.owner === 0 && e.kind === "headquarters",
+    ).health = 0;
+  });
+  await page.evaluate(() => window.__BAC__!.advance(1));
+  await expect(page.locator("#result-screen")).toBeVisible();
+  await expect.poll(() => slot(page)).toBeNull();
+  await page.locator("#result-menu").click();
+  await expect(
+    page.getByRole("button", { name: /Continue saved match/ }),
+  ).toBeHidden();
+});

@@ -1,6 +1,6 @@
 import type Phaser from "phaser";
 import type { GameState, PlayerId } from "@bac/shared";
-import { aircraftColumn, airstrikeDrops } from "@bac/content";
+import { aircraftColumn, airstrikeDrops, missileReleased } from "@bac/content";
 import { airstrikeAim } from "../input/airstrike";
 import type { AimedTile } from "../input/airstrike-footprint";
 import { TILE_PIXELS } from "./metrics";
@@ -97,21 +97,45 @@ function drawAircraft(
   g.restore();
 }
 
+/** Screen y of an airstrike's plane flying over the ground row at `groundY`. */
+export function strikePlaneY(groundY: number): number {
+  const fallDirection = groundY < 2 * TILE_PIXELS ? -1 : 1;
+  return groundY - fallDirection * 56;
+}
+
 export function drawAirstrikes(
   g: Graphics,
   state: GameState,
   interpolation: number,
 ): void {
   drawAim(g);
+  drawFlights(g, state, interpolation);
+}
+
+/**
+ * The planes and the missiles in the air. A plane an Iron Dome shot down
+ * disappears at once, while the missiles it had already released keep falling
+ * and land; one it never released is never drawn.
+ */
+export function drawFlights(
+  g: Graphics,
+  state: GameState,
+  interpolation: number,
+): void {
   for (const flight of state.airstrikes) {
     const age = state.tick - flight.startTick - 1 + interpolation;
     const groundY = (flight.tileY + 0.5) * TILE_PIXELS;
     const fallDirection = groundY < 2 * TILE_PIXELS ? -1 : 1;
-    const planeY = groundY - fallDirection * 56;
+    const planeY = strikePlaneY(groundY);
     const planeX =
       aircraftColumn(flight.owner, state.map.width, age) * TILE_PIXELS;
     for (const drop of airstrikeDrops(flight, state.map.width)) {
-      if (age < drop.releaseAge || age >= drop.impactAge) continue;
+      if (
+        !missileReleased(flight, drop) ||
+        age < drop.releaseAge ||
+        age >= drop.impactAge
+      )
+        continue;
       const progress =
         (age - drop.releaseAge) / (drop.impactAge - drop.releaseAge);
       const x = (drop.tileX + 0.5) * TILE_PIXELS;
@@ -130,6 +154,9 @@ export function drawAirstrikes(
       g.fillStyle(0xe2ddbb);
       g.fillEllipse(x, y + fallDirection, 4, 9);
     }
-    drawAircraft(g, planeX, planeY, flight.owner);
+    // This age runs one tick behind the simulation's, so the plane shot down at
+    // `downedAge` is hidden from the first frame that has it.
+    if (flight.downedAge === undefined || age < flight.downedAge - 1)
+      drawAircraft(g, planeX, planeY, flight.owner);
   }
 }

@@ -1,17 +1,27 @@
 import { pieceAbilityStat } from "./piece-stats";
 import type Phaser from "phaser";
 import type { Entity } from "@bac/shared";
-import { DEFINITIONS } from "@bac/content";
+import { DEFINITIONS, domainOf, terrainLabel } from "@bac/content";
 import {
   airstrikeAvailability,
+  entityElevation,
+  hasVantageBonus,
+  isEntrenched,
   isUnit,
+  trenchReadiness,
+  isGroundUnit,
+  tileOf,
   validateCommand,
 } from "@bac/simulation";
 import { updateBuildButtons } from "./build-buttons";
+import { updateDroneButton } from "./drone-button";
 import { updateSellButton } from "./sell-button";
+import { updateBaseBlastButton } from "./base-blast-button";
 import { updateReturnCargoButton } from "./return-cargo-button";
+import { updateClearObstacleButton } from "./clear-obstacle-button";
 import { placingBuilding } from "../input/building";
 import { targetingAirstrike } from "../input/airstrike";
+import { targetingTrench } from "../input/trench";
 import { view } from "../game/session";
 import { describeOrder, unitName } from "./labels";
 import { $ } from "./dom";
@@ -33,11 +43,68 @@ export class SelectionPanel {
           ? unitName(first)
           : "Your forces";
     $("selection-count").textContent = String(selected.length).padStart(2, "0");
+    let firstTerrain: string | null = null;
+    if (
+      first &&
+      selected.length === 1 &&
+      isGroundUnit(first) &&
+      domainOf(first.kind) === "ground"
+    ) {
+      const { tileX, tileY } = tileOf(first);
+      firstTerrain = terrainLabel(
+        view.state.map.terrain[tileY * view.state.map.width + tileX] ?? 0,
+      );
+    }
+    const patrolling = selected.filter(
+      ({ order }) => order.type === "patrol",
+    ).length;
     $("selection-description").textContent = first
       ? selected.length > 1
-        ? "Move together. Right click an enemy to engage."
-        : describeOrder(first, view.state)
+        ? selected.every((e) => e.tunnel)
+          ? "Underground squad · fights en route and exits automatically"
+          : patrolling > 0
+            ? `${patrolling} of ${selected.length} units patrolling.`
+            : "Move together. Right click an enemy to engage."
+        : isEntrenched(view.state, first)
+          ? `${describeOrder(first, view.state)} · Entrenched (−35% damage)`
+          : firstTerrain
+            ? `${describeOrder(first, view.state)} · ${firstTerrain}`
+            : describeOrder(first, view.state)
       : "Select a unit on the battlefield, or return to your headquarters.";
+    const terrainBadge = $("selection-terrain");
+    if (!first) {
+      terrainBadge.hidden = true;
+      terrainBadge.textContent = "";
+      terrainBadge.title = "";
+      terrainBadge.classList.remove("valley");
+    } else {
+      const elev = entityElevation(view.state, first);
+      const vantage = hasVantageBonus(view.state, first);
+      if (vantage) {
+        terrainBadge.hidden = false;
+        terrainBadge.textContent = "⌖ VANTAGE (+2 RNG · +15% DMG)";
+        terrainBadge.title =
+          "Controlled Vantage Point: +2 tile range, +15% downhill damage, and 3-tile forward turret construction.";
+        terrainBadge.classList.remove("valley");
+      } else if (elev > 0) {
+        terrainBadge.hidden = false;
+        terrainBadge.textContent = "▲ HIGH GROUND (+1 RNG · +15% DMG)";
+        terrainBadge.title =
+          "High Ground: +1 tile range and +15% damage against lower targets.";
+        terrainBadge.classList.remove("valley");
+      } else if (elev < 0) {
+        terrainBadge.hidden = false;
+        terrainBadge.textContent = "▼ VALLEY (-20% UPHILL)";
+        terrainBadge.title =
+          "Valley Floor: -0.5 tile range and -20% damage when firing uphill.";
+        terrainBadge.classList.add("valley");
+      } else {
+        terrainBadge.hidden = true;
+        terrainBadge.textContent = "";
+        terrainBadge.title = "";
+        terrainBadge.classList.remove("valley");
+      }
+    }
     const kind = selected.length === 1 ? first?.kind : undefined;
     if (kind !== this.statsKind) {
       const stat = kind && pieceAbilityStat(kind);
@@ -81,6 +148,7 @@ export class SelectionPanel {
     const mine = $<HTMLButtonElement>("place-mine");
     mine.hidden =
       selected.length !== 1 ||
+      !!first?.tunnel ||
       (first?.kind !== "soldier" && first?.kind !== "shielded-sentinel");
     if (!mine.hidden && first) {
       const result = validateCommand(view.state, {
@@ -97,11 +165,30 @@ export class SelectionPanel {
           : result.reason;
       mine.setAttribute("aria-description", mine.title);
     }
+    const trench = $<HTMLButtonElement>("dig-trench");
+    trench.hidden = mine.hidden;
+    const trenching = targetingTrench() !== undefined;
+    trench.setAttribute("aria-pressed", String(trenching));
+    trench.classList.toggle("active", trenching);
+    if (!trench.hidden && first) {
+      const ready = trenchReadiness(view.state, 0, first.id);
+      trench.disabled =
+        !view.started ||
+        view.paused ||
+        view.state.outcome !== "playing" ||
+        (!trenching && !ready.ok);
+      trench.title = view.paused
+        ? "Resume the match to dig a trench."
+        : ready.ok
+          ? "Dig a trench on or within 2 tiles: friendly infantry gain 35% cover inside while enemy units and vehicles are blocked."
+          : ready.reason;
+      trench.setAttribute("aria-description", trench.title);
+    }
     const airstrike = $<HTMLButtonElement>("airstrike");
     airstrike.hidden = selected.length !== 1 || first?.kind !== "headquarters";
     const targeting = targetingAirstrike();
     const placement = placingBuilding();
-    updateControlHint(selected, targeting, !!placement);
+    updateControlHint(selected, targeting, placement);
     updateResearchButton(selected);
     updateDamageStat(selected);
     updateClassesStat(selected);
@@ -119,23 +206,41 @@ export class SelectionPanel {
         : ready.reason;
       airstrike.setAttribute("aria-description", airstrike.title);
     }
+    updateBaseBlastButton(selected);
+    updateDroneButton(selected);
     updateBuildButtons(selected);
     updateSellButton(selected);
     updateReturnCargoButton(selected);
+    updateClearObstacleButton(selected);
     $("portrait").hidden = !first;
     $("portrait-placeholder").hidden = !!first;
     $<HTMLButtonElement>("attack-move").disabled =
       !selected.some(
-        (e) => isUnit(e) && DEFINITIONS[e.kind].behavior === "combat",
+        (e) =>
+          !e.tunnel && isUnit(e) && DEFINITIONS[e.kind].behavior === "combat",
       ) ||
       view.paused ||
       !view.started;
     $<HTMLButtonElement>("stop").disabled =
-      !selected.some(isUnit) || view.paused || !view.started;
+      !selected.some((e) => !e.tunnel && isUnit(e)) ||
+      view.paused ||
+      !view.started;
     $("attack-move").classList.toggle("active", view.attackMode);
+    const patrol = $<HTMLButtonElement>("patrol");
+    patrol.disabled =
+      !selected.some(
+        (e) =>
+          !e.tunnel && isUnit(e) && DEFINITIONS[e.kind].behavior === "combat",
+      ) ||
+      !view.started ||
+      view.paused ||
+      view.state.outcome !== "playing";
+    if (patrol.disabled) view.patrolMode = false;
+    patrol.setAttribute("aria-pressed", String(view.patrolMode));
+    patrol.classList.toggle("active", view.patrolMode);
     $("game").classList.toggle(
       "attack-cursor",
-      view.attackMode || targeting || !!placement,
+      view.attackMode || view.patrolMode || targeting || !!placement,
     );
   }
 }

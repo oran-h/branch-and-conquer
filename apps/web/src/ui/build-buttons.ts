@@ -1,5 +1,10 @@
+import { availableInMode } from "@bac/content";
 import { pieceStatsText } from "./piece-stats";
-import { TICKS_PER_SECOND, type Entity } from "@bac/shared";
+import {
+  TICKS_PER_SECOND,
+  type ConstructibleKind,
+  type Entity,
+} from "@bac/shared";
 import {
   BUILD_COOLDOWN_TICKS,
   CONSTRUCTIBLE_KINDS,
@@ -15,17 +20,48 @@ import {
   repairCheck,
   repairCooldownRemaining,
   repairPrice,
+  tunnelRefund,
 } from "@bac/simulation";
 import { issue, view } from "../game/session";
 import { placingBuilding, togglePlacement } from "../input/building";
+import { BUILD_SHORTCUTS } from "../input/action-shortcuts";
 import { $ } from "./dom";
+
+/**
+ * The Build Port button is highlighted until the player first presses it: the
+ * port is the one building that is not built next to the base, so it is easy
+ * to miss. Remembered in this browser only; it never affects the game.
+ */
+const PORT_HINT_KEY = "bac-port-hint-seen";
+
+function portHintSeen(): boolean {
+  try {
+    return localStorage.getItem(PORT_HINT_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function markPortHintSeen(): void {
+  try {
+    localStorage.setItem(PORT_HINT_KEY, "1");
+  } catch {
+    // Without storage the hint simply shows again next time.
+  }
+}
+
+/** The key hint shown after a Build button's label, if it has a shortcut. */
+function shortcutHint(kind: ConstructibleKind): string {
+  const key = BUILD_SHORTCUTS[kind];
+  return key ? ` <kbd title="Headquarters selected">${key}</kbd>` : "";
+}
 
 /** One Build button per constructible kind, plus Cancel construction. */
 export function buildButtons(): string {
   return (
     CONSTRUCTIBLE_KINDS.map(
       (kind) =>
-        `<button id="build-${kind}" class="build-button" aria-pressed="false" hidden><span>Build ${DEFINITIONS[kind].name}</span><span id="build-${kind}-cost">◆ ${DEFINITIONS[kind].cost}</span></button>`,
+        `<button id="build-${kind}" class="build-button" aria-pressed="false" hidden><span>Build ${DEFINITIONS[kind].name}${shortcutHint(kind)}</span><span id="build-${kind}-cost">◆ ${DEFINITIONS[kind].cost}</span></button>`,
     ).join("") +
     `<button id="cancel-build" hidden><span>Cancel construction</span><span id="cancel-build-refund"></span></button>` +
     `<button id="repair" hidden><span>Repair</span><span id="repair-cost"></span></button>`
@@ -57,7 +93,10 @@ function selectedSite(): Entity | undefined {
 
 export function bindBuildButtons(): void {
   for (const kind of CONSTRUCTIBLE_KINDS)
-    $(`build-${kind}`).addEventListener("click", () => togglePlacement(kind));
+    $(`build-${kind}`).addEventListener("click", () => {
+      if (kind === "port") markPortHintSeen();
+      togglePlacement(kind);
+    });
   $("repair").addEventListener("click", () => {
     const building = selectedOwnBuilding();
     if (building && issue({ type: "repair", buildingId: building.id }))
@@ -82,7 +121,7 @@ export function updateBuildButtons(selected: Entity[]): void {
   const cooldown = buildCooldownRemaining(view.state, 0);
   for (const kind of CONSTRUCTIBLE_KINDS) {
     const button = $<HTMLButtonElement>(`build-${kind}`);
-    button.hidden = !hqSelected;
+    button.hidden = !hqSelected || !availableInMode(kind, view.state.mode);
     if (button.hidden) continue;
     const ready = buildReadiness(view.state, 0, kind);
     const pressed = placing === kind;
@@ -93,10 +132,13 @@ export function updateBuildButtons(selected: Entity[]): void {
       cooldown > 0
         ? `${Math.ceil(cooldown / TICKS_PER_SECOND)} s`
         : `◆ ${DEFINITIONS[kind].cost}`;
+    // The first time, the Port button stands out: it needs a river bank.
+    const isNew = kind === "port" && !portHintSeen();
+    button.classList.toggle("new-hint", isNew);
     button.title = view.paused
       ? "Resume the match to build."
       : ready.ok
-        ? `${DEFINITIONS[kind].description}. ${pieceStatsText(kind)}. Builds in ${DEFINITIONS[kind].buildTicks / TICKS_PER_SECOND} s; next building ${BUILD_COOLDOWN_TICKS / TICKS_PER_SECOND} s after placing.`
+        ? `${isNew ? "New: " : ""}${DEFINITIONS[kind].description}. ${pieceStatsText(kind)}. Builds in ${DEFINITIONS[kind].buildTicks / TICKS_PER_SECOND} s; next building ${BUILD_COOLDOWN_TICKS / TICKS_PER_SECOND} s after placing.`
         : ready.reason;
     button.setAttribute("aria-description", button.title);
   }
@@ -107,7 +149,7 @@ export function updateBuildButtons(selected: Entity[]): void {
     const def = DEFINITIONS[site.kind];
     cancel.disabled = !active;
     $("cancel-build-refund").textContent =
-      `+◆ ${Math.floor((def.cost * site.construction) / def.buildTicks)}`;
+      `+◆ ${site.kind === "tunnel-entrance" ? tunnelRefund(view.state, site.id) : Math.floor((def.cost * site.construction) / def.buildTicks)}`;
   }
   const building = selectedOwnBuilding();
   const repair = $<HTMLButtonElement>("repair");

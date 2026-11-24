@@ -1,7 +1,7 @@
 import type { Entity, GameState } from "@bac/shared";
 import { DEFINITIONS, HEALERS } from "@bac/content";
 import { isUnit } from "../buildings/occupancy";
-import { distance } from "../geometry";
+import { battleDistance } from "../layers";
 import { event } from "../events";
 
 /**
@@ -19,7 +19,7 @@ function heal(state: GameState, healer: Entity): number {
       e.owner === healer.owner &&
       e.health > 0 &&
       isUnit(e) &&
-      distance(e, healer) <= profile.radius,
+      battleDistance(e, healer) <= profile.radius,
   );
   if (!nearby.some((e) => e.id !== healer.id && e.health < e.maxHealth))
     return 0;

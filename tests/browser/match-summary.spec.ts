@@ -214,7 +214,10 @@ test("result screen summarizes a real defeat, a staged victory and a staged draw
   test.setTimeout(240000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto("/");
+  // Fixed seed: the guard below compares against a real computer match, and
+  // each match gets a fresh seed (and supply-drop sequence) unless `?seed=`
+  // fixes it, including the matches started by "Play again".
+  await page.goto("/?seed=2026");
   await page.waitForFunction(() => !!window.__BAC__);
 
   // Match 1: actual defeat. Blue stays idle while the opponent attacks.
@@ -235,7 +238,7 @@ test("result screen summarizes a real defeat, a staged victory and a staged draw
   const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
   await page.mouse.click(hq.x, hq.y);
   await expect(page.locator("#selection-title")).toHaveText("Headquarters");
-  await page.locator("#produce-soldier").click();
+  for (let i = 0; i < 3; i++) await page.locator("#produce-soldier").click();
   await page.getByRole("button", { name: /^Pause/ }).click();
   await page.evaluate(() => window.__BAC__!.advance(900));
   // Red also loses one more unit than in match 1 (its scout can fall to

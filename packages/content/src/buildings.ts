@@ -3,6 +3,22 @@ import { DEFINITIONS } from "./units";
 
 /** Buildings may be placed within this many tiles of their owner's headquarters. */
 export const BUILD_RADIUS_TILES = 8;
+/** Refineries may be placed this far from an active crystal deposit. */
+export const REFINERY_RADIUS_TILES = 3;
+/**
+ * A Port needs a river bank, and the banks are far from the headquarters: on
+ * Verdant Divide the nearest shore of the main river is about 21 tiles away
+ * (none within the 8 tiles above). A first guess, to be tuned (#312).
+ */
+export const PORT_RADIUS_TILES = 24;
+
+/** Gunboats one port keeps in service at most for the computer opponent. */
+export const MAX_SHIPS_PER_PORT = 3;
+
+/** How far from the headquarters a building of `kind` may be placed. */
+export function buildRadius(kind: EntityKind): number {
+  return kind === "port" ? PORT_RADIUS_TILES : BUILD_RADIUS_TILES;
+}
 /** Ticks a player must wait between building placements (20 s). */
 export const BUILD_COOLDOWN_TICKS = 400;
 /** Ticks over which a repair restores health (10 s). */
@@ -29,6 +45,10 @@ export const FOOTPRINT: Record<BuildingKind, number> = {
   headquarters: 1,
   turret: 0,
   "sniper-tower": 0,
+  "iron-dome": 0,
+  refinery: 0,
+  "tunnel-entrance": 0,
+  port: 0,
 };
 
 export function isBuildingKind(kind: EntityKind): kind is BuildingKind {
@@ -39,7 +59,9 @@ export const CONSTRUCTIBLE_KINDS = (
   Object.keys(DEFINITIONS) as EntityKind[]
 ).filter(
   (kind): kind is ConstructibleKind =>
-    isBuildingKind(kind) && kind !== "headquarters",
+    isBuildingKind(kind) &&
+    kind !== "headquarters" &&
+    kind !== "tunnel-entrance",
 );
 
 export function isConstructibleKind(

@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { MINE_COST, MINE_DAMAGE, MINE_LIMIT, tileCenter } from "@bac/content";
 import {
   createGame,
+  observe,
+  validateCommand,
   restore,
   serialize,
   spawnEntity,
@@ -19,6 +21,67 @@ const place = (
 ) => submitCommand(s, { type: "place-mine", playerId, tick, sentinelId });
 
 describe("crystal mines", () => {
+  it.each([0, 1] as const)(
+    "applies the public vantage radius for player %s",
+    (owner) => {
+      for (const occupants of [[], [0], [1], [0, 1]] as PlayerId[][]) {
+        const s = createGame();
+        const vp = s.map.vantagePoints![0]!;
+        for (const side of occupants)
+          spawnEntity(s, "soldier", side, tileCenter(vp.tileX, vp.tileY));
+        const unit = spawnEntity(
+          s,
+          "soldier",
+          owner,
+          tileCenter(vp.tileX + 3, vp.tileY),
+        );
+        const command = {
+          type: "place-mine",
+          playerId: owner,
+          tick: s.tick,
+          sentinelId: unit.id,
+        } as const;
+        const denied = { ok: false, reason: "Too close to a vantage point." };
+        expect(validateCommand(observe(s, owner), command)).toEqual(denied);
+        expect(submitCommand(s, command)).toEqual(denied);
+        Object.assign(unit, tileCenter(vp.tileX + 3, vp.tileY + 1));
+        expect(validateCommand(observe(s, owner), command).ok).toBe(true);
+        expect(submitCommand(s, command).ok).toBe(true);
+      }
+    },
+  );
+
+  it("removes legacy vantage mines without refunds and rechecks queued orders without spending", () => {
+    const s = createGame();
+    const vp = s.map.vantagePoints![0]!;
+    const outside = { owner: 1, tileX: vp.tileX + 4, tileY: vp.tileY } as const;
+    for (const owner of [0, 1] as const) {
+      s.mines.push({ owner, tileX: vp.tileX + 3, tileY: vp.tileY });
+      const unit = spawnEntity(
+        s,
+        "soldier",
+        owner,
+        tileCenter(vp.tileX, vp.tileY),
+      );
+      s.commands.push({
+        type: "place-mine",
+        playerId: owner,
+        tick: s.tick,
+        sentinelId: unit.id,
+      });
+    }
+    s.mines.push(outside);
+    const loaded = restore(serialize(s));
+    expect(loaded.mines).toEqual([outside]);
+    expect(loaded.players).toEqual(s.players);
+    const control = restore(serialize(loaded));
+    control.commands = [];
+    step(control);
+    step(loaded);
+    expect(loaded.mines).toEqual([outside]);
+    expect(loaded.players).toEqual(control.players);
+  });
+
   it("allows Shielded Sentinels on both teams to place mines and absorbs mine blasts through shield before health", () => {
     const s = createGame();
     s.entities = s.entities.filter((e) => e.kind === "headquarters");
@@ -67,12 +130,12 @@ describe("crystal mines", () => {
       playerId: 0,
       tick: 0,
       entityIds: [3],
-      destination: tileCenter(14, 12),
+      destination: tileCenter(16, 30),
     });
     expect(place(s).ok).toBe(true);
     expect(place(s).ok).toBe(false);
     step(s);
-    expect(s.mines).toEqual([{ owner: 0, tileX: 8, tileY: 12 }]);
+    expect(s.mines).toEqual([{ owner: 0, tileX: 11, tileY: 36 }]);
     expect(s.players[0].credits).toBe(credits - MINE_COST);
     expect(s.entities.find((e) => e.id === 3)!.order.type).toBe("move");
     expect(place(s).ok).toBe(false);
@@ -117,7 +180,7 @@ describe("crystal mines", () => {
     expect(place(other, 5, 0, 1).ok).toBe(true);
     // Two queued placements can end up on the same tile; a third unit is lost.
     const second = other.entities.find((e) => e.id === 4)!;
-    Object.assign(second, tileCenter(8, 12));
+    Object.assign(second, tileCenter(11, 36));
     other.entities.find((e) => e.id === 5)!.health = 0;
     advance(other, 2);
     expect(other.mines).toHaveLength(1);
@@ -130,8 +193,8 @@ describe("crystal mines", () => {
     step(s);
     // Keep the real movement system, with no nearby Sentinel fire during the crossing.
     s.entities = s.entities.filter((e) => e.kind === "headquarters");
-    const origin = tileCenter(9, 12),
-      destination = tileCenter(8, 12);
+    const origin = tileCenter(12, 36),
+      destination = tileCenter(11, 36);
     const send = (owner: PlayerId) => {
       const unit = spawnEntity(s, "harvester", owner, origin);
       submitCommand(s, {

@@ -33,12 +33,13 @@ test("counts down to a crystal bloom, announces it and draws the new fields", as
   );
   await page.evaluate(() => window.__BAC__!.advance(1));
   await expect(page.locator("#bloom-time")).toHaveText("00:00");
+  const fields = (await state(page)).map.deposits.length;
   await page.getByRole("button", { name: /^Resume/ }).click();
   await expect
     .poll(async () => (await state(page)).map.deposits.length, {
       timeout: 15000,
     })
-    .toBe(6);
+    .toBe(fields + 2);
   await expect(page.locator("#message")).toHaveText(
     "Crystal bloom! New fields have grown mid-map.",
   );

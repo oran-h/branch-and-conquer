@@ -6,9 +6,11 @@ import {
   validateCommand,
 } from "../../packages/simulation/src/index";
 import {
+  BUILD_SHORTCUTS,
   KeyPressGuard,
   PRODUCTION_SHORTCUTS,
   SELECT_ARMY_SHORTCUT,
+  buildShortcutDecision,
   isTextEntryTarget,
   productionShortcutDecision,
   selectArmyShortcutAllowed,
@@ -54,33 +56,134 @@ function running() {
 }
 
 describe("shortcut keys", () => {
-  test("R produces a Sentinel and G selects the army, by physical key", () => {
+  test("production keys and G select army by physical key", () => {
     expect(PRODUCTION_SHORTCUTS.soldier).toBe("R");
+    expect(PRODUCTION_SHORTCUTS.tank).toBe("T");
+    expect(PRODUCTION_SHORTCUTS.harvester).toBe("C");
     expect(DEFINITIONS.soldier.name).toBe("Sentinel");
     expect(SELECT_ARMY_SHORTCUT).toBe("G");
     expect(shortcutAction(key("KeyR"))).toEqual({
       type: "produce",
       kind: "soldier",
     });
+    expect(shortcutAction(key("KeyT"))).toEqual({
+      type: "produce",
+      kind: "tank",
+    });
+    expect(shortcutAction(key("KeyC"))).toEqual({
+      type: "produce",
+      kind: "harvester",
+    });
     expect(shortcutAction(key("KeyG"))).toEqual({ type: "select-army" });
-    expect(shortcutAction(key("KeyT"))).toBeNull();
+    expect(shortcutAction(key("KeyY"))).toBeNull();
     expect(shortcutAction(key("Digit1"))).toBeNull();
   });
 
   test.each(["ctrlKey", "metaKey", "altKey"] as const)(
-    "%s + R and + G stay with the browser",
+    "%s keeps production and army shortcuts with the browser",
     (modifier) => {
       expect(shortcutAction(key("KeyR", { [modifier]: true }))).toBeNull();
       expect(shortcutAction(key("KeyG", { [modifier]: true }))).toBeNull();
+      expect(shortcutAction(key("KeyT", { [modifier]: true }))).toBeNull();
+      expect(shortcutAction(key("KeyC", { [modifier]: true }))).toBeNull();
     },
   );
 
   test("typing in a dialog or text field is not a shortcut", () => {
     expect(shortcutAction(key("KeyR", { insideTextEntry: true }))).toBeNull();
     expect(shortcutAction(key("KeyG", { insideTextEntry: true }))).toBeNull();
+    expect(shortcutAction(key("KeyT", { insideTextEntry: true }))).toBeNull();
+    expect(shortcutAction(key("KeyC", { insideTextEntry: true }))).toBeNull();
     expect(isTextEntryTarget(null)).toBe(false);
     // The page body and battlefield canvas are not text entry.
     expect(isTextEntryTarget(key("KeyR").target)).toBe(false);
+  });
+});
+
+describe("build shortcut keys", () => {
+  test("F, Q and Z start Turret, Sniper Tower and Port placement", () => {
+    expect(BUILD_SHORTCUTS).toEqual({
+      turret: "F",
+      "sniper-tower": "Q",
+      port: "Z",
+    });
+    expect(shortcutAction(key("KeyF"))).toEqual({
+      type: "build",
+      kind: "turret",
+    });
+    expect(shortcutAction(key("KeyQ"))).toEqual({
+      type: "build",
+      kind: "sniper-tower",
+    });
+    expect(shortcutAction(key("KeyZ"))).toEqual({
+      type: "build",
+      kind: "port",
+    });
+  });
+
+  test("build keys do not reuse a key that already has a battlefield action", () => {
+    // Pan (WASD), attack move, stop, headquarters, return view and the
+    // Bulldozer's clear obstacle, plus the production and army shortcuts.
+    const taken = new Set([
+      ..."WASDEXHBC",
+      ...Object.values(PRODUCTION_SHORTCUTS),
+      SELECT_ARMY_SHORTCUT,
+    ]);
+    const keys = Object.values(BUILD_SHORTCUTS);
+    expect(new Set(keys).size).toBe(keys.length);
+    for (const letter of keys) expect(taken.has(letter)).toBe(false);
+  });
+
+  test.each(["ctrlKey", "metaKey", "altKey"] as const)(
+    "%s keeps F, Q and Z with the browser (find, quit, undo)",
+    (modifier) => {
+      for (const code of ["KeyF", "KeyQ", "KeyZ"])
+        expect(shortcutAction(key(code, { [modifier]: true }))).toBeNull();
+    },
+  );
+
+  test("typing F, Q or Z in a dialog or text field does not build", () => {
+    for (const code of ["KeyF", "KeyQ", "KeyZ"])
+      expect(shortcutAction(key(code, { insideTextEntry: true }))).toBeNull();
+  });
+});
+
+describe("build shortcut eligibility", () => {
+  test("works only while the headquarters is the whole selection", () => {
+    const { state, context } = running();
+    expect(buildShortcutDecision(context)).toEqual({ ok: true });
+    const sentinel = state.entities.find(
+      (e) => e.owner === 0 && e.kind === "soldier",
+    )!;
+    const enemyHq = headquarters(state, 1)!;
+    for (const selected of [
+      [],
+      [sentinel.id],
+      [context.selected[0]!, sentinel.id],
+      [enemyHq.id],
+    ])
+      expect(buildShortcutDecision({ ...context, selected })).toEqual({
+        ok: false,
+      });
+  });
+
+  test("a paused match explains why; before the start and after the end it does nothing", () => {
+    const { state, context } = running();
+    expect(buildShortcutDecision({ ...context, paused: true })).toEqual({
+      ok: false,
+      reason: "Resume the match to build.",
+    });
+    expect(buildShortcutDecision({ ...context, started: false })).toEqual({
+      ok: false,
+    });
+    state.outcome = "red";
+    expect(buildShortcutDecision(context)).toEqual({ ok: false });
+  });
+
+  test("credits are left to the Build button's own check, so a second press can still cancel", () => {
+    const { state, context } = running();
+    state.players[0].credits = 0;
+    expect(buildShortcutDecision(context)).toEqual({ ok: true });
   });
 });
 
@@ -110,6 +213,36 @@ describe("production shortcut eligibility", () => {
       ),
     ).toEqual({ ok: false });
   });
+
+  test.each(["tank", "harvester"] as const)(
+    "%s uses the same validation as its production button",
+    (kind) => {
+      const { state, hq, context } = running();
+      expect(productionShortcutDecision(context, kind)).toEqual({ ok: true });
+      state.players[0].credits = DEFINITIONS[kind].cost - 1;
+      const expected = validateCommand(state, {
+        type: "produce",
+        playerId: 0,
+        tick: state.tick,
+        headquartersId: hq.id,
+        kind,
+      });
+      expect(expected.ok).toBe(false);
+      expect(productionShortcutDecision(context, kind)).toEqual({
+        ok: false,
+        reason: (expected as { reason: string }).reason,
+      });
+      expect(
+        productionShortcutDecision({ ...context, selected: [] }, kind),
+      ).toEqual({ ok: false });
+      expect(
+        productionShortcutDecision({ ...context, paused: true }, kind),
+      ).toEqual({
+        ok: false,
+        reason: "Resume the match to produce units.",
+      });
+    },
+  );
 
   test("insufficient credits blocks with the button's validation reason", () => {
     const { state, hq, context } = running();

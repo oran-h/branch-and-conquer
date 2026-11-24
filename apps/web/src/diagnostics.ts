@@ -19,6 +19,7 @@ export function diagnosticReport(state: GameState) {
     build: BUILD_INFO,
     environment: { browser: navigator.userAgent },
     seed: state.seed,
+    difficulty: state.difficulty,
     tick: state.tick,
     state,
     recentCommands,

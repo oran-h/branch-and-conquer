@@ -2,7 +2,10 @@ import { describe, expect, test } from "vitest";
 import type { Entity, EntityKind } from "../../packages/shared/src/index";
 import { DEFINITIONS } from "../../packages/content/src/index";
 import { createGame } from "../../packages/simulation/src/index";
-import { rangeRings } from "../../apps/web/src/rendering/range-rings";
+import {
+  enemyHoverRangeRing,
+  rangeRings,
+} from "../../apps/web/src/rendering/range-rings";
 
 const state = createGame();
 const template = state.entities.find(
@@ -113,6 +116,34 @@ describe("range rings", () => {
     ).toEqual([]);
   });
 
+  test("selected underground Sentinels and Medics have no surface ring", () => {
+    const tunnel = { id: 100, entry: 0 as const, progress: 1000 };
+    expect(
+      rangeRings(
+        [
+          entity("soldier", 5000, 6000, { tunnel }),
+          entity("medic", 8000, 6000, { tunnel }),
+        ],
+        shown,
+      ),
+    ).toEqual([]);
+  });
+
+  test("mixed selections retain surface rings and a unit's ring returns after exiting", () => {
+    const surface = entity("tank", 2000, 3000);
+    const traveller = entity("soldier", 9000, 6000, {
+      tunnel: { id: 100, entry: 0, progress: 1000 },
+    });
+    expect(rangeRings([surface, traveller], shown)).toEqual([
+      { range: DEFINITIONS.tank.range, x: surface.x, y: surface.y },
+    ]);
+    delete traveller.tunnel;
+    expect(rangeRings([surface, traveller], shown)).toEqual([
+      { range: DEFINITIONS.soldier.range, x: traveller.x, y: traveller.y },
+      { range: DEFINITIONS.tank.range, x: surface.x, y: surface.y },
+    ]);
+  });
+
   test("ring centers follow the drawn (interpolated) position when given", () => {
     const sentinel = entity("soldier", 1000, 1000);
     expect(
@@ -121,5 +152,44 @@ describe("range rings", () => {
         position: () => ({ x: 1500.4, y: 999.6 }),
       }),
     ).toEqual([{ range: 3000, x: 1500, y: 1000 }]);
+  });
+});
+
+describe("enemy hover range preview", () => {
+  test("shows the enemy's exact weapon range at its own position", () => {
+    const tank = entity("tank", 12000, 8000, { owner: 1 });
+    expect(enemyHoverRangeRing(tank, shown)).toEqual({
+      range: DEFINITIONS.tank.range,
+      x: 12000,
+      y: 8000,
+    });
+    expect(
+      enemyHoverRangeRing(tank, {
+        hidden: false,
+        position: () => ({ x: 12000.4, y: 7999.6 }),
+      }),
+    ).toEqual({ range: DEFINITIONS.tank.range, x: 12000, y: 8000 });
+  });
+
+  test("never previews friendly, destroyed, noncombat or absent entities", () => {
+    expect(enemyHoverRangeRing(undefined, shown)).toBeNull();
+    expect(enemyHoverRangeRing(entity("tank", 1, 2), shown)).toBeNull();
+    expect(
+      enemyHoverRangeRing(entity("tank", 1, 2, { owner: 1, health: 0 }), shown),
+    ).toBeNull();
+    expect(
+      enemyHoverRangeRing(entity("harvester", 1, 2, { owner: 1 }), shown),
+    ).toBeNull();
+    expect(
+      enemyHoverRangeRing(entity("headquarters", 1, 2, { owner: 1 }), shown),
+    ).toBeNull();
+  });
+
+  test("hides during building placement and airstrike targeting", () => {
+    expect(
+      enemyHoverRangeRing(entity("sniper-tower", 2, 3, { owner: 1 }), {
+        hidden: true,
+      }),
+    ).toBeNull();
   });
 });

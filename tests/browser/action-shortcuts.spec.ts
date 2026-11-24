@@ -111,3 +111,42 @@ test("R queues one Sentinel only with the headquarters selected; G selects comba
   expect((await acceptedCommands(page)).slice(before.length)).toHaveLength(2);
   expect(errors).toEqual([]);
 });
+
+test("H selects the headquarters like its button, so R then queues a Sentinel", async ({
+  page,
+}) => {
+  test.setTimeout(KEYBOARD_TEST_BUDGET);
+  const errors = await openGame(page);
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
+  await focusBody(page);
+  const hqId = await page.evaluate(
+    () =>
+      window
+        .__BAC__!.snapshot()
+        .state.entities.find((e) => e.owner === 0 && e.kind === "headquarters")!
+        .id,
+  );
+
+  // With combat units selected, H replaces the selection with the
+  // headquarters, as the Headquarters button does (#127).
+  await page.keyboard.press("KeyG");
+  await expect
+    .poll(async () => (await selected(page)).length)
+    .toBeGreaterThan(0);
+  await page.keyboard.press("KeyH");
+  await ui.poll(() => selected(page)).toEqual([hqId]);
+
+  // Its production keys work straight away.
+  const start = await production(page);
+  const before = await acceptedCommands(page);
+  await page.keyboard.press("KeyR");
+  await expect
+    .poll(async () => (await production(page)).queue)
+    .toEqual(["soldier"]);
+  expect((await production(page)).balance).toBe(start.balance - SENTINEL_COST);
+  expect((await acceptedCommands(page)).slice(before.length)).toEqual([
+    "produce",
+  ]);
+  expect(errors).toEqual([]);
+});

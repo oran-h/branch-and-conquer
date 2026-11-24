@@ -14,7 +14,7 @@ import {
 import type { GameState } from "@bac/shared";
 import {
   BLOOM_AMOUNT,
-  BLOOM_COLUMNS,
+  bloomColumns,
   BLOOM_FIRST_TICK,
   BLOOM_INTERVAL_TICKS,
   BLOOM_SPACING_TILES,
@@ -116,8 +116,8 @@ describe("crystal blooms", () => {
       const { width, height, terrain } = state.map;
       expect(b).toEqual({ x: width - 1 - a!.x, y: height - 1 - a!.y });
       for (const tile of [a!, b!]) {
-        expect(tile.x).toBeGreaterThanOrEqual(BLOOM_COLUMNS.min);
-        expect(tile.x).toBeLessThanOrEqual(BLOOM_COLUMNS.max);
+        expect(tile.x).toBeGreaterThanOrEqual(bloomColumns(width).min);
+        expect(tile.x).toBeLessThanOrEqual(bloomColumns(width).max);
         expect(terrain[tile.y * width + tile.x]).toBe(0);
       }
       for (const field of pair) {

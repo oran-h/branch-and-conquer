@@ -1,7 +1,7 @@
 import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
 import { FOOTPRINT, isBuildingKind } from "@bac/content";
-import { isAirborne } from "../targeting";
 import type { BuildingKind } from "@bac/shared";
+import { isAirborne } from "../targeting";
 
 /** True for stationary entities that occupy tiles (headquarters, turrets, …). */
 export function isBuilding(
@@ -15,8 +15,13 @@ export function isUnit(entity: Entity): boolean {
   return !isBuildingKind(entity.kind);
 }
 
+/**
+ * Mobile units that are on the ground. Only these block each other, block
+ * building sites and spawn exits, and trigger mines; aircraft pass over all of
+ * it.
+ */
 export function isGroundUnit(entity: Entity): boolean {
-  return isUnit(entity) && !isAirborne(entity);
+  return isUnit(entity) && !entity.tunnel && !isAirborne(entity);
 }
 
 /** The tile containing an entity or a world point. */
@@ -45,6 +50,7 @@ export function footprintCovers(
  * splash damage) use this so multi-tile buildings are hit on every tile.
  */
 export function occupiesTile(entity: Entity, x: number, y: number): boolean {
+  if (entity.tunnel) return false;
   if (isBuilding(entity)) return footprintCovers(entity, x, y);
   const tile = tileOf(entity);
   return tile.tileX === x && tile.tileY === y;
@@ -60,7 +66,10 @@ export function blockedByStructure(
   x: number,
   y: number,
 ): boolean {
-  return structureAt(state, x, y) !== undefined;
+  return (
+    structureAt(state, x, y) !== undefined ||
+    state.trenches.some((t) => t.tileX === x && t.tileY === y)
+  );
 }
 
 export function structureAt(

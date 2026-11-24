@@ -1,4 +1,6 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { airstrikeDrops } from "../../packages/content/src";
+import { restartFromPause } from "./match-controls";
 
 type Entity = { id: number; kind: string; owner: number; x: number; y: number };
 
@@ -30,14 +32,76 @@ async function stage(page: Page, change: string, arg: unknown = null) {
   );
 }
 
-/** Captures the battlefield; the pause banner is hidden for the capture only. */
-async function capture(page: Page, info: TestInfo, name: string) {
-  const style = await page.addStyleTag({
-    content: "#paused-banner { visibility: hidden; }",
-  });
-  await frames(page);
-  await page.locator("#game").screenshot({ path: info.outputPath(name) });
-  await style.evaluate((node) => (node as Element).remove());
+/** Captures a bounded smoke detail, not an expensive full battlefield image. */
+async function capture(
+  page: Page,
+  info: TestInfo,
+  name: string,
+  at: { x: number; y: number },
+) {
+  const framed = await page.evaluate(async (at) => {
+    const path = "/src/game/create-renderer.ts";
+    const { battle } = (await import(
+      /* @vite-ignore */ path
+    )) as typeof import("../../apps/web/src/game/create-renderer");
+    const camera = battle.cameras.main;
+    const restore = { x: camera.scrollX, y: camera.scrollY };
+    const rect = document.getElementById("game")!.getBoundingClientRect();
+    const width = Math.min(360, rect.width);
+    const height = Math.min(260, rect.height);
+    const project = () => ({
+      x: rect.left + (at.x * 0.04 - camera.worldView.x) * camera.zoom,
+      y: rect.top + (at.y * 0.04 - camera.worldView.y) * camera.zoom,
+    });
+    const point = project();
+    if (
+      point.x < rect.left + width / 2 ||
+      point.x > rect.right - width / 2 ||
+      point.y < rect.top + height / 2 ||
+      point.y > rect.bottom - height / 2
+    ) {
+      // Camera framing is presentation-only; do not change the simulation.
+      camera.centerOn(at.x * 0.04, at.y * 0.04);
+    }
+    await new Promise((done) =>
+      requestAnimationFrame(() => requestAnimationFrame(done)),
+    );
+    const drawn = project();
+    return {
+      clip: {
+        x: Math.max(
+          rect.left,
+          Math.min(drawn.x - width / 2, rect.right - width),
+        ),
+        y: Math.max(
+          rect.top,
+          Math.min(drawn.y - height / 2, rect.bottom - height),
+        ),
+        width,
+        height,
+      },
+      restore,
+    };
+  }, at);
+  try {
+    await page.screenshot({
+      path: info.outputPath(name),
+      clip: framed.clip,
+      style: "#paused-banner { visibility: hidden; }",
+    });
+  } finally {
+    // Framing a photo must not put the next native wheel/click under an overlay.
+    await page.evaluate(async (scroll) => {
+      const path = "/src/game/create-renderer.ts";
+      const { battle } = (await import(
+        /* @vite-ignore */ path
+      )) as typeof import("../../apps/web/src/game/create-renderer");
+      battle.cameras.main.setScroll(scroll.x, scroll.y);
+      await new Promise((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(done)),
+      );
+    }, framed.restore);
+  }
 }
 
 test("a destroyed Tank and airstrike impacts leave smoke that outlasts their events", async ({
@@ -62,6 +126,7 @@ test("a destroyed Tank and airstrike impacts leave smoke that outlasts their eve
   );
   await page.mouse.click(at.x, at.y);
   await expect(page.locator("#selection-title")).toHaveText("Headquarters");
+  await page.locator("#production-group-toggle-vehicles").click();
   await page.locator("#produce-tank").click();
   await page.getByRole("button", { name: /^Pause/ }).click();
   await advance(page, 400);
@@ -97,21 +162,47 @@ test("a destroyed Tank and airstrike impacts leave smoke that outlasts their eve
   expect(await smoke(page)).toMatchObject([
     { kind: "plume", ...wreck, rising: true },
   ]);
-  await capture(page, info, "smoke-tank.png");
+  await capture(page, info, "smoke-tank.png", wreck);
 
-  // Zoomed out, as the maintainer asked.
+  // Zoomed out, as the maintainer asked. Screen distance between two fixed
+  // world entities measures scale independently of camera translation.
+  const screenSpan = () =>
+    page.evaluate(
+      ([first, second]) => {
+        const game = window.__BAC__!;
+        const a = game.screenPoint(first)!;
+        const b = game.screenPoint(second)!;
+        return Math.hypot(a.x - b.x, a.y - b.y);
+      },
+      [hq.id, sentinel.id] as const,
+    );
+  const beforeZoom = await screenSpan();
+  expect(beforeZoom).toBeGreaterThan(0);
   const center = await page.evaluate(
     (id) => window.__BAC__!.screenPoint(id)!,
     sentinel.id,
   );
   await page.mouse.move(center.x, center.y);
   for (let step = 0; step < 5; step++) await page.mouse.wheel(0, 200);
+  await expect.poll(screenSpan).toBeLessThan(beforeZoom);
+  const afterZoom = await screenSpan();
+  await info.attach("smoke-native-zoom", {
+    body: JSON.stringify({
+      beforeZoom,
+      afterZoom,
+      ratio: afterZoom / beforeZoom,
+    }),
+    contentType: "application/json",
+  });
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());
-  await capture(page, info, "smoke-tank-zoomed-out.png");
+  await capture(page, info, "smoke-tank-zoomed-out.png", wreck);
 
   // A Sentinel standing in the smoke is still selected by a native click.
   // Clicks are ignored while paused, so resume for the click only.
   await page.getByRole("button", { name: /^Resume/ }).click();
+  // The pause banner covers the middle of the battlefield until the next
+  // frame; a click sent before it is gone would hit the banner.
+  await expect(page.locator("#paused-banner")).toBeHidden();
   const unit = await page.evaluate(
     (id) => window.__BAC__!.screenPoint(id)!,
     sentinel.id,
@@ -149,15 +240,48 @@ test("a destroyed Tank and airstrike impacts leave smoke that outlasts their eve
      session.view.paused = true;`,
     hq.id,
   );
-  let puffs: Awaited<ReturnType<typeof smoke>> = [];
-  for (let tick = 0; tick < 300 && puffs.length < 2; tick++) {
-    await advance(page, 1);
-    await frames(page);
-    puffs = (await smoke(page)).filter((s) => s.kind === "puff");
+  // Flight rules have separate tests. Run all engine ticks normally, but
+  // render the smoke lifecycle from just before the first planned impact.
+  const queuedAt = await page.evaluate(
+    () => window.__BAC__!.snapshot().state.tick,
+  );
+  expect((await advance(page, 1)).advanced).toBe(1);
+  const active = await page.evaluate(() => window.__BAC__!.snapshot().state);
+  const flight = active.airstrikes.find(
+    (flight) => flight.owner === 0 && flight.headquartersId === hq.id,
+  );
+  expect(flight, "the airstrike command was applied").toBeTruthy();
+  const firstImpact = Math.min(
+    ...airstrikeDrops(flight!, active.map.width).map((drop) => drop.impactAge),
+  );
+  const beforeImpact = flight!.startTick + firstImpact - 1;
+  const toAdvance = beforeImpact - active.tick;
+  const leadingTicks = beforeImpact - queuedAt;
+  expect(toAdvance).toBeGreaterThanOrEqual(0);
+  expect(leadingTicks).toBeLessThan(300);
+  if (toAdvance > 0) {
+    expect((await advance(page, toAdvance)).advanced).toBe(toAdvance);
   }
+  await frames(page);
+  expect((await smoke(page)).filter((s) => s.kind === "puff")).toEqual([]);
+
+  // Keep each normal tick and its two rendered frames in the browser, rather
+  // than making three protocol round trips for every tick of the flight.
+  const puffs = await page.evaluate(async (remainingTicks) => {
+    const game = window.__BAC__!;
+    let puffs: ReturnType<typeof game.smoke> = [];
+    for (let tick = 0; tick < remainingTicks && puffs.length < 2; tick++) {
+      game.advance(1);
+      await new Promise((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(done)),
+      );
+      puffs = game.smoke().filter((s) => s.kind === "puff");
+    }
+    return puffs;
+  }, 300 - leadingTicks);
   expect(puffs.length).toBeGreaterThanOrEqual(2);
   await advance(page, 6);
-  await capture(page, info, "smoke-airstrike.png");
+  await capture(page, info, "smoke-airstrike.png", puffs[0]!);
 
   // With reduced motion the smoke is a still haze, without rising puffs.
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -165,10 +289,10 @@ test("a destroyed Tank and airstrike impacts leave smoke that outlasts their eve
   const still = await smoke(page);
   expect(still.length).toBeGreaterThan(0);
   expect(still.every((s) => !s.rising)).toBe(true);
-  await capture(page, info, "smoke-reduced-motion.png");
+  await capture(page, info, "smoke-reduced-motion.png", puffs[0]!);
 
   // Restarting the match clears all smoke.
-  await page.getByRole("button", { name: "Restart skirmish" }).click();
+  await restartFromPause(page);
   await frames(page);
   expect(await smoke(page)).toEqual([]);
   expect(errors).toEqual([]);

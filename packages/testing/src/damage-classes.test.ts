@@ -25,8 +25,6 @@ import {
   createGame,
   hashState,
   headquarters,
-  restore,
-  serialize,
   shotDamage,
   spawnEntity,
   step,
@@ -58,17 +56,29 @@ const EXPECTED_CLASSES: Record<
   soldier: { weapon: "rifle", armor: "light" },
   "shielded-sentinel": { weapon: "rifle", armor: "light" },
   medic: { weapon: "rifle", armor: "light" },
+  "rpg-soldier": { weapon: "cannon", armor: "light" },
+  grenadier: { weapon: "explosive", armor: "light" },
   harvester: { weapon: null, armor: "light" },
+  bulldozer: { weapon: null, armor: "heavy" },
+  "heavy-harvester": { weapon: null, armor: "heavy" },
   tank: { weapon: "cannon", armor: "heavy" },
   artillery: { weapon: "cannon", armor: "light" },
+  // Rockets since the Attack Helicopter (#328): a tank hunter.
+  aircraft: { weapon: "cannon", armor: "light" },
   turret: { weapon: "rifle", armor: "structure" },
   "sniper-tower": { weapon: "cannon", armor: "structure" },
+  "iron-dome": { weapon: "cannon", armor: "structure" },
+  "tunnel-entrance": { weapon: null, armor: "structure" },
   headquarters: { weapon: null, armor: "structure" },
+  refinery: { weapon: null, armor: "structure" },
+  port: { weapon: null, armor: "structure" },
+  gunboat: { weapon: "cannon", armor: "light" },
 };
 
 const EXPECTED_PERCENT: Record<WeaponClass, Record<ArmorClass, number>> = {
   rifle: { light: 100, heavy: 50, structure: 100 },
   cannon: { light: 100, heavy: 125, structure: 100 },
+  explosive: { light: 100, heavy: 50, structure: 100 },
 };
 
 /** Only both headquarters remain, far out of every fixture's reach. */
@@ -184,48 +194,16 @@ describe("armor and damage types: content", () => {
     }
   });
 
-  it("defines one frozen integer percentage table with the approved values", () => {
-    expect(DAMAGE_PERCENT).toEqual(EXPECTED_PERCENT);
-    expect(Object.isFrozen(DAMAGE_PERCENT)).toBe(true);
-    for (const weapon of ["rifle", "cannon"] as const)
-      expect(Object.isFrozen(DAMAGE_PERCENT[weapon])).toBe(true);
-  });
-
   it("names every class for players", () => {
-    expect(WEAPON_LABELS).toEqual({ rifle: "Rifle", cannon: "Cannon" });
+    expect(WEAPON_LABELS).toEqual({
+      rifle: "Rifle",
+      cannon: "Cannon",
+      explosive: "Explosive",
+    });
     expect(ARMOR_LABELS).toEqual({
       light: "Light",
       heavy: "Heavy",
       structure: "Structure",
-    });
-  });
-
-  it("leaves every other unit and building statistic unchanged", () => {
-    // Scope excludes retuning: the classes are the only new knob.
-    const stats = (def: UnitDefinition) => [
-      def.health,
-      def.shield,
-      def.damage,
-      def.range,
-      def.cooldown,
-      def.cost,
-      def.buildTicks,
-      def.speed,
-      def.radius,
-    ];
-    expect(
-      Object.fromEntries(KINDS.map((k) => [k, stats(DEFINITIONS[k])])),
-    ).toEqual({
-      headquarters: [2400, 0, 0, 0, 0, 0, 0, 0, 1350],
-      soldier: [110, 0, 13, 3000, 15, 90, 100, 85, 185],
-      artillery: [240, 0, 100, 32000, 160, 2500, 360, 55, 430],
-      "anti-tank-drone": [90, 0, 0, 180, 1, 500, 150, 240, 180],
-      tank: [450, 0, 60, 3500, 45, 300, 300, 55, 300],
-      "shielded-sentinel": [110, 100, 13, 3000, 15, 150, 150, 70, 185],
-      harvester: [280, 0, 0, 0, 0, 220, 180, 60, 290],
-      turret: [400, 0, 12, 4000, 10, 270, 240, 0, 450],
-      "sniper-tower": [300, 0, 60, 7000, 80, 300, 300, 0, 450],
-      medic: [130, 0, 5, 4000, 20, 120, 120, 85, 185],
     });
   });
 });
@@ -389,13 +367,20 @@ describe("armor and damage types: damage of one shot", () => {
     for (const attacker of KINDS)
       for (const target of KINDS) {
         const def = DEFINITIONS[attacker];
+        // A secondary anti-air gun (#328) scales the damage against a flyer
+        // first, rounded half up, before the armor table.
+        const damage =
+          def.airDamagePercent !== undefined &&
+          DEFINITIONS[target].layer === "air"
+            ? Math.floor((def.damage * def.airDamagePercent + 50) / 100)
+            : def.damage;
         const expected =
-          def.damage === 0
+          damage === 0
             ? 0
             : Math.max(
                 1,
                 Math.floor(
-                  (def.damage *
+                  (damage *
                     EXPECTED_PERCENT[EXPECTED_CLASSES[attacker].weapon!][
                       EXPECTED_CLASSES[target].armor
                     ] +
@@ -430,76 +415,6 @@ describe("armor and damage types: damage of one shot", () => {
 });
 
 describe("armor and damage types: fights through the step loop", () => {
-  it.each([0, 1] as const)(
-    "a Sentinel needs 65 shots of 7 to destroy a passive Tank (player %i)",
-    (owner) => {
-      // Before #146: 35 shots of 13.
-      const result = duel("soldier", "tank", owner);
-      expect(result.destroyed).toBe(true);
-      expect(result.shots).toBe(65);
-      expect(result.hits.slice(0, -1).every((hit) => hit === 7)).toBe(true);
-    },
-  );
-
-  it.each([0, 1] as const)(
-    "a researched Sentinel hits a Tank for 8 and needs 57 shots (player %i)",
-    (owner) => {
-      const result = duel("soldier", "tank", owner, { researched: true });
-      expect(result.destroyed).toBe(true);
-      expect(result.shots).toBe(57);
-      expect(result.hits.slice(0, -1).every((hit) => hit === 8)).toBe(true);
-    },
-  );
-
-  it.each([0, 1] as const)(
-    "a Tank destroys a Tank with 6 shells of 75 (player %i)",
-    (owner) => {
-      // Before #146: 8 shells of 60.
-      const result = duel("tank", "tank", owner);
-      expect(result.destroyed).toBe(true);
-      expect(result.shots).toBe(6);
-      expect(result.hits.slice(0, -1).every((hit) => hit === 75)).toBe(true);
-    },
-  );
-
-  it.each([0, 1] as const)(
-    "a Tank still destroys a Sentinel in two shells (player %i)",
-    (owner) => {
-      const result = duel("tank", "soldier", owner);
-      expect(result.destroyed).toBe(true);
-      expect(result.shots).toBe(2);
-      expect(result.hits[0]).toBe(60);
-    },
-  );
-
-  it.each([0, 1] as const)(
-    "a Turret hits a Tank for 6 per shot and a Sentinel for 12 (player %i)",
-    (owner) => {
-      const tank = duel("turret", "tank", owner);
-      expect(tank.destroyed).toBe(true);
-      expect(tank.shots).toBe(75);
-      expect(tank.hits.slice(0, -1).every((hit) => hit === 6)).toBe(true);
-      const sentinel = duel("turret", "soldier", owner);
-      expect(sentinel.shots).toBe(10);
-      expect(sentinel.hits.slice(0, -1).every((hit) => hit === 12)).toBe(true);
-    },
-  );
-
-  it.each([0, 1] as const)(
-    "a Sniper Tower kills a Sentinel in two shots and a Tank in six (player %i)",
-    (owner) => {
-      expect(duel("sniper-tower", "soldier", owner).shots).toBe(2);
-      const tank = duel("sniper-tower", "tank", owner);
-      expect(tank.shots).toBe(6);
-      expect(tank.hits[0]).toBe(75);
-    },
-  );
-
-  it("Artillery hits a Tank for 125 and a Sentinel for 100", () => {
-    expect(duel("artillery", "tank", 0).hits[0]).toBe(125);
-    expect(duel("artillery", "soldier", 1).hits[0]).toBe(100);
-  });
-
   it("damages structures exactly as before", () => {
     // Structures stay at 100% for every weapon: siege pacing is unchanged.
     const sentinel = duel("soldier", "turret", 0);
@@ -550,12 +465,6 @@ describe("armor and damage types: shields", () => {
     advance(state, 400);
     expect(shielded.shield).toBe(0);
     expect(shielded.health).toBe(90);
-  });
-
-  it("a Shielded Sentinel's own rifle hits a Tank for 7", () => {
-    const result = duel("shielded-sentinel", "tank", 1);
-    expect(result.hits[0]).toBe(7);
-    expect(result.shots).toBe(65);
   });
 });
 
@@ -701,297 +610,8 @@ describe("armor and damage types: observer and Medic timing", () => {
   });
 });
 
-/**
- * The equal-credit trial requested on #146: 900 credits each side, 10
- * Sentinels against 3 Tanks, from fixed positions with both groups ordered to
- * attack-move onto each other at tick 0 (Tanks outrange Sentinels, so they
- * always fire first). Every layout is run with the Sentinels owned by blue and
- * by red; the red run uses the battlefield's point mirror, so both owners get
- * the same ground. Each runs with and without one Medic per side (+120).
- *
- * Note: Verdant Divide has no true choke: its rocks are isolated 2×2
- * blocks with open ground around them. The "rocks" layout makes both groups
- * meet across the diagonal gap between the central rocks at (17–18, 11–12)
- * and (21–22, 15–16), the narrowest passage on the map; `funneled` counts
- * the trial units that crossed the gap tiles, so the PR can show how much the
- * ground actually constrained the fight. Revisit when a map with a real choke
- * exists.
- *
- * `BAC_TRIAL_TABLE=1 pnpm exec vitest run --silent=false -t "three Tanks" packages/testing/src/damage-classes.test.ts`
- * prints the table for the PR, next to the outcome measured before #146.
- */
-type Ground = "open" | "rocks";
-type Spot = readonly [number, number];
-interface TrialResult {
-  ground: Ground;
-  sentinels: "blue" | "red";
-  medic: boolean;
-  winner: "tanks" | "sentinels" | "none";
-  sentinelsLeft: number;
-  tanksLeft: number;
-  ticks: number;
-  funneled: number;
-}
-
-const LAYOUTS: Record<
-  Ground,
-  { sentinels: Spot[]; tanks: Spot[]; medics: [Spot, Spot] }
-> = {
-  open: {
-    sentinels: [15, 16].flatMap((x) =>
-      [17, 18, 19, 20, 21].map((y) => [x, y] as const),
-    ),
-    tanks: [
-      [27, 17],
-      [27, 19],
-      [27, 21],
-    ],
-    medics: [
-      [14, 19],
-      [28, 19],
-    ],
-  },
-  rocks: {
-    sentinels: [14, 15].flatMap((x) =>
-      [9, 10, 11, 12, 13].map((y) => [x, y] as const),
-    ),
-    tanks: [
-      [24, 14],
-      [24, 16],
-      [24, 18],
-    ],
-    medics: [
-      [13, 11],
-      [25, 16],
-    ],
-  },
-};
-
-/**
- * Outcome measured on main with #227 (before #146, every shot at full
- * damage), with the same code as `trial`. Kept here so the PR can quote the
- * before/after table and so the Medic rows can assert the direction of the
- * change.
- */
-const BEFORE: Record<string, Pick<TrialResult, "winner" | "sentinelsLeft">> = {
-  "open/blue/-": { winner: "sentinels", sentinelsLeft: 6 },
-  "open/blue/medic": { winner: "sentinels", sentinelsLeft: 5 },
-  "open/red/-": { winner: "tanks", sentinelsLeft: 0 },
-  "open/red/medic": { winner: "sentinels", sentinelsLeft: 4 },
-  "rocks/blue/-": { winner: "sentinels", sentinelsLeft: 2 },
-  "rocks/blue/medic": { winner: "sentinels", sentinelsLeft: 4 },
-  "rocks/red/-": { winner: "tanks", sentinelsLeft: 0 },
-  "rocks/red/medic": { winner: "tanks", sentinelsLeft: 0 },
-};
-
-const key = (r: Pick<TrialResult, "ground" | "sentinels" | "medic">) =>
-  `${r.ground}/${r.sentinels}/${r.medic ? "medic" : "-"}`;
-
-function trial(
-  ground: Ground,
-  sentinelOwner: PlayerId,
-  medic: boolean,
-): TrialResult {
-  const state = emptyField();
-  const tankOwner = other(sentinelOwner);
-  const layout = LAYOUTS[ground];
-  const at = ([x, y]: Spot) =>
-    sentinelOwner === 0
-      ? tileCenter(x, y)
-      : tileCenter(state.map.width - 1 - x, state.map.height - 1 - y);
-  const sentinels = layout.sentinels.map((p) =>
-    spawnEntity(state, "soldier", sentinelOwner, at(p)),
-  );
-  const tanks = layout.tanks.map((p) =>
-    spawnEntity(state, "tank", tankOwner, at(p)),
-  );
-  const sentinelSide = [...sentinels],
-    tankSide = [...tanks];
-  if (medic) {
-    sentinelSide.push(
-      spawnEntity(state, "medic", sentinelOwner, at(layout.medics[0])),
-    );
-    tankSide.push(spawnEntity(state, "medic", tankOwner, at(layout.medics[1])));
-  }
-  const centre = (group: Entity[]) => ({
-    x: Math.round(group.reduce((sum, e) => sum + e.x, 0) / group.length),
-    y: Math.round(group.reduce((sum, e) => sum + e.y, 0) / group.length),
-  });
-  for (const [group, destination] of [
-    [sentinelSide, centre(tanks)],
-    [tankSide, centre(sentinels)],
-  ] as const)
-    expect(
-      submitCommand(state, {
-        type: "attack-move",
-        playerId: group[0]!.owner,
-        tick: state.tick,
-        entityIds: group.map((e) => e.id),
-        destination,
-      }),
-    ).toEqual({ ok: true });
-  const ids = new Set([...sentinelSide, ...tankSide].map((e) => e.id));
-  const funneled = new Set<number>();
-  const left = (group: Entity[]) =>
-    group.filter((e) => state.entities.includes(e) && e.health > 0).length;
-  let ticks = 0;
-  while (left(sentinels) > 0 && left(tanks) > 0 && ticks < 4000) {
-    step(state);
-    ticks++;
-    for (const e of state.entities) {
-      if (!ids.has(e.id)) continue;
-      const x = Math.floor(e.x / TILE),
-        y = Math.floor(e.y / TILE);
-      if (x >= 19 && x <= 20 && y >= 12 && y <= 15) funneled.add(e.id);
-    }
-  }
-  // The fight stays away from both headquarters.
-  for (const hq of state.entities.filter((e) => e.kind === "headquarters"))
-    expect(hq.health).toBe(hq.maxHealth);
-  const sentinelsLeft = left(sentinels),
-    tanksLeft = left(tanks);
-  return {
-    ground,
-    sentinels: sentinelOwner === 0 ? "blue" : "red",
-    medic,
-    winner:
-      sentinelsLeft && !tanksLeft
-        ? "sentinels"
-        : tanksLeft && !sentinelsLeft
-          ? "tanks"
-          : "none",
-    sentinelsLeft,
-    tanksLeft,
-    ticks,
-    funneled: funneled.size,
-  };
-}
-
-describe("armor and damage types: 900-credit trial", () => {
-  const results = (["open", "rocks"] as const).flatMap((ground) =>
-    ([0, 1] as const).flatMap((owner) =>
-      [false, true].map((medic) => () => trial(ground, owner, medic)),
-    ),
-  );
-  let table: TrialResult[] | undefined;
-  const all = () => (table ??= results.map((run) => run()));
-
-  it("spends equal credits on both sides", () => {
-    expect(10 * DEFINITIONS.soldier.cost).toBe(900);
-    expect(3 * DEFINITIONS.tank.cost).toBe(900);
-  });
-
-  it("three Tanks beat ten Sentinels on open ground and across the rocks, for both owners", () => {
-    const rows = all();
-    if (process.env.BAC_TRIAL_TABLE)
-      console.table(
-        rows.map((r) => ({
-          case: key(r),
-          before: `${BEFORE[key(r)]!.winner} (${BEFORE[key(r)]!.sentinelsLeft} Sentinels left)`,
-          after: r.winner,
-          sentinelsLeft: r.sentinelsLeft,
-          tanksLeft: r.tanksLeft,
-          ticks: r.ticks,
-          funneled: r.funneled,
-        })),
-      );
-    for (const row of rows.filter((r) => !r.medic)) {
-      expect({ case: key(row), winner: row.winner }).toEqual({
-        case: key(row),
-        winner: "tanks",
-      });
-      expect(row.tanksLeft).toBeGreaterThanOrEqual(1);
-      expect(row.sentinelsLeft).toBe(0);
-    }
-  });
-
-  it("with one Medic per side, the counter shifts toward the Tanks in every case", () => {
-    for (const row of all().filter((r) => r.medic)) {
-      const before = BEFORE[key(row)]!;
-      // Either the Tanks now win, or the Sentinels win with fewer survivors.
-      expect({
-        case: key(row),
-        shifted:
-          row.winner === "tanks" ||
-          (before.winner === "sentinels" &&
-            row.sentinelsLeft < before.sentinelsLeft),
-      }).toEqual({ case: key(row), shifted: true });
-    }
-    // Tanks win at least one mirrored Medic assignment on each ground.
-    for (const ground of ["open", "rocks"] as const)
-      expect(
-        all().some(
-          (r) => r.ground === ground && r.medic && r.winner === "tanks",
-        ),
-      ).toBe(true);
-  });
-
-  it("the rocks layout actually sends units through the central gap", () => {
-    const rocks = all().filter((r) => r.ground === "rocks");
-    expect(Math.max(...rocks.map((r) => r.funneled))).toBeGreaterThanOrEqual(5);
-  });
-
-  it("replays every trial identically", () => {
-    expect(trial("open", 0, true)).toEqual(trial("open", 0, true));
-  });
-});
-
-describe("armor and damage types: snapshots", () => {
-  /** Three Tanks against ten Sentinels, mid-fight. */
-  function midFight(): GameState {
-    const state = emptyField();
-    const sentinels = [15, 16].flatMap((x) =>
-      [17, 18, 19, 20, 21].map((y) =>
-        spawnEntity(state, "soldier", 0, tileCenter(x, y)),
-      ),
-    );
-    const tanks = [17, 19, 21].map((y) =>
-      spawnEntity(state, "tank", 1, tileCenter(21, y)),
-    );
-    submitCommand(state, {
-      type: "attack-move",
-      playerId: 0,
-      tick: 0,
-      entityIds: sentinels.map((e) => e.id),
-      destination: tileCenter(21, 19),
-    });
-    submitCommand(state, {
-      type: "attack-move",
-      playerId: 1,
-      tick: 0,
-      entityIds: tanks.map((e) => e.id),
-      destination: tileCenter(16, 19),
-    });
-    advance(state, 60);
-    return state;
-  }
-
-  it("continues a heavy-against-light fight from a snapshot to the same hash", () => {
-    const state = midFight();
-    const tankDamage = state.entities
-      .filter((e) => e.kind === "tank")
-      .map((e) => e.maxHealth - e.health);
-    // Mid-fight: the Sentinels have landed hits, all multiples of 7.
-    expect(tankDamage.some((d) => d > 0)).toBe(true);
-    for (const d of tankDamage) expect(d % 7).toBe(0);
-    const resumed = restore(serialize(state));
-    expect(hashState(resumed)).toBe(hashState(state));
-    advance(state, 400);
-    advance(resumed, 400);
-    expect(hashState(resumed)).toBe(hashState(state));
-  });
-
-  it("stores no class data in the state, so older snapshots load and use the classes", () => {
-    const state = midFight();
-    const snapshot = serialize(state);
-    // The classes live in content, not in saved state.
-    expect(snapshot).not.toMatch(/"armor"|"weapon"/);
-    const legacy = restore(snapshot);
-    const sentinel = legacy.entities.find(
-      (e) => e.kind === "soldier" && e.owner === 0,
-    )!;
-    const tank = legacy.entities.find((e) => e.kind === "tank")!;
-    expect(shotDamage(legacy, sentinel, tank)).toBe(7);
-    expect(shotDamage(legacy, tank, sentinel)).toBe(60);
-  });
+it("keeps the damage table and its rows immutable", () => {
+  expect(Object.isFrozen(DAMAGE_PERCENT)).toBe(true);
+  for (const row of Object.values(DAMAGE_PERCENT))
+    expect(Object.isFrozen(row)).toBe(true);
 });

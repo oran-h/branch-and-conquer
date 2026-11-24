@@ -68,14 +68,14 @@ describe("headquarters rally point", () => {
       rally(tileCenter(12, 8), { playerId: 1 }),
       // Outside the battlefield, fractional, missing, or malformed.
       rally({ x: -1, y: 100 }),
-      rally({ x: 40 * TILE, y: 100 }),
+      rally({ x: state.map.width * TILE, y: 100 }),
       rally({ x: 100.5, y: 100 }),
       rally({ x: NaN, y: 100 }),
       rally(undefined),
       rally("14,22"),
       // Rock and the headquarters footprint are not walkable.
-      rally(tileCenter(17, 3)),
-      rally(tileCenter(5, 13)),
+      rally(tileCenter(8, 3)),
+      rally(tileCenter(8, 37)),
       // Unexpected fields.
       rally(tileCenter(12, 8), { entityIds: [3] }),
     ];

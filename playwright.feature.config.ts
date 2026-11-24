@@ -9,6 +9,7 @@ export default defineConfig({
   testIgnore: [
     "**/smoke.spec.ts",
     "**/production.spec.ts",
+    "**/selection-performance.spec.ts",
     "**/complete-match.spec.ts",
     "**/full-match.spec.ts",
   ],

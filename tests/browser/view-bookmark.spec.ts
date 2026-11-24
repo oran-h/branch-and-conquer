@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { restartFromPause } from "./match-controls";
 
 const PLAYER_HQ = 1;
 const ENEMY_HQ = 6;
@@ -140,7 +141,7 @@ const orders = (page: Page) =>
     };
   });
 
-test("B returns to the view H left, at its zoom, once, without touching selection or orders", async ({
+test("B returns to the view H left, at its zoom, once, without touching orders", async ({
   page,
 }) => {
   const errors = await start(page);
@@ -154,7 +155,16 @@ test("B returns to the view H left, at its zoom, once, without touching selectio
 
   await pressAndSettle(page, "b", (v) => sameView(v, fight));
   await expect(message(page)).toHaveText(RETURNED);
-  expect(await orders(page)).toEqual(before);
+  // H selected the headquarters, like its button (#127); B leaves that
+  // selection and every order as they were.
+  const hqId = await page.evaluate(
+    () =>
+      window
+        .__BAC__!.snapshot()
+        .state.entities.find((e) => e.owner === 0 && e.kind === "headquarters")!
+        .id,
+  );
+  expect(await orders(page)).toEqual({ ...before, selected: [hqId] });
 
   // The bookmark is used up: a second B changes nothing and says so.
   await page.keyboard.press("b");
@@ -328,7 +338,7 @@ test("the Headquarters button saves the view too, and restart clears it", async 
   await pressAndSettle(page, "h", home);
   await expect(message(page)).toHaveText(HINT);
   await page.getByRole("button", { name: /^Pause/ }).click();
-  await page.locator("#restart-match").click();
+  await restartFromPause(page);
   await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
   await drawn(page);
   const fresh = await currentView(page);

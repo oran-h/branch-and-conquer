@@ -68,6 +68,7 @@ export function rallyPosition(
   const others = state.entities.filter(
     (e) =>
       e.id !== unit.id &&
+      !e.tunnel &&
       (isGroundUnit(e) || e.kind === unit.kind) &&
       e.health > 0,
   );

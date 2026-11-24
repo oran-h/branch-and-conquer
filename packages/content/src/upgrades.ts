@@ -12,6 +12,8 @@ export interface UpgradeDefinition {
   damageBonus: number;
   /** Kinds whose weapons the upgrade improves. */
   appliesTo: readonly EntityKind[];
+  /** Headquarters job duration as a percentage of its base time. */
+  productionDurationPercent?: number;
 }
 
 export const UPGRADES: Readonly<Record<UpgradeKind, UpgradeDefinition>> =
@@ -24,6 +26,15 @@ export const UPGRADES: Readonly<Record<UpgradeKind, UpgradeDefinition>> =
       researchTicks: 600,
       damageBonus: 3,
       appliesTo: Object.freeze(["soldier", "shielded-sentinel"] as const),
+    }),
+    "production-efficiency": Object.freeze({
+      name: "Production Efficiency",
+      description: "New headquarters production jobs take 20% less time",
+      cost: 300,
+      researchTicks: 600,
+      damageBonus: 0,
+      appliesTo: Object.freeze([]),
+      productionDurationPercent: 80,
     }),
   });
 

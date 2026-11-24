@@ -1,13 +1,14 @@
 import { TILE, type GameState, type ResourceDeposit } from "@bac/shared";
 import {
   BLOOM_AMOUNT,
-  BLOOM_COLUMNS,
+  bloomColumns,
   BLOOM_FIRST_TICK,
   BLOOM_INTERVAL_TICKS,
   BLOOM_MAX_PAIRS,
   BLOOM_SPACING_TILES,
   CRYSTAL_REGROW_AMOUNT,
   CRYSTAL_REGROW_TICKS,
+  TERRAIN_OPEN,
   tileCenter,
 } from "@bac/content";
 import { blockedByStructure } from "../buildings/occupancy";
@@ -47,7 +48,10 @@ export function bloomSites(
 ): { tileX: number; tileY: number }[] {
   const { width, height } = state.map;
   const fields = state.map.deposits.map(tileOfDeposit);
+  // Open ground only: not forest, mud or a bridge, which units can cross
+  // but where a field would hide in the scenery or block a crossing.
   const open = (x: number, y: number) =>
+    state.map.terrain[y * width + x] === TERRAIN_OPEN &&
     walkable(state as GameState, x, y) &&
     !blockedByStructure(state, x, y) &&
     fields.every(
@@ -56,8 +60,9 @@ export function bloomSites(
         BLOOM_SPACING_TILES,
     );
   const sites = [];
+  const { min, max } = bloomColumns(width);
   for (let y = 1; y < height - 1; y++)
-    for (let x = BLOOM_COLUMNS.min; x <= BLOOM_COLUMNS.max; x++) {
+    for (let x = min; x <= max; x++) {
       const mx = width - 1 - x,
         my = height - 1 - y;
       // Each pair once: the member that comes first in row-major order.
@@ -74,7 +79,8 @@ export function bloomSites(
 }
 
 /**
- * Regrows native fields toward capacity on each regrowth pulse. Crystals
+ * Regrows native fields toward capacity on each regrowth pulse (blooms and
+ * salvage piles never regrow). Crystals
  * spread from crystals: a field mined down to nothing stays spent, so
  * players choose between stripping a field now and leaving it to recover.
  */
@@ -83,6 +89,7 @@ function regrow(state: GameState): void {
   for (const deposit of state.map.deposits)
     if (
       !deposit.bloom &&
+      !deposit.salvage &&
       deposit.amount > 0 &&
       deposit.amount < deposit.capacity
     )

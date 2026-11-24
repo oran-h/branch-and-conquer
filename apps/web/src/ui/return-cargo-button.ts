@@ -1,4 +1,5 @@
 import type { Entity } from "@bac/shared";
+import { isHarvester } from "@bac/content";
 import { validateCommand } from "@bac/simulation";
 import { issue, view } from "../game/session";
 import { $ } from "./dom";
@@ -19,7 +20,10 @@ export function updateReturnCargoButton(selected: readonly Entity[]): void {
   const button = $<HTMLButtonElement>("return-cargo");
   const [unit] = selected;
   button.hidden =
-    selected.length !== 1 || unit?.kind !== "harvester" || unit.owner !== 0;
+    selected.length !== 1 ||
+    !unit ||
+    !isHarvester(unit.kind) ||
+    unit.owner !== 0;
   if (button.hidden || !unit) return;
   const result = validateCommand(view.state, {
     type: "return-cargo",

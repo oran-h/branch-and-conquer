@@ -65,6 +65,7 @@ describe("combat scenarios", () => {
     state.entities = state.entities.filter((e) => e.kind === "headquarters");
     const turret = spawnEntity(state, "turret", 0, tileCenter(10, 10));
     turret.construction = 0;
+    exploreAll(state);
     const shielded = spawnEntity(
       state,
       "shielded-sentinel",
@@ -234,6 +235,7 @@ describe("combat scenarios", () => {
     const makeScene = () => {
       const sprite = {
         setOrigin: vi.fn().mockReturnThis(),
+        setVisible: vi.fn().mockReturnThis(),
         setPosition: vi.fn().mockReturnThis(),
         setDisplaySize: vi.fn().mockReturnThis(),
         setDepth: vi.fn().mockReturnThis(),

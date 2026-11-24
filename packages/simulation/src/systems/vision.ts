@@ -31,6 +31,7 @@ export function seesTile(
   tileX: number,
   tileY: number,
 ): boolean {
+  if (entity.tunnel) return false;
   const vision = DEFINITIONS[entity.kind].vision;
   const dx = tileX * TILE + TILE / 2 - entity.x,
     dy = tileY * TILE + TILE / 2 - entity.y;
@@ -45,7 +46,7 @@ export function seesTile(
 export function revealVision(state: GameState): void {
   const { width, height } = state.map;
   for (const entity of state.entities) {
-    if (entity.health <= 0) continue;
+    if (entity.health <= 0 || entity.tunnel) continue;
     const explored = state.explored[entity.owner];
     const vision = DEFINITIONS[entity.kind].vision,
       reach = vision * vision;
