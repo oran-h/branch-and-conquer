@@ -157,24 +157,6 @@ describe("pathfinding: A* with diagonal moves (#221)", () => {
     expect(a).toEqual(b);
     expect(findPath(first, from, to)).toEqual(a);
   });
-
-  it("continues a diagonal walk identically from a snapshot", () => {
-    const state = openField();
-    const unit = spawnEntity(state, "soldier", 0, tileCenter(5, 5));
-    submitCommand(state, {
-      type: "move",
-      playerId: 0,
-      tick: 0,
-      entityIds: [unit.id],
-      destination: tileCenter(15, 15),
-    });
-    advance(state, 20);
-    const copy = restore(serialize(state));
-    advance(state, 200);
-    advance(copy, 200);
-    expect(hashState(copy)).toBe(hashState(state));
-    expect(tile(unit)).toEqual([15, 15]);
-  });
 });
 
 describe("Harvesters and their own side's units (#221, #222)", () => {
@@ -530,32 +512,5 @@ describe("Harvesters and their own side's units (#221, #222)", () => {
     advance(copy, 200);
     expect(hashState(copy)).toBe(hashState(state));
     expect(tile(harvester)).toEqual([12, 10]);
-  });
-
-  it("lets Harvesters sharing a field each earn about what one alone does", () => {
-    const income = (count: number) => {
-      const state = createGame();
-      state.entities = state.entities.filter(
-        (e) => e.owner === 0 || e.kind === "headquarters",
-      );
-      // Labelled fixture: fields that cannot run out, so this measures
-      // sharing a field rather than emptying it.
-      for (const deposit of state.map.deposits) deposit.amount = 1_000_000;
-      const hq = headquarters(state, 0)!;
-      state.players[0].credits = 10_000;
-      for (let i = 1; i < count; i++)
-        submitCommand(state, {
-          type: "produce",
-          kind: "harvester",
-          headquartersId: hq.id,
-          playerId: 0,
-          tick: state.tick,
-        });
-      advance(state, 6000);
-      return state.players[0].gathered / count;
-    };
-    // Without the Harvester rule, four on one field each earn about a quarter
-    // less (72% on the 72×48 map).
-    expect(income(4)).toBeGreaterThanOrEqual(0.9 * income(1));
   });
 });

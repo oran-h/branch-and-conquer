@@ -326,6 +326,33 @@ export function restore(snapshot: string): GameState {
     )
       throw new Error("Invalid unit waypoints");
     entity.waypoints ??= [];
+    if (Object.hasOwn(entity, "passageMove")) {
+      const plan = entity.passageMove;
+      const valid =
+        plan &&
+        entity.order?.type === "move" &&
+        (entity.kind === "soldier" || entity.kind === "tank") &&
+        typeof plan.group === "string" &&
+        Number.isInteger(plan.rank) &&
+        plan.rank >= 0 &&
+        ["entry", "exit", "rally", "ready", "advance"].includes(plan.phase) &&
+        Number.isSafeInteger(plan.progressTick) &&
+        plan.progressTick >= 0 &&
+        plan.progressTick <= state.tick &&
+        (plan.bestDistance === null ||
+          (Number.isFinite(plan.bestDistance) && plan.bestDistance >= 0)) &&
+        [plan.entry, plan.exit, plan.rally, plan.goal].every(
+          (point) =>
+            point &&
+            Number.isSafeInteger(point.x) &&
+            Number.isSafeInteger(point.y) &&
+            point.x >= 0 &&
+            point.x < state.map.width * TILE &&
+            point.y >= 0 &&
+            point.y < state.map.height * TILE,
+        );
+      if (!valid) throw new Error("Invalid passage move");
+    }
     const shield = DEFINITIONS[entity.kind].shield;
     if (!Object.hasOwn(entity, "maxShield")) entity.maxShield = shield;
     if (!Object.hasOwn(entity, "shield")) entity.shield = shield;

@@ -156,6 +156,11 @@ export function drawBarrel(
   const barrel = presentation.barrel;
   if (!barrel || DEFINITIONS[building.kind].behavior !== "defense") return;
   const pivotY = y - barrel.pivotY;
+  if (barrel.baked) {
+    if (presentation.reloadRing && building.construction === 0)
+      drawReloadRing(g, reloadProgress(building, tick), x, pivotY);
+    return;
+  }
   const { length, width } = barrel;
   const end = muzzle(building.kind, x, y, building.facing)!;
   // The bright core stops one pixel short of the dark outline's end.
@@ -214,7 +219,11 @@ export function onBarrel(
   point: Point,
 ): boolean {
   const barrel = PRESENTATION[building.kind].barrel;
-  if (!barrel || DEFINITIONS[building.kind].behavior !== "defense")
+  if (
+    !barrel ||
+    barrel.baked ||
+    DEFINITIONS[building.kind].behavior !== "defense"
+  )
     return false;
   const x = building.x * scale,
     y = building.y * scale,

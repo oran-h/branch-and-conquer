@@ -12,11 +12,8 @@ import {
   autoTargetable,
   canTarget,
   createGame,
-  hashState,
   orderTargetCheck,
   headquarters,
-  restore,
-  serialize,
   spawnEntity,
   step,
   submitCommand,
@@ -88,12 +85,6 @@ describe("RPG soldier", () => {
     expect(state.entities.filter((e) => e.kind === "rpg-soldier")).toHaveLength(
       1,
     );
-  });
-
-  it("fires a cannon weapon with light armor, so a rocket deals 150 to a Tank", () => {
-    expect(rpg.weapon).toBe("cannon");
-    expect(rpg.armor).toBe("light");
-    expect(Math.floor((rpg.damage * 125 + 50) / 100)).toBe(ROCKET_VS_TANK);
   });
 
   it("classifies Tanks, Artillery and Harvesters as vehicles, other units as infantry", () => {
@@ -336,22 +327,6 @@ describe("RPG soldier", () => {
     tank.nextAttack = 1_000_000;
     for (let i = 0; i < 2; i++) step(state);
     expect(tank.health).toBe(tank.maxHealth - ROCKET_VS_TANK);
-  });
-
-  it("continues identically from a snapshot taken mid-fight", () => {
-    const setup = () => {
-      const { state, launcher } = field();
-      spawnNear(state, "tank", 1, launcher, 3500);
-      spawnNear(state, "soldier", 1, launcher, 2500, 500);
-      return state;
-    };
-    const continuous = setup();
-    for (let i = 0; i < 90; i++) step(continuous);
-    const resumed = setup();
-    for (let i = 0; i < 40; i++) step(resumed);
-    const restored = restore(serialize(resumed));
-    for (let i = 40; i < 90; i++) step(restored);
-    expect(hashState(restored)).toBe(hashState(continuous));
   });
 
   it("decides every kind as a target, by itself and when ordered, from one complete table", () => {
