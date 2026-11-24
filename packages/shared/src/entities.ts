@@ -229,6 +229,13 @@ export interface Entity extends Point {
   rallyUntilTick?: number;
   /** Field Commanders only: first tick Rally Cry is available again. */
   nextAbilityTick?: number;
+  /**
+   * The enemy whose weapon shot last damaged this entity, and the tick of
+   * that shot (`null` and -1 before the first hit). Idle and attack-moving
+   * combat units use it to answer attackers beyond their own weapon range.
+   */
+  lastAttackerId: number | null;
+  lastAttackedTick: number;
   /** Ticks accumulated toward clearing the current obstacle tile. */
   clearProgress: number;
 }

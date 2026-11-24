@@ -133,10 +133,19 @@ export function observe(
   const entities = state.entities
     .filter((e) => canObserve(state, player, e))
     .map((e) => {
-      if (e.owner === player || !e.passageMove) return e;
+      let visible = e;
+      // Own units remember who shot them; keep that id only while the
+      // attacker itself is observable, so it reveals nothing hidden.
+      if (e.lastAttackerId !== null) {
+        const attacker = state.entities.find((a) => a.id === e.lastAttackerId);
+        if (!attacker || !canObserve(state, player, attacker))
+          visible = { ...visible, lastAttackerId: null, lastAttackedTick: -1 };
+      }
       // A formation's private plan can identify members still in the shroud.
-      const visible = { ...e };
-      delete visible.passageMove;
+      if (e.owner !== player && e.passageMove) {
+        visible = { ...visible };
+        delete visible.passageMove;
+      }
       return visible;
     });
   return {
