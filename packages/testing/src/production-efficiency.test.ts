@@ -201,6 +201,7 @@ describe("headquarters Production Efficiency", () => {
       kind: "soldier",
       total: 100,
       remaining: 0,
+      price: DEFINITIONS.soldier.cost,
       started: true,
     });
     advance(state, 3);
@@ -218,6 +219,7 @@ describe("headquarters Production Efficiency", () => {
       kind: "gunboat",
       total: DEFINITIONS.gunboat.buildTicks,
       remaining: DEFINITIONS.gunboat.buildTicks,
+      price: DEFINITIONS.gunboat.cost,
       started: false,
     });
     step(state);
@@ -322,12 +324,14 @@ describe("headquarters Production Efficiency", () => {
         kind: "soldier",
         total: 100,
         remaining: 40,
+        price: DEFINITIONS.soldier.cost,
       },
       {
         id: state.nextProductionId++,
         kind: "tank",
         total: 300,
         remaining: 300,
+        price: DEFINITIONS.tank.cost,
       },
     );
     const resumed = restore(serialize(state));

@@ -1,3 +1,4 @@
+import { availableInMode } from "@bac/content";
 import { pieceStatsText } from "./piece-stats";
 import {
   TICKS_PER_SECOND,
@@ -8,13 +9,19 @@ import {
 import {
   productionDuration,
   productionHasStarted,
+  productionPrice,
   productionRefund,
   validateCommand,
   productionCheck,
   PRODUCTION_CREDIT_REASON,
   PRODUCTION_CAPACITY_REASON,
 } from "@bac/simulation";
-import { DEFINITIONS, UNIT_KINDS, QUEUE_LIMIT } from "@bac/content";
+import {
+  DEFINITIONS,
+  UNIT_KINDS,
+  QUEUE_LIMIT,
+  isHarvester,
+} from "@bac/content";
 import { view } from "../game/session";
 import { $ } from "./dom";
 import { updateProductionDetail } from "./production-detail";
@@ -53,11 +60,20 @@ export class ProductionPanel {
     for (const section of document.querySelectorAll<HTMLElement>(
       ".production-group",
     ))
-      section.hidden = (section.dataset.group === "ships") !== atPort;
+      section.hidden =
+        (section.dataset.group === "ships") !== atPort ||
+        (state.mode === "naval" &&
+          !["ships", "infantry", "support"].includes(
+            section.dataset.group ?? "",
+          ));
     $("production-title").textContent = atPort
       ? "Port production"
       : "Base production";
     const reasons: Record<string, string> = {};
+    // Orders sent but not applied yet already count toward the next price.
+    const pendingHarvests = state.commands.filter(
+      (c) => c.type === "produce" && c.playerId === 0 && isHarvester(c.kind),
+    ).length;
     for (const kind of UNIT_KINDS) {
       const validation = validateCommand(state, {
         type: "produce",
@@ -74,15 +90,24 @@ export class ProductionPanel {
             ? ""
             : validation.reason;
       const button = $<HTMLButtonElement>(`produce-${kind}`);
+      button.hidden = !availableInMode(kind, state.mode);
+      button.closest<HTMLElement>(".production-choice")!.hidden = button.hidden;
       button.disabled = !!reason;
       const duration = productionDuration(state, hq, kind) / TICKS_PER_SECOND;
       button.querySelector<HTMLElement>(".unit-time")!.textContent =
         `${duration} sec`;
       const description = DEFINITIONS[kind].description;
       const stats = pieceStatsText(kind);
+      // Harvest units grow dearer beyond the first two (#278).
+      const price = productionPrice(state, 0, kind, pendingHarvests);
+      const cost = button.querySelector(".unit-cost");
+      if (isHarvester(kind) && cost && cost.textContent !== `◆ ${price}`)
+        cost.textContent = `◆ ${price}`;
+      const priced = isHarvester(kind) ? ` · ◆ ${price}` : "";
       const timing = `${duration} sec training`;
       button.title =
-        reason || `Produce ${DEFINITIONS[kind].name} · ${timing} · ${stats}`;
+        reason ||
+        `Produce ${DEFINITIONS[kind].name}${priced} · ${timing} · ${stats}`;
       button.setAttribute(
         "aria-description",
         reason
@@ -103,11 +128,20 @@ export class ProductionPanel {
       }
       // The detail line speaks only for the tiles shown: ships at a port,
       // everything else at the headquarters (#347).
-      if ((productionGroupOf(kind) === "ships") === atPort)
+      if (!button.hidden && (productionGroupOf(kind) === "ships") === atPort)
         reasons[kind] = reason;
       const feedback = $(`unavailable-${kind}`);
       feedback.textContent = reason;
       feedback.hidden = !reason;
+    }
+    for (const section of document.querySelectorAll<HTMLElement>(
+      ".production-group",
+    )) {
+      const count = section.querySelector(".production-group-count");
+      if (count)
+        count.textContent = String(
+          section.querySelectorAll(".production-button:not([hidden])").length,
+        );
     }
     updateProductionDetail(reasons);
     $("queue-count").textContent = `${hq?.queue.length ?? 0} / ${QUEUE_LIMIT}`;

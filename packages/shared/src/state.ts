@@ -4,7 +4,7 @@ import type { GameCommand } from "./commands";
 import type { TunnelConnection } from "./tunnels";
 
 /** How a match is played; a skirmish is the default. */
-export type GameMode = "skirmish" | "survival";
+export type GameMode = "skirmish" | "survival" | "naval";
 
 /** One-time research a player can buy at its headquarters. */
 export type UpgradeKind = "sentinel-weapons" | "production-efficiency";
@@ -66,6 +66,7 @@ export type BattleEvent = {
         | "wreck-impact"
         | "heal"
         | "heal-pulse"
+        | "airstrike-intercepted"
         | "base-blast"
         | "clear-unreachable"
         | "obstacle-cleared";
@@ -90,6 +91,13 @@ export interface AirstrikeFlight {
   tileX: number;
   tileY: number;
   startTick: number;
+  /**
+   * The age (ticks since the plane entered) at which an Iron Dome shot the
+   * plane down. Absent while the plane flies, and in snapshots made before the
+   * Iron Dome. The plane releases nothing from that age on; missiles it had
+   * already released still land.
+   */
+  downedAge?: number;
 }
 
 export type CableCarStation = 0 | 1;
@@ -200,8 +208,8 @@ export interface GameState {
    * Game mode. Absent means a skirmish, so skirmish states and snapshots made
    * before modes existed are unchanged.
    */
-  mode?: "survival";
-  /** Survival progress (issue #230); present exactly when `mode` is set. */
+  mode?: "survival" | "naval";
+  /** Survival progress (issue #230); present exactly when `mode` is `"survival"`. */
   survival?: SurvivalState;
 }
 

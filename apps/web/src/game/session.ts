@@ -24,6 +24,11 @@ export interface GameView {
    * personal bests; only a new ordinary match clears it.
    */
   practice: boolean;
+  /**
+   * The match was continued from the save slot (#147). The slot is cleared
+   * when this match ends, so Continue never replays a finished match.
+   */
+  resumedFromSave: boolean;
 }
 export const view: GameView = {
   state: createGame(matchSeed()),
@@ -35,6 +40,7 @@ export const view: GameView = {
   patrolMode: false,
   message: "Select your headquarters to produce units.",
   practice: false,
+  resumedFromSave: false,
 };
 /**
  * What the player may see: the battlefield through their own exploration.

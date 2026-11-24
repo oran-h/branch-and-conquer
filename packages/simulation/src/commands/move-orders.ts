@@ -20,6 +20,28 @@ const FORMATION_GAP = 650;
 
 type MoveCommand = Extract<GameCommand, { type: "move" | "attack-move" }>;
 
+/**
+ * The units in slot order: rows by y, then each row by x, with the id as the
+ * tie-break. Unit `i` takes the slot in column `i % columns` and row
+ * `i / columns`, so a block-shaped group keeps its own layout and the units'
+ * paths do not cross on the way (#304). A long line of units can still cross,
+ * because the square grid cuts it into rows. The selection order does not
+ * matter.
+ */
+function inSlotOrder(units: Entity[], columns: number): Entity[] {
+  const byRow = [...units].sort(
+    (a, b) => a.y - b.y || a.x - b.x || a.id - b.id,
+  );
+  const ordered: Entity[] = [];
+  for (let start = 0; start < byRow.length; start += columns)
+    ordered.push(
+      ...byRow
+        .slice(start, start + columns)
+        .sort((a, b) => a.x - b.x || a.y - b.y || a.id - b.id),
+    );
+  return ordered;
+}
+
 export function applyMoveOrders(
   state: GameState,
   command: MoveCommand,
@@ -39,7 +61,7 @@ export function applyMoveOrders(
     else setOrder(unit, next);
   };
 
-  moving.forEach((unit, index) => {
+  inSlotOrder(moving, columns).forEach((unit, index) => {
     // The formation offset of this unit around the clicked point. Flyers
     // keep FLYER_SPACING apart (see separateFlyers), so their slots are that
     // far apart too: with closer slots the separation would keep pushing

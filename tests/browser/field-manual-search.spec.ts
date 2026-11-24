@@ -1,11 +1,39 @@
 import { expect, test, type Page } from "@playwright/test";
-import { AIRSTRIKE_COST, AIRSTRIKE_DAMAGE } from "../../packages/content/src";
+import {
+  AIRSTRIKE_COST,
+  AIRSTRIKE_DAMAGE,
+  DEFINITIONS,
+  UNIT_KINDS,
+} from "../../packages/content/src";
 
 const search = (page: Page) =>
   page.getByRole("searchbox", { name: "Find a control" });
 const terms = (page: Page) => page.locator("#manual-controls dt:visible");
 const descriptions = (page: Page) =>
   page.locator("#manual-controls dd:visible");
+
+/**
+ * For a query whose words can fairly appear in other entries too (#439):
+ * the expected entry is among the results, and the search still filters,
+ * so unrelated controls stay hidden. Asserting the exact list instead
+ * broke whenever a new entry mentioned an existing action.
+ */
+async function expectAmongResults(page: Page, term: string) {
+  await expect
+    .poll(async () =>
+      (await terms(page).allTextContents()).map((text) => text.trim()),
+    )
+    .toContain(term);
+  await expect(terms(page).filter({ hasText: /^WASD \/ arrows$/ })).toHaveCount(
+    0,
+  );
+}
+
+/** The visible description that belongs to the entry named `term`. */
+const descriptionOf = (page: Page, term: string) =>
+  terms(page)
+    .filter({ hasText: term })
+    .locator("xpath=following-sibling::dd[1]");
 
 async function openFromMenu(page: Page) {
   await page.goto("/");
@@ -57,8 +85,9 @@ test("the sidebar action names lead to the attack-move and rally gestures", asyn
   page,
 }) => {
   await openFromMenu(page);
+  // "Click / drag minimap" also explains attack-move targeting (#387).
   await search(page).fill("attack move");
-  await expect(terms(page)).toHaveText(["E, then click"]);
+  await expectAmongResults(page, "E, then click");
   await search(page).fill("set the rally point");
   await expect(terms(page)).toHaveText(["Headquarters + right click"]);
 });
@@ -77,12 +106,12 @@ test("search includes movement bindings, live spotting and Airstrike values", as
   await expect(terms(page)).toHaveText(["Right click minimap"]);
   await search(page).fill("currently sees them");
   await expect(terms(page)).toHaveText(["Artillery"]);
+  // The shared tunnel entry also mentions airstrikes.
   await search(page).fill("airstrike");
-  await expect(terms(page)).toHaveText(["Headquarters → Airstrike"]);
-  await expect(descriptions(page)).toContainText(
-    `spend ${AIRSTRIKE_COST} credits`,
-  );
-  await expect(descriptions(page)).toContainText(
+  await expectAmongResults(page, "Headquarters → Airstrike");
+  const airstrike = descriptionOf(page, "Headquarters → Airstrike");
+  await expect(airstrike).toContainText(`spend ${AIRSTRIKE_COST} credits`);
+  await expect(airstrike).toContainText(
     `Each hit deals ${AIRSTRIKE_DAMAGE} damage`,
   );
 });
@@ -95,12 +124,17 @@ test("search finds headquarters production, army selection and weapon research",
     ["Queue a Sentinel", "Headquarters + R"],
     ["Queue a Tank", "Headquarters + T"],
     ["Queue a Harvester", "Headquarters + C"],
+    ["Start placing a Turret", "Headquarters + F"],
+    ["Start placing a Sniper Tower", "Headquarters + Q"],
+    ["Start placing a Port", "Headquarters + Z"],
     ["Select all combat units", "G"],
-    ["alongside production", "Headquarters → Sentinel Weapons"],
   ] as const) {
     await search(page).fill(query);
     await expect(terms(page)).toHaveText([binding]);
   }
+  // Production Efficiency research also runs alongside production.
+  await search(page).fill("alongside production");
+  await expectAmongResults(page, "Headquarters → Sentinel Weapons");
 });
 
 test("search finds unit and gameplay entries from main", async ({ page }) => {
@@ -272,4 +306,31 @@ test("closing the manual keeps a previously paused match paused", async ({
   expect(await page.evaluate(() => window.__BAC__!.snapshot().state.tick)).toBe(
     tick,
   );
+});
+
+test("the manual lists every trainable unit from the game data, and the menu counts them (#346)", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.locator(".briefing")).toContainText(
+    /Produce Sentinels, Tanks and \d+ more unit types at your headquarters\./,
+  );
+  await openFromMenu(page);
+  const units = page.locator("#manual-controls dt[data-unit]");
+  await expect(units).toHaveCount(UNIT_KINDS.length);
+  expect(
+    (
+      await units.evaluateAll((dts) =>
+        dts.map((dt) => dt.getAttribute("data-unit")),
+      )
+    ).sort(),
+  ).toEqual([...UNIT_KINDS].sort());
+  // #385: the Shielded Sentinel is light-armored, not "heavy".
+  await search(page).fill("one-use energy shield");
+  await expect(terms(page)).toHaveText([DEFINITIONS["shielded-sentinel"].name]);
+  await expect(descriptions(page)).toContainText("Light armor");
+  await expect(descriptions(page)).not.toContainText(/heavy/i);
+  // A unit the hand-written manual never had.
+  await search(page).fill("each shot heals nearby allies");
+  await expect(terms(page)).toHaveText([DEFINITIONS.medic.name]);
 });

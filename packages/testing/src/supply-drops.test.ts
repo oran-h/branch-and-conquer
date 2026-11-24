@@ -689,46 +689,6 @@ describe("supply drop schedule", () => {
   });
 });
 
-/**
- * Per-match seeds make browser matches that run past the second drop's
- * announcement play on a different seed each time: the match control
- * (`complete-match.spec.ts`: one Harvester and one Sentinel queued, then up
- * to 12,000 accelerated ticks) and the real defeat in
- * `match-summary.spec.ts`. They must end the same way whatever the seed.
- */
-describe("supply drops with per-match seeds", () => {
-  it.each([2026, 1, 2, 3, 0xdeadbeef, 0])(
-    "the accelerated control match ends before 12,000 ticks with seed %i",
-    (seed) => {
-      const state = createGame(seed);
-      for (const kind of ["harvester", "soldier"] as const)
-        expect(
-          submitCommand(state, {
-            type: "produce",
-            playerId: 0,
-            tick: state.tick,
-            headquartersId: headquarters(state, 0)!.id,
-            kind,
-          }),
-        ).toEqual({ ok: true });
-      advance(state, 12000, [1]);
-      expect(["blue", "red"]).toContain(state.outcome);
-      expect(state.tick).toBeLessThan(12000);
-      expect(state.players[0].produced).toBeGreaterThanOrEqual(2);
-    },
-  );
-
-  // `match-summary.spec.ts`: Blue stays idle and must lose to the opponent.
-  it.each([2026, 1, 2, 3, 0xdeadbeef, 0])(
-    "an idle Blue loses within 12,000 ticks with seed %i",
-    (seed) => {
-      const state = createGame(seed);
-      advance(state, 12000, [1]);
-      expect(state.outcome).toBe("red");
-    },
-  );
-});
-
 describe("supply drop capture", () => {
   it.each([0, 1] as const)(
     "a lone combat unit of player %i is paid exactly once after a full hold",

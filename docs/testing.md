@@ -25,7 +25,7 @@ Add scenarios for a new rule and its interactions with existing systems. For a r
 
 ### Full-skirmish functional deadlines
 
-`pnpm test` still runs every headless case once. The `unit` Vitest project now allows ten seconds (previously five); the `skirmish` project contains only `packages/testing/src/opponent.test.ts` and allows 60 seconds (previously 30), including the second case’s explicit override. Both cases retain their 18,000-tick bounds, legal player/opponent commands and outcome/economy assertions. Issue #243 previously reported roughly 15–19 seconds on Windows unchanged main versus about three seconds in isolation; these measurements are historical observations, not new performance results.
+`pnpm test` runs the retained headless cases once. The `unit` Vitest project allows ten seconds (previously five); the `skirmish` project contains only `packages/testing/src/opponent.test.ts` and allows 60 seconds (previously 30), with existing explicit case limits retained. Its player-victory scenario keeps the 18,000-tick bound, legal player/opponent commands, victory, gathered-income and enemy Base Blast assertions. Issue #243 previously reported roughly 15–19 seconds on Windows unchanged main versus about three seconds in isolation; these measurements are historical observations, not new performance results.
 
 The instructor requested doubling finite test deadlines in #257 to tolerate slower school-project machines. Successful checks still finish immediately. Fixed sleeps, polling intervals, retries, deterministic workloads and gameplay durations are unchanged. Unlimited defaults remain unlimited. The combined required browser budget is now 600 seconds. Keep failures and investigate wrong outcomes or exceeded deadlines rather than repeating unchanged work until green. A focused diagnostic can use `pnpm exec vitest run --project skirmish`; it does not replace `pnpm check`.
 
@@ -164,3 +164,30 @@ The explicit production-performance diagnostic uses the instructor-authorized 80
 Baked portraits prepare one small CPU crop per immutable image/rectangle, shared by production tiles, selection and the Almanac. A different image, source URL or region gets a new crop; mutable canvas sources remain fresh. This avoids re-copying a large animation sheet on a later selection, but is not a claim that it explains every long task. The <800 ms selection guard and raw timing evidence remain in the explicit diagnostic; routine required checks retain functional selection coverage.
 
 The production gallery waits for at least one second of genuine simulation-clock progress before capture. It still verifies the full live revision, fonts, absence of the development hook and page errors. The former three-second condition exceeded the former 30-second wait on both rejected and previous verified builds under isolated software rendering. The current capture wait is 60 seconds; simulation speed and gameplay are unchanged; no clock, frame, source or rendering hook is used to stage production history.
+
+## Removed redundant headless match repetitions
+
+The instructor requested removal of low-value test CPU work in #523. A passing
+baseline on the pinned two-CPU maintainer image confirmed all 119 cases in
+`opponent.test.ts` and `supply-drops.test.ts` before this cleanup.
+
+- Removed the 12 supply-drop cases that ran two generic match scripts over six
+  seeds and asserted only outcome, elapsed ticks and production. They never
+  asserted supply-drop placement, capture, rewards or events. The targeted
+  seed/site/parity/mirror, announcement/landing/expiry, capture/payment,
+  real-computer-match site and snapshot-continuation cases remain.
+- Removed the second generic headless skirmish that checked only any outcome
+  after tick 1,800. The stronger scripted player victory still checks the
+  economy and surviving an enemy Base Blast; the required accelerated browser
+  check still reaches an actual outcome and exercises native restart.
+
+This intentionally drops six-seed generic outcome sampling and that second
+AI-versus-AI/forced-HQ-attack script. The retained checks are not identical
+coverage. No test deadline, gameplay tick, retry, required command, browser
+size, diagnostic, recovery record or production assertion is changed.
+
+The 13 removed cases took 7.212 seconds of summed case time in the focused
+baseline (119 cases passed). This is a local measurement, not CPU time or a
+promise about total review speed; browser verification and independent
+actual-main checks are additional work. Compare the same two suites, runtime,
+container limits and workload when measuring the result.

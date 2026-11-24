@@ -93,7 +93,7 @@ export function escortTarget(state: GameState, owner: PlayerId, id: unknown) {
 
 export function closestDeposit(state: GameState, position: Point) {
   return state.map.deposits
-    .filter((d) => d.amount > 0)
+    .filter((d) => d.amount > 0 && !d.salvage)
     .sort(
       (a, b) => distance(a, position) - distance(b, position) || a.id - b.id,
     )[0];

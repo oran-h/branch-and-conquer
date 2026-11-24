@@ -1,6 +1,11 @@
 import { orderTargetCheck } from "../target-rules";
 import { type Entity, type GameCommand, type GameState } from "@bac/shared";
-import { canAttack, DEFINITIONS, producerKindOf } from "@bac/content";
+import {
+  availableInMode,
+  canAttack,
+  DEFINITIONS,
+  producerKindOf,
+} from "@bac/content";
 import { escortTarget } from "../entities";
 import { producerOf } from "./producers";
 import { setOrder } from "../orders";
@@ -64,7 +69,11 @@ export function applyCommand(state: GameState, command: GameCommand): void {
     if (!hq) return;
     if (command.type === "set-repeat") {
       if (hq.kind !== "headquarters") return;
-      if (command.kind !== null && producerKindOf(command.kind) !== hq.kind)
+      if (
+        command.kind !== null &&
+        (producerKindOf(command.kind) !== hq.kind ||
+          !availableInMode(command.kind, state.mode))
+      )
         return;
       if (command.kind === null) delete hq.repeat;
       else hq.repeat = command.kind;

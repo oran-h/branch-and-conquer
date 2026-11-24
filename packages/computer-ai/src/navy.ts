@@ -44,6 +44,7 @@ export function portSite(
   seen: GameState,
   playerId: PlayerId,
   hq: Entity,
+  sitesChecked = SITES_CHECKED,
 ): { tileX: number; tileY: number } | undefined {
   const { width, height, terrain } = seen.map;
   const explored = seen.explored[playerId];
@@ -60,7 +61,7 @@ export function portSite(
       if (reach <= PORT_RADIUS_TILES) banks.push({ x, y, reach });
     }
   banks.sort((a, b) => a.reach - b.reach || a.y - b.y || a.x - b.x);
-  for (const { x, y } of banks.slice(0, SITES_CHECKED))
+  for (const { x, y } of banks.slice(0, sitesChecked))
     if (siteCheck(seen, playerId, "port", x, y).ok)
       return { tileX: x, tileY: y };
   return undefined;

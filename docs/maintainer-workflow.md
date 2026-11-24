@@ -173,4 +173,6 @@ A failed actual main still needs a new reviewed and verified repair commit.
 
 ### Full-skirmish test harness maintenance
 
-`packages/testing/src/opponent.test.ts` is a control path for the instructor-directed test-deadline maintenance in #257. Owner-authored changes to that test require a focused control review, exact-candidate checks and a complete match. This permits maintenance of the test harness; simulation, opponent implementation and gameplay features remain student-owned. Renames or mixed changes involving gameplay paths retain the stricter requirements. It does not permit removing outcome assertions to make a failing implementation pass.
+`packages/testing/src/opponent.test.ts` and `packages/testing/src/supply-drops.test.ts` are named control paths for instructor-directed test-harness maintenance. Owner-authored changes require a focused control review, exact-candidate checks and a complete match. This covers the deadline maintenance in #257 and the instructor-requested removal of passing duplicate full-match workloads, with the retained coverage and any reduction documented explicitly. It does not permit removing outcome assertions to make a failing implementation pass.
+
+This authority is limited to these named tests: simulation, opponent implementation and gameplay features remain student-owned. Other package test paths are not automatically eligible for owner maintenance. Renames retain the original control requirements, and mixed changes involving gameplay stay outside the maintenance exception.

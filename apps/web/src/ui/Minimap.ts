@@ -1,5 +1,6 @@
 import type { Battlefield, GameState, Point } from "@bac/shared";
 import { AttackAlertDisplay } from "./attack-alert-display";
+import { minimapFraction } from "./minimap-pointer";
 import { baseBlastWarning } from "./base-blast-warning";
 import { $ } from "./dom";
 import { SupplyDropMinimap } from "./supply-drop-minimap";
@@ -86,11 +87,12 @@ export class Minimap {
   }
 
   private pointerFraction(e: PointerEvent): Point {
-    const rect = this.canvas.getBoundingClientRect();
-    return {
-      x: Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)),
-      y: Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height)),
-    };
+    return minimapFraction(
+      this.canvas,
+      getComputedStyle(this.canvas),
+      e.clientX,
+      e.clientY,
+    );
   }
 
   /** Converts a pointer position on the minimap to a battlefield position in screen pixels at zoom 1. */
@@ -227,6 +229,17 @@ export class Minimap {
     }
 
     for (const deposit of map.deposits) {
+      if (deposit.salvage) {
+        // A salvage pile: an amber square, unlike a field's round green dot.
+        const x = deposit.x * toMini,
+          y = deposit.y * toMini;
+        c.fillStyle = "#d9a441";
+        c.fillRect(x - 2.5, y - 2.5, 5, 5);
+        c.strokeStyle = "#2a2014";
+        c.lineWidth = 1;
+        c.strokeRect(x - 2.5, y - 2.5, 5, 5);
+        continue;
+      }
       c.fillStyle = deposit.amount > 0 ? "#d4ec8c" : "#6d7b63";
       c.beginPath();
       c.arc(deposit.x * toMini, deposit.y * toMini, 3, 0, Math.PI * 2);

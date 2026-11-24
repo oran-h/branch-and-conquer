@@ -23,6 +23,8 @@ const controlFiles = new Set([
   ".prettierignore",
   // Full-skirmish test harness maintenance; simulation implementation stays student-owned.
   "packages/testing/src/opponent.test.ts",
+  // Instructor-directed removal of duplicate full-match test workloads.
+  "packages/testing/src/supply-drops.test.ts",
   "scripts/capture-production.mjs",
   "scripts/publish-game-history.mjs",
   "scripts/game-history.mjs",

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { DEFINITIONS, POPULATION_LIMIT } from "@bac/content";
+import {
+  DEFINITIONS,
+  HARVESTER_PRICE_STEP,
+  POPULATION_LIMIT,
+} from "@bac/content";
 import type { GameState, PlayerCommand, PlayerId } from "@bac/shared";
 import {
   createGame,
@@ -140,6 +144,71 @@ describe("repeat production", () => {
     expect(future.players[0].credits).toBe(0);
   });
 
+  it("charges the current Harvester price and protects the price of pending orders", () => {
+    const state = scenario();
+    const hq = headquarters(state, 0)!;
+    const firstWorker = spawnEntity(state, "harvester", 0, {
+      x: hq.x,
+      y: hq.y,
+    });
+    spawnEntity(state, "heavy-harvester", 0, { x: hq.x, y: hq.y });
+    const repeatPrice = harvester.cost + HARVESTER_PRICE_STEP;
+    const manualPrice = repeatPrice + HARVESTER_PRICE_STEP;
+    state.players[0].credits = 2 * repeatPrice;
+    issue(state, { ...repeat, kind: "harvester" });
+    issue(state, produceHarvester, 0, 2);
+
+    step(state);
+    expect(hq.queue).toHaveLength(0);
+    expect(state.players[0].credits).toBe(2 * repeatPrice);
+
+    state.players[0].credits += HARVESTER_PRICE_STEP;
+    step(state);
+    expect(hq.queue).toMatchObject([{ kind: "harvester", price: repeatPrice }]);
+    expect(state.players[0].credits).toBe(manualPrice);
+
+    step(state);
+    const [repeated, manual] = hq.queue;
+    expect(manual?.price).toBe(manualPrice);
+    expect(state.players[0].credits).toBe(0);
+
+    const restored = restore(serialize(state));
+    const restoredHq = headquarters(restored, 0)!;
+    restored.entities = restored.entities.filter(
+      (entity) => entity.id !== firstWorker.id,
+    );
+    const expectedRefund = Math.floor(
+      (repeatPrice * repeated!.remaining) / repeated!.total,
+    );
+    issue(restored, { ...cancel, productionId: repeated!.id });
+    step(restored);
+    expect(restored.players[0].credits).toBe(expectedRefund);
+    expect(restoredHq.queue.map((item) => item.id)).toEqual([manual!.id]);
+    expect(restoredHq.repeat).toBeUndefined();
+  });
+
+  it("allows only Naval Warfare units to repeat in that mode", () => {
+    const state = createGame(2026, undefined, "naval");
+    const hq = headquarters(state, 0)!;
+    const command = { ...repeat, headquartersId: hq.id };
+    expect(
+      submitCommand(state, {
+        ...command,
+        kind: "tank",
+        playerId: 0,
+        tick: state.tick,
+      }),
+    ).toMatchObject({ ok: false });
+    issue(state, command);
+    step(state);
+    expect(hq.queue).toMatchObject([{ kind: "soldier" }]);
+    expect(headquarters(restore(serialize(state)), 0)?.repeat).toBe("soldier");
+    hq.repeat = "tank";
+    expect(() => restore(serialize(state))).toThrow(
+      "Invalid repeat production state",
+    );
+  });
+
   it("waits at the population cap and resumes as soon as a sale frees a slot", () => {
     const state = scenario();
     const hq = headquarters(state, 0)!;
@@ -225,14 +294,14 @@ describe("repeat production", () => {
       restored.players[0].credits + productionRefund(repeated!);
     issue(restored, targetedCancel);
     // This delayed duplicate must not affect the other item or a new loop.
-    issue(restored, targetedCancel, 0, restored.tick + 1);
+    issue(restored, targetedCancel, 0, restored.tick + 2);
     step(restored);
     expect(hq.repeat).toBeUndefined();
     expect(hq.queue.map((item) => item.id)).toEqual([manual!.id]);
     expect(restored.players[0].credits).toBe(expectedCredits);
 
     issue(restored, repeat);
-    step(restored);
+    advance(restored, 2);
     expect(hq.repeat).toBe("soldier");
     expect(hq.queue.map((item) => item.id)).toEqual([manual!.id]);
     expect(restored.players[0].credits).toBe(expectedCredits);

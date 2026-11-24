@@ -124,32 +124,4 @@ describe("opponent scenarios", () => {
     // The assault did meet the opponent's Base Blast, and still won.
     expect(state.baseBlasts.map((blast) => blast.owner)).toContain(1);
   }, 30000);
-
-  it("can finish a complete headless skirmish through normal orders", () => {
-    const state = createGame();
-    // A deterministic player builds an assault, then targets the opposing base.
-    const ai = new SkirmishOpponent();
-    for (let i = 0; i < 18000 && state.outcome === "playing"; i++) {
-      for (const owner of [0, 1] as const)
-        for (const command of ai.commands(state, owner))
-          submitCommand(state, command);
-      if (state.tick % 600 === 0 && state.tick > 2400) {
-        const soldiers = state.entities
-          .filter((e) => e.owner === 0 && e.kind === "soldier")
-          .map((e) => e.id);
-        const enemy = headquarters(state, 1);
-        if (enemy && soldiers.length)
-          submitCommand(state, {
-            type: "attack",
-            tick: state.tick,
-            playerId: 0,
-            entityIds: soldiers,
-            targetId: enemy.id,
-          });
-      }
-      step(state);
-    }
-    expect(state.outcome).not.toBe("playing");
-    expect(state.tick).toBeGreaterThan(1800);
-  }, 60000);
 });

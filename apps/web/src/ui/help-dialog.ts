@@ -5,6 +5,7 @@ import {
   BASE_BLAST_CHARGE_TICKS,
   BASE_BLAST_DAMAGE,
   BASE_BLAST_RADIUS,
+  BASE_PRICE_HARVESTERS,
   DEFINITIONS,
   REFINERY_RADIUS_TILES,
   DRONE_CENTER_DAMAGE,
@@ -12,17 +13,22 @@ import {
   DRONE_MAX_STOCK,
   DRONE_RENEW_TICKS,
   DRONE_START_STOCK,
+  HARVESTER_PRICE_STEP,
   PORT_RADIUS_TILES,
   SUPPLY_DROP,
   UPGRADES,
 } from "@bac/content";
 import { BUILD_LABEL, REPOSITORY_URL } from "../build-info";
 import { bugReportUrl } from "../diagnostics";
+import { BUILD_SHORTCUTS } from "../input/action-shortcuts";
 import { $, escapeHtml } from "./dom";
+import { countWord } from "./number-words";
 import { openPausingDialog } from "./settings-dialog";
+import { unitRosterHtml } from "./unit-roster";
 
 const REFINERY = DEFINITIONS.refinery;
 const SNIPER = DEFINITIONS["sniper-tower"];
+const DOME = DEFINITIONS["iron-dome"];
 const PORT = DEFINITIONS.port;
 const GUNBOAT = DEFINITIONS.gunboat;
 const EFFICIENCY = UPGRADES["production-efficiency"];
@@ -44,25 +50,21 @@ export function helpDialog(): string {
       <dt>Left click / drag</dt><dd>Select one / many units</dd>
       <dt>Double-click unit</dt><dd>Select all visible units of the same type</dd>
       <dt>Shift + select</dt><dd>Add units to your selection</dd>
-      <dt>Tank</dt><dd>A heavy armored unit. It costs more and takes longer to build than a Sentinel, but hits harder.</dd>
       <dt>Dig trench</dt><dd>Select one Sentinel to dig a sandbagged trench on its tile or an open tile within 2 tiles for 60 credits (up to 8 per team). Friendly infantry can enter trenches for 35% damage reduction, while enemy units and vehicles are blocked and must route around. Right click or Escape cancels targeting.</dd>
       <dt>Bulldozer + right click rock / C</dt><dd>Clear a loose rock into open ground over 3 seconds. Copper Spring cliffs are permanent.</dd>
       <dt>Lakes, forests, and mud</dt><dd>Lakes block ground units and construction, though units can fire across them. Dense forest blocks ground movement. Sparse forests slow ground movement by 30% and mud slows it by 45%. Aircraft fly over these tiles and ships use water and bridges. Buildings require open ground. Ground units can take diagonal steps and may route through slow terrain.</dd>
-      <dt>RPG soldier</dt><dd>Train infantry whose rockets hit enemy Tanks, Artillery and Harvesters, and buildings you order it to attack, but never infantry. Right-clicking enemy infantry with RPG soldiers selected sends them along with the rest of your selection without firing at it.</dd>
-      <dt>Grenadier</dt><dd>Train infantry whose grenades burst on the target and damage every enemy unit and building on the ground in the blast, never your own or anything flying. It reloads more slowly than a Sentinel, so use it against groups.</dd>
       <dt>High ground &amp; vantage points</dt><dd>Units and defenses on high ground gain +1 tile range and +15% damage against lower targets, while uphill fire deals 20% less damage. Securing a hilltop Vantage Point grants +1 extra tile of range on that hill and lets you build Turrets and Sniper Towers within 3 tiles of the beacon.</dd>
-      <dt>Harvester 3000 Pro Max</dt><dd>A Heavy Harvester: it carries three loads per trip and its heavy armor halves rifle fire, but it is slow, costs more and fills up no faster than a Harvester. Use it for far crystal fields; Tanks and other cannons still beat it.</dd>
-      <dt>Artillery</dt><dd>Train a mobile siege gun to hit enemy units and buildings across the map, wherever one of your units or buildings currently sees them. Right-click an enemy to prioritize it.</dd>
-      <dt>Shielded Sentinel</dt><dd>A heavy combat unit with a one-use energy shield.</dd>
+      <dt>Harvester price</dt><dd>Your first ${countWord(BASE_PRICE_HARVESTERS)} harvest units (Harvesters and Heavy Harvesters, alive or queued) cost their base price; each further one costs ${HARVESTER_PRICE_STEP} credits more than the one before. Losing, selling or cancelling one lowers the price again. The production button shows the next price.</dd>
       <dt>Headquarters: Build shared tunnel</dt><dd>Choose two legal entrances. The dashed route costs 20 credits per underground block, excluding entrance tiles. Construction takes 2 seconds per underground block; the preview shows the total time. Both entrances are protected from enemy weapons and airstrikes until the whole connection finishes. Either side can use it: only ordinary Sentinels and Medics may enter. Right-click an entrance with them to travel at 80% speed, fight underground, and exit automatically at the other end. Ring markers and the Shared tunnels panel show underground troops. Occupied exits wait. Use E then click to attack an enemy entrance. Cancel an unfinished entrance for the unbuilt portion of the whole tunnel; losing either entrance collapses the connection and returns survivors to their original side.</dd>
       <dt>Place mine</dt><dd>Select one Sentinel to place a mine hidden from the enemy on its tile for 50 credits. Keep mines more than three tiles from every vantage point. Each team can have four. The first enemy unit on the tile takes 45 damage and the mine disappears.</dd>
       <dt>Headquarters → Build Turret</dt><dd>Click open ground within 8 tiles of your headquarters (the ring shows the range; red means the site is blocked). The turret costs 270 credits, takes 12 seconds to build and cannot fire until finished. You can place one building every 20 seconds. Select a site under construction to cancel it for a refund of the unbuilt part. Units walk around buildings.</dd>
       <dt>Headquarters → Build Sniper Tower</dt><dd>Placed the same way. It costs ${SNIPER.cost} credits and takes ${SNIPER.buildTicks / TICKS_PER_SECOND} seconds to build. It fires one heavy shot every ${SNIPER.cooldown / TICKS_PER_SECOND} seconds at enemies up to ${SNIPER.range / TILE} tiles away; the ring on its platform fills until the next shot, and a group that rushes it while it reloads can destroy it.</dd>
       <dt>Headquarters → Build Refinery</dt><dd>Build on explored ground within ${REFINERY_RADIUS_TILES} tiles of an explored deposit that still has crystals. It costs ${REFINERY.cost} credits and takes ${REFINERY.buildTicks / TICKS_PER_SECOND} seconds to finish. A completed Refinery accepts Harvester deliveries and can be sold at any distance from HQ.</dd>
+      <dt>Headquarters → Build Iron Dome</dt><dd>Placed the same way. It costs ${DOME.cost} credits and takes ${DOME.buildTicks / TICKS_PER_SECOND} seconds to build. It can only shoot the air, but one shot destroys an Attack Helicopter, and it shoots down the plane of an enemy strike within ${DOME.range / TILE} tiles, so the plane releases no more missiles (any already falling still land). Enemy planes arrive from the enemy's side, so place it toward that approach: it only protects what lies behind it. It reloads in ${DOME.cooldown / TICKS_PER_SECOND} seconds and cannot hurt ground units.</dd>
       <dt>Headquarters → Build Port</dt><dd>Click open ground that touches water, up to ${PORT_RADIUS_TILES} tiles from your headquarters and on ground you have explored. It costs ${PORT.cost} credits and takes ${PORT.buildTicks / TICKS_PER_SECOND} seconds to build. The status line says how many water tiles its ships can reach: a ship cannot leave its lake or canal.</dd>
       <dt>Port → Gunboat</dt><dd>Select a finished Port to train Gunboats for ${GUNBOAT.cost} credits each, ${GUNBOAT.buildTicks / TICKS_PER_SECOND} seconds. A Gunboat sails only on water and under bridges, never on land, and ground units cross the same bridge over it. It shoots ground units, buildings and other ships, not aircraft. An order to a point on land sends it to the nearest water.</dd>
       <dt>Building → Repair</dt><dd>Select a damaged building to repair it. The price is proportional to the damage (a full repair costs half the building's price); health returns over 10 seconds while it keeps fighting, and the same building can be repaired again 30 seconds after a repair starts. Headquarters cannot be repaired.</dd>
-      <dt>Sell</dt><dd>Sell selected units and buildings within 8 tiles of your headquarters (24 for a Port, any distance for a Refinery) for half their price, scaled by remaining health and shield. Crystals a Harvester carries are lost. The headquarters, sites under construction and buildings being repaired cannot be sold.</dd>
+      <dt>Sell</dt><dd>Sell selected units and buildings within 8 tiles of your headquarters (24 for a Port, any distance for a Refinery) for half their base price, scaled by remaining health and shield. Crystals a Harvester carries are lost. The headquarters, sites under construction and buildings being repaired cannot be sold.</dd>
       <dt>Headquarters → Airstrike</dt><dd>Click the center of a row of three tiles to spend ${AIRSTRIKE_COST} credits. A plane flies across the map and drops missiles in sequence. Each hit deals ${AIRSTRIKE_DAMAGE} damage to friendly and enemy units and buildings on that tile (headquarters are not damaged; Attack Helicopters fly clear of the missiles). Right click or Escape cancels targeting.</dd>
       <dt>Headquarters → Base Blast</dt><dd>Once per match, for a base under siege: click twice to confirm. A red zone of ${BASE_BLAST_RADIUS / TILE} tiles around your headquarters charges for ${BASE_BLAST_CHARGE_TICKS / TICKS_PER_SECOND} seconds, then every unit above ground in it, yours too, takes ${BASE_BLAST_DAMAGE} damage. Attack Helicopters are hit too; underground troops and buildings are not hurt. A traveller that exits into the zone before detonation is hit. The headquarters loses a quarter of its health, and the enemy can retreat while it charges. The computer fires its own when you besiege its base: pull back from its red zone.</dd>
       <dt>Headquarters → Strike drone</dt><dd>Click a tile you have explored to launch a drone from your headquarters. You start with ${DRONE_START_STOCK}, earn ${DRONE_RENEW_TICKS === 60 * TICKS_PER_SECOND ? "one a minute" : `one every ${DRONE_RENEW_TICKS / TICKS_PER_SECOND / 60} minutes`} and hold up to ${DRONE_MAX_STOCK}; they cost no credits. It flies there in a few seconds and explodes: ${DRONE_CENTER_DAMAGE} damage on the target tile and ${DRONE_EDGE_DAMAGE} on the eight around it, to friendly and enemy units and buildings alike (headquarters and Attack Helicopters are not damaged). Both sides see the target marker while it flies, and rifles (Sentinels, Medics, Turrets) in range can shoot it down. Right click or Escape cancels targeting.</dd>
@@ -73,6 +75,9 @@ export function helpDialog(): string {
       <dt>Headquarters + R</dt><dd>Queue a Sentinel (same rules as its production button)</dd>
       <dt>Headquarters + T</dt><dd>Queue a Tank (same rules as its production button)</dd>
       <dt>Headquarters + C</dt><dd>Queue a Harvester (same rules as its production button)</dd>
+      <dt>Headquarters + ${BUILD_SHORTCUTS.turret}</dt><dd>Start placing a Turret; press again to cancel (same rules as its Build button)</dd>
+      <dt>Headquarters + ${BUILD_SHORTCUTS["sniper-tower"]}</dt><dd>Start placing a Sniper Tower; press again to cancel (same rules as its Build button)</dd>
+      <dt>Headquarters + ${BUILD_SHORTCUTS.port}</dt><dd>Start placing a Port; press again to cancel (same rules as its Build button)</dd>
       <dt>G</dt><dd>Select all combat units</dd>
       <dt>Right click ground</dt><dd>Move selected units</dd>
       <dt>Shift + right click ground</dt><dd>Queue additional movement or attack-move waypoints</dd>
@@ -93,9 +98,10 @@ export function helpDialog(): string {
       <dt>B</dt><dd>Return to the view you left with H or the Headquarters button</dd>
       <dt>Camera controls above the minimap</dt><dd>Use minus and plus to zoom around the center of your view; the percentage shows the current zoom. Fit map shows the whole battlefield and keeps it fitted when you resize, until you move or zoom again. Tab between these buttons and press Enter or Space to use them, including while paused or inspecting the final battlefield.</dd>
       <dt>Space / Escape</dt><dd>Pause / clear selection</dd>
+      ${unitRosterHtml()}
       </dl>
     </section>
-    <p>Your harvester collects crystals automatically and delivers them to the nearest reachable friendly headquarters or completed Refinery. Spend credits on more harvesters, Sentinels, or Tanks. Tanks cost more and take longer to build, but hit far harder. Rifles deal only half damage to a Tank’s heavy armor, while cannons deal extra; the Almanac lists each piece’s weapon and armor.</p>
+    <p>Your harvester collects crystals automatically and delivers them to the nearest reachable friendly headquarters or completed Refinery. Spend credits on more harvesters and troops; every unit you can train is listed above. Tanks cost more and take longer to build, but hit far harder. Rifles deal only half damage to a Tank’s heavy armor, while cannons deal extra; the Almanac lists each piece’s weapon and armor.</p>
     <p>Production is available from the command panel. The computer uses the same economy and unit rules. Destroy its headquarters to win.</p><p><strong>Survival</strong> (main menu): red has only its headquarters and no harvester. After one minute to build up, a wave arrives every minute: red is credited exactly that wave's price and produces it through the normal rules, then sends it at your headquarters. The top bar counts down to the next wave. Survive all three waves to win; in Survival the red headquarters cannot be destroyed.</p><p>Attach the diagnostic JSON to a bug report when useful. It contains game state, recent orders, and browser information. Review it before sharing.</p>
   </dialog>`;
 }

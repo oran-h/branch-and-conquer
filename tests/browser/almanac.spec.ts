@@ -12,11 +12,16 @@ import {
   HARVEST_AMOUNT,
   HARVEST_CAPACITY,
   HARVEST_TICKS,
+  isHarvester,
   REFINERY_RADIUS_TILES,
   TUNNEL_BUILD_TICKS_PER_TILE,
   TUNNEL_TILE_COST,
 } from "../../packages/content/src";
-import { TICKS_PER_SECOND, TILE } from "../../packages/shared/src";
+import {
+  TICKS_PER_SECOND,
+  TILE,
+  type EntityKind,
+} from "../../packages/shared/src";
 import { almanacEntries } from "../../apps/web/src/ui/almanac-data";
 
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Almanac" });
@@ -107,7 +112,10 @@ test("lists every troop and building with stats taken from the game data", async
         `Build time${decimal(TUNNEL_BUILD_TICKS_PER_TILE / TICKS_PER_SECOND)} s / underground block`,
       );
     } else if (def.cost > 0) {
-      expect(headline).toContain(`Cost◆ ${def.cost}`);
+      // Harvest units escalate in price (#278), so their headline is the base.
+      expect(headline).toContain(
+        `${isHarvester(kind as EntityKind) ? "Base cost" : "Cost"}◆ ${def.cost}`,
+      );
     } else {
       expect(headline).not.toContain("Cost");
     }

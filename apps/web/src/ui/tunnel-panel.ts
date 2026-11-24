@@ -26,6 +26,7 @@ export function updateTunnelPanel(): void {
   const state = observed();
   const button = $<HTMLButtonElement>("build-tunnel");
   button.hidden =
+    view.state.mode === "naval" ||
     view.selected.length !== 1 ||
     !view.state.entities.some(
       (e) =>

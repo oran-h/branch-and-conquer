@@ -184,7 +184,14 @@ export function muzzle(
   y: number,
   angle: number,
 ): { x: number; y: number } | null {
-  const barrel = PRESENTATION[kind].barrel;
+  const presentation = PRESENTATION[kind];
+  // A launcher that does not turn always fires from the same point.
+  if (presentation.fixedMuzzle)
+    return {
+      x: x + presentation.fixedMuzzle.x,
+      y: y + presentation.fixedMuzzle.y,
+    };
+  const barrel = presentation.barrel;
   if (!barrel) return null;
   return {
     x: x + Math.cos(angle) * barrel.length,

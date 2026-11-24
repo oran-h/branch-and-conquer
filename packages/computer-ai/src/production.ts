@@ -6,7 +6,7 @@ import type {
   UnitKind,
 } from "@bac/shared";
 import { DEFINITIONS, UPGRADES } from "@bac/content";
-import { researchCheck } from "@bac/simulation";
+import { productionPrice, researchCheck } from "@bac/simulation";
 import { MAX_AI_ARTILLERY, type DifficultyProfile } from "./profiles";
 import type { TurtleAssessment } from "./siege";
 
@@ -128,7 +128,8 @@ export function planHeadquartersProduction(
     underSiege,
     remaining,
   );
-  const needCost = DEFINITIONS[kind].cost;
+  // A harvest unit beyond the base count costs more (#278).
+  const needCost = productionPrice(state, playerId, kind);
   let queuedUnit = false;
   if (hq.queue.length < profile.maxQueue && remaining >= needCost) {
     commands.push({

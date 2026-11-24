@@ -29,6 +29,7 @@ const MATRIX: Record<EntityKind, { layer: Layer; hits: readonly Layer[] }> = {
   turret: { layer: "ground", hits: ["ground", "air"] },
   "sniper-tower": { layer: "ground", hits: ["ground"] },
   artillery: { layer: "ground", hits: ["ground"] },
+  "iron-dome": { layer: "ground", hits: ["air"] },
   "rpg-soldier": { layer: "ground", hits: ["ground"] },
   grenadier: { layer: "ground", hits: ["ground"] },
   refinery: { layer: "ground", hits: [] },

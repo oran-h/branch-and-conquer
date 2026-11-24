@@ -354,6 +354,9 @@
   display: grid;
   min-width: 0;
 }
+.production-choice[hidden] {
+  display: none;
+}
 .repeat-button {
   position: absolute;
   top: 4px;
@@ -613,7 +616,8 @@
 .army-button kbd {
   margin: 0 auto 0 8px;
 }
-.production-button strong kbd {
+.production-button strong kbd,
+.build-button kbd {
   margin-left: 8px;
   vertical-align: middle;
 }

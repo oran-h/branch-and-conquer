@@ -1,9 +1,9 @@
 import Phaser from "phaser";
 import { isDifficulty, type Difficulty } from "@bac/shared";
 import { createGame } from "@bac/simulation";
-import type { GameMode } from "@bac/shared";
+import type { GameMode, GameState } from "@bac/shared";
 import { createTutorialGame, Tutorial } from "@bac/computer-ai";
-import { DEFAULT_BATTLEFIELD } from "@bac/content";
+import { DEFAULT_BATTLEFIELD, NAVAL_BATTLEFIELD } from "@bac/content";
 import { BattlefieldRenderer } from "../rendering/BattlefieldRenderer";
 import { BattlefieldInput } from "../input/BattlefieldInput";
 import { BattlefieldCamera } from "../camera/BattlefieldCamera";
@@ -122,6 +122,9 @@ export class BattleScene extends Phaser.Scene {
    * For `"random"` maps, `seed` pins the generated battlefield deterministically.
    */
   start(battlefield?: BattlefieldId, mode?: GameMode, seed?: number): void {
+    if (mode === "naval") battlefield = NAVAL_BATTLEFIELD;
+    else if (mode && view.state.mode === "naval")
+      battlefield ??= DEFAULT_BATTLEFIELD;
     const active = view.state.map.id ?? DEFAULT_BATTLEFIELD;
     const next = battlefield ?? active;
     const modeChanged = mode !== undefined && mode !== this.mode;
@@ -136,7 +139,9 @@ export class BattleScene extends Phaser.Scene {
     view.message =
       this.mode === "survival"
         ? "Survival: build up your defenses. The first wave arrives in one minute."
-        : "Harvest. Reinforce. Destroy the enemy headquarters.";
+        : this.mode === "naval"
+          ? "Naval Warfare · Select HQ to build a coastal Port. Select the finished Port to train Gunboats. Destroy red headquarters."
+          : "Harvest. Reinforce. Destroy the enemy headquarters.";
     sound("order");
   }
   restart(): void {
@@ -151,32 +156,52 @@ export class BattleScene extends Phaser.Scene {
   /** Discards the current match and waits on the main menu. */
   returnToMenu(): void {
     this.mode = "skirmish";
-    const active = view.state.map.id ?? DEFAULT_BATTLEFIELD;
+    const active =
+      view.state.mode === "naval"
+        ? DEFAULT_BATTLEFIELD
+        : (view.state.map.id ?? DEFAULT_BATTLEFIELD);
     const seed = active === "random" ? view.state.seed : undefined;
     this.reset(active, seed);
     view.started = false;
     view.message = "Ready to take the field.";
   }
+  /**
+   * Continues a saved match (#147). `state` must already have passed
+   * `parseSavedGame`. The match resumes paused; selection, control groups,
+   * the camera and presentation state start fresh, as in any new match.
+   */
+  loadSaved(state: GameState): void {
+    this.mode = state.mode ?? "skirmish";
+    this.reset(state.map.id ?? DEFAULT_BATTLEFIELD, undefined, state);
+    view.started = true;
+    view.paused = true;
+    view.resumedFromSave = true;
+    view.message = "Saved match loaded. Press Space to resume.";
+    sound("order");
+  }
   private reset(
     battlefield = view.state.map.id ?? DEFAULT_BATTLEFIELD,
     seed?: number,
+    loaded?: GameState,
   ): void {
     const difficulty = view.state.difficulty;
     view.inspectingResult = false;
+    view.resumedFromSave = false;
     // A tutorial-origin run never counts as an ordinary skirmish.
     view.practice = this.mode === "tutorial";
     // The tutorial keeps createGame's fixed seed, so every new player gets
     // the same lesson; a skirmish or Survival gets an explicit random-map seed
     // or a fresh (or URL) match seed.
     view.state =
-      this.mode === "tutorial"
+      loaded ??
+      (this.mode === "tutorial"
         ? createTutorialGame(battlefield)
         : createGame(
             battlefield === "random" && seed !== undefined ? seed : matchSeed(),
             battlefield,
             this.mode,
             difficulty,
-          );
+          ));
     view.selected = [];
     clearControlGroups();
     view.paused = false;
