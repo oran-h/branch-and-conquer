@@ -1,3 +1,4 @@
+import { availableInMode } from "@bac/content";
 import { orderTargetCheck } from "../target-rules";
 import {
   TILE,
@@ -188,6 +189,11 @@ export function validateCommand(
         : { ok: false, reason: "Production queue is empty." };
     }
     if (!isUnitKind(c.kind)) return { ok: false, reason: "Unknown unit type." };
+    if (!availableInMode(c.kind, state.mode))
+      return {
+        ok: false,
+        reason: "This unit is unavailable in Naval Warfare.",
+      };
     if (producerKindOf(c.kind) !== hq.kind)
       return {
         ok: false,

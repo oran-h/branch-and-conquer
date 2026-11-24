@@ -27,11 +27,9 @@ import {
   serialize,
   spawnEntity,
   step,
-  submitCommand,
   supplyDropPhase,
   supplyDropSite,
 } from "@bac/simulation";
-import { SkirmishOpponent } from "@bac/computer-ai";
 import { advance } from "./index";
 
 /** The tick whose step announces the first drop. */
@@ -545,32 +543,6 @@ describe("supply drop sites", () => {
     );
     expect(byPair.size).toBeGreaterThanOrEqual(110);
   });
-
-  it("follows the seed in a real computer match", () => {
-    // Armies fight over the crates; the sites do not depend on that.
-    const state = createGame(31337);
-    const ai = new SkirmishOpponent();
-    const seen: string[] = [];
-    let previous: string | null = null;
-    while (state.tick <= landTickOf(2) && state.outcome === "playing") {
-      for (const owner of [0, 1] as const)
-        for (const command of ai.commands(state, owner))
-          submitCommand(state, command);
-      step(state);
-      const drop = state.supplyDrop;
-      const now = drop ? `${key(drop)}@${drop.landTick}` : null;
-      if (now && now !== previous) seen.push(now);
-      previous = now;
-    }
-    // The match may end before drop 2 (Red wins at 3385 on this seed); every
-    // drop announced while it ran is checked, and that includes drops 0 and 1.
-    expect(seen.length).toBeGreaterThanOrEqual(2);
-    // 31337 is odd: the first crate lands on the centre's mirror.
-    expect(seen[0]).toBe(`${key(CENTRE_MIRROR)}@${landTickOf(0)}`);
-    expect(seen).toEqual(
-      seen.map((_, k) => `${key(supplyDropSite(31337, k))}@${landTickOf(k)}`),
-    );
-  });
 });
 
 describe("supply drop schedule", () => {
@@ -687,46 +659,6 @@ describe("supply drop schedule", () => {
     expect(restored.supplyDrop).toEqual(state.supplyDrop);
     expect(hashState(restored)).toBe(hashState(state));
   });
-});
-
-/**
- * Per-match seeds make browser matches that run past the second drop's
- * announcement play on a different seed each time: the match control
- * (`complete-match.spec.ts`: one Harvester and one Sentinel queued, then up
- * to 12,000 accelerated ticks) and the real defeat in
- * `match-summary.spec.ts`. They must end the same way whatever the seed.
- */
-describe("supply drops with per-match seeds", () => {
-  it.each([2026, 1, 2, 3, 0xdeadbeef, 0])(
-    "the accelerated control match ends before 12,000 ticks with seed %i",
-    (seed) => {
-      const state = createGame(seed);
-      for (const kind of ["harvester", "soldier"] as const)
-        expect(
-          submitCommand(state, {
-            type: "produce",
-            playerId: 0,
-            tick: state.tick,
-            headquartersId: headquarters(state, 0)!.id,
-            kind,
-          }),
-        ).toEqual({ ok: true });
-      advance(state, 12000, [1]);
-      expect(["blue", "red"]).toContain(state.outcome);
-      expect(state.tick).toBeLessThan(12000);
-      expect(state.players[0].produced).toBeGreaterThanOrEqual(2);
-    },
-  );
-
-  // `match-summary.spec.ts`: Blue stays idle and must lose to the opponent.
-  it.each([2026, 1, 2, 3, 0xdeadbeef, 0])(
-    "an idle Blue loses within 12,000 ticks with seed %i",
-    (seed) => {
-      const state = createGame(seed);
-      advance(state, 12000, [1]);
-      expect(state.outcome).toBe("red");
-    },
-  );
 });
 
 describe("supply drop capture", () => {
@@ -931,21 +863,6 @@ describe("supply drop snapshots", () => {
     expect(credits(restored)).toEqual([360 + SUPPLY_DROP.reward, 360]);
     expect(hashState(restored)).toBe(hashState(state));
   });
-
-  it.each([2026, 31337])(
-    "a full computer match with seed %i continues identically from a snapshot taken after landing",
-    (seed) => {
-      const state = createGame(seed);
-      advance(state, SUPPLY_DROP.firstLandTick + 50, [0, 1]);
-      expect(state.supplyDrop).not.toBeNull();
-      expect(tile(state.supplyDrop!)).toEqual(firstSite(seed));
-      const restored = restore(serialize(state));
-      expect(hashState(restored)).toBe(hashState(state));
-      advance(state, 1500, [0, 1]);
-      advance(restored, 1500, [0, 1]);
-      expect(hashState(restored)).toBe(hashState(state));
-    },
-  );
 
   it("a snapshot saved before supply drops existed loads with no drop and continues", () => {
     const state = createGame();

@@ -1,5 +1,6 @@
 import {
   BATTLEFIELDS,
+  NAVAL_BATTLEFIELD,
   DEFAULT_BATTLEFIELD,
   isBattlefieldId,
 } from "@bac/content";
@@ -26,13 +27,14 @@ import { bindSavedGame, refreshContinue } from "./saved-game-ui";
 /** The title screen shown on load and when returning from a match. */
 export function mainMenu(): string {
   const options = Object.entries(BATTLEFIELDS)
+    .filter(([id]) => id !== NAVAL_BATTLEFIELD)
     .map(
       ([id, { name }]) =>
         `<option value="${id}"${id === DEFAULT_BATTLEFIELD ? " selected" : ""}>${name}</option>`,
     )
     .join("");
   return `<div id="start-screen" class="screen-overlay">
-    <section class="start-card" aria-labelledby="start-title"><span class="eyebrow">BRANCH & CONQUER</span><h2 id="start-title">Take the field.</h2><p class="start-intro">A small base. A growing army.<br>One enemy headquarters standing in your way.</p><div class="briefing"><p><span>01</span> Harvest crystals to fund your army.</p><p><span>02</span> ${productionBriefing()}</p><p><span>03</span> Advance together. Destroy red command.</p></div><div class="menu-difficulty" role="group" aria-label="Difficulty"><span>Difficulty</span><div class="setting-choices"><button id="difficulty-normal" type="button" class="difficulty-choice" data-difficulty="normal" aria-pressed="true">Normal</button><button id="difficulty-hard" type="button" class="difficulty-choice" data-difficulty="hard" aria-pressed="false">Hard</button></div></div><nav class="menu-actions" aria-label="Main menu"><label class="battlefield-choice" for="battlefield-choice">Battlefield<select id="battlefield-choice">${options}</select></label><div id="battlefield-seed-row" class="battlefield-seed-row" hidden><label for="battlefield-seed">Map seed</label><div class="battlefield-seed-controls"><input id="battlefield-seed" type="text" inputmode="numeric" maxlength="10" autocomplete="off" /><button id="randomize-seed" type="button" class="text-button" title="Generate a new random map seed">New seed</button></div></div><button id="continue-game" class="secondary-button" hidden>Continue saved match<small id="continue-summary"></small></button><p id="continue-note" class="continue-note" role="status" aria-live="polite"></p><button id="start" class="primary-button" disabled>Start skirmish <span>↗</span></button><button id="start-survival" class="secondary-button" disabled title="Hold your base against three scheduled enemy waves.">Survival · 3 waves</button><button id="start-tutorial" class="secondary-button tutorial-button" disabled>New here? Play the tutorial</button><div class="menu-secondary"><button id="menu-settings" class="secondary-button">Settings</button><button id="menu-help" class="secondary-button">How to play</button><button id="menu-almanac" class="secondary-button">Almanac</button>${fullscreenButton("menu-fullscreen", "secondary-button")}</div></nav><p class="start-footnote">Single-player skirmish</p></section>
+    <section class="start-card" aria-labelledby="start-title"><div class="menu-overview"><span class="eyebrow">BRANCH & CONQUER</span><h2 id="start-title">Take the field.</h2><p class="start-intro">A small base. A growing army.<br>One enemy headquarters standing in your way.</p><div class="briefing"><p><span>01</span> Harvest crystals to fund your army.</p><p><span>02</span> ${productionBriefing()}</p><p><span>03</span> Advance together. Destroy red command.</p></div><div class="naval-chart" aria-hidden="true"><span class="chart-island chart-home"></span><span class="chart-island chart-centre"></span><span class="chart-island chart-enemy"></span><span class="chart-route"></span><small>TIDAL REACH / NAVAL WARFARE</small></div></div><div class="menu-controls"><div class="menu-difficulty" role="group" aria-label="Difficulty"><span>Difficulty</span><div class="setting-choices"><button id="difficulty-normal" type="button" class="difficulty-choice" data-difficulty="normal" aria-pressed="true">Normal</button><button id="difficulty-hard" type="button" class="difficulty-choice" data-difficulty="hard" aria-pressed="false">Hard</button></div></div><nav class="menu-actions" aria-label="Main menu"><label class="battlefield-choice" for="battlefield-choice">Battlefield<select id="battlefield-choice">${options}</select></label><div id="battlefield-seed-row" class="battlefield-seed-row" hidden><label for="battlefield-seed">Map seed</label><div class="battlefield-seed-controls"><input id="battlefield-seed" type="text" inputmode="numeric" maxlength="10" autocomplete="off" /><button id="randomize-seed" type="button" class="text-button" title="Generate a new random map seed">New seed</button></div></div><button id="continue-game" class="secondary-button" hidden>Continue saved match<small id="continue-summary"></small></button><p id="continue-note" class="continue-note" role="status" aria-live="polite"></p><button id="start" class="primary-button" disabled>Start skirmish <span>↗</span></button><button id="start-survival" class="secondary-button" disabled title="Hold your base against three scheduled enemy waves.">Survival · 3 waves</button><button id="start-naval" class="secondary-button naval-entry" disabled><span><strong>Naval Warfare</strong><small>Tidal Reach · island battlefield · Gunboat fleets</small></span><span aria-hidden="true">⚓</span></button><button id="start-tutorial" class="secondary-button tutorial-button" disabled>New here? Play the tutorial</button><div class="menu-secondary"><button id="menu-settings" class="secondary-button">Settings</button><button id="menu-help" class="secondary-button">How to play</button><button id="menu-almanac" class="secondary-button">Almanac</button>${fullscreenButton("menu-fullscreen", "secondary-button")}</div></nav><p class="start-footnote">Three modes · Normal or Hard opponent</p></div></section>
   </div>`;
 }
 
@@ -43,7 +45,8 @@ export function bindMainMenu(battle: BattleScene): void {
   const seedInput = $<HTMLInputElement>("battlefield-seed");
   const randomizeSeed = $<HTMLButtonElement>("randomize-seed");
   const chosenBattlefield = (): BattlefieldId =>
-    isBattlefieldId(battlefield.value)
+    isBattlefieldId(battlefield.value) &&
+    battlefield.value !== NAVAL_BATTLEFIELD
       ? battlefield.value
       : DEFAULT_BATTLEFIELD;
   const syncSeedRow = () => {
@@ -95,6 +98,10 @@ export function bindMainMenu(battle: BattleScene): void {
   renderDifficulty(view.state.difficulty);
   $("start").addEventListener("click", () => launch("skirmish"));
   $("start-survival").addEventListener("click", () => launch("survival"));
+  $("start-naval").addEventListener("click", () => {
+    menu.hidden = true;
+    battle.start(NAVAL_BATTLEFIELD, "naval");
+  });
   void battle.ready.then(() => {
     $<HTMLButtonElement>("start-tutorial").disabled = false;
   });

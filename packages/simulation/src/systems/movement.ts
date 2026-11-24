@@ -84,6 +84,7 @@ export interface MoveOptions {
    * always stands on their destination.
    */
   settleInCrowd?: boolean;
+  speedLimit?: number;
 }
 
 type MovementGoal =
@@ -103,11 +104,16 @@ export function move(
   destination: Point,
   options: MoveOptions = {},
 ): MovementResult {
-  return navigate(state, entity, {
-    kind: "point",
-    destination,
-    settleInCrowd: options.settleInCrowd ?? false,
-  });
+  return navigate(
+    state,
+    entity,
+    {
+      kind: "point",
+      destination,
+      settleInCrowd: options.settleInCrowd ?? false,
+    },
+    options.speedLimit,
+  );
 }
 
 export function moveIntoArea(
@@ -129,6 +135,7 @@ function navigate(
   state: GameState,
   entity: Entity,
   goal: MovementGoal,
+  speedLimit?: number,
 ): MovementResult {
   const accepts =
     goal.kind === "area"
@@ -220,7 +227,14 @@ function navigate(
       ))
   )
     target = goal.destination;
-  const result = stepAlongWaypoint(state, entity, target, undefined, goal);
+  const result = stepAlongWaypoint(
+    state,
+    entity,
+    target,
+    undefined,
+    goal,
+    speedLimit,
+  );
   if (result === "arrived") return result;
   if (accepts(entity)) {
     entity.path = [];
@@ -254,6 +268,7 @@ function stepAlongWaypoint(
   target: Point,
   canEnterTile?: (x: number, y: number) => boolean,
   goal?: MovementGoal,
+  speedLimit = DEFINITIONS[entity.kind].speed,
 ): MovementResult {
   const domain = domainOf(entity.kind);
   const curTileX = Math.floor(entity.x / TILE);
@@ -262,11 +277,10 @@ function stepAlongWaypoint(
   const tileX = Math.floor(entity.x / TILE);
   const tileY = Math.floor(entity.y / TILE);
   const tile = state.map.terrain[tileY * state.map.width + tileX] ?? 0;
-  const baseSpeed = DEFINITIONS[entity.kind].speed;
   const terrainSpeed =
     domain === "ground"
-      ? Math.max(1, Math.round((baseSpeed * terrainSpeedPercent(tile)) / 100))
-      : baseSpeed;
+      ? Math.max(1, Math.round((speedLimit * terrainSpeedPercent(tile)) / 100))
+      : speedLimit;
   const stepSpeed =
     domain === "water"
       ? terrainSpeed

@@ -245,3 +245,9 @@ describe("a match's record", () => {
     );
   });
 });
+
+test("Naval Warfare results stay outside skirmish personal bests", () => {
+  const state = createGame(1, undefined, "naval");
+  state.outcome = "blue";
+  expect(recordOf(state)).toBeUndefined();
+});

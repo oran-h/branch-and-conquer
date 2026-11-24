@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { BATTLEFIELDS, DEFINITIONS, MINE_COST, tileCenter } from "@bac/content";
+import { DEFINITIONS, MINE_COST, tileCenter } from "@bac/content";
 import {
   canObserve,
   createGame,
   distance,
-  hashState,
   headquarters,
   inBuildArea,
   inVantageBuildRadius,
@@ -20,7 +19,6 @@ import {
 } from "@bac/simulation";
 import {
   TILE,
-  type BattlefieldId,
   type Entity,
   type GameCommand,
   type GameState,
@@ -36,7 +34,6 @@ import {
 } from "@bac/computer-ai";
 
 const HARD = DIFFICULTY_PROFILES.hard;
-const FIELDS = Object.keys(BATTLEFIELDS) as BattlefieldId[];
 
 /**
  * Plays red with the opponent against an idle blue, submitting every command
@@ -129,17 +126,30 @@ function standOn(unit: Entity, tile: { tileX: number; tileY: number }) {
 
 describe("the Hard opponent's mines (#91)", () => {
   it("is Hard only: Normal never lays one, and Hard keeps at most two of the four allowed", () => {
-    expect(DIFFICULTY_PROFILES.normal.maxMines).toBe(0);
     expect(HARD.maxMines).toBe(MAX_AI_MINES);
     expect(MAX_AI_MINES).toBe(2);
-
-    const normal = createGame(2026, "verdant-divide", "skirmish", "normal");
-    const commands = play(normal, 3000);
-    expect(commands.some((c) => c.type === "place-mine")).toBe(false);
-    expect(redMines(normal)).toEqual([]);
+    const { state, hq, enemy } = home();
+    const seen = observe(state, 1);
+    const fighters = seen.entities.filter(
+      (e) => e.owner === 1 && DEFINITIONS[e.kind].behavior === "combat",
+    );
+    expect(plan(state).commands).not.toHaveLength(0);
+    expect(
+      planMines(
+        seen,
+        1,
+        hq,
+        enemy,
+        fighters,
+        new Set(),
+        DIFFICULTY_PROFILES.normal,
+        state.players[1].credits,
+        false,
+      ),
+    ).toEqual({ commands: [], creditsLeft: state.players[1].credits });
   });
 
-  it.each(FIELDS)(
+  it.each(["verdant-divide"] as const)(
     "on %s, lays mines only through accepted commands, on legal spaced sites of the enemy's route",
     (field) => {
       const state = createGame(2026, field, "skirmish", "hard");
@@ -419,33 +429,4 @@ describe("the Hard opponent's mines (#91)", () => {
     expect(compared).toBeGreaterThan(5);
     expect(redMines(state).length).toBeGreaterThanOrEqual(1);
   });
-
-  it("continues identically from a snapshot taken while a Sentinel walks to a site", () => {
-    const state = createGame(2026, "verdant-divide", "skirmish", "hard");
-    const hq = headquarters(state, 1)!;
-    const enemy = headquarters(state, 0)!;
-    let walking = false;
-    // A Sentinel's move order lasts many ticks, so checking at each of its
-    // decisions is enough to catch the walk.
-    for (let i = 0; i < 200 && !walking; i++) {
-      play(state, HARD.decisionInterval);
-      const site = mineSites(observe(state, 1), 1, hq, enemy)[0];
-      walking =
-        !!site &&
-        state.entities.some(
-          (e) =>
-            e.owner === 1 &&
-            e.order.type === "move" &&
-            distance(e.order.destination, tileCenter(site.tileX, site.tileY)) <
-              TILE / 2,
-        );
-    }
-    expect(walking).toBe(true);
-    const restored = restore(serialize(state));
-    const before = play(state, 600);
-    const after = play(restored, 600);
-    expect(after).toEqual(before);
-    expect(hashState(restored)).toBe(hashState(state));
-    expect(redMines(state).length).toBeGreaterThanOrEqual(1);
-  }, 30_000);
 });

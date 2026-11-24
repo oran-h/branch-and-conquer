@@ -22,6 +22,7 @@ for (const [id, sites] of Object.entries(SUPPLY_SITES)) {
   validateSupplyCentre(sites.region, sites.centre);
 }
 export { DEFINITIONS };
+export * from "./naval";
 export {
   ANTI_TANK_DRONE_IMPACT_FRACTION,
   DRONE_INFANTRY_IMPACT,

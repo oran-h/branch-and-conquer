@@ -1,3 +1,4 @@
+import { availableInMode } from "@bac/content";
 import {
   TILE,
   type CommandResult,
@@ -53,6 +54,8 @@ export function tunnelReadiness(
   owner: PlayerId,
   includeQueued = true,
 ): CommandResult {
+  if (!availableInMode("tunnel-entrance", state.mode))
+    return { ok: false, reason: "Tunnels are unavailable in Naval Warfare." };
   if (!headquarters(state, owner))
     return { ok: false, reason: "Your headquarters is required." };
   if (state.tunnels.some((t) => t.owner === owner))

@@ -1,3 +1,4 @@
+import { availableInMode } from "@bac/content";
 import { pieceStatsText } from "./piece-stats";
 import {
   TICKS_PER_SECOND,
@@ -120,7 +121,7 @@ export function updateBuildButtons(selected: Entity[]): void {
   const cooldown = buildCooldownRemaining(view.state, 0);
   for (const kind of CONSTRUCTIBLE_KINDS) {
     const button = $<HTMLButtonElement>(`build-${kind}`);
-    button.hidden = !hqSelected;
+    button.hidden = !hqSelected || !availableInMode(kind, view.state.mode);
     if (button.hidden) continue;
     const ready = buildReadiness(view.state, 0, kind);
     const pressed = placing === kind;

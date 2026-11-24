@@ -1,3 +1,4 @@
+import { availableInMode } from "@bac/content";
 import { orderTargetCheck } from "../target-rules";
 import { type Entity, type GameCommand, type GameState } from "@bac/shared";
 import {
@@ -79,6 +80,7 @@ export function applyCommand(state: GameState, command: GameCommand): void {
       state.players[command.playerId].credits += productionRefund(item!);
       return;
     }
+    if (!availableInMode(command.kind, state.mode)) return;
     const def = DEFINITIONS[command.kind];
     if (producerKindOf(command.kind) !== hq.kind) return;
     const population = state.entities.filter(

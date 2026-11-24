@@ -290,7 +290,9 @@ export function parseSavedGame(text: string | null): LoadResult {
       typeof value.battlefield === "string" &&
       Object.hasOwn(BATTLEFIELDS, value.battlefield)
     ) ||
-    (value.mode !== "skirmish" && value.mode !== "survival")
+    (value.mode !== "skirmish" &&
+      value.mode !== "survival" &&
+      value.mode !== "naval")
   )
     return fail("The saved game is damaged.");
   if (value.rules !== rulesFingerprint())
@@ -358,7 +360,9 @@ export function peekSavedGame(
         typeof value.battlefield === "string" &&
         Object.hasOwn(BATTLEFIELDS, value.battlefield)
       ) ||
-      (value.mode !== "skirmish" && value.mode !== "survival")
+      (value.mode !== "skirmish" &&
+        value.mode !== "survival" &&
+        value.mode !== "naval")
     )
       return null;
     return {

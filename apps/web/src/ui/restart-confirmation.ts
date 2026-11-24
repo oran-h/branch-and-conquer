@@ -35,9 +35,10 @@ function arm(): void {
 
 /** Puts the button back to its first step. Safe to call at any time. */
 export function disarmRestart(): void {
+  button().textContent =
+    view.state.mode === "naval" ? "Restart Naval Warfare" : LABEL;
   if (!armedFor) return;
   armedFor = null;
-  button().textContent = LABEL;
   button().classList.remove("armed");
   $("restart-note").textContent = "";
 }

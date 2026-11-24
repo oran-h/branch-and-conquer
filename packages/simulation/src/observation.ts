@@ -162,18 +162,23 @@ export function observe(
   const seen = (point: Point) => pointExplored(state, player, point);
   const car = state.cableCar;
   const journey = car?.journey;
-  const entities = state.entities.filter((e) => canObserve(state, player, e));
-  for (const [index, entity] of entities.entries()) {
-    if (
-      entity.owner === player ||
-      entity.order.type !== "disarm-mine" ||
-      !entity.order.knownMineTiles
-    )
-      continue;
-    const order = { ...entity.order };
-    delete order.knownMineTiles;
-    entities[index] = { ...entity, order };
-  }
+  const entities = state.entities
+    .filter((e) => canObserve(state, player, e))
+    .map((entity) => {
+      if (entity.owner === player) return entity;
+      if (entity.order.type !== "disarm-mine" || !entity.order.knownMineTiles) {
+        if (!entity.passageMove) return entity;
+        const visible = { ...entity };
+        delete visible.passageMove;
+        return visible;
+      }
+      // Both order memory and formation plans may contain hidden information.
+      const order = { ...entity.order };
+      delete order.knownMineTiles;
+      const visible = { ...entity, order };
+      delete visible.passageMove;
+      return visible;
+    });
   return {
     ...state,
     map: {

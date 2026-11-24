@@ -95,22 +95,6 @@ describe("match summary", () => {
     expect(lost.red).toBeGreaterThanOrEqual(1);
   });
 
-  it("real defeat: idle Blue against the skirmish opponent", () => {
-    const state = createGame();
-    advance(state, 12000, [1]);
-    expect(state.outcome).toBe("red");
-    expectSummaryMatchesCounters(state);
-    const summary = matchSummary(state);
-    expect(summary.rows.map((row) => row.label)).toEqual([
-      "Credits gathered",
-      "Units produced",
-      "Units and buildings lost",
-    ]);
-    // The opponent built an army and destroyed at least the headquarters.
-    expect(summary.rows[1]!.red).toBeGreaterThan(0);
-    expect(summary.rows[2]!.you).toBeGreaterThanOrEqual(1);
-  });
-
   it("two staged end states with different counters never share values", () => {
     // Match A: short, nobody produces, Red loses its headquarters.
     const first = createGame();

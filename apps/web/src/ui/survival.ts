@@ -71,7 +71,11 @@ export function updateSurvivalHud(state: Readonly<GameState>): void {
   const progress = survivalProgress(state);
   const hud = $("survival-hud");
   hud.hidden = !progress;
-  const mode = progress ? "SURVIVAL" : "SKIRMISH";
+  const mode = progress
+    ? "SURVIVAL"
+    : state.mode === "naval"
+      ? "NAVAL WARFARE"
+      : "SKIRMISH";
   if ($("operation-mode").textContent !== mode)
     $("operation-mode").textContent = mode;
   if (!progress) return;

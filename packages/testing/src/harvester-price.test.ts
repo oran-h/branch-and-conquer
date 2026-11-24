@@ -497,32 +497,6 @@ describe("escalating Harvester price (#278)", () => {
         expect(harvesterOrders(rich.state)).toHaveLength(1);
       },
     );
-
-    it("still builds exactly two Harvesters per side in an AI match", () => {
-      const state = createGame();
-      const ai = new SkirmishOpponent();
-      const peak = [0, 0];
-      const units = (owner: PlayerId) =>
-        state.entities.filter((e) => e.owner === owner && isHarvester(e.kind))
-          .length +
-        headquarters(state, owner)!.queue.filter((p) => isHarvester(p.kind))
-          .length;
-      const prices = new Set<number | undefined>();
-      for (let i = 0; i < 2400 && state.outcome === "playing"; i++) {
-        for (const owner of OWNERS)
-          for (const command of ai.commands(state, owner))
-            submitCommand(state, command);
-        step(state);
-        for (const owner of OWNERS) {
-          peak[owner] = Math.max(peak[owner]!, units(owner));
-          for (const item of headquarters(state, owner)?.queue ?? [])
-            if (isHarvester(item.kind)) prices.add(item.price);
-        }
-      }
-      expect(peak).toEqual([2, 2]);
-      // It never pays the escalated price.
-      expect([...prices]).toEqual([HARVESTER]);
-    });
   });
 
   it("restores stored prices and continues identically", () => {

@@ -28,6 +28,11 @@ interface SupplyLayout {
 type FixedBattlefieldId = Exclude<BattlefieldId, "random">;
 
 const LAYOUTS: Record<BattlefieldId, SupplyLayout> = {
+  "tidal-reach": {
+    centre: { tileX: 36, tileY: 23 },
+    band: { minTileX: 20, maxTileX: 51 },
+    headquartersDistance: 18,
+  },
   // Red's nearest starting Sentinel is 26 steps from (36,23) and Blue's 27,
   // and the other way round for the mirror (35,24). (On the earlier 40x28
   // map, with the first crate always on the tile nearer to Red, Red took it

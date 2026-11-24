@@ -8,6 +8,7 @@ import {
 } from "../../packages/simulation/src";
 import {
   BATTLEFIELDS,
+  NAVAL_BATTLEFIELD,
   isClearableTerrain,
   tileCenter,
 } from "../../packages/content/src";
@@ -258,7 +259,9 @@ const COMMON_FIELDS = new Set(["type", "playerId", "tick"]);
 const BATTLEFIELD_IDS = Object.keys(BATTLEFIELDS) as BattlefieldId[];
 const PLAYABLE_MODES: GameMode[] = ["skirmish", "survival"];
 const EVERY_MAP_AND_MODE = BATTLEFIELD_IDS.flatMap((id) =>
-  PLAYABLE_MODES.map((mode) => [id, mode] as const),
+  (id === NAVAL_BATTLEFIELD ? ["naval" as const] : PLAYABLE_MODES).map(
+    (mode) => [id, mode] as const,
+  ),
 );
 
 describe("saving on every battlefield", () => {

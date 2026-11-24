@@ -1,3 +1,4 @@
+import { availableInMode } from "@bac/content";
 import {
   TERRAIN_RAMP,
   TICKS_PER_SECOND,
@@ -106,6 +107,8 @@ export function siteCheck(
   tileY: number,
   { withinBuildRadius = true }: { withinBuildRadius?: boolean } = {},
 ): CommandResult {
+  if (!availableInMode(kind, state.mode))
+    return { ok: false, reason: "Naval Warfare supports Port construction." };
   const { width, height, terrain } = state.map;
   const hq = headquarters(state, owner);
   if (!hq) return { ok: false, reason: "Your headquarters is required." };
@@ -412,6 +415,8 @@ export function buildReadiness(
 ): CommandResult {
   if (!isConstructibleKind(kind))
     return { ok: false, reason: "Unknown building type." };
+  if (!availableInMode(kind, state.mode))
+    return { ok: false, reason: "Naval Warfare supports Port construction." };
   if (!headquarters(state, owner))
     return { ok: false, reason: "Your headquarters is required." };
   const cooldown = buildCooldownRemaining(state, owner);

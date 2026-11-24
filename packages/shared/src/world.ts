@@ -60,7 +60,11 @@ export interface VantagePoint extends Point {
 }
 
 export type BattlefieldId =
-  "verdant-divide" | "copper-spring" | "alpine-spring" | "random";
+  | "verdant-divide"
+  | "copper-spring"
+  | "alpine-spring"
+  | "random"
+  | "tidal-reach";
 
 export interface SupplySite {
   tileX: number;

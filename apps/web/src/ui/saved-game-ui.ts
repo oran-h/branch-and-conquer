@@ -10,6 +10,7 @@ import {
 } from "../saved-game";
 import { $ } from "./dom";
 import { formatMatchTime } from "./match-summary";
+import { disarmRestart } from "./restart-confirmation";
 
 /** Shows or hides Continue on the main menu from what the slot holds. */
 export function refreshContinue(): void {
@@ -54,6 +55,7 @@ export function bindSavedGame(battle: BattleScene, toMenu: () => void): void {
     $("continue-note").textContent = "";
     $("start-screen").hidden = true;
     battle.loadSaved(result.state);
+    disarmRestart();
   });
   $("pause-save").addEventListener("click", () => {
     if (!view.started || !canSave(view.state, view.practice)) return;
