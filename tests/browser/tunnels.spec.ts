@@ -242,6 +242,9 @@ test("native tunnel quote, construction and automatic Sentinel travel to the oth
   await page.screenshot({ path: info.outputPath("underground-travel.png") });
   // Native Shift-selection retains the traveller while adding a surface unit.
   await page.getByRole("button", { name: /^Resume/ }).click();
+  // The banner hides on the next frame; until then it covers the canvas at the
+  // 768 px height and swallows the click (#454).
+  await expect(page.locator("#paused-banner")).toBeHidden();
   await clickEntity(page, 4, true);
   await expect
     .poll(async () => (await snapshot(page)).selected)
