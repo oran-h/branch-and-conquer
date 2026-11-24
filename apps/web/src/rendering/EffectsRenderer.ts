@@ -20,9 +20,12 @@ import {
 } from "./rockets";
 import { drawRocketShot, ROCKET_LAUNCH_HEIGHT } from "./rocket-shot";
 import { drawGrenadeShot } from "./grenade-shot";
+import { TEAM_SHOT } from "./team-shot";
 import { SPLASH } from "@bac/content";
 
 const SHOT_LIFETIME = 8;
+/** Ticks a rifle tracer stays on screen (#493): long enough to follow. */
+const RIFLE_TRACER_TICKS = 6;
 const IMPACT_LIFETIME = 12;
 const DESTRUCTION_LIFETIME = 24;
 /** Ticks a crystal bloom's sparkle stays on screen. */
@@ -239,7 +242,14 @@ export class EffectsRenderer {
         const fromX = start.x,
           fromY = start.y;
         if (artillery) {
-          drawArtilleryShot(g, { x: fromX, y: fromY }, { x, y }, age, reduced);
+          drawArtilleryShot(
+            g,
+            { x: fromX, y: fromY },
+            { x, y },
+            age,
+            reduced,
+            event.owner,
+          );
         } else if (rocket) {
           // The missile leaves the launcher on the soldier's shoulder. A shot
           // is first drawn one tick after it fires, so the flight starts there.
@@ -249,9 +259,17 @@ export class EffectsRenderer {
             { x, y },
             age - 1 + interpolation,
             reduced,
+            event.owner,
           );
         } else if (salvo) {
-          drawSalvoShot(g, { x: fromX, y: fromY }, { x, y }, age, reduced);
+          drawSalvoShot(
+            g,
+            { x: fromX, y: fromY },
+            { x, y },
+            age,
+            reduced,
+            event.owner,
+          );
           drawBlast(
             g,
             x,
@@ -277,7 +295,7 @@ export class EffectsRenderer {
           // that lingers, and a larger hit, so it reads apart from rifle fire.
           // The trail leaves from the end of the drawn barrel, when there is one.
           const fade = (SHOT_LIFETIME - age) / SHOT_LIFETIME;
-          g.lineStyle(4, event.owner === 0 ? 0x9fdcf7 : 0xf7a48f, 0.5 * fade);
+          g.lineStyle(4, TEAM_SHOT[event.owner], 0.6 * fade);
           g.lineBetween(fromX, fromY, x, y);
           g.lineStyle(1.5, 0xfffbe8, fade);
           g.lineBetween(fromX, fromY, x, y);
@@ -286,16 +304,29 @@ export class EffectsRenderer {
         } else if (!heavy && age < SHOT_LIFETIME) {
           const progress = clamp(age / SHOT_LIFETIME, 0, 1),
             alpha = 1 - progress,
-            beamColor = event.owner === 0 ? 0xe3f6cf : 0xffc89e;
+            beamColor = TEAM_SHOT[event.owner];
           if (rifle) {
-            // Hitscan rifles reach the target on the damage tick. The fading trail is a follow-through.
-            if (age < 3) {
-              const fade = 1 - age / 3;
-              g.lineStyle(1.6, beamColor, fade);
+            // Hitscan rifles reach the target on the damage tick. The fading
+            // trail is a follow-through (#493): a dark edge so it shows on any
+            // ground, the side's colour, and a bright core, from a muzzle
+            // flash that marks who fired.
+            if (age < RIFLE_TRACER_TICKS) {
+              const fade = 1 - age / RIFLE_TRACER_TICKS;
+              g.lineStyle(4.5, 0x18251b, 0.4 * fade);
               g.lineBetween(fromX, fromY, x, y - 10);
-              if (!reduced) {
-                g.fillStyle(0xffe5aa, fade);
+              g.lineStyle(2.5, beamColor, fade);
+              g.lineBetween(fromX, fromY, x, y - 10);
+              g.lineStyle(1, 0xfffbe8, fade);
+              g.lineBetween(fromX, fromY, x, y - 10);
+              if (reduced) {
+                g.fillStyle(0xfff3c4, 0.7 * fade);
                 g.fillCircle(fromX, fromY, 4);
+              } else if (age < 3) {
+                const flash = 1 - age / 3;
+                g.fillStyle(beamColor, 0.7 * flash);
+                g.fillCircle(fromX, fromY, 7 + age * 1.5);
+                g.fillStyle(0xfff3c4, flash);
+                g.fillCircle(fromX, fromY, 4.5);
               }
             }
           } else if (reduced) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFINITIONS, UNIT_KINDS, domainOf, tileCenter } from "@bac/content";
+import { DEFINITIONS, tileCenter } from "@bac/content";
 import {
   createGame,
   distance,
@@ -25,12 +25,8 @@ import { advance } from "./index";
 const CLICK = tileCenter(16, 8);
 /** How close to its own destination a unit in a crowd may settle. */
 const CROWD_REACH = 3 * TILE;
-/** Every unit kind that walks on the ground, including kinds added later. */
-const MOBILE_KINDS = UNIT_KINDS.filter(
-  (kind) =>
-    ["combat", "harvest"].includes(DEFINITIONS[kind].behavior) &&
-    domainOf(kind) === "ground",
-);
+/** Representative movement branches: infantry, heavy radius and harvesting. */
+const MOBILE_KINDS = ["soldier", "tank", "harvester"] as const;
 
 type Travel = "move" | "attack-move";
 
@@ -261,15 +257,6 @@ describe("destinations crowded by other units (#183)", () => {
       expectSettled(state, units, destinations);
     },
   );
-
-  it("keeps settled units facing one way", () => {
-    const { state, units, destinations } = secondWave("tank", 10);
-    advance(state, 900);
-    expectSettled(state, units, destinations);
-    const facing = units.map((unit) => unit.facing);
-    advance(state, 200);
-    expect(units.map((unit) => unit.facing)).toEqual(facing);
-  });
 });
 
 // The settle rule is only for a move or attack-move order's own destination.

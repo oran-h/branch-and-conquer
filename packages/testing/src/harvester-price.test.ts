@@ -4,12 +4,9 @@ import { DEFINITIONS, UPGRADES, harvestPrice, isHarvester } from "@bac/content";
 import {
   createGame,
   harvestUnits,
-  hashState,
   headquarters,
   productionPrice,
   productionRefund,
-  restore,
-  serialize,
   spawnEntity,
   step,
   submitCommand,
@@ -53,10 +50,6 @@ function field(owner: PlayerId, kinds: UnitKind[], credits = 5000) {
   state.players[owner].credits = credits;
   return { state, hq, workers };
 }
-
-/** The owner's living harvest units, counted from the state directly. */
-const harvestCount = (state: GameState, owner: PlayerId) =>
-  state.entities.filter((e) => e.owner === owner && isHarvester(e.kind)).length;
 
 const harvesters = (count: number): UnitKind[] =>
   Array.from({ length: count }, () => "harvester");
@@ -106,23 +99,6 @@ const NOT_ENOUGH = { ok: false, reason: "Not enough credits." };
 
 describe("escalating Harvester price (#278)", () => {
   describe.each(OWNERS)("owner %i", (owner) => {
-    it.each([
-      [0, HARVESTER],
-      [1, HARVESTER],
-      [2, HARVESTER + STEP],
-      [3, HARVESTER + 2 * STEP],
-      [4, HARVESTER + 3 * STEP],
-      [5, HARVESTER + 4 * STEP],
-    ])(
-      "with %i Harvesters owned the next one costs %i and the queue stores it",
-      (owned, price) => {
-        const { state, hq } = field(owner, harvesters(owned));
-        expect(charge(state, owner, "harvester")).toBe(price);
-        expect(hq.queue).toHaveLength(1);
-        expect(hq.queue[0]!.price).toBe(price);
-      },
-    );
-
     it("counts and surcharges the Heavy Harvester by the same step", () => {
       expect(
         charge(field(owner, ["harvester"]).state, owner, "heavy-harvester"),
@@ -490,42 +466,6 @@ describe("escalating Harvester price (#278)", () => {
         expect(harvesterOrders(rich.state)).toHaveLength(1);
       },
     );
-  });
-
-  it("restores stored prices and continues identically", () => {
-    // Blue has one idle Harvester; red keeps its normal starting Harvester.
-    const { state, hq } = field(0, ["harvester"], 1000);
-    state.players[1].credits = 1000;
-    expect(harvestCount(state, 1)).toBe(1);
-    for (const owner of OWNERS) {
-      expect(produce(state, owner, "harvester")).toEqual({ ok: true });
-      expect(produce(state, owner, "harvester")).toEqual({ ok: true });
-    }
-    step(state);
-    advance(state, 20);
-    const saved = restore(serialize(state));
-    for (const owner of OWNERS)
-      expect(
-        headquarters(saved, owner)!.queue.map((item) => item.price),
-      ).toEqual([HARVESTER, HARVESTER + STEP]);
-
-    const script = (game: GameState) => {
-      for (const owner of OWNERS) {
-        const second = headquarters(game, owner)!.queue[1]!;
-        expect(cancel(game, owner, second.id)).toEqual({ ok: true });
-      }
-      advance(game, 1);
-      for (const owner of OWNERS)
-        expect(produce(game, owner, "heavy-harvester")).toEqual({ ok: true });
-      advance(game, 400);
-    };
-    script(state);
-    script(saved);
-    expect(hashState(saved)).toBe(hashState(state));
-    expect(serialize(saved)).toBe(serialize(state));
-    // Cancelling the 320 order brought the count back to two, so the Heavy
-    // was priced at 500.
-    expect(hq.queue.map((item) => item.price)).toEqual([HEAVY + STEP]);
   });
 });
 

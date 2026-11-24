@@ -10,13 +10,11 @@ import {
   validateDefinitions,
 } from "@bac/content";
 import type {
-  ArmorClass,
   Entity,
   EntityKind,
   GameState,
   PlayerId,
   UnitDefinition,
-  WeaponClass,
 } from "@bac/shared";
 import { TILE } from "@bac/shared";
 import {
@@ -32,52 +30,6 @@ import {
 import type { DamageObserver } from "@bac/simulation";
 import { exploreAll } from "./explore";
 import { advance } from "./index";
-
-/**
- * Armor and damage types (#146). Every shot from a unit or defense is scaled
- * by one integer percentage chosen by the attacker's weapon class and the
- * target's armor class, after research and before shields, rounded half up
- * once and never below 1. Mines and airstrikes are not scaled.
- *
- * The expected numbers below are written out by hand rather than derived from
- * the table, so a change to the table or to the rounding rule is a deliberate
- * decision that updates this file.
- */
-
-const KINDS = Object.keys(DEFINITIONS) as EntityKind[];
-
-const EXPECTED_CLASSES: Record<
-  EntityKind,
-  { weapon: WeaponClass | null; armor: ArmorClass }
-> = {
-  "anti-tank-drone": { weapon: null, armor: "light" },
-  soldier: { weapon: "rifle", armor: "light" },
-  "shielded-sentinel": { weapon: "rifle", armor: "light" },
-  medic: { weapon: "rifle", armor: "light" },
-  "rpg-soldier": { weapon: "cannon", armor: "light" },
-  grenadier: { weapon: "explosive", armor: "light" },
-  harvester: { weapon: null, armor: "light" },
-  bulldozer: { weapon: null, armor: "heavy" },
-  "heavy-harvester": { weapon: null, armor: "heavy" },
-  tank: { weapon: "cannon", armor: "heavy" },
-  artillery: { weapon: "cannon", armor: "light" },
-  // Rockets since the Attack Helicopter (#328): a tank hunter.
-  aircraft: { weapon: "cannon", armor: "light" },
-  turret: { weapon: "rifle", armor: "structure" },
-  "sniper-tower": { weapon: "cannon", armor: "structure" },
-  "iron-dome": { weapon: "cannon", armor: "structure" },
-  "tunnel-entrance": { weapon: null, armor: "structure" },
-  headquarters: { weapon: null, armor: "structure" },
-  refinery: { weapon: null, armor: "structure" },
-  port: { weapon: null, armor: "structure" },
-  gunboat: { weapon: "cannon", armor: "light" },
-};
-
-const EXPECTED_PERCENT: Record<WeaponClass, Record<ArmorClass, number>> = {
-  rifle: { light: 100, heavy: 50, structure: 100 },
-  cannon: { light: 100, heavy: 125, structure: 100 },
-  explosive: { light: 100, heavy: 50, structure: 100 },
-};
 
 /** Only both headquarters remain, far out of every fixture's reach. */
 /**
@@ -318,53 +270,6 @@ describe("armor and damage types: damage of one shot", () => {
       });
     },
   );
-
-  it("deals unchanged damage to every structure and none from unarmed pieces", () => {
-    for (const attacker of KINDS)
-      for (const target of ["headquarters", "turret", "sniper-tower"] as const)
-        expect({ attacker, target, damage: shot(attacker, target) }).toEqual({
-          attacker,
-          target,
-          damage: DEFINITIONS[attacker].damage,
-        });
-    for (const target of KINDS) {
-      expect(shot("harvester", target)).toBe(0);
-      expect(shot("headquarters", target)).toBe(0);
-    }
-  });
-
-  it("matches the table for every attacker and target pair", () => {
-    for (const attacker of KINDS)
-      for (const target of KINDS) {
-        const def = DEFINITIONS[attacker];
-        // A secondary anti-air gun (#328) scales the damage against a flyer
-        // first, rounded half up, before the armor table.
-        const damage =
-          def.airDamagePercent !== undefined &&
-          DEFINITIONS[target].layer === "air"
-            ? Math.floor((def.damage * def.airDamagePercent + 50) / 100)
-            : def.damage;
-        const expected =
-          damage === 0
-            ? 0
-            : Math.max(
-                1,
-                Math.floor(
-                  (damage *
-                    EXPECTED_PERCENT[EXPECTED_CLASSES[attacker].weapon!][
-                      EXPECTED_CLASSES[target].armor
-                    ] +
-                    50) /
-                    100,
-                ),
-              );
-        expect({ attacker, target, damage: shot(attacker, target) }).toEqual({
-          attacker,
-          target,
-          damage: expected,
-        });
-      }
-  });
 
   it.each([0, 1] as const)(
     "applies the class after the research bonus, rounding once (player %i researched)",

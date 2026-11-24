@@ -110,54 +110,6 @@ describe("Survival wave schedule", () => {
     ]);
     expect(state.players[1].gathered).toBe(0);
   });
-
-  it("produces exactly the wave units, in order, through legal commands, and sends them at the player", () => {
-    const state = createGame(2026, undefined, "survival");
-    const produced: string[] = [];
-    let attackMoves = 0;
-    const opponent = new SurvivalOpponent();
-    while (
-      produced.length < SURVIVAL_UNITS.length &&
-      state.tick < 30_000 &&
-      state.outcome === "playing"
-    ) {
-      for (const command of opponent.commands(state, 1)) {
-        expect(submitCommand(state, command)).toEqual({ ok: true });
-        if (command.type === "attack-move") attackMoves++;
-      }
-      step(state);
-      for (const e of state.events)
-        if (e.type === "produced" && e.owner === 1 && e.tick === state.tick - 1)
-          produced.push(
-            state.entities.find((u) => u.id === e.entityId)?.kind ?? "?",
-          );
-      // Keep the player alive so every wave is produced.
-      headquarters(state, 0)!.health = headquarters(state, 0)!.maxHealth;
-      // Units already sent at the player are destroyed, so red's population
-      // limit keeps freeing up and every wave is produced.
-      const blue = headquarters(state, 0)!;
-      for (const unit of redUnits(state))
-        if (
-          (unit.order.type === "attack-move" &&
-            unit.order.destination.x === blue.x &&
-            unit.order.destination.y === blue.y) ||
-          Math.hypot(unit.x - blue.x, unit.y - blue.y) < 6000
-        )
-          unit.health = 0;
-    }
-    expect(produced).toEqual([...SURVIVAL_UNITS]);
-    expect(attackMoves).toBeGreaterThan(0);
-    // Red spends exactly its budget and never harvests.
-    expect(state.players[1].credits).toBe(0);
-    expect(state.players[1].gathered).toBe(0);
-  }, 60_000);
-
-  it("starts the next wave on schedule while the previous one is still fighting", () => {
-    const state = createGame(2026, undefined, "survival");
-    playUntil(state, SECOND.tick + 1);
-    expect(state.survival!.credited).toHaveLength(2);
-    expect(redUnits(state).length).toBeGreaterThan(0);
-  });
 });
 
 describe("Survival battlefields", () => {

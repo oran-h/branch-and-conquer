@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 import type { Point } from "@bac/shared";
+import { TEAM_SHOT } from "./team-shot";
 
 /** Ticks the cosmetic throw trail stays on screen. */
 const THROW = 4;
@@ -25,7 +26,7 @@ export function drawGrenadeShot(
   reduced: boolean,
 ): void {
   if (age < 0 || age >= BURST) return;
-  const team = owner === 0 ? 0x9fdcf7 : 0xf7a48f;
+  const team = TEAM_SHOT[owner];
   const progress = age / BURST,
     fade = 1 - progress;
 
@@ -41,7 +42,7 @@ export function drawGrenadeShot(
     // The whole lobbed path at once, fading out: a flourish, not a flight.
     const trail = 1 - age / THROW;
     const lift = Math.min(60, Math.hypot(to.x - from.x, to.y - from.y) / 2.5);
-    g.lineStyle(2, 0xc9b98a, 0.6 * trail);
+    g.lineStyle(2, team, 0.75 * trail);
     g.beginPath();
     g.moveTo(from.x, from.y);
     for (let i = 1; i <= 12; i++) {

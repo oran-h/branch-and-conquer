@@ -74,7 +74,7 @@ export function describeOrder(entity: Entity, state?: GameState): string {
   if (DEFINITIONS[entity.kind].behavior === "intercept")
     return "Awaiting orders · Right-click an enemy Tank or infantry unit";
   return DEFINITIONS[entity.kind].damage > 0
-    ? "Holding position · weapons ready"
+    ? "Standing by · returns fire"
     : "Awaiting orders";
 }
 export const unitName = (entity: Entity): string =>

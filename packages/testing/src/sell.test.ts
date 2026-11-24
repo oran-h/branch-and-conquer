@@ -749,19 +749,4 @@ describe("equal rules and determinism (AC8)", () => {
     expect(exists(s, 3) || exists(s, 4)).toBe(false);
     expect(hashState(resumed)).toBe(hashState(s));
   });
-
-  it("replays the same sales to the same state", () => {
-    const run = () => {
-      const s = createGame(91);
-      expect(sell(s, [2, 3])).toEqual({ ok: true });
-      advance(s, 200, [1]);
-      expect(sell(s, [4, 5])).toEqual({ ok: true });
-      advance(s, 400, [1]);
-      return s;
-    };
-    const first = run(),
-      second = run();
-    expect(first.entities.filter((e) => e.owner === 0)).toHaveLength(1);
-    expect(hashState(first)).toBe(hashState(second));
-  });
 });

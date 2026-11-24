@@ -1,7 +1,7 @@
 import type { DamageObserver } from "../entities";
 import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
 import { applyDamage, escortTarget } from "../entities";
-import { DEFINITIONS, SPLASH } from "@bac/content";
+import { DEFINITIONS, RETALIATION_TICKS, SPLASH } from "@bac/content";
 import { distance } from "../geometry";
 import { event } from "../events";
 import { advanceMoveOrder, setOrder } from "../orders";
@@ -23,6 +23,35 @@ export function inRange(entity: Point, target: Entity, range: number): boolean {
 }
 
 /**
+ * Whether `entity` may pick `e` as a target on its own, wherever it is: a
+ * living, observed enemy on the same battlefield that its weapon can hit and
+ * that automatic targeting allows. A ground unit never picks a flyer it
+ * cannot already hit (see below). Both `nearestEnemy` and the retaliation
+ * fallback ask this, so answering an attacker never bypasses a rule that
+ * ordinary target acquisition follows.
+ */
+function autoAcquirable(state: GameState, entity: Entity, e: Entity): boolean {
+  const weapon = DEFINITIONS[entity.kind].range;
+  return (
+    e.owner !== entity.owner &&
+    e.health > 0 &&
+    sameBattlefield(entity, e) &&
+    !protectedTunnel(state, e) &&
+    canTarget(entity, e) &&
+    canObserve(state, entity.owner, e) &&
+    // A ground unit shoots a flyer that comes into weapon range but never
+    // picks one it cannot already hit: it would have to leave its post or
+    // route to chase something faster that ignores the terrain. Leaving the
+    // flyer out here, before the nearest is chosen, keeps it from hiding a
+    // ground target that is in range. An explicit attack order still chases.
+    (!isAirborne(e) ||
+      isAirborne(entity) ||
+      inRange(entity, e, effectiveAttackRange(state, entity, e, weapon))) &&
+    autoTargetable(entity.kind, e.kind)
+  );
+}
+
+/**
  * The nearest living enemy within `range` that `entity`'s owner can observe
  * (for a weapon that needs a spotter, that its side currently sees).
  * Units and defenses never acquire an enemy on unexplored ground, so automatic
@@ -33,32 +62,41 @@ export function nearestEnemy(
   entity: Entity,
   range: number,
 ): Entity | undefined {
-  const weapon = DEFINITIONS[entity.kind].range;
   return state.entities
     .filter(
       (e) =>
-        e.owner !== entity.owner &&
-        e.health > 0 &&
-        sameBattlefield(entity, e) &&
-        !protectedTunnel(state, e) &&
-        canTarget(entity, e) &&
+        autoAcquirable(state, entity, e) &&
         inRange(entity, e, effectiveAttackRange(state, entity, e, range)) &&
-        canObserve(state, entity.owner, e) &&
         (!DEFINITIONS[entity.kind].needsSpotter ||
-          spotted(state, entity.owner, e)) &&
-        // A ground unit shoots a flyer that comes into weapon range but never
-        // picks one it cannot already hit: it would have to leave its post or
-        // route to chase something faster that ignores the terrain. Leaving the
-        // flyer out here, before the nearest is chosen, keeps it from hiding a
-        // ground target that is in range. An explicit attack order still chases.
-        (!isAirborne(e) ||
-          isAirborne(entity) ||
-          inRange(entity, e, effectiveAttackRange(state, entity, e, weapon))) &&
-        autoTargetable(entity.kind, e.kind),
+          spotted(state, entity.owner, e)),
     )
     .sort(
       (a, b) => distance(a, entity) - distance(b, entity) || a.id - b.id,
     )[0];
+}
+
+/**
+ * The enemy that shot `entity` within the last `RETALIATION_TICKS`, if it is
+ * still a target `entity` could pick on its own (`autoAcquirable`: alive,
+ * observed, and one its weapon can hit). Only consulted when no enemy is
+ * inside the unit's own search range, so it lets units answer longer-ranged
+ * attackers without changing which target they pick in an ordinary fight.
+ * A ground-only weapon never answers a flyer, and a ground unit never chases
+ * a flyer beyond its reach, exactly as with ordinary acquisition.
+ */
+export function retaliationTarget(
+  state: GameState,
+  entity: Entity,
+): Entity | undefined {
+  if (
+    entity.lastAttackerId === null ||
+    state.tick - entity.lastAttackedTick > RETALIATION_TICKS
+  )
+    return undefined;
+  const attacker = state.entities.find((e) => e.id === entity.lastAttackerId);
+  return attacker && autoAcquirable(state, entity, attacker)
+    ? attacker
+    : undefined;
 }
 
 /** Apply the shot and record the shield response before another attacker can fire. */
@@ -93,6 +131,8 @@ export function fireShot(
       ),
       observer,
     );
+  target.lastAttackerId = attacker.id;
+  target.lastAttackedTick = state.tick;
   attacker.nextAttack = state.tick + def.cooldown;
   event(state, "shot", attacker, target, {
     shooterKind: attacker.kind,
@@ -289,11 +329,16 @@ export function updateCombatUnit(
     );
     if (!target) setOrder(entity, { type: "idle" });
   } else if (entity.order.type !== "move")
-    target = nearestEnemy(
-      state,
-      entity,
-      def.range + (entity.order.type === "attack-move" ? 2000 : 0),
-    );
+    // Idle, attack-moving and patrolling units answer a longer-ranged
+    // attacker once nothing is within their own reach. Move and escort orders
+    // keep the player's intent; an explicit attack order already names its
+    // target.
+    target =
+      nearestEnemy(
+        state,
+        entity,
+        def.range + (entity.order.type === "attack-move" ? 2000 : 0),
+      ) ?? retaliationTarget(state, entity);
   if (target) engage(state, entity, target, observer);
   else {
     treatWounded(state, entity);
