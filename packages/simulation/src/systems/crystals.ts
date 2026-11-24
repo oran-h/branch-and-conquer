@@ -99,22 +99,38 @@ function regrow(state: GameState): void {
       );
 }
 
-/** Grows a mirrored bloom pair when one is due and there is room for it. */
+/**
+ * A deposit id never used before in this match. Taken from the same
+ * serialized counter as entity ids and salvage piles, and skipping any id a
+ * deposit already holds, so a bloom that replaces a spent one never inherits
+ * its id: the renderer's crystals and any harvest order keep meaning the
+ * field they were made for.
+ */
+function freshDepositId(state: GameState): number {
+  let id = state.nextId++;
+  while (state.map.deposits.some((d) => d.id === id)) id = state.nextId++;
+  return id;
+}
+
+/**
+ * Grows a mirrored bloom pair when one is due and there is room for it: at
+ * most `BLOOM_MAX_PAIRS` pairs' worth of bloom fields hold crystals, counting
+ * the incoming pair, so a pair with one member left still counts as a pair.
+ */
 function bloom(state: GameState): void {
   if (!bloomDue(state.tick)) return;
   const live = state.map.deposits.filter((d) => d.bloom && d.amount > 0);
-  if (live.length / 2 >= BLOOM_MAX_PAIRS) return;
+  if (live.length + 2 > 2 * BLOOM_MAX_PAIRS) return;
   const sites = bloomSites(state);
   if (!sites.length) return;
   const site = sites[Math.floor(nextRandom(state) * sites.length)]!;
   const { width, height } = state.map;
-  let id = Math.max(0, ...state.map.deposits.map((d) => d.id));
   for (const { tileX, tileY } of [
     site,
     { tileX: width - 1 - site.tileX, tileY: height - 1 - site.tileY },
   ]) {
     const deposit: ResourceDeposit = {
-      id: ++id,
+      id: freshDepositId(state),
       ...tileCenter(tileX, tileY),
       amount: BLOOM_AMOUNT,
       capacity: BLOOM_AMOUNT,

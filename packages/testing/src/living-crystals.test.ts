@@ -165,6 +165,66 @@ describe("crystal blooms", () => {
     expect(blooms(state)).toHaveLength(4);
   });
 
+  it("gives a bloom that replaces a spent pair ids never used before", () => {
+    const state = quietGame();
+    runThrough(state, BLOOM_FIRST_TICK);
+    const first = blooms(state);
+    const used = new Set(state.map.deposits.map((d) => d.id));
+    // Retire the whole pair, so the highest deposit ids leave the map.
+    for (const field of first) field.amount = 0;
+    step(state);
+    expect(blooms(state)).toEqual([]);
+    runThrough(state, BLOOM_FIRST_TICK + BLOOM_INTERVAL_TICKS);
+    const next = blooms(state);
+    expect(next).toHaveLength(2);
+    for (const field of next) {
+      expect(used.has(field.id)).toBe(false);
+      expect(field.id).toBeLessThan(state.nextId);
+    }
+    expect(new Set(state.map.deposits.map((d) => d.id)).size).toBe(
+      state.map.deposits.length,
+    );
+  });
+
+  it("continues issuing the same fresh ids after a restore", () => {
+    const state = quietGame();
+    runThrough(state, BLOOM_FIRST_TICK);
+    for (const field of blooms(state)) field.amount = 0;
+    step(state);
+    const copy = restore(serialize(state));
+    runThrough(state, BLOOM_FIRST_TICK + BLOOM_INTERVAL_TICKS);
+    runThrough(copy, BLOOM_FIRST_TICK + BLOOM_INTERVAL_TICKS);
+    expect(blooms(copy).map((d) => d.id)).toEqual(
+      blooms(state).map((d) => d.id),
+    );
+    expect(hashState(copy)).toBe(hashState(state));
+  });
+
+  it("adds no pair at a due tick while three bloom fields still hold crystals", () => {
+    const state = quietGame();
+    runThrough(state, BLOOM_FIRST_TICK + BLOOM_INTERVAL_TICKS);
+    expect(blooms(state)).toHaveLength(4);
+    // One member of one pair runs dry: three live fields remain.
+    blooms(state)[0]!.amount = 0;
+    step(state);
+    expect(blooms(state)).toHaveLength(3);
+    runThrough(state, BLOOM_FIRST_TICK + 2 * BLOOM_INTERVAL_TICKS);
+    expect(blooms(state)).toHaveLength(3);
+  });
+
+  it("still adds the next pair when only two bloom fields hold crystals", () => {
+    const state = quietGame();
+    runThrough(state, BLOOM_FIRST_TICK + BLOOM_INTERVAL_TICKS);
+    // One member of each pair runs dry: two live fields remain.
+    const [a, , c] = blooms(state);
+    a!.amount = 0;
+    c!.amount = 0;
+    step(state);
+    expect(blooms(state)).toHaveLength(2);
+    runThrough(state, BLOOM_FIRST_TICK + 2 * BLOOM_INTERVAL_TICKS);
+    expect(blooms(state)).toHaveLength(4);
+  });
+
   it("does not regrow a bloom", () => {
     const state = quietGame();
     runThrough(state, BLOOM_FIRST_TICK);
@@ -228,6 +288,7 @@ describe("living crystal snapshots", () => {
     ["a negative amount", { amount: -1 }],
     ["a fractional capacity", { capacity: 10.5 }],
     ["a malformed bloom flag", { bloom: false }],
+    ["a bloom id the match has not issued yet", { bloom: true, id: 1e9 }],
   ])("rejects a field with %s", (_, patch) => {
     const snapshot = JSON.parse(serialize(quietGame())) as GameState;
     Object.assign(snapshot.map.deposits[0]!, patch);

@@ -305,7 +305,13 @@ export function restore(snapshot: string): GameState {
       !Number.isSafeInteger(deposit.capacity) ||
       deposit.amount < 0 ||
       deposit.amount > deposit.capacity ||
-      (Object.hasOwn(deposit, "bloom") && deposit.bloom !== true)
+      (Object.hasOwn(deposit, "bloom") &&
+        // A bloom's id comes from the match's id counter, so it is below it
+        // and unique; otherwise a later bloom could reuse it.
+        (deposit.bloom !== true ||
+          deposit.id <= 0 ||
+          deposit.id >= state.nextId ||
+          state.map.deposits.filter((d) => d.id === deposit.id).length !== 1))
     )
       throw new Error("Invalid crystal field");
   }
