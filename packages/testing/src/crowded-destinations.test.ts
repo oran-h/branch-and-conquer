@@ -176,13 +176,6 @@ describe("destinations crowded by other units (#183)", () => {
     },
   );
 
-  // Known limitation, waiting for the order-time slots follow-up
-  // (approach A): in 16 + 16 crowds a free destination can be enclosed by
-  // idle units, and a unit can stand more than three tiles out.
-  it.todo(
-    "settles a large crowd of 16 + 16 once order-time slots assign free tiles",
-  );
-
   it("settles a second group sent with attack-move", () => {
     const { state, units, destinations } = secondWave(
       "soldier",

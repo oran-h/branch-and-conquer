@@ -229,6 +229,17 @@ export class Minimap {
     }
 
     for (const deposit of map.deposits) {
+      if (deposit.salvage) {
+        // A salvage pile: an amber square, unlike a field's round green dot.
+        const x = deposit.x * toMini,
+          y = deposit.y * toMini;
+        c.fillStyle = "#d9a441";
+        c.fillRect(x - 2.5, y - 2.5, 5, 5);
+        c.strokeStyle = "#2a2014";
+        c.lineWidth = 1;
+        c.strokeRect(x - 2.5, y - 2.5, 5, 5);
+        continue;
+      }
       c.fillStyle = deposit.amount > 0 ? "#d4ec8c" : "#6d7b63";
       c.beginPath();
       c.arc(deposit.x * toMini, deposit.y * toMini, 3, 0, Math.PI * 2);

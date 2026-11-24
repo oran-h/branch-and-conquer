@@ -15,6 +15,7 @@ import { showResult } from "./result-screen";
 import { updateIdleHarvestersButton } from "./idle-harvesters-button";
 import { disarmRestart } from "./restart-confirmation";
 import { updateSurvivalHud } from "./survival";
+import { settleSavedGame } from "./saved-game-ui";
 export class MatchPanel {
   private map: Battlefield | null = null;
   update(state: GameState, units: Entity[]): void {
@@ -22,12 +23,18 @@ export class MatchPanel {
       this.map = state.map;
       const id = state.map.id ?? DEFAULT_BATTLEFIELD;
       const name = BATTLEFIELDS[id].name.toUpperCase();
+      $("objective-title").textContent =
+        state.mode === "naval" ? "Command the sea." : "Break their command.";
+      $("objective-detail").textContent =
+        state.mode === "naval"
+          ? "Build Ports · Train Gunboats · Destroy red HQ."
+          : "Destroy red HQ · Protect harvesters.";
       $("operation-map").textContent = name;
       $("map-name").textContent = name;
       $("map-details").textContent =
         id === "random"
           ? `${state.map.width} × ${state.map.height} · SEED ${state.seed} · FOG OF WAR`
-          : `${state.map.width} × ${state.map.height} · FOG OF WAR`;
+          : `${state.map.width} × ${state.map.height} · ${state.mode === "naval" ? "NAVAL WARFARE" : "FOG OF WAR"}`;
     }
     updateIdleHarvestersButton(units);
     $("credits").textContent = state.players[0].credits.toLocaleString();
@@ -48,6 +55,8 @@ export class MatchPanel {
       !view.paused || !view.started || state.outcome !== "playing";
     $("paused-banner").hidden = bannerHidden;
     if (bannerHidden) disarmRestart();
+    // The tutorial's director lives outside the saved state (#147).
+    $("pause-save").hidden = view.practice;
     $("pause").innerHTML =
       `${view.paused ? "Resume" : "Pause"} <kbd>SPACE</kbd>`;
     $("message").textContent = view.patrolMode
@@ -55,6 +64,9 @@ export class MatchPanel {
       : view.attackMode
         ? "Attack move: click a destination on the battlefield."
         : view.message;
-    if (state.outcome !== "playing") showResult(state);
+    if (state.outcome !== "playing") {
+      settleSavedGame();
+      showResult(state);
+    }
   }
 }

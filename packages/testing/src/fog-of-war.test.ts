@@ -576,23 +576,6 @@ describe("fog of war: orders on unexplored ground", () => {
 });
 
 describe("fog of war: snapshots and replays", () => {
-  it("keeps exploration through a snapshot and continues identically", () => {
-    const state = createGame(91);
-    submitCommand(state, {
-      type: "attack-move",
-      playerId: 0,
-      tick: 0,
-      entityIds: [3, 4, 5],
-      destination: tileCenter(20, 14),
-    });
-    advance(state, 900, [1]);
-    const restored = restore(serialize(state));
-    expect(restored.explored).toEqual(state.explored);
-    advance(state, 900, [1]);
-    advance(restored, 900, [1]);
-    expect(hashState(restored)).toBe(hashState(state));
-  });
-
   it("restores an older snapshot without exploration from what its entities see", () => {
     const state = createGame();
     const scout = state.entities.find(

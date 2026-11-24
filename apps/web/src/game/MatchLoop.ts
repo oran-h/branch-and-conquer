@@ -6,6 +6,7 @@ import {
   type DamageObserver,
 } from "@bac/simulation";
 import {
+  NavalOpponent,
   SkirmishOpponent,
   SurvivalOpponent,
   type Tutorial,
@@ -33,6 +34,7 @@ export interface StepResult {
 export class MatchLoop {
   private accumulator = 0;
   private readonly opponent = new SkirmishOpponent();
+  private readonly navalOpponent = new NavalOpponent();
   private readonly survivalOpponent = new SurvivalOpponent();
   /** The guided first match being played, if any (#182). */
   tutorial: Tutorial | null = null;
@@ -65,7 +67,9 @@ export class MatchLoop {
         ? this.tutorial.commands(view.state)
         : view.state.mode === "survival"
           ? this.survivalOpponent.commands(view.state, 1)
-          : this.opponent.commands(view.state, 1);
+          : view.state.mode === "naval"
+            ? this.navalOpponent.commands(view.state, 1)
+            : this.opponent.commands(view.state, 1);
     for (const command of opponent) {
       if (submitCommand(view.state, command).ok) recordCommand(command);
     }

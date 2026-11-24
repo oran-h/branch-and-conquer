@@ -179,6 +179,18 @@ export interface Production {
   started?: boolean;
 }
 
+export interface PassageMove {
+  group: string;
+  rank: number;
+  entry: Point;
+  exit: Point;
+  rally: Point;
+  goal: Point;
+  phase: "entry" | "exit" | "rally" | "ready" | "advance";
+  bestDistance: number | null;
+  progressTick: number;
+}
+
 export interface Entity extends Point {
   /** Absent on the surface; serializable underground position and destination. */
   tunnel?: TunnelTransit;
@@ -191,6 +203,7 @@ export interface Entity extends Point {
   maxShield: number;
   order: Order;
   waypoints?: QueuedOrder[];
+  passageMove?: PassageMove;
   path: Point[];
   pathGoal: string;
   blockedTicks: number;

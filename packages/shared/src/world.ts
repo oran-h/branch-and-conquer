@@ -43,6 +43,12 @@ export interface Point {
 export interface ResourceDeposit extends Point {
   id: number;
   amount: number;
+  /**
+   * A salvage pile: the cargo a Harvester was carrying when it was destroyed.
+   * Collected like any deposit, but only on an explicit harvest order, and
+   * removed once empty. Absent on the map's own crystal fields.
+   */
+  salvage?: true;
 }
 
 export interface VantagePoint extends Point {
@@ -54,7 +60,11 @@ export interface VantagePoint extends Point {
 }
 
 export type BattlefieldId =
-  "verdant-divide" | "copper-spring" | "alpine-spring" | "random";
+  | "verdant-divide"
+  | "copper-spring"
+  | "alpine-spring"
+  | "random"
+  | "tidal-reach";
 
 export interface SupplySite {
   tileX: number;

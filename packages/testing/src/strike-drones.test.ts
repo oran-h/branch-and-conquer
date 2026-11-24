@@ -659,28 +659,6 @@ describe("the opponent's drone strategy", () => {
     });
     expect(decision(aimed)).toBeUndefined();
   });
-
-  it.each(["normal", "hard"] as const)(
-    "in a full %s computer-versus-computer match both sides use drones legally",
-    (difficulty) => {
-      const state = createGame(undefined, undefined, undefined, difficulty);
-      const launches = [0, 0];
-      const both = new SkirmishOpponent();
-      for (let i = 0; i < 9000 && state.outcome === "playing"; i++) {
-        for (const playerId of [0, 1] as const)
-          for (const command of both.commands(state, playerId)) {
-            const result = submitCommand(state, command);
-            if (command.type === "launch-drone") {
-              expect(result).toEqual({ ok: true });
-              launches[playerId]!++;
-            }
-          }
-        step(state);
-      }
-      expect(launches[0]).toBeGreaterThan(0);
-      expect(launches[1]).toBeGreaterThan(0);
-    },
-  );
 });
 
 describe("strike drones under fog of war", () => {

@@ -26,8 +26,9 @@ export function harvesting(state: GameState, entity: Entity): void {
     (d) => d.id === order.depositId && d.amount > 0,
   );
   if (!deposit) {
+    // Salvage piles are only collected on an explicit order.
     deposit = state.map.deposits
-      .filter((d) => d.amount > 0)
+      .filter((d) => d.amount > 0 && !d.salvage)
       .sort(
         (a, b) => distance(a, entity) - distance(b, entity) || a.id - b.id,
       )[0];

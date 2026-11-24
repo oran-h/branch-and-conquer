@@ -2,7 +2,7 @@ import type { UnitDefinition } from "@bac/shared";
 
 export const shieldedSentinelDefinition: UnitDefinition = {
   name: "Shielded Sentinel",
-  description: "Heavy combat unit with a one-use energy shield",
+  description: "Sentinel with a one-use energy shield",
   category: "unit",
   behavior: "combat",
   health: 110,

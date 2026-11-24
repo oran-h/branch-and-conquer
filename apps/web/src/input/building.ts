@@ -12,6 +12,7 @@ function siteHint(kind: ConstructibleKind): string {
 import { buildReadiness, reachableWater, siteCheck } from "@bac/simulation";
 import { issue, view } from "../game/session";
 import { enterTargeting, registerTargeting } from "./targeting";
+import { buildShortcutDecision } from "./action-shortcuts";
 
 /** Building being placed, if the player is choosing a site. */
 let placing: ConstructibleKind | undefined;
@@ -57,6 +58,20 @@ export function togglePlacement(kind: ConstructibleKind): void {
   hover = undefined;
   placing = kind;
   view.message = siteHint(kind);
+}
+
+/**
+ * Keyboard building (F, Q, Z): only while the headquarters is selected, then
+ * exactly what the Build button does, so a second press cancels and an
+ * unaffordable building shows the same reason.
+ */
+export function buildFromShortcut(kind: ConstructibleKind): void {
+  const decision = buildShortcutDecision(view);
+  if (!decision.ok) {
+    if (decision.reason) view.message = decision.reason;
+    return;
+  }
+  togglePlacement(kind);
 }
 
 /**

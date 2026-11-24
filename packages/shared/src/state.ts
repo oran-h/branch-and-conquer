@@ -4,7 +4,7 @@ import type { GameCommand } from "./commands";
 import type { TunnelConnection } from "./tunnels";
 
 /** How a match is played; a skirmish is the default. */
-export type GameMode = "skirmish" | "survival";
+export type GameMode = "skirmish" | "survival" | "naval";
 
 /** One-time research a player can buy at its headquarters. */
 export type UpgradeKind = "sentinel-weapons" | "production-efficiency";
@@ -208,8 +208,8 @@ export interface GameState {
    * Game mode. Absent means a skirmish, so skirmish states and snapshots made
    * before modes existed are unchanged.
    */
-  mode?: "survival";
-  /** Survival progress (issue #230); present exactly when `mode` is set. */
+  mode?: "survival" | "naval";
+  /** Survival progress (issue #230); present exactly when `mode` is `"survival"`. */
   survival?: SurvivalState;
 }
 

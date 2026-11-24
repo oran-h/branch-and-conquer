@@ -50,6 +50,21 @@
   border-color: #c9dfaa;
   background: #27362b;
 }
+#continue-game small {
+  display: block;
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 400;
+  color: #a8b69e;
+}
+.continue-note {
+  margin: 0;
+  color: #f0d68a;
+  font-size: 12px;
+}
+.continue-note:empty {
+  display: none;
+}
 .result-menu {
   width: 100%;
   margin-top: 10px;
@@ -58,12 +73,15 @@
 .pause-actions {
   display: flex !important;
   justify-content: center;
-  gap: 18px;
+  /* At narrow widths the row wraps between buttons, not inside a label. */
+  flex-wrap: wrap;
+  gap: 6px 18px;
   margin-top: 6px !important;
 }
 .pause-actions .text-button {
   font-size: 11px;
   letter-spacing: 0.3px;
+  white-space: nowrap;
 }
 /* Restart skirmish waiting for its confirming second activation (#191). Only
    the colour changes, so the centred row does not shift under the pointer. */
@@ -279,5 +297,111 @@
   }
   #start-screen .briefing p {
     margin: 6px 0;
+  }
+}
+
+/* A separate mode entry keeps its fixed island map distinct from map selection. */
+.naval-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  border-color: #3b8eaa;
+  background: linear-gradient(110deg, #123548, #10242f);
+}
+.naval-entry strong {
+  color: #a8e5f1;
+  font-size: 15px;
+}
+.naval-entry small {
+  display: block;
+  margin-top: 4px;
+  color: #9eb7c4;
+  font-size: 11px;
+}
+.naval-entry > span:last-child {
+  color: #82cddd;
+  font-size: 25px;
+}
+
+#start-screen .start-card[aria-labelledby="start-title"] {
+  width: min(820px, calc(100vw - 48px));
+  max-height: 100%;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: 1fr 1.12fr;
+  gap: 32px;
+}
+.menu-overview {
+  align-self: center;
+}
+.menu-controls {
+  min-width: 0;
+}
+.menu-controls .menu-difficulty {
+  border-top: 0;
+  padding-top: 0;
+}
+.naval-chart {
+  height: 128px;
+  margin-top: 30px;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid #518da544;
+  border-radius: 4px;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 23px, #9ccbd409 23px 24px),
+    repeating-linear-gradient(90deg, #102b38 0 23px, #9ccbd409 23px 24px);
+}
+.chart-island {
+  position: absolute;
+  z-index: 1;
+  top: 30px;
+  width: 52px;
+  height: 54px;
+  border: 1px solid #70957b;
+  border-radius: 35% 20% 40% 24%;
+  background: #435f4d;
+  box-shadow: 0 0 0 5px #70957b18;
+}
+.chart-home {
+  left: 22px;
+  border-right: 3px solid #7bd3ee;
+}
+.chart-enemy {
+  right: 22px;
+  border-left: 3px solid #e98d7b;
+  transform: rotate(180deg);
+}
+.chart-centre {
+  width: 26px;
+  height: 28px;
+  left: calc(50% - 13px);
+  top: 43px;
+}
+.chart-route {
+  position: absolute;
+  left: 57px;
+  right: 57px;
+  top: 21px;
+  height: 73px;
+  border: 1px dashed #a5cbd47a;
+  border-radius: 40%;
+}
+.naval-chart small {
+  position: absolute;
+  bottom: 8px;
+  left: 12px;
+  color: #9cbcc7;
+  font-size: 9px;
+  letter-spacing: 1px;
+}
+@media (max-width: 900px) {
+  #start-screen .start-card[aria-labelledby="start-title"] {
+    display: block;
+    width: 430px;
+  }
+  .naval-chart {
+    display: none;
   }
 }

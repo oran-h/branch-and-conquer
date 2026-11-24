@@ -27,6 +27,7 @@ import { planHeadquartersProduction } from "./production";
 import { findHomeThreat, planHardCombatOrders } from "./raids";
 import { assessEnemyTurtle } from "./siege";
 import { planBuildingRepairs, planTurretBuild } from "./turrets";
+import { planMines } from "./mines";
 import { tunnelAssault } from "./tunnel-routes";
 
 export { droneTarget, FIRST_DRONE_TICK } from "./drone-target";
@@ -62,6 +63,7 @@ export {
   FIGHTERS_PER_TANK,
   HARVESTER_GUARD_RADIUS,
   MAX_AI_ARTILLERY,
+  MAX_AI_MINES,
   MAX_AI_TURRETS,
   RAID_SQUAD_SIZE,
   type DifficultyProfile,
@@ -79,6 +81,13 @@ export {
   planTurretBuild,
 } from "./turrets";
 export { firingPosition, shipOrders } from "./navy";
+export {
+  MINE_RING_TILES,
+  MINE_SPACING_TILES,
+  mineSites,
+  planMines,
+  type MinePlan,
+} from "./mines";
 import { desiredHelicopterCount, enemyFlyers, helicopterCommands } from "./air";
 
 const FIRST_PRESSURE = 1000;
@@ -330,7 +339,7 @@ function normalCommands(
   if (!threat) result.push(...supplyDropCommands(seen, playerId, fighters));
   for (const harvester of harvesters.filter((e) => e.order.type === "idle")) {
     const deposit = seen.map.deposits
-      .filter((d) => d.amount > 0)
+      .filter((d) => d.amount > 0 && !d.salvage)
       .sort((a, b) => distance(a, harvester) - distance(b, harvester))[0];
     if (deposit)
       result.push({
@@ -438,6 +447,7 @@ export class SkirmishOpponent implements OpponentStrategy {
       Boolean(threat),
     );
     if (turretPlan.command) result.push(turretPlan.command);
+    surplus = turretPlan.creditsLeft;
 
     const attackTick =
       seen.tick >= profile.firstAttackTick &&
@@ -488,6 +498,23 @@ export class SkirmishOpponent implements OpponentStrategy {
       });
     }
 
+    const busy = new Set(combatPlan.orderedIds);
+    if (scout && scoutTarget) busy.add(scout.id);
+    const minePlan = planMines(
+      seen,
+      playerId,
+      hq,
+      enemy,
+      fighters,
+      busy,
+      profile,
+      surplus,
+      Boolean(threat),
+    );
+    result.push(...minePlan.commands);
+    // Anything that spends after the mines sees what they left.
+    surplus = minePlan.creditsLeft;
+
     const spreadHarvesters =
       profile.targetHarvesters > 2 || profile.antiTurtleHarvesters > 2;
     const assignedPerDeposit = new Map<number, number>();
@@ -503,7 +530,9 @@ export class SkirmishOpponent implements OpponentStrategy {
       }
     }
     for (const harvester of harvesters.filter((e) => e.order.type === "idle")) {
-      const available = seen.map.deposits.filter((d) => d.amount > 0);
+      const available = seen.map.deposits.filter(
+        (d) => d.amount > 0 && !d.salvage,
+      );
       const deposit = spreadHarvesters
         ? available.sort(
             (a, b) =>
@@ -533,4 +562,5 @@ export class SkirmishOpponent implements OpponentStrategy {
 }
 export { SurvivalOpponent } from "./survival";
 export * from "./tutorial";
+export { NavalOpponent } from "./naval";
 export * from "./air";

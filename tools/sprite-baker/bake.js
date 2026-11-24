@@ -125,7 +125,27 @@ async function loadModel(frame) {
     model.position.set(-center.x, -box.min.y, -center.z);
     pivot.scale.setScalar(frame.size / Math.max(size.x, size.z));
   }
-  return { pivot, materials: [...materials], setPose };
+  if (!frame.attach) return { pivot, materials: [...materials], setPose };
+  // Extra props turn with the model but keep their own scale.
+  const rig = new THREE.Group().add(pivot);
+  for (const prop of frame.attach) {
+    const { scene: object } = await new GLTFLoader().loadAsync(
+      `/models/${modelFile(prop.model)}`,
+    );
+    object.traverse((node) => {
+      if (node.isMesh)
+        for (const material of [node.material].flat()) materials.add(material);
+    });
+    const bounds = new THREE.Box3().setFromObject(object, true);
+    const center = bounds.getCenter(new THREE.Vector3());
+    object.position.set(-center.x, -center.y, -center.z);
+    const holder = new THREE.Group().add(object);
+    holder.scale.setScalar(prop.size / bounds.getSize(new THREE.Vector3()).y);
+    holder.position.fromArray(prop.position);
+    holder.rotation.fromArray(prop.rotation ?? [0, 0, 0]);
+    rig.add(holder);
+  }
+  return { pivot: rig, materials: [...materials], setPose };
 }
 
 function createStage(sheet) {

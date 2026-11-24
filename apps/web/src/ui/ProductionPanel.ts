@@ -1,3 +1,4 @@
+import { availableInMode } from "@bac/content";
 import { pieceStatsText } from "./piece-stats";
 import {
   TICKS_PER_SECOND,
@@ -54,7 +55,12 @@ export class ProductionPanel {
     for (const section of document.querySelectorAll<HTMLElement>(
       ".production-group",
     ))
-      section.hidden = (section.dataset.group === "ships") !== atPort;
+      section.hidden =
+        (section.dataset.group === "ships") !== atPort ||
+        (state.mode === "naval" &&
+          !["ships", "infantry", "support"].includes(
+            section.dataset.group ?? "",
+          ));
     $("production-title").textContent = atPort
       ? "Port production"
       : "Base production";
@@ -79,6 +85,7 @@ export class ProductionPanel {
             ? ""
             : validation.reason;
       const button = $<HTMLButtonElement>(`produce-${kind}`);
+      button.hidden = !availableInMode(kind, state.mode);
       button.disabled = !!reason;
       const duration = productionDuration(state, hq, kind) / TICKS_PER_SECOND;
       button.querySelector<HTMLElement>(".unit-time")!.textContent =
@@ -103,11 +110,20 @@ export class ProductionPanel {
       );
       // The detail line speaks only for the tiles shown: ships at a port,
       // everything else at the headquarters (#347).
-      if ((productionGroupOf(kind) === "ships") === atPort)
+      if (!button.hidden && (productionGroupOf(kind) === "ships") === atPort)
         reasons[kind] = reason;
       const feedback = $(`unavailable-${kind}`);
       feedback.textContent = reason;
       feedback.hidden = !reason;
+    }
+    for (const section of document.querySelectorAll<HTMLElement>(
+      ".production-group",
+    )) {
+      const count = section.querySelector(".production-group-count");
+      if (count)
+        count.textContent = String(
+          section.querySelectorAll(".production-button:not([hidden])").length,
+        );
     }
     updateProductionDetail(reasons);
     $("queue-count").textContent = `${hq?.queue.length ?? 0} / ${QUEUE_LIMIT}`;

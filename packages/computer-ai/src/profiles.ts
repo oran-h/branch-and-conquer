@@ -18,6 +18,9 @@ export const RAID_SQUAD_SIZE = 6;
 /** Maximum defensive towers (Turret + Sniper Tower) built near HQ in Hard mode. */
 export const MAX_AI_TURRETS = 2;
 
+/** Maximum mines Hard keeps on the enemy's route to its headquarters (of the four allowed). */
+export const MAX_AI_MINES = 2;
+
 /** Maximum cross-map Artillery units Hard builds to break a turtling opponent. */
 export const MAX_AI_ARTILLERY = 2;
 
@@ -60,6 +63,15 @@ export interface DifficultyProfile {
   minAttackForce: number;
   /** Squad size for dedicated Harvester/base raids (0 disables raids). */
   raidSquadSize: number;
+  /** Mines kept on the enemy's route to headquarters (0 disables mines). */
+  maxMines: number;
+  /**
+   * Minimum combat units before laying a mine. Hard waits for ten: with
+   * fewer, sending a Sentinel out cost it matches against Normal in headless
+   * trials, and with eight it no longer won the seed-2026 head-to-head in
+   * difficulty.test.ts within its 8,000-tick limit (see #443).
+   */
+  minFightersForMines: number;
 }
 
 export const DIFFICULTY_PROFILES: Readonly<
@@ -85,6 +97,8 @@ export const DIFFICULTY_PROFILES: Readonly<
     attackIntervalTicks: 600,
     minAttackForce: 4,
     raidSquadSize: 0,
+    maxMines: 0,
+    minFightersForMines: 0,
   },
   hard: {
     decisionInterval: 10,
@@ -106,5 +120,7 @@ export const DIFFICULTY_PROFILES: Readonly<
     attackIntervalTicks: 360,
     minAttackForce: 8,
     raidSquadSize: RAID_SQUAD_SIZE,
+    maxMines: MAX_AI_MINES,
+    minFightersForMines: 10,
   },
 };

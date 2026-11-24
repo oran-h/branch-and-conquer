@@ -5,11 +5,14 @@ import { WORLD_TO_SCREEN } from "./metrics";
 import { placeHealthLabel } from "./health-label-layout";
 
 const FONT = "battlefield-health-digits";
+/** The digits atlas, shared with other screen-sized labels (salvage piles). */
+export const HEALTH_DIGITS_FONT = FONT;
 const GLYPHS = "0123456789/";
 const CELL = 12;
 // Keep the display in screen pixels so zooming does not inflate the labels.
 // This fixed-width atlas uses the cell width as its native font size.
 const GLYPH_ADVANCE_PX = 5.5;
+export const HEALTH_GLYPH_ADVANCE_PX = GLYPH_ADVANCE_PX;
 const SIDE_PADDING = 5;
 const PANEL_HEIGHT = 17;
 const TRACK_HEIGHT = 2;

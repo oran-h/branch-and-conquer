@@ -584,7 +584,8 @@
 .army-button kbd {
   margin: 0 auto 0 8px;
 }
-.production-button strong kbd {
+.production-button strong kbd,
+.build-button kbd {
   margin-left: 8px;
   vertical-align: middle;
 }

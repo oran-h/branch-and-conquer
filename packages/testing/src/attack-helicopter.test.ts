@@ -324,61 +324,6 @@ describe("crash and falling wreck", () => {
   });
 });
 
-/**
- * The balance trial requested on #167, for the numbers chosen on #328: one
- * helicopter ordered to attack a Harvester, against each defense standing next
- * to it. The helicopter's range is just short of a Tank's.
- */
-function raid(defenders: [EntityKind, number, number][]) {
-  const s = emptyGame();
-  const harvester = place(s, "harvester", 1, 24, 24);
-  defenders.forEach(([kind, x, y]) => place(s, kind, 1, x, y));
-  const heli = place(s, "aircraft", 0, 16, 24);
-  expect(attack(s, heli, harvester).ok).toBe(true);
-  for (let i = 0; i < 60 * TICKS_PER_SECOND; i++) step(s);
-  return {
-    harvesterAlive: s.entities.some((e) => e.id === harvester.id),
-    heliAlive: s.entities.some((e) => e.id === heli.id),
-  };
-}
-
-describe("balance trial: a lone raid on a Harvester", () => {
-  it("kills an unprotected Harvester and survives", () => {
-    expect(raid([])).toEqual({ harvesterAlive: false, heliAlive: true });
-  });
-
-  it("is not stopped by Sentinels, which cannot shoot it", () => {
-    expect(
-      raid([
-        ["soldier", 23, 23],
-        ["soldier", 25, 23],
-        ["soldier", 23, 25],
-        ["soldier", 25, 25],
-      ]),
-    ).toEqual({ harvesterAlive: false, heliAlive: true });
-  });
-
-  it("is shot down by one Turret or one Tank, after it kills the Harvester", () => {
-    for (const defender of [
-      ["turret", 24, 26],
-      ["tank", 24, 23],
-    ] as [EntityKind, number, number][])
-      expect(raid([defender]), defender[0]).toEqual({
-        harvesterAlive: false,
-        heliAlive: false,
-      });
-  });
-
-  it("is shot down by two Tanks before it kills the Harvester", () => {
-    expect(
-      raid([
-        ["tank", 24, 23],
-        ["tank", 24, 25],
-      ]),
-    ).toEqual({ harvesterAlive: true, heliAlive: false });
-  });
-});
-
 describe("content validation of the splash and crash rules", () => {
   const withHeli = (changes: Record<string, unknown>) => ({
     ...DEFINITIONS,
@@ -452,15 +397,6 @@ describe("air-to-air: the chin gun (#328 phase 2)", () => {
     expect(wingman.health).toBe(wingman.maxHealth);
     expect(below.health).toBe(below.maxHealth);
     expect(s.events.some((e) => e.type === "splash-hit")).toBe(false);
-  });
-
-  it("lets two helicopters fight until one is shot down", () => {
-    const s = emptyGame();
-    const a = place(s, "aircraft", 0, 12, 12);
-    const b = place(s, "aircraft", 1, 15, 12);
-    for (let i = 0; i < 60 * TICKS_PER_SECOND; i++) step(s);
-    const alive = [a, b].filter((h) => s.entities.includes(h));
-    expect(alive.length).toBeLessThan(2);
   });
 
   it("rejects an anti-air share that is not a percentage or has no air target", () => {

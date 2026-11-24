@@ -28,6 +28,7 @@ import { restoreResearch } from "./research";
 import { restoreCableCar } from "./systems/cable-car";
 import { restoreBaseBlasts } from "./systems/base-blast";
 import { restoreDrones } from "./systems/drones";
+import { restoreNaval } from "./naval";
 import { restoreSurvival } from "./systems/survival";
 import { restoreSupplyDrop } from "./systems/supply-drops";
 import { restoreWrecks } from "./systems/crashes";
@@ -79,6 +80,40 @@ function restoreProductionIds(state: GameState): void {
     const id = command.productionId;
     if (legacy || !validProductionId(id) || id >= state.nextProductionId)
       throw invalid();
+  }
+}
+
+/**
+ * Salvage piles (#136) are the only deposits a match adds to its map. A pile
+ * must be marked exactly `true`, hold a positive whole amount, lie on the map
+ * and carry an id that the entity counter has already issued and that no other
+ * deposit uses, so a harvest order can never mean two deposits and a later
+ * `nextId++` can never issue the same id again. Crystal fields are unchanged.
+ */
+function restoreSalvagePiles(state: GameState): void {
+  const deposits: unknown = state.map.deposits;
+  if (!Array.isArray(deposits)) throw new Error("Invalid salvage pile");
+  for (const deposit of state.map.deposits) {
+    if (!deposit || typeof deposit !== "object")
+      throw new Error("Invalid salvage pile");
+    if (!Object.hasOwn(deposit, "salvage")) continue;
+    if (
+      deposit.salvage !== true ||
+      !Number.isSafeInteger(deposit.amount) ||
+      deposit.amount <= 0 ||
+      !Number.isSafeInteger(state.nextId) ||
+      !Number.isSafeInteger(deposit.id) ||
+      deposit.id <= 0 ||
+      deposit.id >= state.nextId ||
+      state.map.deposits.filter((d) => d.id === deposit.id).length !== 1 ||
+      !Number.isFinite(deposit.x) ||
+      !Number.isFinite(deposit.y) ||
+      deposit.x < 0 ||
+      deposit.y < 0 ||
+      deposit.x >= state.map.width * TILE ||
+      deposit.y >= state.map.height * TILE
+    )
+      throw new Error("Invalid salvage pile");
   }
 }
 
@@ -254,6 +289,7 @@ export function restore(snapshot: string): GameState {
       state.map.vantagePoints.length
   )
     throw new Error("Invalid vantage points");
+  restoreSalvagePiles(state);
   // Older saves allowed hidden mines inside this public construction zone.
   state.mines = state.mines.filter(
     (mine) => !inVantageBuildRadius(state, mine.tileX, mine.tileY),
@@ -290,6 +326,33 @@ export function restore(snapshot: string): GameState {
     )
       throw new Error("Invalid unit waypoints");
     entity.waypoints ??= [];
+    if (Object.hasOwn(entity, "passageMove")) {
+      const plan = entity.passageMove;
+      const valid =
+        plan &&
+        entity.order?.type === "move" &&
+        (entity.kind === "soldier" || entity.kind === "tank") &&
+        typeof plan.group === "string" &&
+        Number.isInteger(plan.rank) &&
+        plan.rank >= 0 &&
+        ["entry", "exit", "rally", "ready", "advance"].includes(plan.phase) &&
+        Number.isSafeInteger(plan.progressTick) &&
+        plan.progressTick >= 0 &&
+        plan.progressTick <= state.tick &&
+        (plan.bestDistance === null ||
+          (Number.isFinite(plan.bestDistance) && plan.bestDistance >= 0)) &&
+        [plan.entry, plan.exit, plan.rally, plan.goal].every(
+          (point) =>
+            point &&
+            Number.isSafeInteger(point.x) &&
+            Number.isSafeInteger(point.y) &&
+            point.x >= 0 &&
+            point.x < state.map.width * TILE &&
+            point.y >= 0 &&
+            point.y < state.map.height * TILE,
+        );
+      if (!valid) throw new Error("Invalid passage move");
+    }
     const shield = DEFINITIONS[entity.kind].shield;
     if (!Object.hasOwn(entity, "maxShield")) entity.maxShield = shield;
     if (!Object.hasOwn(entity, "shield")) entity.shield = shield;
@@ -347,6 +410,7 @@ export function restore(snapshot: string): GameState {
   restoreDrones(state);
   restoreSurvival(state);
   restoreSupplyDrop(state);
+  restoreNaval(state);
   // After the entities are checked, since a wreck's id may not be a living
   // entity's. Snapshots made before crashing wrecks (#328) have no list.
   restoreWrecks(state);

@@ -28,6 +28,11 @@ interface SupplyLayout {
 type FixedBattlefieldId = Exclude<BattlefieldId, "random">;
 
 const LAYOUTS: Record<BattlefieldId, SupplyLayout> = {
+  "tidal-reach": {
+    centre: { tileX: 36, tileY: 23 },
+    band: { minTileX: 20, maxTileX: 51 },
+    headquartersDistance: 18,
+  },
   // Red's nearest starting Sentinel is 26 steps from (36,23) and Blue's 27,
   // and the other way round for the mirror (35,24). (On the earlier 40x28
   // map, with the first crate always on the tile nearer to Red, Red took it
@@ -237,10 +242,16 @@ export function validateRandomSupplySites(map: Battlefield): void {
 
   const { band, headquartersDistance } = LAYOUTS.random;
   const headquarters = headquartersTiles("random");
-  const deposits = map.deposits.map((d) => ({
-    tileX: Math.floor(d.x / TILE),
-    tileY: Math.floor(d.y / TILE),
-  }));
+  // The catalogue was computed from the map's own crystal fields. A salvage
+  // pile (#136) is added during play wherever a loaded Harvester is destroyed,
+  // which may be on or beside a site, so it is not part of this check; restore
+  // validates each pile separately (`restoreSalvagePiles`).
+  const deposits = map.deposits
+    .filter((d) => !d.salvage)
+    .map((d) => ({
+      tileX: Math.floor(d.x / TILE),
+      tileY: Math.floor(d.y / TILE),
+    }));
   const seen = new Set<number>();
   let prev: SupplySite | null = null;
   for (const item of region) {

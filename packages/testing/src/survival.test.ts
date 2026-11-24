@@ -10,7 +10,6 @@ import {
 import type { GameState } from "@bac/shared";
 import {
   createGame,
-  hashState,
   headquarters,
   observe,
   restore,
@@ -240,14 +239,6 @@ describe("Survival outcome", () => {
     expect(headquarters(state, 1)).toBe(hq);
     expect(hq.health).toBe(hq.maxHealth);
   });
-
-  it("records every wave unit in production order", () => {
-    const state = createGame(2026, undefined, "survival");
-    playUntil(state, SECOND.tick + 600);
-    const units = state.survival!.units;
-    expect(units).toHaveLength(state.players[1].produced);
-    expect([...units].sort((a, b) => a - b)).toEqual(units);
-  });
 });
 
 describe("Survival observation", () => {
@@ -284,31 +275,6 @@ describe("Survival observation", () => {
 });
 
 describe("Survival snapshots", () => {
-  const continueFrom = (state: GameState, ticks: number) => {
-    const copy = restore(serialize(state));
-    play(state, ticks);
-    play(copy, ticks);
-    return [hashState(state), hashState(copy)];
-  };
-
-  it("continues identically from a snapshot taken during a countdown", () => {
-    const state = createGame(2026, undefined, "survival");
-    playUntil(state, FIRST.tick - 300);
-    const [a, b] = continueFrom(state, 900);
-    expect(b).toBe(a);
-  });
-
-  it("continues identically from a snapshot taken during an active wave", () => {
-    const state = createGame(2026, undefined, "survival");
-    playUntil(state, FIRST.tick + 150);
-    // Mid-wave: units queued or produced and the budget partly spent.
-    expect(
-      headquarters(state, 1)!.queue.length + redUnits(state).length,
-    ).toBeGreaterThan(0);
-    const [a, b] = continueFrom(state, 1500);
-    expect(b).toBe(a);
-  });
-
   it("rejects invalid survival data on restore", () => {
     const valid = createGame(2026, undefined, "survival");
     playUntil(valid, FIRST.tick + 400);

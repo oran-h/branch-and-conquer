@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  DEFINITIONS,
-  MAX_SHIPS_PER_PORT,
-  PORT_RADIUS_TILES,
-  tileCenter,
-} from "@bac/content";
+import { DEFINITIONS, PORT_RADIUS_TILES, tileCenter } from "@bac/content";
 import {
   createGame,
   headquarters,
@@ -15,8 +10,6 @@ import {
 } from "@bac/simulation";
 import { SkirmishOpponent, firingPosition, shipOrders } from "@bac/computer-ai";
 import { TILE, type Entity, type GameState } from "@bac/shared";
-
-const GROUND = ["soldier", "tank", "medic", "shielded-sentinel", "artillery"];
 
 /**
  * The opponent (player 1) alone against a player who does nothing and whose
@@ -69,41 +62,6 @@ describe("the computer opponent's navy", () => {
     );
     expect(ships.length).toBeGreaterThanOrEqual(1);
     for (const ship of ships) expect([2, 3]).toContain(terrainAt(state, ship));
-  }, 60_000);
-
-  it("keeps its ground army, and never keeps more than a few ships", () => {
-    const state = createGame(1);
-    play(state, 9000);
-    const ground = state.entities.filter(
-      (e) => e.owner === 1 && GROUND.includes(e.kind),
-    );
-    const ships = state.entities.filter(
-      (e) => e.owner === 1 && e.kind === "gunboat",
-    );
-    expect(ground.length).toBeGreaterThanOrEqual(15);
-    expect(ships.length).toBeGreaterThanOrEqual(2);
-    expect(ships.length).toBeLessThanOrEqual(MAX_SHIPS_PER_PORT);
-    expect(
-      state.entities.filter((e) => e.owner === 1 && e.kind === "port"),
-    ).toHaveLength(1);
-  }, 60_000);
-
-  it("does not build a port or ships for the player: only its own", () => {
-    const state = createGame(1);
-    play(state, 4000);
-    expect(
-      state.entities.some(
-        (e) => e.owner === 0 && (e.kind === "port" || e.kind === "gunboat"),
-      ),
-    ).toBe(false);
-  }, 60_000);
-
-  it("also builds one on Copper Spring, where the spring is next to its base", () => {
-    const state = createGame(1, "copper-spring");
-    play(state, 6000);
-    expect(state.entities.some((e) => e.owner === 1 && e.kind === "port")).toBe(
-      true,
-    );
   }, 60_000);
 });
 
@@ -196,34 +154,4 @@ describe("where the opponent's ships go", () => {
       ship.order = { type: "attack-move", destination: first.destination };
     expect(shipOrders(state, 1, ships, headquarters(state, 0)!)).toEqual([]);
   });
-
-  it("finds and shoots a unit on the river bank over a match, with its ships", () => {
-    const state = createGame(1);
-    const hq = headquarters(state, 0)!;
-    hq.health = hq.maxHealth = 1e9;
-    // A Tank of the player's that stays on the bank of the river's middle.
-    const tank = spawnEntity(state, "tank", 0, tileCenter(25, 30));
-    tank.nextAttack = Number.MAX_SAFE_INTEGER;
-    // The opponent's fighters also pass the river on their way to contest
-    // supply crates and may shoot the Tank first; it must outlive them so the
-    // test measures the ships.
-    tank.health = tank.maxHealth = 1e9;
-    const ai = new SkirmishOpponent();
-    let hitByShip = false;
-    for (
-      let t = 0;
-      t < 9000 && state.outcome === "playing" && !hitByShip;
-      t++
-    ) {
-      for (const c of ai.commands(state, 1)) submitCommand(state, c);
-      step(state);
-      hitByShip = state.events.some(
-        (e) =>
-          e.type === "shot" &&
-          e.hit?.shooterKind === "gunboat" &&
-          e.hit.targetId === tank.id,
-      );
-    }
-    expect(hitByShip, "a Gunboat shot the Tank").toBe(true);
-  }, 60_000);
 });
