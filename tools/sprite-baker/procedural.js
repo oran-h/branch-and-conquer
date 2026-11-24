@@ -223,6 +223,233 @@ export function buildDrone() {
 }
 
 /**
+ * A recon quadcopter (#370): a rounded team-painted shell over a dark
+ * chassis, four carbon arms in an X with metal motor pods, two-blade rotors
+ * over faint blur discs, an orange-striped front pair of arms so the heading
+ * reads at a glance, a stabilised camera gimbal with a large lens under the
+ * nose, a GPS puck and antenna on top, landing skids, and navigation lights
+ * (red left, green right, white tail strobe). Front is +Z; about 1 unit
+ * across the rotors.
+ */
+export function buildRecon() {
+  const paint = material("Recon_Paint", 0x4a7d9a, { roughness: 0.38 });
+  const shell = material("Recon_Shell", 0xd9dee0, { roughness: 0.35 });
+  const carbon = material("Recon_Carbon", 0x23282b, { roughness: 0.5 });
+  const dark = material("Recon_Dark", 0x31383b, { roughness: 0.6 });
+  const metal = material("Recon_Metal", 0xb3bbbf, {
+    roughness: 0.28,
+    metalness: 0.85,
+  });
+  const accent = material("Recon_Accent", 0xf08a24, { roughness: 0.4 });
+  const glass = material("Recon_Glass", 0x0d1418, {
+    roughness: 0.04,
+    metalness: 0.6,
+  });
+  const lensRing = material("Recon_Lens", 0x6fd3ff, {
+    emissive: 0x2aa8e0,
+    emissiveIntensity: 0.9,
+  });
+  const red = material("Recon_Red", 0xff4a2a, {
+    emissive: 0xff2a10,
+    emissiveIntensity: 1.2,
+  });
+  const green = material("Recon_Green", 0x3dff7a, {
+    emissive: 0x18e05a,
+    emissiveIntensity: 1.2,
+  });
+  const white = material("Recon_White", 0xffffff, {
+    emissive: 0xffffff,
+    emissiveIntensity: 0.9,
+  });
+  const blur = material("Recon_Blur", 0xe4ebee, {
+    transparent: true,
+    opacity: 0.28,
+    roughness: 0.9,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+
+  const drone = new THREE.Group();
+  const add = (mesh, x = 0, y = 0, z = 0) => {
+    mesh.position.set(x, y, z);
+    drone.add(mesh);
+    return mesh;
+  };
+  const body = 0.16;
+
+  // Chassis: a dark flattened core with a rounded, team-painted top shell
+  // and a light nose cap.
+  const core = add(
+    new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.12, 0.07, 32), dark),
+    0,
+    body,
+    0,
+  );
+  core.scale.set(1, 1, 1.35);
+  const top = add(
+    new THREE.Mesh(
+      new THREE.SphereGeometry(0.13, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2),
+      paint,
+    ),
+    0,
+    body + 0.03,
+    -0.01,
+  );
+  top.scale.set(1, 0.55, 1.35);
+  const nose = add(
+    new THREE.Mesh(new THREE.SphereGeometry(0.075, 24, 12), shell),
+    0,
+    body + 0.025,
+    0.15,
+  );
+  nose.scale.set(1.15, 0.6, 0.8);
+  // A seam line and two vents across the shell.
+  for (const z of [-0.06, 0.03])
+    add(
+      new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.006, 0.012), dark),
+      0,
+      body + 0.095,
+      z,
+    );
+
+  // Arms in an X, each with a motor pod, rotor and blur disc.
+  const reach = 0.36;
+  for (const [sx, sz] of [
+    [-1, 1],
+    [1, 1],
+    [-1, -1],
+    [1, -1],
+  ]) {
+    const angle = Math.atan2(sx, sz);
+    const length = Math.hypot(reach, reach);
+    const arm = new THREE.Mesh(
+      new THREE.BoxGeometry(0.045, 0.03, length),
+      carbon,
+    );
+    arm.rotation.y = angle;
+    add(arm, (sx * reach) / 2, body + 0.01, (sz * reach) / 2);
+    if (sz > 0) {
+      // Orange stripe on the front arms: the heading at a glance.
+      const stripe = new THREE.Mesh(
+        new THREE.BoxGeometry(0.048, 0.006, length * 0.35),
+        accent,
+      );
+      stripe.rotation.y = angle;
+      add(stripe, sx * reach * 0.62, body + 0.028, sz * reach * 0.62);
+    }
+    const x = sx * reach,
+      z = sz * reach;
+    // Motor pod and bell.
+    add(
+      new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.06, 24), dark),
+      x,
+      body + 0.02,
+      z,
+    );
+    add(
+      new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.038, 0.03, 24), metal),
+      x,
+      body + 0.065,
+      z,
+    );
+    // Two-blade rotor, turned differently on each corner, and a blur disc.
+    for (const turn of [0, Math.PI]) {
+      const blade = new THREE.Mesh(
+        new THREE.BoxGeometry(0.2, 0.006, 0.03),
+        carbon,
+      );
+      blade.geometry.translate(0.1, 0, 0);
+      blade.rotation.y = turn + (sx * sz > 0 ? 0.5 : -0.5);
+      add(blade, x, body + 0.085, z);
+    }
+    add(
+      new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.02, 12), metal),
+      x,
+      body + 0.09,
+      z,
+    );
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(0.2, 48), blur);
+    disc.rotation.x = -Math.PI / 2;
+    add(disc, x, body + 0.083, z);
+    // Navigation lights under the front motors, a strobe at the back.
+    if (sz > 0)
+      add(
+        new THREE.Mesh(
+          new THREE.SphereGeometry(0.016, 12, 8),
+          sx < 0 ? red : green,
+        ),
+        x,
+        body - 0.02,
+        z + 0.035,
+      );
+  }
+  add(
+    new THREE.Mesh(new THREE.SphereGeometry(0.015, 12, 8), white),
+    0,
+    body + 0.04,
+    -0.2,
+  );
+
+  // Camera gimbal under the nose: yoke, ball housing, lens and glowing ring.
+  add(
+    new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, 0.03), dark),
+    0,
+    body - 0.05,
+    0.11,
+  );
+  const ball = add(
+    new THREE.Mesh(new THREE.SphereGeometry(0.06, 28, 18), shell),
+    0,
+    body - 0.085,
+    0.13,
+  );
+  ball.scale.set(1, 0.95, 1);
+  const lens = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.034, 0.034, 0.03, 28),
+    glass,
+  );
+  lens.rotation.x = Math.PI / 2;
+  add(lens, 0, body - 0.09, 0.185);
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(0.036, 0.007, 10, 28),
+    lensRing,
+  );
+  add(ring, 0, body - 0.09, 0.2);
+
+  // GPS puck and a short antenna on top.
+  add(
+    new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.02, 24), shell),
+    0,
+    body + 0.105,
+    -0.07,
+  );
+  add(
+    new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.08, 8), dark),
+    0.05,
+    body + 0.12,
+    -0.12,
+  );
+
+  // Landing skids: two rails on short struts.
+  for (const side of [-1, 1]) {
+    add(
+      new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.014, 0.3), carbon),
+      side * 0.11,
+      0.02,
+      0,
+    );
+    for (const z of [-0.09, 0.09])
+      add(
+        new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.13, 0.012), carbon),
+        side * 0.1,
+        0.085,
+        z,
+      );
+  }
+  return drone;
+}
+
+/**
  * The Bulldozer (#412): a tracked dozer with a wide curved front blade on
  * push arms, a team-painted body and cab with dark windows and a roll cage,
  * an exhaust stack, hazard stripes on the blade and a ripper at the back.
@@ -368,5 +595,6 @@ export function buildBulldozer() {
 
 export const PROCEDURAL = {
   drone: buildDrone,
+  recon: buildRecon,
   bulldozer: buildBulldozer,
 };

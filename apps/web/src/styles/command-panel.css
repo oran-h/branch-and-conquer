@@ -185,6 +185,7 @@
 #dig-trench,
 #airstrike,
 #strike-drone,
+#recon-drone,
 #research-sentinel-weapons,
 #research-production-efficiency,
 #base-blast,
@@ -683,4 +684,20 @@
   .build-button.new-hint {
     animation: none;
   }
+}
+
+/* Camouflage (#321): full-width Sentinel action with the side's leaf stock. */
+#camouflage {
+  grid-column: 1 / -1;
+}
+#camouflage-stock {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #8fc46a;
+  font-variant-numeric: tabular-nums;
+}
+.camouflage-icon {
+  width: 13px;
+  height: 13px;
 }

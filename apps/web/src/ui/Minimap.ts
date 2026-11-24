@@ -26,6 +26,7 @@ import {
   MINIMAP_TERRITORY_ALPHA,
   territorySignature,
 } from "../rendering/TerritoryRenderer";
+import { isReconContact } from "../rendering/recon-contacts";
 import { drawMinimapTeamMarker } from "../rendering/team-markers";
 import { settings } from "../settings";
 
@@ -323,6 +324,19 @@ export class Minimap {
       for (let x = 0; x < map.width; x++)
         if (explored[y * map.width + x] !== 1)
           c.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+
+    // Recon contacts (#370): enemies a recon drone sees on unexplored ground
+    // are drawn again over the shroud, ringed, while they are seen.
+    for (const entity of state.entities) {
+      if (!isReconContact(state, entity)) continue;
+      const x = entity.x * toMini,
+        y = entity.y * toMini;
+      c.fillStyle = TEAM_COLORS[entity.owner];
+      c.fillRect(x - 2, y - 2, 4, 4);
+      c.strokeStyle = "#f4f7f2";
+      c.lineWidth = 1;
+      c.strokeRect(x - 3, y - 3, 6, 6);
+    }
 
     const camera = this.camera();
     if (camera) {

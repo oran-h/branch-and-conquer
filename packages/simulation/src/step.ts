@@ -12,10 +12,12 @@ import { resolveBaseBlasts } from "./systems/base-blast";
 import { resolveWrecks } from "./systems/crashes";
 import { separateFlyers } from "./systems/flight";
 import { resolveDrones } from "./systems/drones";
+import { resolveRecons } from "./systems/recon";
 import { resolveRepairs } from "./buildings/repair";
 import { maintainTunnels, updateTunnelUnit } from "./tunnels/transit";
 import { resolveSupplyDrops } from "./systems/supply-drops";
 import { revealVision } from "./systems/vision";
+import { updateCamouflage } from "./systems/camouflage";
 import { updateTerritory } from "./systems/territory";
 import { passageActions, updatePassageMove } from "./systems/passage-move";
 import { resolveCableCar } from "./systems/cable-car";
@@ -45,6 +47,8 @@ export function step(
   // Drones fly before units act: a rifle that fires at a drone this tick has
   // spent its shot on it.
   resolveDrones(state, observer);
+  // Recon drones fly before units act too, for the same reason.
+  resolveRecons(state);
   const passages = passageActions(state);
   for (const entity of state.entities)
     if (
@@ -69,6 +73,7 @@ export function step(
   if (state.tunnels.length) maintainTunnels(state);
   resolveCableCar(state);
   resolveSupplyDrops(state);
+  updateCamouflage(state);
   revealVision(state);
   resolveBaseBlasts(state, observer);
   if (state.tick % territory.updateIntervalTicks === 0)

@@ -10,11 +10,13 @@ import {
   type GameState,
 } from "@bac/shared";
 import { trenchSiteCheck } from "./systems/trenches";
+import { camouflageStateValid } from "./systems/camouflage";
 import { MAX_WAYPOINTS } from "./orders";
 import { revealVision, unexplored } from "./systems/vision";
 import { startTerritory } from "./systems/territory";
 import {
   BASE_PRICE_HARVESTERS,
+  CAMOUFLAGE_STOCK_LIMIT,
   DEFINITIONS,
   airstrikeDuration,
   HARVESTER_PRICE_STEP,
@@ -31,6 +33,7 @@ import { restoreCableCar } from "./systems/cable-car";
 import { restoreBaseBlasts } from "./systems/base-blast";
 import { restoreDrones } from "./systems/drones";
 import { restoreNaval } from "./naval";
+import { restoreRecons } from "./systems/recon";
 import { restoreSurvival } from "./systems/survival";
 import { restoreSupplyDrop } from "./systems/supply-drops";
 import { restoreWrecks } from "./systems/crashes";
@@ -374,6 +377,16 @@ export function restore(snapshot: string): GameState {
       entity.nextHealTick < 0
     )
       throw new Error("Unsupported or invalid snapshot");
+    // Snapshots made before camouflage (#321) have neither field.
+    for (const field of ["camouflagedUntil", "camouflageProgress"] as const) {
+      if (!Object.hasOwn(entity, field)) entity[field] = 0;
+      else if (!Number.isSafeInteger(entity[field]) || entity[field] < 0)
+        throw new Error("Unsupported or invalid snapshot");
+    }
+    // Only values the ability can produce: no cloak longer than one use, no
+    // gathering past the payout, nothing on a kind that cannot hide.
+    if (!camouflageStateValid(state, entity))
+      throw new Error("Unsupported or invalid snapshot");
     // Snapshots made before retaliation have no attacker memory. Present
     // values must be a safe entity ID (or null) and a tick no later than now.
     if (!Object.hasOwn(entity, "lastAttackerId")) entity.lastAttackerId = null;
@@ -402,7 +415,16 @@ export function restore(snapshot: string): GameState {
   restoreProductionIds(state);
   restoreTunnels(state);
   restoreProductionPrices(state);
-  for (const player of state.players) player.nextBuildTick ??= 0;
+  for (const player of state.players) {
+    player.nextBuildTick ??= 0;
+    if (!Object.hasOwn(player, "camouflage")) player.camouflage = 0;
+    else if (
+      !Number.isSafeInteger(player.camouflage) ||
+      player.camouflage < 0 ||
+      player.camouflage > CAMOUFLAGE_STOCK_LIMIT
+    )
+      throw new Error("Unsupported or invalid snapshot");
+  }
   // Version 1 snapshots made before fog of war have no exploration: start
   // from what each player's entities can see now.
   if (!Object.hasOwn(state, "explored")) {
@@ -425,6 +447,7 @@ export function restore(snapshot: string): GameState {
   restoreResearch(state);
   restoreBaseBlasts(state);
   restoreDrones(state);
+  restoreRecons(state);
   restoreSurvival(state);
   restoreSupplyDrop(state);
   restoreNaval(state);

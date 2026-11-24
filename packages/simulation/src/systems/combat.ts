@@ -17,6 +17,7 @@ import { splashShot } from "./splash";
 import { effectiveAttackDamage, effectiveAttackRange } from "../topography";
 import { spotted } from "./siege";
 import { shotDamage } from "../damage";
+import { reveal } from "./camouflage";
 
 export function inRange(entity: Point, target: Entity, range: number): boolean {
   return distance(entity, target) <= range + DEFINITIONS[target.kind].radius;
@@ -108,6 +109,8 @@ export function fireShot(
 ): void {
   const def = DEFINITIONS[attacker.kind];
   const shield = target.shield;
+  // Firing gives a camouflaged unit away (#321).
+  reveal(attacker);
   // The splash belongs to the main weapon; a secondary anti-air gun's shot
   // at a flyer does not splash. A blast that includes the target (the
   // Grenadier) replaces the direct hit; otherwise the target takes the direct

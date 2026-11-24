@@ -42,6 +42,8 @@ export function spawnEntity(
     repair: null,
     nextRepairTick: 0,
     nextHealTick: 0,
+    camouflagedUntil: 0,
+    camouflageProgress: 0,
     lastAttackerId: null,
     lastAttackedTick: -1,
     clearProgress: 0,
@@ -62,6 +64,8 @@ export function applyDamage(
   amount: number,
   observer?: DamageObserver,
 ): void {
+  // Any hit gives a camouflaged unit away (#321).
+  if (amount > 0) entity.camouflagedUntil = 0;
   const absorbed = Math.min(entity.shield, amount);
   entity.shield -= absorbed;
   entity.health -= amount - absorbed;

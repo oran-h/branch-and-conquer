@@ -2,6 +2,10 @@ import { TICKS_PER_SECOND, TILE } from "@bac/shared";
 import {
   AIRSTRIKE_COST,
   AIRSTRIKE_DAMAGE,
+  CAMOUFLAGE_GATHER_TICKS,
+  CAMOUFLAGE_STOCK_LIMIT,
+  CAMOUFLAGE_TICKS,
+  CAMOUFLAGE_UNITS_PER_USE,
   BASE_BLAST_CHARGE_TICKS,
   BASE_BLAST_DAMAGE,
   BASE_BLAST_RADIUS,
@@ -14,6 +18,8 @@ import {
   DRONE_RENEW_TICKS,
   DRONE_START_STOCK,
   HARVESTER_PRICE_STEP,
+  RECON_COST,
+  RECON_ENDURANCE_TICKS,
   SUPPLY_DROP,
   UPGRADES,
 } from "@bac/content";
@@ -67,6 +73,7 @@ export function helpDialog(): string {
       <dt>Headquarters → Airstrike</dt><dd>Click the center of a row of three tiles to spend ${AIRSTRIKE_COST} credits. A plane flies across the map and drops missiles in sequence. Each hit deals ${AIRSTRIKE_DAMAGE} damage to friendly and enemy units and buildings on that tile (headquarters are not damaged; Attack Helicopters fly clear of the missiles). Right click or Escape cancels targeting.</dd>
       <dt>Headquarters → Base Blast</dt><dd>Once per match, for a base under siege: click twice to confirm. A red zone of ${BASE_BLAST_RADIUS / TILE} tiles around your headquarters charges for ${BASE_BLAST_CHARGE_TICKS / TICKS_PER_SECOND} seconds, then every unit above ground in it, yours too, takes ${BASE_BLAST_DAMAGE} damage. Attack Helicopters are hit too; underground troops and buildings are not hurt. A traveller that exits into the zone before detonation is hit. The headquarters loses a quarter of its health, and the enemy can retreat while it charges. The computer fires its own when you besiege its base: pull back from its red zone.</dd>
       <dt>Headquarters → Strike drone</dt><dd>Click a tile you have explored to launch a drone from your headquarters. You start with ${DRONE_START_STOCK}, earn ${DRONE_RENEW_TICKS === 60 * TICKS_PER_SECOND ? "one a minute" : `one every ${DRONE_RENEW_TICKS / TICKS_PER_SECOND / 60} minutes`} and hold up to ${DRONE_MAX_STOCK}; they cost no credits. It flies there in a few seconds and explodes: ${DRONE_CENTER_DAMAGE} damage on the target tile and ${DRONE_EDGE_DAMAGE} on the eight around it, to friendly and enemy units and buildings alike (headquarters and Attack Helicopters are not damaged). Both sides see the target marker while it flies, and rifles (Sentinels, Medics, Turrets) in range can shoot it down. Right click or Escape cancels targeting.</dd>
+      <dt>Headquarters → Recon drone</dt><dd>Spend ${RECON_COST} credits, then click 2–4 waypoints and press Enter (the fourth launches at once; Backspace removes the last, right click or Escape cancels). The drone flies the route once, for up to ${RECON_ENDURANCE_TICKS / TICKS_PER_SECOND} seconds, and shows enemies near it through the fog while it flies. It explores nothing: they disappear again once it moves on. While it sees an enemy, your Artillery can fire on it. Rifles that can aim at the air (Sentinels, Medics, Turrets) shoot it down; one recon drone per side flies at a time.</dd>
       <dt>Headquarters → Sentinel Weapons</dt><dd>Spend 150 credits once to research it in 30 seconds alongside production. When it finishes, your Sentinels and Shielded Sentinels deal 16 damage per shot instead of 13. Select one of your units to see its damage.</dd>
       <dt>Headquarters → Production Efficiency</dt><dd>Spend ${EFFICIENCY.cost} credits once on ${seconds(EFFICIENCY.researchTicks)} seconds of research alongside production. Headquarters jobs that start after completion take ${100 - EFFICIENCY.productionDurationPercent!}% less time, rounded up to a whole simulation tick. Waiting jobs benefit when they start. A job already running keeps its timing. Production tiles and queue estimates show the current effective timing. Ports use their normal production time.</dd>
       <dt>Supply drops</dt><dd>The first supply crate lands between the two bases, on one of two mirrored tiles that alternate from match to match (on Copper Spring, whose middle is a lake, on the northern or southern shelf), ${seconds(SUPPLY_DROP.firstLandTick)} seconds into the match, then another every ${seconds(SUPPLY_DROP.intervalTicks)} seconds somewhere in the middle of the map. Later crates come in mirrored pairs, so each side gets the nearer crate of a pair once; the sites change from match to match. The status above the minimap and a marker on the battlefield and minimap announce it ${seconds(SUPPLY_DROP.noticeTicks)} seconds before it lands. Keep combat units within ${SUPPLY_DROP.radius / TILE} tiles of the crate, with no enemy combat unit there, for ${seconds(SUPPLY_DROP.captureTicks)} seconds to gain ${SUPPLY_DROP.reward} credits; the count restarts when an enemy combat unit enters the ring or all of yours leave it. The status line and the ring show the crate's state: a solid gold ring when it is open, a dashed white ring when both sides are in it, and the holder's arc with a B or R badge, plus the seconds left, while one side holds it. Who holds a crate shows only once your units have explored its ground: until then it reads as open, and a computer capture as claimed. Harvesters and buildings neither capture nor block a crate. An unclaimed crate disappears after ${seconds(SUPPLY_DROP.lifetimeTicks)} seconds. The computer contests crates too.</dd>
@@ -87,8 +94,10 @@ export function helpDialog(): string {
       <dt>E, then click</dt><dd>Attack move: advance and engage enemies en route</dd>
       <dt>Patrol, then click</dt><dd>Combat units repeat a route from their starting tile. In a group, units already on the destination hold position. Combat takes priority, so Artillery can stay put while it has a target. Stop or give a new order to end the patrol. An obstructed endpoint ends a ground unit's patrol; an Attack Helicopter patrols over anything.</dd>
       <dt>X</dt><dd>Stop selected units</dd>
+      <dt>V / Camouflage</dt><dd>Hide up to ${CAMOUFLAGE_UNITS_PER_USE} selected Sentinels from the enemy for ${CAMOUFLAGE_TICKS / TICKS_PER_SECOND} seconds, spending one camouflage (the leaf count on the button). A Sentinel standing idle beside a forest gathers one every ${CAMOUFLAGE_GATHER_TICKS / TICKS_PER_SECOND} seconds, up to ${CAMOUFLAGE_STOCK_LIMIT} per side. Hidden units cannot be seen or targeted, but firing, taking damage or an enemy unit within a tile reveals them, so give a move order to sneak past.</dd>
       <dt>Shift + 1–9</dt><dd>Save selection as a control group (nothing selected clears it)</dd>
       <dt>1–9</dt><dd>Select a control group</dd>
+      <dt>1–9 twice quickly</dt><dd>Select a control group and centre the camera on it (B goes back); double-clicking its button in the group bar does the same</dd>
       <dt>WASD / arrows</dt><dd>Pan the camera</dd>
       <dt>Click / drag minimap</dt><dd>Move the camera across the battlefield. While Attack move or Patrol is armed, a click sets its destination instead</dd>
       <dt>Right click minimap</dt><dd>Order selected units (or set rally point) without moving the camera</dd>

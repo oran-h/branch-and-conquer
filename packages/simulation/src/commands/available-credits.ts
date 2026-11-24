@@ -3,6 +3,7 @@ import {
   AIRSTRIKE_COST,
   DEFINITIONS,
   MINE_COST,
+  RECON_COST,
   TRENCH_COST,
   UPGRADES,
   isHarvester,
@@ -34,6 +35,8 @@ export function commandCost(
       return TRENCH_COST;
     case "airstrike":
       return AIRSTRIKE_COST;
+    case "launch-recon":
+      return RECON_COST;
     case "research":
       return UPGRADES[c.upgrade].cost;
     case "produce": {

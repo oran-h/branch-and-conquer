@@ -132,7 +132,10 @@ export class EffectsRenderer {
         g.fillStyle(0xffe5aa, fade);
         g.fillCircle(x, y - 26, 2.5);
       }
-      if (event.type === "drone-down" && age < 14) {
+      if (
+        (event.type === "drone-down" || event.type === "recon-down") &&
+        age < 14
+      ) {
         // Shot down: a small dark puff where it fell.
         g.fillStyle(0x4b4f4c, (14 - age) / 18);
         g.fillCircle(x, y - 26, reduced ? 9 : 5 + age * 0.6);

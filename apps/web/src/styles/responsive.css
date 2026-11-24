@@ -48,6 +48,23 @@
     display: none;
   }
 }
+/* Below the 1366 px desktop size the wordmark gives its room to the control
+   hint, which otherwise shrinks to a sliver (#465). The B mark stays, and the
+   link keeps its accessible name. */
+@media (max-width: 1365px) {
+  .brand > span:not(.brand-mark) {
+    display: none;
+  }
+}
+/* Narrower than any supported layout, the hint has no room left: hide it
+   rather than squeeze it, and its Hide/Show toggle with it, so the toggle
+   never reports an expanded hint nobody can see (review of #466). */
+@media (max-width: 1023px) {
+  .topbar-hint,
+  #toggle-control-hint {
+    display: none;
+  }
+}
 @media (max-width: 1100px) {
   .operation {
     display: none;

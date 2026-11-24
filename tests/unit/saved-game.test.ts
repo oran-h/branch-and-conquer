@@ -9,6 +9,7 @@ import {
 import {
   BATTLEFIELDS,
   NAVAL_BATTLEFIELD,
+  RECON_COST,
   isClearableTerrain,
   tileCenter,
 } from "../../packages/content/src";
@@ -19,6 +20,7 @@ import type {
   GameState,
 } from "../../packages/shared/src";
 import { commandShapeOk } from "../../apps/web/src/saved-command-shape";
+import { availableCredits } from "../../packages/simulation/src/commands/available-credits";
 import { advance } from "../../packages/testing/src/index";
 import {
   MAX_COMMAND_LEAD,
@@ -163,6 +165,16 @@ const SAMPLES: GameCommand[] = [
     headquartersId: 1,
     tileX: 5,
     tileY: 5,
+  },
+  {
+    type: "launch-recon",
+    playerId: 0,
+    tick: 100,
+    headquartersId: 1,
+    route: [
+      { tileX: 5, tileY: 5 },
+      { tileX: 9, tileY: 7 },
+    ],
   },
   {
     type: "move",
@@ -795,5 +807,156 @@ describe("loading refuses what it cannot trust", () => {
     expect(parseSavedGame(memoryStoreText()).ok).toBe(true);
     expect(SAVE_FORMAT).toBe(1);
     expect(SAVE_KEY).toBe("bac-saved-game");
+  });
+});
+
+describe("saved recon drone orders (#370)", () => {
+  const state = createGame(77);
+  const recon = (route: unknown) => ({
+    type: "launch-recon",
+    playerId: 0,
+    tick: 100,
+    headquartersId: 1,
+    route,
+  });
+  const tile = (tileX: unknown, tileY: unknown) => ({ tileX, tileY });
+
+  it("accepts two to four tiles on the battlefield", () => {
+    const { width, height } = state.map;
+    const corner = tile(width - 1, height - 1);
+    expect(commandShapeOk(state, recon([tile(0, 0), corner]))).toBe(true);
+    expect(
+      commandShapeOk(
+        state,
+        recon([tile(1, 1), tile(2, 2), tile(3, 3), corner]),
+      ),
+    ).toBe(true);
+  });
+
+  it("refuses a malformed route", () => {
+    const { width, height } = state.map;
+    const ok = tile(4, 4);
+    const refused: [string, unknown][] = [
+      ["one waypoint", [ok]],
+      ["five waypoints", [ok, ok, ok, ok, ok]],
+      ["no waypoints", []],
+      ["a route that is not a list", "4,4"],
+      ["a null waypoint", [ok, null]],
+      ["a list as a waypoint", [ok, [4, 4]]],
+      ["a fractional tile", [ok, tile(4.5, 4)]],
+      ["a negative tile", [ok, tile(-1, 4)]],
+      ["a tile past the right edge", [ok, tile(width, 4)]],
+      ["a tile past the bottom edge", [ok, tile(4, height)]],
+      ["a tile given as text", [ok, tile("4", 4)]],
+      ["a missing coordinate", [ok, { tileX: 4 }]],
+      ["an extra field on a waypoint", [ok, { ...ok, altitude: 3 }]],
+    ];
+    for (const [name, route] of refused)
+      expect(commandShapeOk(state, recon(route)), name).toBe(false);
+  });
+
+  /** A game where both sides have a legal recon launch scheduled ahead. */
+  function withFutureRecons(lead: number): GameState {
+    const game = createGame(77);
+    advance(game, 100, []);
+    for (const playerId of [0, 1] as const) {
+      const hq = game.entities.find(
+        (e) => e.owner === playerId && e.kind === "headquarters",
+      )!;
+      const hx = Math.floor(hq.x / 1000),
+        hy = Math.floor(hq.y / 1000);
+      const step = playerId === 0 ? 4 : -4;
+      const result = submitCommand(game, {
+        type: "launch-recon",
+        playerId,
+        tick: game.tick + lead,
+        headquartersId: hq.id,
+        route: [
+          { tileX: hx + step, tileY: hy },
+          { tileX: hx + 2 * step, tileY: hy },
+        ],
+      });
+      expect(result.ok, `player ${playerId}`).toBe(true);
+    }
+    return game;
+  }
+
+  it("continues pending launches for both sides exactly like an uninterrupted match", () => {
+    const original = withFutureRecons(60);
+    expect(
+      original.commands.filter((c) => c.type === "launch-recon"),
+    ).toHaveLength(2);
+    const store = memoryStore();
+    expect(saveGame(original, store)).toBe(true);
+    const loaded = loadSavedGame(store);
+    if (!loaded.ok) throw new Error(loaded.reason);
+    expect(loaded.state.commands).toEqual(original.commands);
+    expect(hashState(loaded.state)).toBe(hashState(original));
+
+    // The launch cost stays reserved while it waits, in both games.
+    for (const owner of [0, 1] as const) {
+      const credits = original.players[owner]!.credits;
+      expect(availableCredits(original, owner)).toBe(credits - RECON_COST);
+      expect(availableCredits(loaded.state, owner)).toBe(
+        availableCredits(original, owner),
+      );
+    }
+    // A second drone is refused in both while the first is still queued.
+    const second = (game: GameState) => {
+      const hq = game.entities.find(
+        (e) => e.owner === 0 && e.kind === "headquarters",
+      )!;
+      return submitCommand(game, {
+        type: "launch-recon",
+        playerId: 0,
+        tick: game.tick,
+        headquartersId: hq.id,
+        route: [
+          { tileX: 5, tileY: 5 },
+          { tileX: 6, tileY: 6 },
+        ],
+      }).ok;
+    };
+    expect(second(structuredClone(original))).toBe(false);
+    expect(second(structuredClone(loaded.state))).toBe(false);
+
+    // Past the launch tick both drones fly, charged once, in both games.
+    const creditsBefore = original.players.map((p) => p.credits);
+    advance(original, 90, []);
+    advance(loaded.state, 90, []);
+    expect(original.recons.map((r) => r.owner).sort()).toEqual([0, 1]);
+    expect(loaded.state.recons).toEqual(original.recons);
+    for (const owner of [0, 1] as const)
+      expect(original.players[owner]!.credits).toBeLessThanOrEqual(
+        creditsBefore[owner]! - RECON_COST + 100,
+      );
+    expect(loaded.state.players.map((p) => p.credits)).toEqual(
+      original.players.map((p) => p.credits),
+    );
+    expect(hashState(loaded.state)).toBe(hashState(original));
+
+    // And they stay identical through the flights and after them.
+    advance(original, 400, []);
+    advance(loaded.state, 400, []);
+    expect(hashState(loaded.state)).toBe(hashState(original));
+  });
+
+  it("refuses a saved pending launch whose route was edited", () => {
+    const edits: [string, (route: Record<string, unknown>[]) => unknown][] = [
+      ["cut to one waypoint", (r) => r.slice(0, 1)],
+      ["moved off the map", (r) => [r[0], { tileX: 9999, tileY: 1 }]],
+      ["given an extra field", (r) => [r[0], { ...r[1], z: 1 }]],
+    ];
+    for (const [name, edit] of edits) {
+      const text = tampered(withFutureRecons(60), (snapshot) => {
+        const command = snapshot.commands.find(
+          (c) => c.type === "launch-recon",
+        ) as unknown as { route: Record<string, unknown>[] };
+        expect(command).toBeDefined();
+        command.route = edit(command.route) as Record<string, unknown>[];
+      });
+      const result = parseSavedGame(text);
+      expect(result.ok, name).toBe(false);
+    }
   });
 });

@@ -29,6 +29,7 @@ import {
 } from "../../simulation/src/entities";
 import { isBuilding, tileOf } from "../../simulation/src/buildings/occupancy";
 import { event } from "../../simulation/src/events";
+import { reveal } from "../../simulation/src/systems/camouflage";
 import { fireShot } from "../../simulation/src/systems/combat";
 import { exploreAll } from "./explore";
 import { tunnelGame } from "./tunnel-fixtures";
@@ -141,7 +142,7 @@ function legacySplashShot(
   }
 }
 
-/** `fireShot` as it was before #375. */
+/** `fireShot` as it was before #375 (with #321's reveal, merged meanwhile). */
 function legacyFireShot(
   state: GameState,
   attacker: Entity,
@@ -150,6 +151,7 @@ function legacyFireShot(
 ) {
   const def = DEFINITIONS[attacker.kind];
   const shield = target.shield;
+  reveal(attacker);
   const blast = LEGACY_BLAST[attacker.kind as keyof typeof LEGACY_BLAST];
   if (blast)
     legacyExplode(

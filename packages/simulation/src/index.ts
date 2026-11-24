@@ -22,6 +22,11 @@ export { survivedAllWaves } from "./systems/survival";
 export { canTarget, isAirborne, layerOf } from "./targeting";
 export { airstrikeAvailability } from "./systems/airstrikes";
 export {
+  camouflageAvailable,
+  isCamouflaged,
+  isSentinel,
+} from "./systems/camouflage";
+export {
   canEnterTrench,
   hasTrench,
   isEntrenched,
@@ -34,6 +39,7 @@ export {
   droneBlastCanHit,
   dronesReady,
 } from "./systems/drones";
+export { reconAvailability, reconSees, validRoute } from "./systems/recon";
 export {
   resolveSupplyDrops,
   restoreSupplyDrop,

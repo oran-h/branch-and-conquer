@@ -30,6 +30,11 @@ export type GameCommand =
       tileY: number;
     })
   | (CommandBase & {
+      type: "launch-recon";
+      headquartersId: number;
+      route: { tileX: number; tileY: number }[];
+    })
+  | (CommandBase & {
       type: "launch-drone";
       headquartersId: number;
       tileX: number;
@@ -53,6 +58,7 @@ export type GameCommand =
     })
   | (CommandBase & { type: "return-cargo"; harvesterId: number })
   | (CommandBase & { type: "stop"; entityIds: number[] })
+  | (CommandBase & { type: "camouflage"; entityIds: number[] })
   | (CommandBase & {
       type: "board-cable-car";
       station: CableCarStation;

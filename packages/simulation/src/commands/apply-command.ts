@@ -21,6 +21,7 @@ import { digTrench } from "../systems/trenches";
 import { scheduleAirstrike } from "../systems/airstrikes";
 import { startBaseBlast } from "../systems/base-blast";
 import { launchDrone } from "../systems/drones";
+import { launchRecon } from "../systems/recon";
 import { cancelBuilding, placeBuilding } from "../buildings/construction";
 import { isUnit } from "../buildings/occupancy";
 import { canTarget } from "../targeting";
@@ -32,6 +33,7 @@ import { orderTunnelEntry } from "../tunnels/transit";
 import { sameBattlefield } from "../layers";
 import { protectedTunnel } from "../tunnels/protection";
 import { applyReturnCargo } from "./return-cargo";
+import { applyCamouflage } from "../systems/camouflage";
 import { productionPrice } from "../production-price";
 import {
   applyCableCarBoarding,
@@ -53,6 +55,7 @@ export function applyCommand(state: GameState, command: GameCommand): void {
   if (command.type === "dig-trench") return digTrench(state, command);
   if (command.type === "airstrike") return scheduleAirstrike(state, command);
   if (command.type === "launch-drone") return launchDrone(state, command);
+  if (command.type === "launch-recon") return launchRecon(state, command);
   if (command.type === "research") return startResearch(state, command);
   if (command.type === "base-blast") return startBaseBlast(state, command);
   if (command.type === "set-rally") return applyRally(state, command);
@@ -60,6 +63,8 @@ export function applyCommand(state: GameState, command: GameCommand): void {
   if (command.type === "cancel-build") return cancelBuilding(state, command);
   if (command.type === "repair") return startRepair(state, command);
   if (command.type === "sell") return sellEntities(state, command);
+  if (command.type === "camouflage")
+    return applyCamouflage(state, command.playerId, command.entityIds);
   if (command.type === "board-cable-car")
     return applyCableCarBoarding(state, command);
   if (command.type === "return-cargo")

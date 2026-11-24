@@ -35,17 +35,24 @@ import { issueGroundOrder } from "./ground-order";
 import { focusedControl, isUsable, usesArrowKeys } from "./focused-control";
 import { toggleAttackMove } from "./attack-move";
 import { handlePatrolClick } from "./patrol";
-import { goToHeadquarters, returnToPreviousView } from "./view-return";
+import {
+  goToHeadquarters,
+  jumpToGroup,
+  returnToPreviousView,
+} from "./view-return";
 import {
   KeyPressGuard,
   selectArmyShortcutAllowed,
   shortcutAction,
 } from "./action-shortcuts";
 import { produceFromShortcut } from "./production";
+import { useCamouflage } from "../ui/camouflage-button";
 import { handleCableCarClick } from "./cable-car";
 import {
   assignControlGroup,
   controlGroupSlot,
+  forgetGroupPress,
+  keyResetsGroupPress,
   recallControlGroup,
 } from "./control-groups";
 import {
@@ -60,8 +67,15 @@ import {
   updateTrenchHover,
 } from "./trench";
 import { cancelDrone, handleDroneClick, targetingDrone } from "./drone";
+import { DOUBLE_PRESS_MS } from "./control-group-focus";
+import {
+  cancelRecon,
+  confirmRecon,
+  handleReconClick,
+  planningRecon,
+  undoReconWaypoint,
+} from "./recon";
 
-const DOUBLE_CLICK_MS = 400;
 export class BattlefieldInput {
   keys!: Record<string, Phaser.Input.Keyboard.Key>;
   pointerStart: {
@@ -81,6 +95,12 @@ export class BattlefieldInput {
    * until its next frame, so one physical press can arrive more than once.
    */
   private readonly keyGuard = new KeyPressGuard();
+  /**
+   * Separate from `keyGuard`, which other keys' handlers already use: Phaser
+   * can deliver an earlier key's event again, and a second delivery of it
+   * must not start a group's double press over (#438).
+   */
+  private readonly groupPressGuard = new KeyPressGuard();
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly camera: BattlefieldCamera,
@@ -179,6 +199,21 @@ export class BattlefieldInput {
       if (event.repeat || !this.firstDelivery(event)) return;
       returnToPreviousView(this.camera);
     });
+    // Recon route planning (#370): Enter launches, Backspace removes the
+    // last waypoint, so the whole route can be finished from the keyboard.
+    this.scene.input.keyboard!.on("keydown-ENTER", (event: KeyboardEvent) => {
+      if (!this.firstDelivery(event) || !planningRecon()) return;
+      event.preventDefault();
+      confirmRecon();
+    });
+    this.scene.input.keyboard!.on(
+      "keydown-BACKSPACE",
+      (event: KeyboardEvent) => {
+        if (!this.firstDelivery(event) || !planningRecon()) return;
+        event.preventDefault();
+        undoReconWaypoint();
+      },
+    );
     this.scene.input.keyboard!.on("keydown-ESC", (event: KeyboardEvent) => {
       // A repeated delivery must not clear a group selected just afterwards.
       if (!this.firstDelivery(event) || view.state.outcome !== "playing")
@@ -201,6 +236,11 @@ export class BattlefieldInput {
       if (targetingDrone()) {
         cancelDrone();
         view.message = "Strike drone cancelled.";
+        return;
+      }
+      if (planningRecon()) {
+        cancelRecon();
+        view.message = "Recon drone cancelled.";
         return;
       }
       if (placingBuilding()) {
@@ -273,33 +313,49 @@ export class BattlefieldInput {
   }
   /**
    * With the headquarters selected, R/T/C queue units and F/Q/Z start (or
-   * cancel) building placement; G selects combat units. Each calls the same
-   * function as its button, once per press.
+   * cancel) building placement; G selects combat units; V camouflages
+   * selected Sentinels. Each calls the same function as its button, once per
+   * press.
    */
   private actionShortcutKey(event: KeyboardEvent): void {
     const action = shortcutAction(event);
     if (!action || !this.keyGuard.acceptsPress(event)) return;
     if (action.type === "produce") produceFromShortcut(action.kind);
     else if (action.type === "build") buildFromShortcut(action.kind);
+    else if (action.type === "camouflage") useCamouflage();
     else if (selectArmyShortcutAllowed(view)) selectArmy();
   }
   /** Shift+1–9 saves the selection as a group; 1–9 selects that group. */
   private controlGroupKey(event: KeyboardEvent): void {
     const slot = controlGroupSlot(event);
+    // Any other key between two presses of a group starts the pair over (#438).
+    if (slot === null) {
+      if (
+        keyResetsGroupPress(event) &&
+        !event.repeat &&
+        this.groupPressGuard.firstDelivery(event)
+      )
+        forgetGroupPress();
+      return;
+    }
     // Leave Ctrl/Cmd/Alt + number to the browser, which uses them for tabs.
-    if (slot === null || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
     if ((event.target as HTMLElement)?.closest?.("dialog,input,textarea"))
       return;
     event.preventDefault();
     if (event.repeat || !this.firstDelivery(event)) return;
     if (event.shiftKey) assignControlGroup(slot);
-    else recallControlGroup(slot);
+    else {
+      const focus = recallControlGroup(slot, event.timeStamp);
+      if (focus) jumpToGroup(this.camera, focus);
+    }
   }
   reset(): void {
     cancelTunnelPlacement();
     cancelAirstrike();
     cancelTrench();
     cancelDrone();
+    cancelRecon();
     cancelPlacement();
     cancelClearObstacle();
     this.pointerStart = null;
@@ -400,6 +456,7 @@ export class BattlefieldInput {
       handleTrenchClick(start.button, Boolean(this.box), destination) ||
       handleAirstrikeClick(start.button, Boolean(this.box), destination) ||
       handleDroneClick(start.button, Boolean(this.box), destination) ||
+      handleReconClick(start.button, Boolean(this.box), destination) ||
       handleClearClick(start.button, Boolean(this.box), destination) ||
       handlePatrolClick(start.button, Boolean(this.box), destination)
     ) {
@@ -439,7 +496,7 @@ export class BattlefieldInput {
           isUnit(target) &&
           previousClick !== null &&
           previousClick.id === target.id &&
-          now - previousClick.time <= DOUBLE_CLICK_MS;
+          now - previousClick.time <= DOUBLE_PRESS_MS;
         if (isDoubleClick) {
           const camView = this.scene.cameras.main.worldView;
           const visibleIds = view.state.entities

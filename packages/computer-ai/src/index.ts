@@ -25,6 +25,7 @@ import {
   walkable,
 } from "@bac/simulation";
 import { droneTarget, FIRST_DRONE_TICK } from "./drone-target";
+import { reconCommands } from "./recon-route";
 import { DIFFICULTY_PROFILES } from "./profiles";
 import { planHeadquartersProduction } from "./production";
 import { findHomeThreat, planHardCombatOrders } from "./raids";
@@ -34,6 +35,13 @@ import { planMines } from "./mines";
 import { tunnelAssault } from "./tunnel-routes";
 
 export { droneTarget, FIRST_DRONE_TICK } from "./drone-target";
+export {
+  FIRST_RECON_TICK,
+  RECON_RESERVE,
+  plannedBudget,
+  reconCommands,
+  reconRoute,
+} from "./recon-route";
 import { supplyDropCommands } from "./supply-drops";
 import { navyPlan } from "./navy";
 import { frontierPlan } from "./frontier";
@@ -362,6 +370,7 @@ function normalCommands(
       destination: target,
     });
   result.push(...droneCommands(seen, playerId, hq, base));
+  result.push(...reconCommands(seen, playerId, hq, enemy, base, result));
   if (!threat) result.push(...supplyDropCommands(seen, playerId, fighters));
   for (const harvester of harvesters.filter((e) => e.order.type === "idle")) {
     // Territory (#365): only deposits it may harvest, as for the player.
@@ -588,6 +597,7 @@ export class SkirmishOpponent implements OpponentStrategy {
       }
     }
     result.push(...droneCommands(seen, playerId, hq, base));
+    result.push(...reconCommands(seen, playerId, hq, enemy, base, result));
     return result;
   }
 }

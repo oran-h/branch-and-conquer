@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 import type { GameState } from "@bac/shared";
+import { AIR_DEPTH, isReconContact, spriteDepth } from "./recon-contacts";
 import { entityTexture } from "../art";
 import { DEFINITIONS, OBSTACLE_CLEAR_TICKS, domainOf } from "@bac/content";
 import { altitudeOf, PRESENTATION } from "../art/presentation";
@@ -9,6 +10,7 @@ import { entitySheet, sheetFrame, sheetTexture } from "../art/units3d";
 import {
   entityElevation,
   isBuilding,
+  isCamouflaged,
   isEntrenched,
   maxEffectiveRange,
   constructionTotal,
@@ -29,13 +31,6 @@ import { drawRotorWash, FallingWrecks, HelicopterRotors } from "./helicopter";
 import { drawPortPier } from "./port";
 
 const SHIELD_BREAK_TICKS = 10;
-/** Flyers sort above the overlay layer (depth 10000), so nothing hides them. */
-const AIR_DEPTH = 20000;
-/**
- * Ships sail just below the bridge decks (depth 0, see TerrainRenderer) and
- * above the ground texture, so a ship under a bridge is hidden by its deck.
- */
-const SHIP_DEPTH = -0.25;
 /** `Phaser.TintModes` values; this module imports Phaser for types only. */
 const TINT_MULTIPLY = 0;
 const TINT_ADD = 2;
@@ -156,11 +151,11 @@ export class EntityRenderer {
         .setPosition(x, renderY - lift)
         .setDisplaySize(size, size)
         .setDepth(
-          lift > 0
-            ? AIR_DEPTH + y
-            : domainOf(entity.kind) === "water"
-              ? SHIP_DEPTH + y * 1e-6
-              : y,
+          spriteDepth(y, {
+            lift,
+            water: domainOf(entity.kind) === "water",
+            contact: isReconContact(state, entity),
+          }),
         );
       const hit = hits.get(entity.id);
       if (hit) {
@@ -208,8 +203,12 @@ export class EntityRenderer {
           sprite.setCrop();
         }
       }
-      // Sites under construction are drawn faded until they become active.
-      sprite.setAlpha(entity.construction > 0 ? 0.55 : 1);
+      // Sites under construction are drawn faded until they become active,
+      // and so are the player's own camouflaged units (#321); the enemy's
+      // are not in the observation at all.
+      sprite.setAlpha(
+        entity.construction > 0 ? 0.55 : isCamouflaged(state, entity) ? 0.4 : 1,
+      );
       if (entity.kind === "aircraft")
         this.rotors.draw(entity, sprite, time, reduced);
       if (entity.kind === "port") drawPortPier(ground, state, entity, x, y);

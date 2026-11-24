@@ -14,6 +14,7 @@ import {
 import { headquarters } from "../entities";
 import { tileOf } from "../buildings/occupancy";
 import { isExplored } from "./vision";
+import { isCamouflaged } from "./camouflage";
 
 /** Each player's headquarters tile, or undefined when either is missing. */
 function hqTiles(
@@ -153,11 +154,14 @@ function presence(
   for (const entity of state.entities) {
     const source = rules.presence[entity.kind];
     // Underground troops cannot see or influence the surface (#217/#365).
+    // A camouflaged unit takes no ground either: the enemy sees capture
+    // progress on explored tiles, which would show where it stands (#321).
     if (
       !source ||
       entity.health <= 0 ||
       entity.construction > 0 ||
-      entity.tunnel
+      entity.tunnel ||
+      isCamouflaged(state, entity)
     )
       continue;
     const reach = source.radiusTiles * TILE,

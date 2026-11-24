@@ -113,6 +113,7 @@ Harvesters collect crystals and deliver them automatically. Use the command pane
 | Headquarters selected + F / Q / Z      | Place or cancel a Turret / Sniper Tower / Port     |
 | G                                      | Select all combat units                            |
 | Shift + 1–9 / 1–9                      | Save / select a control group                      |
+| 1–9 twice quickly                      | Select a control group and centre on it            |
 | WASD or arrows / mouse wheel           | Pan / zoom                                         |
 | Click or drag the minimap              | Move the camera                                    |
 | E or Patrol, then click the minimap    | Attack-move or patrol to that point                |
