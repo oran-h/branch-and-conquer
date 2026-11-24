@@ -45,6 +45,7 @@ import {
   planTurretBuild,
   RAID_SQUAD_SIZE,
   SkirmishOpponent,
+  type TurtleAssessment,
 } from "@bac/computer-ai";
 
 function runOpponentTicks(
@@ -847,6 +848,69 @@ describe("opponent difficulty and snapshot persistence", () => {
           profile: DIFFICULTY_PROFILES.normal,
         }),
       ).toEqual([]);
+    });
+
+    it("starts research from Artillery savings, not only post-production surplus", () => {
+      // Hard's anti-turtle macro saves for a 2,500-credit Artillery, and the
+      // research decision shares the `kind === "artillery"` branch, so a
+      // one-time upgrade still starts while the HQ saves for it (reported by
+      // shiraboodaei1 on #491). The saved credits are a bounded cost that does
+      // not stop ordinary unit production.
+      const owner: PlayerId = 1;
+      const state = createWithDifficulty(2026, "hard");
+      const hq = headquarters(state, owner)!;
+      // Sentinel Weapons already researched, so Production Efficiency is next.
+      state.players[owner].upgrades["sentinel-weapons"] = 0;
+      const harvesters: Entity[] = [];
+      for (let i = 0; i < DIFFICULTY_PROFILES.hard.antiTurtleHarvesters; i++)
+        harvesters.push(
+          spawnEntity(state, "harvester", owner, tileCenter(5 + i, 10)),
+        );
+      const fighters: Entity[] = [];
+      for (let i = 0; i < 18; i++)
+        fighters.push(
+          spawnEntity(state, "soldier", owner, tileCenter(5 + i, 12)),
+        );
+      const turret = spawnEntity(state, "turret", owner, tileCenter(4, 8));
+      turret.construction = 0;
+      const turtle: TurtleAssessment = {
+        enemyTowers: 2,
+        enemyHomeDefenders: 5,
+        enemyTurtling: true,
+      };
+      // In the Artillery saving band: too little for the 2,500 unit, so no unit
+      // is produced and hqBusy is false; research runs only via the Artillery branch.
+      const credits = UPGRADES["production-efficiency"].cost;
+      state.players[owner].credits = credits;
+      expect(
+        chooseNextUnit(
+          hq,
+          harvesters,
+          fighters,
+          [turret],
+          DIFFICULTY_PROFILES.hard,
+          turtle,
+          false,
+          credits,
+        ),
+      ).toBe("artillery");
+      const plan = planHeadquartersProduction(
+        state,
+        owner,
+        hq,
+        harvesters,
+        fighters,
+        [turret],
+        credits,
+        DIFFICULTY_PROFILES.hard,
+        turtle,
+      );
+      expect(plan.commands.some((c) => c.type === "produce")).toBe(false);
+      expect(
+        plan.commands
+          .filter((c) => c.type === "research")
+          .map((c) => c.upgrade),
+      ).toEqual(["production-efficiency"]);
     });
   });
 });

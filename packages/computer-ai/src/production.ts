@@ -98,8 +98,8 @@ export function chooseNextUnit(
 }
 
 /**
- * Plans legal HQ unit production and (on Hard) Sentinel Weapons research.
- * Keeps HQ producing nonstop, starts Sentinel Weapons early, and protects
+ * Plans legal HQ unit production and (on Hard) research of every available
+ * upgrade. Keeps HQ producing nonstop, starts research early, and protects
  * expensive unit savings (Tank / Harvester / Artillery) from optional spending.
  */
 export function planHeadquartersProduction(
@@ -142,12 +142,14 @@ export function planHeadquartersProduction(
     queuedUnit = true;
   }
 
-  // On Hard, spend surplus on headquarters research once the economy and army
-  // are established. Every available upgrade is considered in UPGRADE_KINDS
-  // order (Sentinel Weapons first), so upgrades added later are researched with
-  // no further change here; researchCheck enforces eligibility. At most one
-  // upgrade starts per decision cycle, and only from surplus, so unit
-  // production is never starved.
+  // On Hard, start research once the economy and army are established. Every
+  // available upgrade is considered in UPGRADE_KINDS order (Sentinel Weapons
+  // first), so upgrades added later are researched with no further change here;
+  // researchCheck enforces eligibility. At most one upgrade starts per decision
+  // cycle. It spends the post-production remainder; like the original Sentinel
+  // Weapons rule, it may also start while the HQ is saving for Artillery
+  // (kind === "artillery"), a bounded one-time cost that does not stop ordinary
+  // unit production.
   const hqBusy = hq.queue.length > 0 || queuedUnit;
   if (
     profile.useResearch &&
