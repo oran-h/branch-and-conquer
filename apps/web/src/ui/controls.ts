@@ -81,8 +81,18 @@ export function bindControls(battle: BattleScene): void {
   $("patrol").addEventListener("click", togglePatrol);
   bindProductionGroups();
   bindProductionDetail();
-  for (const kind of UNIT_KINDS)
+  for (const kind of UNIT_KINDS) {
     $(`produce-${kind}`).addEventListener("click", () => produceUnit(kind));
+    document.getElementById(`repeat-${kind}`)?.addEventListener("click", () => {
+      const hq = activeProducer();
+      if (hq?.kind === "headquarters")
+        issue({
+          type: "set-repeat",
+          headquartersId: hq.id,
+          kind: hq.repeat === kind ? null : kind,
+        });
+    });
+  }
   $("queue").addEventListener("click", (event) => {
     const button = (event.target as Element).closest<HTMLButtonElement>(
       "button[data-production-id]",

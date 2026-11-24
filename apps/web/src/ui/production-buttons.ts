@@ -1,5 +1,5 @@
 import { TICKS_PER_SECOND } from "@bac/shared";
-import { DEFINITIONS } from "@bac/content";
+import { DEFINITIONS, producerKindOf } from "@bac/content";
 import { PRODUCTION_SHORTCUTS } from "../input/action-shortcuts";
 import { $, escapeHtml } from "./dom";
 import { groupProductionUnits } from "./production-groups";
@@ -19,11 +19,16 @@ export function productionButtons(): string {
           const hint = shortcut
             ? ` <kbd title="Headquarters selected">${shortcut}</kbd>`
             : "";
-          return `<button class="production-button" id="produce-${kind}">
+          const repeat =
+            producerKindOf(kind) === "headquarters"
+              ? `<button type="button" class="repeat-button" id="repeat-${kind}" aria-label="Repeat ${escapeHtml(definition.name)}" aria-pressed="false" disabled>↻</button>`
+              : "";
+          return `<div class="production-choice"><button class="production-button" id="produce-${kind}">
       <span class="unit-symbol" aria-hidden="true"><canvas id="produce-portrait-${kind}"></canvas></span>
       <strong>${escapeHtml(definition.name)}${hint}</strong>
       <span class="unit-meta"><span class="unit-cost">◆ ${definition.cost}</span><span class="unit-time">${definition.buildTicks / TICKS_PER_SECOND} sec</span></span>
-      <small id="unavailable-${kind}" class="production-reason" hidden></small></button>`;
+      <small id="unavailable-${kind}" class="production-reason" hidden></small></button>
+      ${repeat}</div>`;
         })
         .join("");
       const expanded = group.defaultExpanded;

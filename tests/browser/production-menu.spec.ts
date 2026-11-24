@@ -31,7 +31,7 @@ const affordable = (credits: number) =>
   HQ_KINDS.filter((k) => DEFINITIONS[k].cost <= credits);
 
 async function expandAllGroups(page: Page) {
-  for (const group of GROUPS) {
+  for (const group of HQ_GROUPS) {
     const toggle = page.locator(`#production-group-toggle-${group.id}`);
     if ((await toggle.getAttribute("aria-expanded")) !== "true") {
       await toggle.click();
@@ -239,13 +239,31 @@ test("keyboard focus takes over from a parked pointer, and Enter queues", async 
   const order = affordable(START_CREDITS);
   const [first, second, third] = order;
   expect(third).toBeDefined();
+  // Walk the native tab order, including group headers and repeat toggles
+  // for units whose Buy button is disabled.
+  const tabOrder = HQ_GROUPS.flatMap(({ id, kinds }) => [
+    `production-group-toggle-${id}`,
+    ...kinds.flatMap((kind) => [
+      ...(order.includes(kind) ? [`produce-${kind}`] : []),
+      `repeat-${kind}`,
+    ]),
+  ]);
+  const tabFromUnitToUnit = async (from: string, to: string) => {
+    const start = tabOrder.indexOf(`produce-${from}`);
+    const end = tabOrder.indexOf(`produce-${to}`);
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(end).toBeGreaterThan(start);
+    for (const id of tabOrder.slice(start + 1, end + 1)) {
+      await page.keyboard.press("Tab");
+      await expect(page.locator(`#${id}`)).toBeFocused();
+    }
+  };
   // The review's case: hover the first tile and leave the pointer there,
   // focus it, then press Tab. The newly focused tile is what is painted.
   await page.locator(`#produce-${first}`).hover();
   await expect(detail).toHaveText(describe(first!));
   await page.locator(`#produce-${first}`).focus();
-  await page.keyboard.press("Tab");
-  await expect(page.locator(`#produce-${second}`)).toBeFocused();
+  await tabFromUnitToUnit(first!, second!);
   await settled(page);
   await expect(detail).toHaveText(describe(second!));
   // Content scrolling or reflowing under the resting cursor makes the
@@ -258,7 +276,7 @@ test("keyboard focus takes over from a parked pointer, and Enter queues", async 
   };
   await page.mouse.move(at.x, at.y);
   await page.locator(`#produce-${first}`).focus();
-  await page.keyboard.press("Tab");
+  await tabFromUnitToUnit(first!, second!);
   await page.evaluate(({ x, y }) => {
     const grid = document.getElementById("production-grid")!;
     grid.dispatchEvent(
@@ -277,13 +295,8 @@ test("keyboard focus takes over from a parked pointer, and Enter queues", async 
   // A real pointer move takes the line back, here onto the first tile.
   await page.mouse.move(parked.x + 10, parked.y + 10);
   await expect(detail).toHaveText(describe(first!));
-  // Tabbing onto the next unit (past a category header when the third unit
-  // starts the next category) lets focus take over again.
-  await page.keyboard.press("Tab");
-  const group = (kind: string) =>
-    GROUPS.findIndex((g) => g.kinds.includes(kind as never));
-  if (group(third!) !== group(second!)) await page.keyboard.press("Tab");
-  await expect(page.locator(`#produce-${third}`)).toBeFocused();
+  // Tabbing onto the next affordable unit lets focus take over again.
+  await tabFromUnitToUnit(second!, third!);
   await settled(page);
   await expect(detail).toHaveText(describe(third!));
   // Re-entering after leaving the grid follows the pointer again.

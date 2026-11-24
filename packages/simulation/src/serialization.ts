@@ -22,6 +22,8 @@ import {
   isUnitKind,
   isBattlefieldId,
   airstrikeDuration,
+  availableInMode,
+  producerKindOf,
 } from "@bac/content";
 import { restoreTunnels } from "./tunnels/snapshots";
 import { restoreResearch } from "./research";
@@ -304,6 +306,14 @@ export function restore(snapshot: string): GameState {
       !Object.hasOwn(DEFINITIONS, entity.kind)
     )
       throw new Error("Unsupported or invalid snapshot");
+    if (
+      Object.hasOwn(entity, "repeat") &&
+      (entity.kind !== "headquarters" ||
+        !isUnitKind(entity.repeat) ||
+        !availableInMode(entity.repeat, state.mode) ||
+        producerKindOf(entity.repeat) !== "headquarters")
+    )
+      throw new Error("Invalid repeat production state");
     entity.construction ??= 0;
     entity.repair ??= null;
     entity.nextRepairTick ??= 0;
@@ -357,6 +367,15 @@ export function restore(snapshot: string): GameState {
       throw new Error("Invalid trench site");
   }
   restoreProductionIds(state);
+  for (const command of state.commands)
+    if (
+      command?.type === "set-repeat" &&
+      command.kind !== null &&
+      (!isUnitKind(command.kind) ||
+        !availableInMode(command.kind, state.mode) ||
+        producerKindOf(command.kind) !== "headquarters")
+    )
+      throw new Error("Invalid repeat production command");
   restoreTunnels(state);
   restoreProductionPrices(state);
   for (const player of state.players) player.nextBuildTick ??= 0;

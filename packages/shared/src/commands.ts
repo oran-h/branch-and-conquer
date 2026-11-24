@@ -59,6 +59,11 @@ export type GameCommand =
       entityIds: number[];
     })
   | (CommandBase & { type: "sell"; entityIds: number[] })
+  | (CommandBase & {
+      type: "set-repeat";
+      headquartersId: number;
+      kind: UnitKind | null;
+    })
   | (CommandBase & { type: "produce"; headquartersId: number; kind: UnitKind })
   | (CommandBase & {
       type: "cancel";

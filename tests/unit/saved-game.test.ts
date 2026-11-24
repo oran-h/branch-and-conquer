@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   createGame,
   hashState,
+  headquarters,
   serialize,
   step,
   submitCommand,
@@ -215,6 +216,13 @@ const SAMPLES: GameCommand[] = [
     kind: "soldier",
   },
   {
+    type: "set-repeat",
+    playerId: 0,
+    tick: 100,
+    headquartersId: 1,
+    kind: "soldier",
+  },
+  {
     type: "cancel",
     playerId: 0,
     tick: 100,
@@ -345,11 +353,11 @@ describe("saved pending command shapes", () => {
     },
   );
 
-  it.each(samples)("refuses a %s with a null field", (_t, command) => {
+  it.each(samples)("checks null fields in %s", (_t, command) => {
     for (const field of Object.keys(command)) {
       if (COMMON_FIELDS.has(field)) continue;
       expect(commandShapeOk(state, { ...copy(command), [field]: null })).toBe(
-        false,
+        command.type === "set-repeat" && field === "kind",
       );
     }
   });
@@ -392,6 +400,32 @@ describe("saved pending command shapes", () => {
 });
 
 describe("saved game round trip", () => {
+  it("keeps pending repeat on and off commands when continuing a match", () => {
+    const state = createGame(77);
+    const command = {
+      type: "set-repeat",
+      headquartersId: headquarters(state, 0)!.id,
+      playerId: 0,
+    } as const;
+    expect(
+      submitCommand(state, { ...command, kind: "soldier", tick: 2 }).ok,
+    ).toBe(true);
+    expect(submitCommand(state, { ...command, kind: null, tick: 4 }).ok).toBe(
+      true,
+    );
+    const store = memoryStore();
+    expect(saveGame(state, store)).toBe(true);
+    const loaded = loadSavedGame(store);
+    if (!loaded.ok) throw new Error(loaded.reason);
+    expect(loaded.state.commands).toEqual(state.commands);
+    advance(loaded.state, 3);
+    expect(headquarters(loaded.state, 0)?.repeat).toBe("soldier");
+    advance(loaded.state, 2);
+    expect(headquarters(loaded.state, 0)?.repeat).toBeUndefined();
+    advance(state, 5);
+    expect(hashState(loaded.state)).toBe(hashState(state));
+  });
+
   it("continues a scheduled move to the same place as an uninterrupted match", () => {
     const original = withFutureMove();
     const store = memoryStore();

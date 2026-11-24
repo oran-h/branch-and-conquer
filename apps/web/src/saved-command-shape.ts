@@ -21,6 +21,7 @@ type FieldRule =
   | "tunnelTile"
   | "station"
   | "unitKind"
+  | "nullableUnitKind"
   | "constructibleKind"
   | "upgrade";
 
@@ -62,6 +63,7 @@ const COMMAND_SHAPES: {
   "board-cable-car": { station: "station", entityIds: "ids" },
   sell: { entityIds: "ids" },
   produce: { headquartersId: "id", kind: "unitKind" },
+  "set-repeat": { headquartersId: "id", kind: "nullableUnitKind" },
   cancel: { headquartersId: "id", productionId: "optionalId" },
   build: { buildingKind: "constructibleKind", tileX: "tileX", tileY: "tileY" },
   "cancel-build": { buildingId: "id" },
@@ -116,6 +118,8 @@ function fieldOk(rule: FieldRule, value: unknown, state: GameState): boolean {
       return value === 0 || value === 1;
     case "unitKind":
       return isUnitKind(value);
+    case "nullableUnitKind":
+      return value === null || isUnitKind(value);
     case "constructibleKind":
       return isConstructibleKind(value);
     case "upgrade":

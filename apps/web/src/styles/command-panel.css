@@ -349,6 +349,38 @@
 .production-group-grid[hidden] {
   display: none;
 }
+.production-choice {
+  position: relative;
+  display: grid;
+  min-width: 0;
+}
+.production-choice[hidden] {
+  display: none;
+}
+.repeat-button {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid #61706b;
+  border-radius: 3px;
+  background: #233234;
+  color: #d1ddcf;
+  font-size: 16px;
+}
+.repeat-button:hover:not(:disabled),
+.repeat-button[aria-pressed="true"] {
+  border-color: #b9d38b;
+  color: #e1f5ad;
+  background: #384c31;
+}
+.repeat-status {
+  margin: 0 0 6px;
+  color: #c6df9b;
+  font-size: 12px;
+}
 .production-button {
   display: flex;
   flex-direction: column;

@@ -47,6 +47,8 @@ test("Naval Warfare native economy, ship controls, actual finish and mode lifecy
   await expect(page.locator("#build-tunnel")).toBeHidden();
   await page.locator("#production-group-toggle-support").click();
   await expect(page.locator("#produce-harvester")).toBeVisible();
+  await expect(page.locator("#repeat-harvester")).toBeVisible();
+  await expect(page.locator("#repeat-heavy-harvester")).toBeHidden();
   const hqAt = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
   await page.mouse.click(hqAt.x, hqAt.y);
   await page.keyboard.press("t");

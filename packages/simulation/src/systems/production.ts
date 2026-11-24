@@ -16,6 +16,7 @@ import { isGroundUnit, tileOf } from "../buildings/occupancy";
 import { isAirborne } from "../targeting";
 import { rallyPosition } from "./rally-formation";
 import { researchComplete } from "../research";
+import { enqueueProduction } from "./production-queue";
 
 /** Duration for a job starting now, shared with production previews. */
 export function productionDuration(
@@ -50,6 +51,8 @@ export function productionRefund(item: Production): number {
  * headquarters.
  */
 export function production(state: GameState, hq: Entity): void {
+  if (hq.health > 0 && hq.repeat && hq.queue.length === 0)
+    enqueueProduction(state, hq, hq.repeat, true);
   const item = hq.queue[0];
   if (!item) return;
   if (!productionHasStarted(item)) {

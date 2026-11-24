@@ -199,6 +199,8 @@ export interface Entity extends Point {
   cargo: number;
   harvestProgress: number;
   queue: Production[];
+  /** HQ only. Absent when repeat production is off. */
+  repeat?: UnitKind;
   rally: Point;
   /** Construction ticks left; a building is inactive until this reaches 0. */
   construction: number;

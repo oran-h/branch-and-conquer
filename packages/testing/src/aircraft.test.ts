@@ -865,6 +865,7 @@ const COMMAND_FOR_FLYERS: Record<GameCommand["type"], string> = {
   escort: "every-order test",
   stop: "every-order test",
   produce: "production tests",
+  "set-repeat": "n/a: headquarters production setting",
   cancel: "n/a: production queue",
   "set-rally": "rally tests",
   "clear-obstacle": "n/a: Bulldozer only",

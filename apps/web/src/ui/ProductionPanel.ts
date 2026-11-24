@@ -12,6 +12,9 @@ import {
   productionPrice,
   productionRefund,
   validateCommand,
+  productionCheck,
+  PRODUCTION_CREDIT_REASON,
+  PRODUCTION_CAPACITY_REASON,
 } from "@bac/simulation";
 import {
   DEFINITIONS,
@@ -51,6 +54,8 @@ export class ProductionPanel {
    * everything else.
    */
   update(state: GameState, hq: Entity | undefined): void {
+    const disabled =
+      view.paused || !view.started || state.outcome !== "playing";
     const atPort = hq?.kind === "port";
     for (const section of document.querySelectorAll<HTMLElement>(
       ".production-group",
@@ -86,6 +91,7 @@ export class ProductionPanel {
             : validation.reason;
       const button = $<HTMLButtonElement>(`produce-${kind}`);
       button.hidden = !availableInMode(kind, state.mode);
+      button.closest<HTMLElement>(".production-choice")!.hidden = button.hidden;
       button.disabled = !!reason;
       const duration = productionDuration(state, hq, kind) / TICKS_PER_SECOND;
       button.querySelector<HTMLElement>(".unit-time")!.textContent =
@@ -108,6 +114,18 @@ export class ProductionPanel {
           ? `${description}. ${reason}`
           : `${description}. ${timing}. ${stats}`,
       );
+      const repeat = document.querySelector<HTMLButtonElement>(
+        `#repeat-${kind}`,
+      );
+      if (repeat) {
+        const active = hq?.repeat === kind;
+        repeat.disabled =
+          disabled || hq?.kind !== "headquarters" || hq.health <= 0;
+        repeat.setAttribute("aria-pressed", String(active));
+        repeat.title = active
+          ? "Stop repeat production"
+          : `Repeat ${DEFINITIONS[kind].name}`;
+      }
       // The detail line speaks only for the tiles shown: ships at a port,
       // everything else at the headquarters (#347).
       if (!button.hidden && (productionGroupOf(kind) === "ships") === atPort)
@@ -127,17 +145,40 @@ export class ProductionPanel {
     }
     updateProductionDetail(reasons);
     $("queue-count").textContent = `${hq?.queue.length ?? 0} / ${QUEUE_LIMIT}`;
+    this.updateRepeatStatus(state, hq);
     this.updateQueue(
       (hq?.queue ?? []).map((item) => {
         if (productionHasStarted(item)) return item;
         const total = productionDuration(state, hq, item.kind, item.total);
         return { ...item, total, remaining: total };
       }),
-      view.paused || !view.started || state.outcome !== "playing",
+      disabled,
+      !!hq?.repeat,
     );
   }
 
-  private updateQueue(items: Production[], disabled: boolean): void {
+  private updateRepeatStatus(state: GameState, hq: Entity | undefined): void {
+    const element = $("repeat-status");
+    let status = "";
+    if (hq?.repeat) {
+      status = `Repeating ${DEFINITIONS[hq.repeat].name}`;
+      if (hq.queue.length === 0) {
+        const check = productionCheck(state, hq, hq.repeat);
+        if (!check.ok && check.reason === PRODUCTION_CREDIT_REASON)
+          status += ": waiting for credits";
+        if (!check.ok && check.reason === PRODUCTION_CAPACITY_REASON)
+          status += ": waiting for unit capacity";
+      }
+    }
+    element.hidden = !status;
+    if (element.textContent !== status) element.textContent = status;
+  }
+
+  private updateQueue(
+    items: Production[],
+    disabled: boolean,
+    repeating: boolean,
+  ): void {
     const queue = $("queue");
     const ids = new Set(items.map((item) => item.id));
     for (const [id, row] of this.rows) {
@@ -168,10 +209,12 @@ export class ProductionPanel {
       row.number.textContent = String(index + 1).padStart(2, "0");
       row.name.textContent = name;
       row.status.textContent = statuses[index]!;
-      row.cancel.textContent = `Cancel · Refund ${refund}`;
+      row.cancel.textContent = repeating
+        ? `Cancel + stop repeat · Refund ${refund}`
+        : `Cancel · Refund ${refund}`;
       row.cancel.setAttribute(
         "aria-label",
-        `Cancel ${name} · Refund ${refund} credits`,
+        `Cancel ${name}${repeating ? " and stop repeat" : ""} · Refund ${refund} credits`,
       );
       row.cancel.disabled = disabled;
       row.progress.style.width = `${(1 - item.remaining / item.total) * 100}%`;

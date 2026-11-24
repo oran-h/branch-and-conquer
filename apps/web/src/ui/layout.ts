@@ -78,6 +78,7 @@ export function mountLayout(root: HTMLElement): void {
       <section class="production-panel">
         ${tunnelMarkup()}
         <div class="section-heading"><h2 id="production-title">Base production</h2></div>
+        <p id="repeat-status" class="repeat-status" role="status" hidden></p>
         ${productionButtons()}
         <div class="queue-heading"><span>PRODUCTION QUEUE</span><span id="queue-count">0 / 5</span></div>
         <div id="queue" class="queue"><p class="empty-queue">Queue a unit to reinforce your base.</p></div>

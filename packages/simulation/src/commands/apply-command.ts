@@ -1,19 +1,18 @@
-import { availableInMode } from "@bac/content";
 import { orderTargetCheck } from "../target-rules";
 import { type Entity, type GameCommand, type GameState } from "@bac/shared";
 import {
+  availableInMode,
   canAttack,
   DEFINITIONS,
-  POPULATION_LIMIT,
   producerKindOf,
-  QUEUE_LIMIT,
 } from "@bac/content";
 import { escortTarget } from "../entities";
-import { producerOf, queuedUnits } from "./producers";
+import { producerOf } from "./producers";
 import { setOrder } from "../orders";
 import { applyMoveOrders } from "./move-orders";
 import { applyPatrol } from "./patrol";
 import { applyRally } from "./rally";
+import { enqueueProduction } from "../systems/production-queue";
 import { productionRefund } from "../systems/production";
 import { placeMine } from "../systems/mines";
 import { digTrench } from "../systems/trenches";
@@ -32,11 +31,7 @@ import { orderTunnelEntry } from "../tunnels/transit";
 import { sameBattlefield } from "../layers";
 import { protectedTunnel } from "../tunnels/protection";
 import { applyReturnCargo } from "./return-cargo";
-import { productionPrice } from "../production-price";
-import {
-  applyCableCarBoarding,
-  countCableCarPassengers,
-} from "../systems/cable-car";
+import { applyCableCarBoarding } from "../systems/cable-car";
 
 export function applyCommand(state: GameState, command: GameCommand): void {
   if (command.type === "build-tunnel")
@@ -64,46 +59,38 @@ export function applyCommand(state: GameState, command: GameCommand): void {
     return applyCableCarBoarding(state, command);
   if (command.type === "return-cargo")
     return applyReturnCargo(state, command.playerId, command.harvesterId);
-  if (command.type === "produce" || command.type === "cancel") {
+  if (
+    command.type === "produce" ||
+    command.type === "cancel" ||
+    command.type === "set-repeat"
+  ) {
     // A headquarters or a port (the field keeps its old name for saved games).
     const hq = producerOf(state, command.playerId, command.headquartersId);
     if (!hq) return;
+    if (command.type === "set-repeat") {
+      if (hq.kind !== "headquarters") return;
+      if (
+        command.kind !== null &&
+        (producerKindOf(command.kind) !== hq.kind ||
+          !availableInMode(command.kind, state.mode))
+      )
+        return;
+      if (command.kind === null) delete hq.repeat;
+      else hq.repeat = command.kind;
+      return;
+    }
     if (command.type === "cancel") {
       const index =
         command.productionId === undefined
           ? hq.queue.length - 1
           : hq.queue.findIndex((item) => item.id === command.productionId);
       if (index < 0) return;
+      delete hq.repeat;
       const [item] = hq.queue.splice(index, 1);
       state.players[command.playerId].credits += productionRefund(item!);
       return;
     }
-    if (!availableInMode(command.kind, state.mode)) return;
-    const def = DEFINITIONS[command.kind];
-    if (producerKindOf(command.kind) !== hq.kind) return;
-    const population = state.entities.filter(
-      (e) => e.owner === command.playerId && isUnit(e),
-    ).length;
-    // Priced now, after any unit died or finished since it was submitted.
-    const price = productionPrice(state, command.playerId, command.kind);
-    if (
-      state.players[command.playerId].credits < price ||
-      hq.queue.length >= QUEUE_LIMIT ||
-      population +
-        countCableCarPassengers(state, command.playerId) +
-        queuedUnits(state, command.playerId) >=
-        POPULATION_LIMIT
-    )
-      return;
-    state.players[command.playerId].credits -= price;
-    hq.queue.push({
-      id: state.nextProductionId++,
-      kind: command.kind,
-      total: def.buildTicks,
-      remaining: def.buildTicks,
-      price,
-      started: false,
-    });
+    enqueueProduction(state, hq, command.kind, false);
     return;
   }
   if (

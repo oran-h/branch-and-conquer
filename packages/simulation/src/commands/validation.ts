@@ -1,4 +1,3 @@
-import { availableInMode } from "@bac/content";
 import { orderTargetCheck } from "../target-rules";
 import {
   TILE,
@@ -9,18 +8,15 @@ import {
 } from "@bac/shared";
 import {
   DEFINITIONS,
+  availableInMode,
   canAttack,
-  POPULATION_LIMIT,
-  QUEUE_LIMIT,
   isDroneTarget,
-  isHarvester,
   isUnitKind,
   producerKindOf,
 } from "@bac/content";
 import { validateRally } from "./rally";
-import { isProducer, queuedUnits } from "./producers";
-import { availableCredits } from "./available-credits";
-import { productionPrice } from "../production-price";
+import { isProducer } from "./producers";
+import { productionCheck } from "../systems/production-queue";
 import { validateMine } from "../systems/mines";
 import { validateTrench } from "../systems/trenches";
 import { airstrikeAvailability, validStrikeTile } from "../systems/airstrikes";
@@ -41,10 +37,7 @@ import { sameBattlefield } from "../layers";
 import { protectedTunnel } from "../tunnels/protection";
 import { validatePatrol } from "./patrol";
 import { validateReturnCargo } from "./return-cargo";
-import {
-  countCableCarPassengers,
-  validateCableCarBoarding,
-} from "../systems/cable-car";
+import { validateCableCarBoarding } from "../systems/cable-car";
 import { validateClearObstacle } from "../systems/clearing";
 
 export function validateCommand(
@@ -60,6 +53,7 @@ export function validateCommand(
     "build-tunnel": ["start", "end"],
     "enter-tunnel": ["entityIds", "entranceId"],
     produce: ["headquartersId", "kind"],
+    "set-repeat": ["headquartersId", "kind"],
     "place-mine": ["sentinelId"],
     "dig-trench": ["sentinelId", "tileX", "tileY"],
     airstrike: ["headquartersId", "tileX", "tileY"],
@@ -84,6 +78,7 @@ export function validateCommand(
     "board-cable-car": ["entityIds", "station"],
   };
   const requiredFields: Record<string, string[]> = {
+    "set-repeat": ["headquartersId", "kind"],
     move: ["entityIds", "destination"],
     "attack-move": ["entityIds", "destination"],
   };
@@ -162,7 +157,7 @@ export function validateCommand(
       c.tileX,
       c.tileY,
     );
-  if (c.type === "produce" || c.type === "cancel") {
+  if (c.type === "produce" || c.type === "cancel" || c.type === "set-repeat") {
     // The command field is `headquartersId`, but a port trains units too.
     const hq = state.entities.find((e) => e.id === c.headquartersId);
     if (!hq || hq.owner !== c.playerId || !isProducer(hq))
@@ -182,46 +177,25 @@ export function validateCommand(
         ? { ok: true }
         : { ok: false, reason: "Production queue is empty." };
     }
+    if (
+      c.type === "set-repeat" &&
+      (hq.kind !== "headquarters" || hq.health <= 0)
+    )
+      return { ok: false, reason: "Select your headquarters." };
+    // Off is idempotent, including when an earlier toggle is still pending.
+    if (c.type === "set-repeat" && c.kind === null) return { ok: true };
     if (!isUnitKind(c.kind)) return { ok: false, reason: "Unknown unit type." };
-    if (!availableInMode(c.kind, state.mode))
-      return {
-        ok: false,
-        reason: "This unit is unavailable in Naval Warfare.",
-      };
-    if (producerKindOf(c.kind) !== hq.kind)
-      return {
-        ok: false,
-        reason:
-          hq.kind === "port"
-            ? "A port builds ships only."
-            : "Ships are built at a port.",
-      };
-    const pending = state.commands.filter(
-      (cmd) => cmd.type === "produce" && cmd.playerId === c.playerId,
-    );
-    const pendingHere = pending.filter(
-      (cmd) => cmd.type === "produce" && cmd.headquartersId === hq.id,
-    );
-    if (hq.queue.length + pendingHere.length >= QUEUE_LIMIT)
-      return { ok: false, reason: "Production queue is full." };
-    // Earlier harvest orders still waiting to apply raise this one's price.
-    const pendingHarvests = pending.filter(
-      (cmd) => cmd.type === "produce" && isHarvester(cmd.kind),
-    ).length;
-    if (
-      availableCredits(state, c.playerId) <
-      productionPrice(state, c.playerId, c.kind, pendingHarvests)
-    )
-      return { ok: false, reason: "Not enough credits." };
-    if (
-      state.entities.filter((e) => e.owner === c.playerId && isUnit(e)).length +
-        countCableCarPassengers(state, c.playerId) +
-        queuedUnits(state, c.playerId) +
-        pending.length >=
-      POPULATION_LIMIT
-    )
-      return { ok: false, reason: "Unit capacity reached." };
-    return { ok: true };
+    if (c.type === "set-repeat") {
+      if (!availableInMode(c.kind, state.mode))
+        return {
+          ok: false,
+          reason: "This unit is unavailable in Naval Warfare.",
+        };
+      return producerKindOf(c.kind) === "headquarters"
+        ? { ok: true }
+        : { ok: false, reason: "Ships are built at a port." };
+    }
+    return productionCheck(state, hq, c.kind);
   }
   if (
     ![
