@@ -8,12 +8,7 @@ import {
   type GameState,
   type Point,
 } from "@bac/shared";
-import {
-  buildRadius,
-  DEFINITIONS,
-  REFINERY_RADIUS_TILES,
-  REPAIR_TICKS,
-} from "@bac/content";
+import { DEFINITIONS, REFINERY_RADIUS_TILES, REPAIR_TICKS } from "@bac/content";
 import {
   controlledVantagePoints,
   footprintTiles,
@@ -22,7 +17,6 @@ import {
   pointExplored,
   maxEffectiveRange,
   siteCheck,
-  tileOf,
 } from "@bac/simulation";
 import { PRESENTATION } from "../art/presentation";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
@@ -85,13 +79,8 @@ export function drawPlacementPreview(
       g.strokeCircle(deposit.x * scale, deposit.y * scale, radius);
     }
   } else {
-    const home = tileOf(hq);
-    const cx = (home.tileX + 0.5) * TILE_PIXELS,
-      cy = (home.tileY + 0.5) * TILE_PIXELS;
-    g.fillStyle(VALID, 0.05);
-    g.fillCircle(cx, cy, (buildRadius(kind) + 0.5) * TILE_PIXELS);
-    g.lineStyle(1.5, VALID, 0.55);
-    g.strokeCircle(cx, cy, (buildRadius(kind) + 0.5) * TILE_PIXELS);
+    // Territory (#365): the border itself shows where to build, so there is
+    // no headquarters radius to draw; a held Vantage Point keeps its circle.
     for (const vp of kind === "port" ? [] : controlledVantagePoints(state, 0)) {
       const vx = (vp.tileX + 0.5) * TILE_PIXELS;
       const vy = (vp.tileY + 0.5) * TILE_PIXELS;

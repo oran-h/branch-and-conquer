@@ -1,6 +1,6 @@
 import type { DamageObserver } from "../entities";
 import type { Entity, GameState } from "@bac/shared";
-import { DEFINITIONS } from "@bac/content";
+import { DEFINITIONS, type TerritoryRules } from "@bac/content";
 import { advanceMoveOrder } from "../orders";
 import { harvesting } from "./harvesting";
 import { move } from "./movement";
@@ -9,9 +9,14 @@ import { updateInterceptor } from "./interceptor";
 import { updateDefense } from "./defense";
 import { approachCableCar } from "./cable-car";
 import { updateBulldozer } from "./clearing";
-function updateHarvester(state: GameState, entity: Entity): void {
+function updateHarvester(
+  state: GameState,
+  entity: Entity,
+  _observer?: DamageObserver,
+  territory?: TerritoryRules,
+): void {
   if (entity.order.type === "harvest" || entity.order.type === "return-cargo")
-    harvesting(state, entity);
+    harvesting(state, entity, territory);
   else if (
     entity.order.type === "move" ||
     entity.order.type === "attack-move"
@@ -33,6 +38,7 @@ type UnitSystem = (
   state: GameState,
   entity: Entity,
   observer?: DamageObserver,
+  territory?: TerritoryRules,
 ) => void;
 const behaviors: Record<
   (typeof DEFINITIONS)[keyof typeof DEFINITIONS]["behavior"],
@@ -49,8 +55,15 @@ export function updateUnit(
   state: GameState,
   entity: Entity,
   observer?: DamageObserver,
+  territory?: TerritoryRules,
 ): void {
   if (entity.order.type === "board-cable-car")
     return approachCableCar(state, entity);
-  behaviors[DEFINITIONS[entity.kind].behavior](state, entity, observer);
+  // Only the harvester behaviour reads the territory rules (#365).
+  behaviors[DEFINITIONS[entity.kind].behavior](
+    state,
+    entity,
+    observer,
+    territory,
+  );
 }

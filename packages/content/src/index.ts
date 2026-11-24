@@ -1,6 +1,7 @@
 import { DEFINITIONS } from "./units";
 import { validateDefinitions, validateTargetRules } from "./validation";
 import { TARGET_RULES } from "./targets";
+import { TERRITORY, validateTerritory } from "./territory";
 import { createBattlefield } from "./maps/verdant-divide";
 import { BATTLEFIELDS } from "./maps";
 import {
@@ -10,6 +11,7 @@ import {
 } from "./maps/supply-sites";
 validateDefinitions(DEFINITIONS);
 validateTargetRules(DEFINITIONS, TARGET_RULES);
+validateTerritory(TERRITORY);
 for (const [id, sites] of Object.entries(SUPPLY_SITES)) {
   const map = BATTLEFIELDS[id as keyof typeof BATTLEFIELDS].create();
   validateSupplySites(map, sites.region, sites.headquarters);
@@ -70,3 +72,4 @@ export * from "./upgrades";
 export * from "./damage";
 export * from "./survival";
 export * from "./supply-drops";
+export * from "./territory";

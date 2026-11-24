@@ -221,6 +221,7 @@ export function observe(
     supplyDrop: observedSupplyDrop(state, player),
     players,
     explored,
+    ...observedTerritory(state, player),
     // Survival (#230): the wave schedule and credited budgets are public, but
     // which red units exist is hidden information. Only red, which owns the
     // wave units, sees their ids; the player sees enemies through `entities`.
@@ -241,4 +242,25 @@ function observedSupplyDrop(
   const drop = state.supplyDrop;
   if (!drop || isExplored(state, player, drop.tileX, drop.tileY)) return drop;
   return { ...drop, holder: null, progress: 0 };
+}
+
+/**
+ * Territory (#365) follows the same rule as entities: the real owner and
+ * capture progress on ground the observer has explored, a neutral tile with
+ * no progress elsewhere. Enemy units on explored ground are always visible,
+ * so the border shows nothing they do not already show.
+ */
+function observedTerritory(
+  state: Readonly<GameState>,
+  player: PlayerId,
+): Pick<GameState, "territory"> {
+  const territory = state.territory;
+  if (!territory) return {};
+  const explored = state.explored[player];
+  return {
+    territory: {
+      owner: territory.owner.map((o, i) => (explored[i] === 1 ? o : -1)),
+      progress: territory.progress.map((p, i) => (explored[i] === 1 ? p : 0)),
+    },
+  };
 }

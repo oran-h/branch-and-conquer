@@ -12,16 +12,18 @@ import {
 import { trenchSiteCheck } from "./systems/trenches";
 import { MAX_WAYPOINTS } from "./orders";
 import { revealVision, unexplored } from "./systems/vision";
+import { startTerritory } from "./systems/territory";
 import {
   BASE_PRICE_HARVESTERS,
   DEFINITIONS,
+  airstrikeDuration,
   HARVESTER_PRICE_STEP,
-  POPULATION_LIMIT,
-  TRENCH_LIMIT,
+  isBattlefieldId,
   isHarvester,
   isUnitKind,
-  isBattlefieldId,
-  airstrikeDuration,
+  POPULATION_LIMIT,
+  TERRITORY,
+  TRENCH_LIMIT,
 } from "@bac/content";
 import { restoreTunnels } from "./tunnels/snapshots";
 import { restoreResearch } from "./research";
@@ -419,6 +421,7 @@ export function restore(snapshot: string): GameState {
     )
   )
     throw new Error("Invalid explored tiles");
+  restoreTerritory(state, tiles);
   restoreResearch(state);
   restoreBaseBlasts(state);
   restoreDrones(state);
@@ -429,6 +432,30 @@ export function restore(snapshot: string): GameState {
   // entity's. Snapshots made before crashing wrecks (#328) have no list.
   restoreWrecks(state);
   return state;
+}
+
+/**
+ * Snapshots made before territory (#365) start from the starting territory;
+ * otherwise both per-tile arrays must match the map, owners must be -1, 0 or
+ * 1, and progress must be a whole number below the enemy threshold.
+ */
+function restoreTerritory(state: GameState, tiles: number): void {
+  if (!Object.hasOwn(state, "territory") || state.territory === undefined) {
+    state.territory = startTerritory(state);
+    return;
+  }
+  const { owner, progress } = state.territory;
+  if (
+    !Array.isArray(owner) ||
+    !Array.isArray(progress) ||
+    owner.length !== tiles ||
+    progress.length !== tiles ||
+    !owner.every((o) => o === -1 || o === 0 || o === 1) ||
+    !progress.every(
+      (p) => Number.isSafeInteger(p) && Math.abs(p) < TERRITORY.enemyThreshold,
+    )
+  )
+    throw new Error("Invalid territory");
 }
 
 export function hashState(state: GameState): string {

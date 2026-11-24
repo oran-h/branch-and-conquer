@@ -13,11 +13,19 @@ import {
   TILE,
 } from "@bac/shared";
 import { BASE_BLAST_RADIUS, DEFINITIONS } from "@bac/content";
-import { chargingBaseBlasts, vantageOwner } from "@bac/simulation";
+import {
+  chargingBaseBlasts,
+  connectedTerritory,
+  vantageOwner,
+} from "@bac/simulation";
 import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
 import { TEAM_COLORS } from "../art/entity-textures";
 import { TILE_PIXELS } from "../rendering/metrics";
 import { SHROUD_COLOR } from "../rendering/ShroudRenderer";
+import {
+  MINIMAP_TERRITORY_ALPHA,
+  territorySignature,
+} from "../rendering/TerritoryRenderer";
 import { drawMinimapTeamMarker } from "../rendering/team-markers";
 import { settings } from "../settings";
 
@@ -191,7 +199,11 @@ export class Minimap {
     let obstacles = 0;
     for (let i = 0; i < state.map.terrain.length; i++)
       if (state.map.terrain[i] !== 0) obstacles++;
-    const key = `${state.tick}|${discovered}|${obstacles}|${view}`;
+    // Territory (#365) can also be staged without a tick.
+    const border = state.territory
+      ? territorySignature(state.territory.owner)
+      : 0;
+    const key = `${state.tick}|${discovered}|${obstacles}|${view}|${border}`;
     const sameMap =
       this.terrainMap?.terrain === state.map.terrain &&
       obstacles === this.terrainObstacles;
@@ -217,6 +229,25 @@ export class Minimap {
     }
     const toMini = TILE_SIZE / TILE;
     c.drawImage(this.terrain!, 0, 0);
+
+    // Territory (#365): a team tint under everything else; the shroud below
+    // still covers unexplored ground.
+    const owner = state.territory?.owner;
+    if (owner) {
+      // Own ground cut off from the headquarters is drawn at half strength.
+      const connected = connectedTerritory(state, 0);
+      for (let y = 0; y < map.height; y++)
+        for (let x = 0; x < map.width; x++) {
+          const i = y * map.width + x;
+          const o = owner[i];
+          if (o !== 0 && o !== 1) continue;
+          const cut = o === 0 && connected[i] === 0;
+          c.globalAlpha = MINIMAP_TERRITORY_ALPHA * (cut ? 0.5 : 1);
+          c.fillStyle = TEAM_COLORS[o];
+          c.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+        }
+      c.globalAlpha = 1;
+    }
 
     for (const trench of state.trenches) {
       c.fillStyle = "#4b3826";

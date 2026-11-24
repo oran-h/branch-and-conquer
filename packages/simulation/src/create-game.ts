@@ -17,6 +17,7 @@ import {
 } from "@bac/content";
 import { spawnEntity } from "./entities";
 import { revealVision, unexplored } from "./systems/vision";
+import { startTerritory } from "./systems/territory";
 
 /**
  * A new match on the chosen battlefield. In Survival (issue #230) red keeps
@@ -108,6 +109,7 @@ export function createGame(
         tileCenter(x + facing * 3, y + facing * (i - 1)),
       );
   }
+  state.territory = startTerritory(state);
   revealVision(state);
   return state;
 }

@@ -6,13 +6,13 @@ import type {
   Point,
 } from "@bac/shared";
 import { TILE } from "@bac/shared";
+import { DEFINITIONS, MAX_SHIPS_PER_PORT, isHarvester } from "@bac/content";
 import {
-  DEFINITIONS,
-  PORT_RADIUS_TILES,
-  MAX_SHIPS_PER_PORT,
-  isHarvester,
-} from "@bac/content";
-import { canStand, distance, siteCheck } from "@bac/simulation";
+  canStand,
+  connectedTerritory,
+  distance,
+  siteCheck,
+} from "@bac/simulation";
 
 /** The opponent starts to think about a port from this tick (2 minutes). */
 export const NAVY_FROM_TICK = 2400;
@@ -36,7 +36,7 @@ const SIDES = [
 
 /**
  * The legal site nearest to the opponent's headquarters for a port: open
- * ground on a bank within the port radius, on ground it has explored, found
+ * ground on a bank of its connected territory, on ground it has explored, found
  * with the same `siteCheck` the player's placement uses. Undefined when it has
  * not explored a bank yet (its scout does that).
  */
@@ -46,25 +46,41 @@ export function portSite(
   hq: Entity,
   sitesChecked = SITES_CHECKED,
 ): { tileX: number; tileY: number } | undefined {
+  for (const { x, y } of portBanks(seen, playerId, hq).slice(0, sitesChecked))
+    if (siteCheck(seen, playerId, "port", x, y).ok)
+      return { tileX: x, tileY: y };
+  return undefined;
+}
+
+/**
+ * Explored open bank tiles on the opponent's own territory connected to its
+ * headquarters (#365), nearest first. One flood fill; `siteCheck` is left to
+ * `portSite`, so deciding whether to save stays cheap.
+ */
+function portBanks(
+  seen: GameState,
+  playerId: PlayerId,
+  hq: Entity,
+): { x: number; y: number; reach: number }[] {
   const { width, height, terrain } = seen.map;
   const explored = seen.explored[playerId];
+  const connected = connectedTerritory(seen, playerId);
   const home = { x: hq.x / TILE, y: hq.y / TILE };
   const wet = (x: number, y: number) =>
     x >= 0 && y >= 0 && x < width && y < height && terrain[y * width + x] === 2;
   const banks: { x: number; y: number; reach: number }[] = [];
   for (let y = 0; y < height; y++)
     for (let x = 0; x < width; x++) {
-      if (terrain[y * width + x] !== 0 || explored[y * width + x] !== 1)
-        continue;
+      const i = y * width + x;
+      if (terrain[i] !== 0 || explored[i] !== 1 || connected[i] !== 1) continue;
       if (!SIDES.some(([dx, dy]) => wet(x + dx, y + dy))) continue;
-      const reach = Math.hypot(x + 0.5 - home.x, y + 0.5 - home.y);
-      if (reach <= PORT_RADIUS_TILES) banks.push({ x, y, reach });
+      banks.push({
+        x,
+        y,
+        reach: Math.hypot(x + 0.5 - home.x, y + 0.5 - home.y),
+      });
     }
-  banks.sort((a, b) => a.reach - b.reach || a.y - b.y || a.x - b.x);
-  for (const { x, y } of banks.slice(0, sitesChecked))
-    if (siteCheck(seen, playerId, "port", x, y).ok)
-      return { tileX: x, tileY: y };
-  return undefined;
+  return banks.sort((a, b) => a.reach - b.reach || a.y - b.y || a.x - b.x);
 }
 
 export interface NavyPlan {
@@ -98,8 +114,13 @@ export function navyPlan(
       seen.tick >= NAVY_FROM_TICK &&
       groundFighters >= NAVY_MIN_FIGHTERS &&
       harvesters >= 2;
-    if (!ready || seen.tick % BUILD_EVERY !== 0)
-      return { saving: ready && credits < DEFINITIONS.port.cost, commands };
+    // Save only while its territory reaches a bank (#365): it may have none
+    // until its ground reaches the river. The full site check runs only when
+    // it tries to build.
+    if (!ready || portBanks(seen, playerId, hq).length === 0)
+      return { saving: false, commands };
+    if (seen.tick % BUILD_EVERY !== 0)
+      return { saving: credits < DEFINITIONS.port.cost, commands };
     const site = portSite(seen, playerId, hq);
     if (!site) return { saving: false, commands };
     if (credits >= DEFINITIONS.port.cost)

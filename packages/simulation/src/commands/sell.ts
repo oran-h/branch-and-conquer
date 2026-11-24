@@ -5,7 +5,8 @@ import type {
   GameState,
   PlayerId,
 } from "@bac/shared";
-import { buildRadius, DEFINITIONS, SELL_REFUND_RATIO } from "@bac/content";
+import { DEFINITIONS, SELL_REFUND_RATIO } from "@bac/content";
+import { territoryOwner } from "../systems/territory";
 import { headquarters } from "../entities";
 import { tileOf } from "../buildings/occupancy";
 
@@ -64,16 +65,14 @@ export function sellCheck(
   if (entity.repair) return { ok: false, reason: "Repair in progress." };
   const hq = headquarters(state, owner);
   if (!hq) return { ok: false, reason: "Your headquarters is required." };
-  // Refineries can be sold where they operate, including beyond the HQ radius.
-  if (entity.kind === "refinery") return { ok: true };
-  // The same tile distance as the construction radius (siteCheck).
-  const home = tileOf(hq);
+  // Territory (#365): anything standing on its owner's territory, connected
+  // to the headquarters or not.
   const here = tileOf(entity);
-  if (
-    Math.hypot(here.tileX - home.tileX, here.tileY - home.tileY) >
-    buildRadius(entity.kind)
-  )
-    return { ok: false, reason: "Too far from your headquarters." };
+  if (territoryOwner(state, here.tileX, here.tileY) !== owner)
+    return {
+      ok: false,
+      reason: "Only units and buildings on your territory can be sold.",
+    };
   return { ok: true };
 }
 

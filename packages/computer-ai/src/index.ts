@@ -10,12 +10,15 @@ import {
 } from "@bac/shared";
 import { DEFINITIONS, domainOf, isHarvester } from "@bac/content";
 import {
+  depositOpenTo,
   distance,
   dronesReady,
   headquarters,
   isExplored,
   observe,
   other,
+  availableCredits,
+  commandCost,
   productionPrice,
   protectedTunnel,
   vantageOwner,
@@ -33,6 +36,7 @@ import { tunnelAssault } from "./tunnel-routes";
 export { droneTarget, FIRST_DRONE_TICK } from "./drone-target";
 import { supplyDropCommands } from "./supply-drops";
 import { navyPlan } from "./navy";
+import { frontierPlan } from "./frontier";
 import {
   planDefense,
   desiredTankCount,
@@ -253,6 +257,28 @@ function normalCommands(
   )
     result.push({ ...base, type: "produce", headquartersId: hq.id, kind });
   result.push(...navy.commands);
+  // Territory (#365): a forward Turret on its own connected ground. The Port
+  // comes first: no Turret while saving for one or in the tick it is ordered
+  // (one construction at a time).
+  const portFirst =
+    navy.saving || navy.commands.some((c) => c.type === "build");
+  const remainingCredits =
+    availableCredits(seen, playerId) -
+    result.reduce(
+      (spent, command) => spent + commandCost(seen, command, playerId),
+      0,
+    );
+  result.push(
+    ...frontierPlan(
+      seen,
+      playerId,
+      hq,
+      units,
+      fighters.length,
+      portFirst,
+      remainingCredits,
+    ),
+  );
   const threat = threatenedAsset(hq, harvesters, enemies);
   const defense = threat && planDefense(threat, fighters, playerId, state.tick);
   if (defense) result.push(...defense.commands);
@@ -338,8 +364,11 @@ function normalCommands(
   result.push(...droneCommands(seen, playerId, hq, base));
   if (!threat) result.push(...supplyDropCommands(seen, playerId, fighters));
   for (const harvester of harvesters.filter((e) => e.order.type === "idle")) {
+    // Territory (#365): only deposits it may harvest, as for the player.
     const deposit = seen.map.deposits
-      .filter((d) => d.amount > 0 && !d.salvage)
+      .filter(
+        (d) => d.amount > 0 && !d.salvage && depositOpenTo(seen, playerId, d),
+      )
       .sort((a, b) => distance(a, harvester) - distance(b, harvester))[0];
     if (deposit)
       result.push({
@@ -530,8 +559,10 @@ export class SkirmishOpponent implements OpponentStrategy {
       }
     }
     for (const harvester of harvesters.filter((e) => e.order.type === "idle")) {
+      // Territory (#365): only deposits it may harvest, as for the player,
+      // so it never sends an order the rules refuse.
       const available = seen.map.deposits.filter(
-        (d) => d.amount > 0 && !d.salvage,
+        (d) => d.amount > 0 && !d.salvage && depositOpenTo(seen, playerId, d),
       );
       const deposit = spreadHarvesters
         ? available.sort(
