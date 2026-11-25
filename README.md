@@ -108,7 +108,7 @@ Harvesters collect crystals and deliver them automatically. Use the command pane
 | Headquarters → Sentinel Weapons        | Research +3 Sentinel damage (150 credits, 30 s)    |
 | Headquarters → Base Blast (twice)      | Once per match: 200 damage in 6.5 tiles, after 4 s |
 | Headquarters selected + right click    | Set the rally point for new combat units           |
-| Patrol, then click                     | Patrol between the starting tile and destination   |
+| P or Patrol, then click                | Patrol between the starting tile and destination   |
 | E, then click / X                      | Attack move / stop                                 |
 | Headquarters selected + R / T / C      | Queue a Sentinel / Tank / Harvester                |
 | Headquarters selected + F / Q / Z      | Place or cancel a Turret / Sniper Tower / Port     |
@@ -117,7 +117,7 @@ Harvesters collect crystals and deliver them automatically. Use the command pane
 | 1–9 twice quickly                      | Select a control group and centre on it            |
 | WASD or arrows / mouse wheel           | Pan / zoom                                         |
 | Click or drag the minimap              | Move the camera                                    |
-| E or Patrol, then click the minimap    | Attack-move or patrol to that point                |
+| E or P, then click the minimap         | Attack-move or patrol to that point                |
 | H / Escape                             | Select and focus headquarters / clear selection    |
 | B                                      | Return to the view left by H or Headquarters       |
 | Space                                  | Pause; restart is available in the pause panel     |

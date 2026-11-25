@@ -35,7 +35,7 @@ import { selectArmy, selectedUnits, stopSelected } from "./selection";
 import { issueGroundOrder } from "./ground-order";
 import { focusedControl, isUsable, usesArrowKeys } from "./focused-control";
 import { toggleAttackMove } from "./attack-move";
-import { handlePatrolClick } from "./patrol";
+import { handlePatrolClick, patrolFromShortcut } from "./patrol";
 import {
   goToHeadquarters,
   jumpToGroup,
@@ -179,6 +179,12 @@ export class BattlefieldInput {
     this.scene.input.keyboard!.on("keydown-E", (event: KeyboardEvent) => {
       if (event.repeat || !this.firstDelivery(event)) return;
       if (view.state.outcome === "playing") toggleAttackMove();
+    });
+    this.scene.input.keyboard!.on("keydown-P", (event: KeyboardEvent) => {
+      // Leave Ctrl/Cmd/Alt + P (print) to the browser.
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.repeat || !this.firstDelivery(event)) return;
+      patrolFromShortcut();
     });
     this.scene.input.keyboard!.on("keydown-C", (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey) return;

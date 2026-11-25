@@ -100,14 +100,14 @@ export function helpDialog(): string {
       <dt>Right click crystals</dt><dd>Send selected harvesters to collect</dd>
       <dt>Headquarters + right click</dt><dd>Set the rally point where new combat units gather</dd>
       <dt>E, then click</dt><dd>Attack move: advance and engage enemies en route</dd>
-      <dt>Patrol, then click</dt><dd>Combat units repeat a route from their starting tile. In a group, units already on the destination hold position. Combat takes priority, so Artillery can stay put while it has a target. Stop or give a new order to end the patrol. An obstructed endpoint ends a ground unit's patrol; an Attack Helicopter patrols over anything.</dd>
+      <dt>P or Patrol, then click</dt><dd>Combat units repeat a route from their starting tile. In a group, units already on the destination hold position. Combat takes priority, so Artillery can stay put while it has a target. Stop or give a new order to end the patrol. An obstructed endpoint ends a ground unit's patrol; an Attack Helicopter patrols over anything.</dd>
       <dt>X</dt><dd>Stop selected units</dd>
       <dt>V / Camouflage</dt><dd>Hide up to ${CAMOUFLAGE_UNITS_PER_USE} selected Sentinels from the enemy for ${CAMOUFLAGE_TICKS / TICKS_PER_SECOND} seconds, spending one camouflage (the leaf count on the button). A Sentinel standing idle beside a forest gathers one every ${CAMOUFLAGE_GATHER_TICKS / TICKS_PER_SECOND} seconds, up to ${CAMOUFLAGE_STOCK_LIMIT} per side. Hidden units cannot be seen or targeted, but firing, taking damage or an enemy unit within a tile reveals them, so give a move order to sneak past.</dd>
       <dt>Shift + 1–9</dt><dd>Save selection as a control group (nothing selected clears it)</dd>
       <dt>1–9</dt><dd>Select a control group</dd>
       <dt>1–9 twice quickly</dt><dd>Select a control group and centre the camera on it (B goes back); double-clicking its button in the group bar does the same</dd>
       <dt>WASD / arrows</dt><dd>Pan the camera</dd>
-      <dt>Click / drag minimap</dt><dd>Move the camera across the battlefield. While Attack move or Patrol is armed, a click sets its destination instead</dd>
+      <dt>Click / drag minimap</dt><dd>Move the camera across the battlefield. While Attack move (E) or Patrol (P) is armed, a click sets its destination instead</dd>
       <dt>Right click minimap</dt><dd>Order selected units (or set rally point) without moving the camera</dd>
       <dt>Mouse wheel / H</dt><dd>Zoom toward the mouse pointer / select and focus headquarters</dd>
       <dt>B</dt><dd>Return to the view you left with H or the Headquarters button</dd>
