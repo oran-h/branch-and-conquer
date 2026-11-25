@@ -256,3 +256,63 @@ repeating a fixed-winner battle for every seed/owner/difficulty. Add a whole
 match only when the integration failure cannot be demonstrated by a focused
 scenario. Feature-specific native rendering diagnostics remain available for
 actual UI changes; they are not silently part of every routine gate.
+
+## Follow-up audit (#551)
+
+The instructor requested another pass over the remaining suite after #528.
+This removes 51 executed cases in 27 files: calibrated Medic/Turret/Sniper
+Tower battle winners and kill deadlines; copied aircraft/armor/label/price
+catalogues; nonempty prose command tables; generic feature-by-feature
+replay/continuation copies; four full scheduler/capture/expiry matches around
+the presentation reducer; recorded crate PRNG sequences and repeated
+multi-seed schedule runs; pathfinding across all 370 crate sites; and the
+attacker/target/offset/256-angle visibility sweep. Unused test helpers and
+prose tables are removed with them.
+
+This deliberately loses those fixed-balance, full-region path fairness,
+exhaustive visibility and feature-specific generic continuation samples.
+The retained tests do not have identical coverage. Keep the canonical replay,
+actual scheduled-command save continuation, invalid/legacy save boundaries,
+stateful lockout/wreck/airstrike/passage-cache restoration, direct fog and
+minimum-sight validation, actual crate announcement/capture/payment, and
+focused healing/damage/range/collision/ownership/spending checks. Survival
+blocked exits and generated-map terrain-clearing/save regressions remain.
+The optional native feature diagnostics and all required browser commands
+and sizes are unchanged. No runtime rules, test ceilings or retries change.
+
+Use the measured before/after report on #551 for this pass. Earlier #528
+measurements used an older source revision and are not a comparable baseline
+for the follow-up. Removing tests is not a fix for a previously recorded
+failure and cannot clear integration or release quarantine.
+
+## Remaining matrix and simulation cleanup (#561)
+
+The instructor requested a further broad audit after #551. This removes repeated
+AI opening symmetry runs, a complete Survival production-order catalogue,
+calibrated drone interception/economy balance trials, generic per-feature
+continuations, manually copied targeting/damage catalogues and exact prose pins.
+The full-map reconstruction of the crate region and distribution sampling are
+removed; concrete legal/illegal site boundaries and actual announcement,
+expiry, next announcement, capture and payment checks remain.
+
+Exhaustive Turret sprite scanning is reduced from sixteen headings to four
+cardinal headings, while the exact reviewed missed pixel, clear-ground negative
+and closer-unit priority remain. Crowd-kind repetition keeps infantry, heavy
+unit radius and harvesting representatives, with the existing 10+10 crowd,
+separate-order and following-entity regressions. Stat/price presentation samples
+keep their ordinary, harvest and impact-drone branches. Random topology sampling
+uses the ten existing boundary/representative seeds rather than an additional
+110 adjacent seeds. These samples intentionally provide less coverage.
+
+Fresh save/load still checks every map and mode, including the smaller-map
+default-rally regression. Its repeated generic progress-and-continue runs are
+removed. Scheduled-command continuation, stateful feature restoration, corrupt
+and legacy saves, real fog/ownership/spending/damage/collision checks, canonical
+replay, Survival blocked exits and random-map terrain-clearing/save repair
+remain. Match-summary tests now stage distinct counters directly instead of
+playing unrelated production and combat before reading a pure reducer.
+
+Required browser commands, both sizes, accelerated real outcomes, deadlines,
+retries and recovery records are unchanged. No gameplay code changes. The local
+before/after report on #561 measures this exact revision on the same pinned
+2CPU/4GiB image; it is separate from browser, integration and publication costs.

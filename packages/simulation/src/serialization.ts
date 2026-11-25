@@ -10,18 +10,22 @@ import {
   type GameState,
 } from "@bac/shared";
 import { trenchSiteCheck } from "./systems/trenches";
+import { camouflageStateValid } from "./systems/camouflage";
 import { MAX_WAYPOINTS } from "./orders";
 import { revealVision, unexplored } from "./systems/vision";
+import { startTerritory } from "./systems/territory";
 import {
   BASE_PRICE_HARVESTERS,
+  CAMOUFLAGE_STOCK_LIMIT,
   DEFINITIONS,
+  airstrikeDuration,
   HARVESTER_PRICE_STEP,
-  POPULATION_LIMIT,
-  TRENCH_LIMIT,
+  isBattlefieldId,
   isHarvester,
   isUnitKind,
-  isBattlefieldId,
-  airstrikeDuration,
+  POPULATION_LIMIT,
+  TERRITORY,
+  TRENCH_LIMIT,
 } from "@bac/content";
 import { restoreTunnels } from "./tunnels/snapshots";
 import { restoreResearch } from "./research";
@@ -29,6 +33,7 @@ import { restoreCableCar } from "./systems/cable-car";
 import { restoreBaseBlasts } from "./systems/base-blast";
 import { restoreDrones } from "./systems/drones";
 import { restoreNaval } from "./naval";
+import { restoreRecons } from "./systems/recon";
 import { restoreSurvival } from "./systems/survival";
 import { restoreSupplyDrop } from "./systems/supply-drops";
 import { restoreWrecks } from "./systems/crashes";
@@ -372,6 +377,30 @@ export function restore(snapshot: string): GameState {
       entity.nextHealTick < 0
     )
       throw new Error("Unsupported or invalid snapshot");
+    // Snapshots made before camouflage (#321) have neither field.
+    for (const field of ["camouflagedUntil", "camouflageProgress"] as const) {
+      if (!Object.hasOwn(entity, field)) entity[field] = 0;
+      else if (!Number.isSafeInteger(entity[field]) || entity[field] < 0)
+        throw new Error("Unsupported or invalid snapshot");
+    }
+    // Only values the ability can produce: no cloak longer than one use, no
+    // gathering past the payout, nothing on a kind that cannot hide.
+    if (!camouflageStateValid(state, entity))
+      throw new Error("Unsupported or invalid snapshot");
+    // Snapshots made before retaliation have no attacker memory. Present
+    // values must be a safe entity ID (or null) and a tick no later than now.
+    if (!Object.hasOwn(entity, "lastAttackerId")) entity.lastAttackerId = null;
+    if (!Object.hasOwn(entity, "lastAttackedTick"))
+      entity.lastAttackedTick = -1;
+    if (
+      (entity.lastAttackerId !== null &&
+        (!Number.isSafeInteger(entity.lastAttackerId) ||
+          entity.lastAttackerId <= 0)) ||
+      !Number.isSafeInteger(entity.lastAttackedTick) ||
+      entity.lastAttackedTick < -1 ||
+      entity.lastAttackedTick > state.tick
+    )
+      throw new Error("Unsupported or invalid snapshot");
     if (!Object.hasOwn(entity, "clearProgress")) entity.clearProgress = 0;
     else if (
       !Number.isSafeInteger(entity.clearProgress) ||
@@ -386,7 +415,16 @@ export function restore(snapshot: string): GameState {
   restoreProductionIds(state);
   restoreTunnels(state);
   restoreProductionPrices(state);
-  for (const player of state.players) player.nextBuildTick ??= 0;
+  for (const player of state.players) {
+    player.nextBuildTick ??= 0;
+    if (!Object.hasOwn(player, "camouflage")) player.camouflage = 0;
+    else if (
+      !Number.isSafeInteger(player.camouflage) ||
+      player.camouflage < 0 ||
+      player.camouflage > CAMOUFLAGE_STOCK_LIMIT
+    )
+      throw new Error("Unsupported or invalid snapshot");
+  }
   // Version 1 snapshots made before fog of war have no exploration: start
   // from what each player's entities can see now.
   if (!Object.hasOwn(state, "explored")) {
@@ -405,9 +443,11 @@ export function restore(snapshot: string): GameState {
     )
   )
     throw new Error("Invalid explored tiles");
+  restoreTerritory(state, tiles);
   restoreResearch(state);
   restoreBaseBlasts(state);
   restoreDrones(state);
+  restoreRecons(state);
   restoreSurvival(state);
   restoreSupplyDrop(state);
   restoreNaval(state);
@@ -415,6 +455,30 @@ export function restore(snapshot: string): GameState {
   // entity's. Snapshots made before crashing wrecks (#328) have no list.
   restoreWrecks(state);
   return state;
+}
+
+/**
+ * Snapshots made before territory (#365) start from the starting territory;
+ * otherwise both per-tile arrays must match the map, owners must be -1, 0 or
+ * 1, and progress must be a whole number below the enemy threshold.
+ */
+function restoreTerritory(state: GameState, tiles: number): void {
+  if (!Object.hasOwn(state, "territory") || state.territory === undefined) {
+    state.territory = startTerritory(state);
+    return;
+  }
+  const { owner, progress } = state.territory;
+  if (
+    !Array.isArray(owner) ||
+    !Array.isArray(progress) ||
+    owner.length !== tiles ||
+    progress.length !== tiles ||
+    !owner.every((o) => o === -1 || o === 0 || o === 1) ||
+    !progress.every(
+      (p) => Number.isSafeInteger(p) && Math.abs(p) < TERRITORY.enemyThreshold,
+    )
+  )
+    throw new Error("Invalid territory");
 }
 
 export function hashState(state: GameState): string {

@@ -131,7 +131,10 @@ describe("sell radius (AC3)", () => {
     const diagonalOut = idle(s, "soldier", 14, 43); // hypot(6, 6) > 8
     expect(sellCheck(s, 0, edge.id)).toEqual({ ok: true });
     expect(sellCheck(s, 0, diagonalIn.id)).toEqual({ ok: true });
-    const far = { ok: false, reason: "Too far from your headquarters." };
+    const far = {
+      ok: false,
+      reason: "Only units and buildings on your territory can be sold.",
+    };
     expect(sellCheck(s, 0, outside.id)).toEqual(far);
     expect(sellCheck(s, 0, diagonalOut.id)).toEqual(far);
     // The tile, not the exact position, decides: the last point of tile 16
@@ -163,7 +166,9 @@ describe("sell radius (AC3)", () => {
     const none = sellSummary(s, 0, [far.id]);
     expect(none.ids).toEqual([]);
     expect(none.refund).toBe(0);
-    expect(none.reason).toBe("Too far from your headquarters.");
+    expect(none.reason).toBe(
+      "Only units and buildings on your territory can be sold.",
+    );
     // The UI submits exactly the summarised ids, and only those are sold.
     const credits = s.players[0].credits;
     expect(sell(s, summary.ids)).toEqual({ ok: true });
@@ -214,10 +219,12 @@ describe("sell summary reason (UI explanation)", () => {
     const summary = sellSummary(s, 0, [BLUE_HQ, far.id]);
     expect(summary.ids).toEqual([]);
     expect(summary.refund).toBe(0);
-    expect(summary.reason).toBe("Too far from your headquarters.");
+    expect(summary.reason).toBe(
+      "Only units and buildings on your territory can be sold.",
+    );
     // Order among candidates still decides; the HQ is skipped either way.
     expect(sellSummary(s, 0, [far.id, BLUE_HQ]).reason).toBe(
-      "Too far from your headquarters.",
+      "Only units and buildings on your territory can be sold.",
     );
   });
 
@@ -241,7 +248,7 @@ describe("sell summary reason (UI explanation)", () => {
     const far = idle(s, "soldier", 19, 37);
     expect(
       sellSummary(s, 0, [999, enemy.id, dead.id, BLUE_HQ, far.id]).reason,
-    ).toBe("Too far from your headquarters.");
+    ).toBe("Only units and buildings on your territory can be sold.");
   });
 
   it("falls back to the first reason when there is no candidate", () => {
@@ -270,7 +277,7 @@ describe("sell summary reason (UI explanation)", () => {
     const s = emptyGame();
     const far = idle(s, "soldier", 55, 9, 1);
     expect(sellSummary(s, 1, [RED_HQ, far.id]).reason).toBe(
-      "Too far from your headquarters.",
+      "Only units and buildings on your territory can be sold.",
     );
     expect(sellSummary(s, 1, [RED_HQ]).reason).toBe(
       "The headquarters cannot be sold.",
@@ -321,7 +328,7 @@ describe("sell admission (AC4, AC6)", () => {
       [RED_HQ, notOwn],
       [site.id, "Use Cancel construction while it is being built."],
       [repairing.id, "Repair in progress."],
-      [far.id, "Too far from your headquarters."],
+      [far.id, "Only units and buildings on your territory can be sold."],
     ];
     const before = serialize(s);
     for (const [id, reason] of cases) {
@@ -345,7 +352,7 @@ describe("sell admission (AC4, AC6)", () => {
     const { s, own, far, site } = scenario();
     expect(sell(s, [own.id, far.id, BLUE_HQ, site.id])).toEqual({
       ok: false,
-      reason: "Too far from your headquarters.",
+      reason: "Only units and buildings on your territory can be sold.",
     });
     expect(sell(s, [own.id, BLUE_HQ, far.id])).toEqual({
       ok: false,
@@ -461,7 +468,7 @@ describe("sell execution (AC6)", () => {
     expect(exists(resumed, tank.id)).toBe(false);
   });
 
-  it("skips an entity that walked out of range before the sale ran", () => {
+  it("skips an entity whose ground was lost before the sale ran", () => {
     const s = emptyGame();
     const walker = idle(s, "soldier", 15, 37);
     const stay = idle(s, "soldier", 12, 39);
@@ -480,9 +487,16 @@ describe("sell execution (AC6)", () => {
     const credits = s.players[0].credits;
     advance(s, runAt - s.tick);
     expect(Math.floor(walker.x / 1000) - 8).toBeGreaterThan(8);
+    // Territory (#365): a Sentinel walking out takes the neutral ground it
+    // crosses, so it is still sellable there; the enemy taking that ground
+    // is what makes it ineligible now.
+    expect(sellCheck(s, 0, walker.id)).toEqual({ ok: true });
+    const here =
+      Math.floor(walker.y / 1000) * s.map.width + Math.floor(walker.x / 1000);
+    s.territory!.owner[here] = 1;
     expect(sellCheck(s, 0, walker.id)).toEqual({
       ok: false,
-      reason: "Too far from your headquarters.",
+      reason: "Only units and buildings on your territory can be sold.",
     });
     step(s);
     expect(exists(s, walker.id)).toBe(true);
@@ -714,7 +728,7 @@ describe("equal rules and determinism (AC8)", () => {
     expect(sellCheck(s, 1, edge.id)).toEqual({ ok: true });
     expect(sell(s, [outside.id], 1)).toEqual({
       ok: false,
-      reason: "Too far from your headquarters.",
+      reason: "Only units and buildings on your territory can be sold.",
     });
     expect(sell(s, [RED_HQ], 1)).toEqual({
       ok: false,
@@ -748,20 +762,5 @@ describe("equal rules and determinism (AC8)", () => {
     advance(resumed, 600, [1]);
     expect(exists(s, 3) || exists(s, 4)).toBe(false);
     expect(hashState(resumed)).toBe(hashState(s));
-  });
-
-  it("replays the same sales to the same state", () => {
-    const run = () => {
-      const s = createGame(91);
-      expect(sell(s, [2, 3])).toEqual({ ok: true });
-      advance(s, 200, [1]);
-      expect(sell(s, [4, 5])).toEqual({ ok: true });
-      advance(s, 400, [1]);
-      return s;
-    };
-    const first = run(),
-      second = run();
-    expect(first.entities.filter((e) => e.owner === 0)).toHaveLength(1);
-    expect(hashState(first)).toBe(hashState(second));
   });
 });

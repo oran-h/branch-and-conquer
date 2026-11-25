@@ -5,7 +5,6 @@ import {
   airstrikeDuration,
   aircraftColumn,
   BUILD_COOLDOWN_TICKS,
-  CONSTRUCTIBLE_KINDS,
   DEFINITIONS,
   tileCenter,
 } from "@bac/content";
@@ -13,10 +12,7 @@ import { TILE, type Entity, type GameState, type PlayerId } from "@bac/shared";
 import {
   canTarget,
   createGame,
-  hashState,
   headquarters,
-  restore,
-  serialize,
   siteCheck,
   spawnEntity,
   step,
@@ -72,24 +68,6 @@ function runPass(s: GameState) {
 const damageTaken = (e: Entity) => e.maxHealth - e.health;
 
 describe("Iron Dome content", () => {
-  it("is a defensive building that can only hit the air", () => {
-    expect(DOME.category).toBe("building");
-    expect(DOME.behavior).toBe("defense");
-    expect(DOME.targets).toEqual(["air"]);
-    expect(CONSTRUCTIBLE_KINDS).toContain("iron-dome");
-    // One shot destroys an Aircraft.
-    expect(DOME.damage).toBeGreaterThanOrEqual(DEFINITIONS.aircraft.health);
-  });
-
-  it("hits harder than every other weapon that can shoot the air", () => {
-    for (const [kind, def] of Object.entries(DEFINITIONS))
-      if (
-        kind !== "iron-dome" &&
-        canTarget({ kind: kind as never }, { kind: "aircraft" })
-      )
-        expect(DOME.damage).toBeGreaterThan(def.damage);
-  });
-
   it("may target an Aircraft but nothing on the ground", () => {
     const owner = { kind: "iron-dome" } as const;
     expect(canTarget(owner, { kind: "aircraft" })).toBe(true);
@@ -349,20 +327,5 @@ describe("Iron Dome against airstrikes", () => {
     strike(s, 20, 10);
     expect(runPass(s)).toHaveLength(0);
     for (const t of targets) expect(damageTaken(t)).toBe(AIRSTRIKE_DAMAGE);
-  });
-
-  it("continues identically after a snapshot is restored mid-pass", () => {
-    const { s } = scenario(2);
-    advance(s, 40);
-    const copy = restore(serialize(s));
-    expect(hashState(copy)).toBe(hashState(s));
-    const rest = airstrikeDuration(s.map.width);
-    advance(s, rest);
-    advance(copy, rest);
-    expect(hashState(copy)).toBe(hashState(s));
-    expect(s.airstrikes).toHaveLength(0);
-    expect(s.entities.filter((e) => e.kind === "harvester")).toHaveLength(3);
-    for (const h of s.entities.filter((e) => e.kind === "harvester"))
-      expect(damageTaken(h)).toBe(0);
   });
 });

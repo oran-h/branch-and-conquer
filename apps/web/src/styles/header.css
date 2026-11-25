@@ -76,6 +76,44 @@
   line-height: 1.25;
   white-space: normal;
   overflow-wrap: break-word;
+  position: relative;
+}
+/* Never taller than the bar (#465): at most two lines, the rest cut with an
+   ellipsis. Assistive technology still reads the whole text. */
+.topbar-hint-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+/* The full instruction for a cut-off hint, below the bar while the hint is
+   hovered, tapped or focused from the keyboard (#466). A copy for the eye
+   only. Keyboard focus only (:focus-visible): the battlefield canvas doesn't
+   take focus, so a hint focused by a mouse click would otherwise keep the
+   copy open over the map until the next Tab. */
+.topbar-hint-full {
+  display: none;
+  position: absolute;
+  top: calc(100% + 6px);
+  left: -1px;
+  z-index: 40;
+  width: max-content;
+  max-width: min(440px, calc(100vw - 32px));
+  padding: 6px 10px;
+  background: #1a2820;
+  border: 1px solid #96d0db66;
+  border-left: 3px solid #96d0db;
+  border-radius: 3px;
+  box-shadow: 0 6px 18px #0009;
+}
+.topbar-hint.clamped:hover .topbar-hint-full,
+.topbar-hint.clamped:focus-visible .topbar-hint-full {
+  display: block;
+}
+.topbar-hint:focus-visible {
+  outline: 2px solid #96d0db;
+  outline-offset: 2px;
 }
 .topbar-hint[hidden] {
   display: none;
@@ -196,12 +234,17 @@
   color: var(--accent);
   font-variant-numeric: tabular-nums;
 }
+/*
+ * Key hints (#475): 10px and #bcc7b7 reach 4.5:1 on the lightest surface a
+ * hint sits on, a hovered production tile (#3c5250); the old 8px #8b9d8a gave
+ * 2.9:1 there. Labels stay brighter (#dce3d5), so the hint is still quieter.
+ */
 kbd {
   font:
-    8px "Barlow",
+    10px "Barlow",
     Arial,
     sans-serif;
-  color: #8b9d8a;
+  color: #bcc7b7;
   letter-spacing: 0.6px;
 }
 

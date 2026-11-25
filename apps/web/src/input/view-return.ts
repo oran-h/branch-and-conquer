@@ -45,6 +45,14 @@ export function jumpToPoint(camera: BattlefieldCamera, at: Point): void {
   if (camera.jumpToPoint(at)) say(RETURN_HINT);
 }
 
+/**
+ * A double press of a control group (#438): centre on it, remembering the
+ * view left, and keep the group's selection message beside the B hint.
+ */
+export function jumpToGroup(camera: BattlefieldCamera, at: Point): void {
+  if (camera.jumpToPoint(at)) say(`${view.message} ${RETURN_HINT}`);
+}
+
 /** B: return to the view left by the last jump to headquarters (#130). */
 export function returnToPreviousView(camera: BattlefieldCamera): void {
   say(

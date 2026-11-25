@@ -220,6 +220,19 @@ test("B: only the Sentinels near the base are sold; a far one alone explains why
   await page.evaluate(() => window.__BAC__!.advance(300));
   const walked = (await state(page)).entities.find((e) => e.id === 3)!;
   expect(Math.floor(walked.x / 1000) - 8).toBeGreaterThan(8);
+  // Territory (#365): walking out took the neutral ground it crossed, so the
+  // enemy taking that ground is what makes the Sentinel unsellable.
+  await page.evaluate(
+    async ([x, y]) => {
+      const path = "/src/game/session.ts";
+      const { view } = await import(/* @vite-ignore */ path);
+      const s = view.state;
+      s.territory.owner[
+        Math.floor(y / 1000) * s.map.width + Math.floor(x / 1000)
+      ] = 1;
+    },
+    [walked.x, walked.y] as const,
+  );
   await resume(page);
 
   // Alone, it stays visible but disabled, with the reason on a visible
@@ -231,14 +244,16 @@ test("B: only the Sentinels near the base are sold; a far one alone explains why
   await expect(sell).toBeDisabled();
   await expect(sell).toHaveAttribute(
     "title",
-    "Too far from your headquarters.",
+    "Only units and buildings on your territory can be sold.",
   );
   await expect(page.locator("#sell-label")).toHaveText("Sell");
   await expect(page.locator("#sell-refund")).toHaveCount(1);
   await expect(page.locator("#sell-refund")).toBeHidden();
   const reason = page.locator("#sell-reason");
   await expect(reason).toBeVisible();
-  await expect(reason).toHaveText("Too far from your headquarters.");
+  await expect(reason).toHaveText(
+    "Only units and buildings on your territory can be sold.",
+  );
   await expect(page.locator("#sell-cargo")).toBeHidden();
   // The reason line sits inside the button and is not clipped.
   expect(await reason.evaluate((el) => el.parentElement?.id)).toBe("sell");

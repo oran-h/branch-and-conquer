@@ -5,6 +5,7 @@ import { sound } from "../../../apps/web/src/audio";
 import { view } from "../../../apps/web/src/game/session";
 import { EffectsRenderer } from "../../../apps/web/src/rendering/EffectsRenderer";
 import { WORLD_TO_SCREEN as scale } from "../../../apps/web/src/rendering/metrics";
+import { TEAM_SHOT } from "../../../apps/web/src/rendering/team-shot";
 
 vi.mock("../../../apps/web/src/audio", () => ({ sound: vi.fn() }));
 vi.mock("../../../apps/web/src/game/session", () => ({
@@ -275,7 +276,8 @@ describe("match event audio and combat firing effects", () => {
       gHeavy as unknown as Parameters<EffectsRenderer["render"]>[1],
     );
     expect(vi.mocked(sound).mock.calls).toEqual([["heavy-shot"]]);
-    expect(gHeavy.lineStyle).toHaveBeenCalledWith(4, 0x9fdcf7, 0.5);
+    // The heavy trail carries the shooter's side colour (#493).
+    expect(gHeavy.lineStyle).toHaveBeenCalledWith(4, TEAM_SHOT[0], 0.6);
     expect(gHeavy.lineStyle).toHaveBeenCalledWith(1.5, 0xfffbe8, 1);
     expect(gHeavy.fillCircle).toHaveBeenCalledWith(
       21_000 * scale,

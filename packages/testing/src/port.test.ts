@@ -22,6 +22,7 @@ import {
 } from "@bac/simulation";
 import { TILE, type Entity, type GameState } from "@bac/shared";
 import { exploreAll } from "./explore";
+import { ownEverything } from "./territory-helpers";
 
 const WATER = 2;
 
@@ -30,9 +31,15 @@ function field(): GameState {
   const state = createGame(1);
   state.entities = state.entities.filter((e) => e.kind === "headquarters");
   exploreAll(state);
+  // Territory (#365): a Port needs connected territory, so these tests about
+  // the bank and the ships give player 0 the whole map.
+  ownEverything(state, 0);
   state.players[0].credits = 5000;
   return state;
 }
+
+const OFF_TERRITORY =
+  "Build on your territory, connected to your headquarters.";
 
 /** Open land tiles that touch water, nearest to the headquarters first. */
 function banks(state: GameState): { x: number; y: number; reach: number }[] {
@@ -66,22 +73,21 @@ function finishedPort(state: GameState): Entity {
 }
 
 describe("where a Port may be built", () => {
-  it("is possible on a river bank within the Port radius on Verdant Divide, where no bank is within the Turret radius", () => {
+  it("is possible on a river bank of the player's connected territory, which on Verdant Divide lies beyond the starting territory", () => {
     const state = field();
     const nearest = banks(state)[0]!;
-    // The 8 tile radius of Turrets cannot reach any bank on this map.
+    // No bank lies within the 8-tile starting territory on this map.
     expect(nearest.reach).toBeGreaterThan(BUILD_RADIUS_TILES);
+    expect(
+      reason(siteCheck(createGame(1), 0, "port", nearest.x, nearest.y)),
+    ).toBe(OFF_TERRITORY);
     const sites = banks(state).filter((b) => b.reach <= PORT_RADIUS_TILES);
     expect(sites.length).toBeGreaterThan(0);
     for (const site of sites)
       expect(reason(siteCheck(state, 0, "port", site.x, site.y))).toBe("ok");
-    // The same tile is refused for a Turret: too far.
-    expect(
-      reason(siteCheck(state, 0, "turret", sites[0]!.x, sites[0]!.y)),
-    ).toBe("Too far from your headquarters.");
   });
 
-  it("is refused on open land away from the water, and beyond the Port radius", () => {
+  it("is refused on open land away from the water, and off the player's territory", () => {
     const state = field();
     const hq = headquarters(state, 0)!;
     // Beside the headquarters: inside the radius, but no water there.
@@ -92,9 +98,11 @@ describe("where a Port may be built", () => {
     expect(reason(siteCheck(state, 0, "port", near.x, near.y))).toBe(
       "Build a port on a river bank.",
     );
+    // A bank that is not the player's territory.
     const far = banks(state).find((b) => b.reach > PORT_RADIUS_TILES)!;
+    state.territory!.owner[far.y * state.map.width + far.x] = -1;
     expect(reason(siteCheck(state, 0, "port", far.x, far.y))).toBe(
-      "Too far from your headquarters.",
+      OFF_TERRITORY,
     );
   });
 

@@ -26,6 +26,7 @@ import { validateTrench } from "../systems/trenches";
 import { airstrikeAvailability, validStrikeTile } from "../systems/airstrikes";
 import { baseBlastAvailability } from "../systems/base-blast";
 import { droneAvailability, droneTargetExplored } from "../systems/drones";
+import { reconAvailability, validRoute } from "../systems/recon";
 import { escortTarget } from "../entities";
 import { placementCheck } from "../buildings/placement";
 import { validateCancelBuild } from "../buildings/construction";
@@ -41,6 +42,8 @@ import { sameBattlefield } from "../layers";
 import { protectedTunnel } from "../tunnels/protection";
 import { validatePatrol } from "./patrol";
 import { validateReturnCargo } from "./return-cargo";
+import { validateCamouflage } from "../systems/camouflage";
+import { depositKnownOpenTo } from "../systems/territory";
 import {
   countCableCarPassengers,
   validateCableCarBoarding,
@@ -64,6 +67,7 @@ export function validateCommand(
     "dig-trench": ["sentinelId", "tileX", "tileY"],
     airstrike: ["headquartersId", "tileX", "tileY"],
     "launch-drone": ["headquartersId", "tileX", "tileY"],
+    "launch-recon": ["headquartersId", "route"],
     research: ["headquartersId", "upgrade"],
     "base-blast": ["headquartersId"],
     cancel: ["headquartersId", "productionId"],
@@ -81,6 +85,7 @@ export function validateCommand(
     "return-cargo": ["harvesterId"],
     stop: ["entityIds"],
     sell: ["entityIds"],
+    camouflage: ["entityIds"],
     "board-cable-car": ["entityIds", "station"],
   };
   const requiredFields: Record<string, string[]> = {
@@ -118,6 +123,14 @@ export function validateCommand(
       return { ok: false, reason: "Choose a tile inside the battlefield." };
     return airstrikeAvailability(state, c.playerId, c.headquartersId);
   }
+  if (c.type === "launch-recon") {
+    if (!validRoute(state, c.route))
+      return {
+        ok: false,
+        reason: "Choose two to four waypoints inside the battlefield.",
+      };
+    return reconAvailability(state, c.playerId, c.headquartersId);
+  }
   if (c.type === "launch-drone") {
     if (!validStrikeTile(state, c.tileX, c.tileY))
       return { ok: false, reason: "Choose a tile inside the battlefield." };
@@ -148,6 +161,8 @@ export function validateCommand(
   if (c.type === "dig-trench")
     return validateTrench(state, c.playerId, c.sentinelId, c.tileX, c.tileY);
   if (c.type === "sell") return validateSell(state, c.playerId, c.entityIds);
+  if (c.type === "camouflage")
+    return validateCamouflage(state, c.playerId, c.entityIds);
   if (c.type === "board-cable-car")
     return validateCableCarBoarding(state, c.playerId, c.station, c.entityIds);
   if (c.type === "return-cargo") {
@@ -343,6 +358,14 @@ export function validateCommand(
         ok: false,
         reason: "Choose a harvester and an active resource deposit.",
       };
+    if (
+      !depositKnownOpenTo(
+        state,
+        player,
+        state.map.deposits.find((d) => d.id === c.depositId)!,
+      )
+    )
+      return { ok: false, reason: "That deposit is in enemy territory." };
   }
   return { ok: true };
 }

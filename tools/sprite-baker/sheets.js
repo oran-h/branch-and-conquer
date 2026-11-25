@@ -245,6 +245,18 @@ export const SHEETS = {
     shadow: 0,
     frames: directions({ procedural: "drone", fit: "footprint", size: 1 }),
   },
+  // The recon quadcopter (#370), built in code (procedural.js). Like the
+  // strike drone, no ring or shadow: the game draws its shadow below it.
+  recon: {
+    frame: 72,
+    half: 0.62,
+    lookAt: 0.15,
+    teams: true,
+    paint: "Recon_Paint",
+    ring: 0,
+    shadow: 0,
+    frames: directions({ procedural: "recon", fit: "footprint", size: 1 }),
+  },
   // The Harvester's model as the Harvester 3000 Pro Max (#251): larger, with
   // darker armor plating, a stronger team tint and a big drill on the front.
   "heavy-harvester": {

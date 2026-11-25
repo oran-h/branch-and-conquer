@@ -27,10 +27,14 @@ export const BUILD_SHORTCUTS: Partial<Record<ConstructibleKind, string>> = {
 /** Letter for the Select combat units button. */
 export const SELECT_ARMY_SHORTCUT = "G";
 
+/** Letter for the Camouflage button: V for "vanish" (#321). */
+export const CAMOUFLAGE_SHORTCUT = "V";
+
 export type ShortcutAction =
   | { type: "produce"; kind: UnitKind }
   | { type: "build"; kind: ConstructibleKind }
-  | { type: "select-army" };
+  | { type: "select-army" }
+  | { type: "camouflage" };
 
 const ACTIONS = new Map<string, ShortcutAction>([
   ...Object.entries(PRODUCTION_SHORTCUTS).map(
@@ -46,6 +50,7 @@ const ACTIONS = new Map<string, ShortcutAction>([
     ],
   ),
   [`Key${SELECT_ARMY_SHORTCUT}`, { type: "select-army" }],
+  [`Key${CAMOUFLAGE_SHORTCUT}`, { type: "camouflage" }],
 ]);
 
 /** Where typing belongs to the page rather than to battlefield shortcuts. */

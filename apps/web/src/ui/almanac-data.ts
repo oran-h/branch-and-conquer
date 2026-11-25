@@ -10,7 +10,6 @@ import {
   ARMOR_LABELS,
   BASE_PRICE_HARVESTERS,
   DRONE_INFANTRY_IMPACT,
-  buildRadius,
   DAMAGE_PERCENT,
   DEFINITIONS,
   FOOTPRINT,
@@ -272,14 +271,17 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
       value: `${REFINERY_RADIUS_TILES} tiles`,
     });
     note =
-      "Build on explored ground near explored, active crystals. A completed Refinery accepts crystals after the deposit runs dry. It can be repaired or sold at its outpost.";
-  } else if (isConstructibleKind(kind)) {
-    const radius = buildRadius(kind);
-    details.push({ label: "Build radius", value: `${radius} tiles` });
+      "Build on explored ground in your territory connected to your headquarters near explored, active crystals. A completed Refinery accepts crystals after the deposit runs dry. It can be repaired at its outpost or sold while on your territory.";
+  }
+  if (isConstructibleKind(kind)) {
+    // Territory (#365): buildings go on the player's own connected ground.
+    details.push({ label: "Build on", value: "Your connected territory" });
     note =
-      kind === "port"
-        ? `Build it on open ground that touches water, a river bank within ${radius} tiles of your headquarters and on ground you have explored. It trains ships, which sail only on water and under bridges, and only on the water joined to the Port: a ship cannot leave its lake or canal, and the placement hint says how many water tiles its ships can reach.`
-        : `Build it on open ground within ${radius} tiles of your headquarters, keeping ${HEADQUARTERS_CLEARANCE_TILES} tiles clear around the headquarters so units can leave it.`;
+      kind === "refinery"
+        ? note
+        : kind === "port"
+          ? "Build it on open ground that touches water, a river bank in your territory connected to your headquarters and on ground you have explored. It trains ships, which sail only on water and under bridges, and only on the water joined to the Port: a ship cannot leave its lake or canal, and the placement hint says how many water tiles its ships can reach."
+          : `Build it on open ground in your territory connected to your headquarters, keeping ${HEADQUARTERS_CLEARANCE_TILES} tiles clear around the headquarters so units can leave it.`;
   }
 
   // Counter information sits with the class rows it explains: damage per shot

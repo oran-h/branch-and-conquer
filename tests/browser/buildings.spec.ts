@@ -283,7 +283,7 @@ test("builds a turret from the headquarters with preview, cancel and cooldown", 
   const far = await tilePoint(page, 18, 37);
   await page.mouse.move(far.x, far.y);
   await expect(page.locator("#message")).toHaveText(
-    "Too far from your headquarters.",
+    "Build on your territory, connected to your headquarters.",
   );
   await page.mouse.move(site.x, site.y);
   await expect(page.locator("#message")).toHaveText(

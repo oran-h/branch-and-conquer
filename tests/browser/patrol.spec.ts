@@ -47,7 +47,7 @@ test("issues and stops a patrol through the command panel", async ({
   await expect(description).toHaveText("Patrolling · returning");
   await page.getByRole("button", { name: /^Resume/ }).click();
   await stop.click();
-  await expect(description).toHaveText(/Holding position/);
+  await expect(description).toHaveText(/Standing by/);
 });
 
 test("a minimap right-click cancels patrol targeting without ordering a move (#380)", async ({

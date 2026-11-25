@@ -87,7 +87,7 @@ describe("building placement", () => {
     s.map.deposits.push({ id: 99, ...tileCenter(13, 35), amount: 5000 });
     spawnEntity(s, "soldier", 0, tileCenter(13, 39));
     const cases: [number, number, string][] = [
-      [17, 37, "Too far from your headquarters."],
+      [17, 37, "Build on your territory, connected to your headquarters."],
       [14, 37, "Terrain blocks construction there."],
       [10, 37, "Keep the headquarters exits clear."],
       [13, 35, "Crystals are in the way."],
@@ -112,7 +112,7 @@ describe("building placement", () => {
     // Red cannot build in range of the blue headquarters.
     expect(build(s, 13, 37, 1)).toEqual({
       ok: false,
-      reason: "Too far from your headquarters.",
+      reason: "Build on your territory, connected to your headquarters.",
     });
     expect(s.commands).toEqual([]);
   });
@@ -454,41 +454,6 @@ describe("buildings in the world", () => {
     expect(occupiesTile(sentinel, 11, 37)).toBe(false);
   });
 
-  it("can be overwhelmed by 3–5 Sentinels but holds against 2", () => {
-    const results = [2, 3, 4, 5].map((count) => {
-      const s = emptyGame();
-      for (const [rx, ry] of [
-        [17, 35],
-        [18, 35],
-        [17, 36],
-        [18, 36],
-      ] as const)
-        s.map.terrain[ry * s.map.width + rx] = 1;
-      const turret = spawnEntity(s, "turret", 0, tileCenter(12, 37));
-      const ids = Array.from(
-        { length: count },
-        (_, i) => spawnEntity(s, "soldier", 1, tileCenter(19, 35 + i)).id,
-      );
-      submitCommand(s, {
-        type: "attack",
-        playerId: 1,
-        tick: 0,
-        entityIds: ids,
-        targetId: turret.id,
-      });
-      advance(s, 1500);
-      return {
-        destroyed: !s.entities.includes(turret),
-        lost: count - s.entities.filter((e) => ids.includes(e.id)).length,
-      };
-    });
-    expect(results.map((r) => r.destroyed)).toEqual([false, true, true, true]);
-    // A small group pays for it; a larger one overwhelms it more cheaply.
-    // With diagonal approaches (#221), 3 Sentinels lose 1 and 5 lose none.
-    expect(results[1]!.lost).toBeGreaterThanOrEqual(1);
-    expect(results[3]!.lost).toBeLessThan(results[1]!.lost);
-  });
-
   it("is a target: enemies can destroy it", () => {
     const s = emptyGame();
     build(s);
@@ -695,17 +660,6 @@ describe("repair", () => {
 });
 
 describe("building state", () => {
-  it("continues identically from a snapshot mid-construction", () => {
-    const s = createGame();
-    build(s);
-    advance(s, 120, [1]);
-    const copy = restore(serialize(s));
-    advance(s, 500, [1]);
-    advance(copy, 500, [1]);
-    expect(hashState(copy)).toBe(hashState(s));
-    expect(turrets(copy, 0)).toHaveLength(1);
-  });
-
   it("restores snapshots made before buildings existed", () => {
     const s = createGame();
     const old = JSON.parse(serialize(s));

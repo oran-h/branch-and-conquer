@@ -4,15 +4,12 @@ import {
   createGame,
   hashState,
   headquarters,
-  restore,
-  serialize,
   siteCheck,
   spawnEntity,
   step,
   submitCommand,
 } from "@bac/simulation";
 import { TILE, type GameState, type PlayerId } from "@bac/shared";
-import { advance } from "./index";
 
 const REASON = "Mine occupies this tile.";
 
@@ -139,18 +136,5 @@ describe("building on a mine tile (#90)", () => {
     expect(build(s, 0, x, y).ok).toBe(true);
     step(s);
     expect(turrets(s)).toHaveLength(1);
-  });
-
-  it("continues identically from a snapshot taken after a refused build", () => {
-    const s = createGame();
-    s.players[0].credits = 5000;
-    const { x, y } = site(s, 0);
-    plantMine(s, 0, x, y);
-    expect(build(s, 0, x, y).ok).toBe(false);
-    step(s);
-    const resumed = restore(serialize(s));
-    advance(s, 600);
-    advance(resumed, 600);
-    expect(serialize(resumed)).toBe(serialize(s));
   });
 });

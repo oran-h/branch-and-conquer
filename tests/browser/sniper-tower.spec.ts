@@ -58,11 +58,20 @@ test.beforeEach(async ({ page }) => {
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.getByRole("button", { name: /^Pause/ }).click();
   await page.getByRole("button", { name: /^Resume/ }).click();
+  // The pause banner covers the headquarters at 1366×768 until it hides, so a
+  // click made straight away would hit the banner (#459), as in buildings.spec.
+  await expect(page.locator("#paused-banner")).toBeHidden();
   await drawnView(page);
 });
 
 /**
- * Builds a Sniper Tower at (10, 13) with native clicks on the headquarters,
+ * Tile 5 tiles east of the headquarters (at tile 8, 37), a legal Sniper Tower
+ * site on the 72×48 map; the old (10, 13) is now 24 tiles away (#459).
+ */
+const TOWER_SITE = { tileX: 13, tileY: 37 };
+
+/**
+ * Builds a Sniper Tower at TOWER_SITE with native clicks on the headquarters,
  * its build button and the site. `whilePreviewing` runs while the placement
  * preview is shown.
  */
@@ -76,7 +85,7 @@ async function buildTower(
   await expect(build).toBeEnabled();
   await build.click();
   await expect(build).toHaveAttribute("aria-pressed", "true");
-  const site = await tilePoint(page, 10, 13);
+  const site = await tilePoint(page, TOWER_SITE.tileX, TOWER_SITE.tileY);
   await page.mouse.move(site.x, site.y);
   await expect(page.locator("#message")).toHaveText(
     "Left click to build the Sniper Tower.",

@@ -85,10 +85,14 @@ test("build a Port on a river bank, train a Gunboat there, and it sails on the w
     page,
     `const s = session.view.state;
      s.players[0].credits = 5000;
-     s.explored[0] = s.explored[0].map(() => 1);`,
+     s.explored[0] = s.explored[0].map(() => 1);
+     // Territory (#365): a Port needs connected territory, so blue holds the
+     // land (not water or rock) as if its army had pushed to the river.
+     s.territory.owner = s.territory.owner.map((o, i) =>
+       s.map.terrain[i] === 1 || s.map.terrain[i] === 2 ? -1 : 0);`,
   );
 
-  // The nearest bank within the Port radius, found from the map alone.
+  // The nearest bank, found from the map alone.
   const { width, terrain, entities } = await snapshot(page).then((s) => ({
     width: s.map.width,
     terrain: s.map.terrain as number[],

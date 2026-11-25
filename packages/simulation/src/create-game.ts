@@ -17,6 +17,7 @@ import {
 } from "@bac/content";
 import { spawnEntity } from "./entities";
 import { revealVision, unexplored } from "./systems/vision";
+import { startTerritory } from "./systems/territory";
 
 /**
  * A new match on the chosen battlefield. In Survival (issue #230) red keeps
@@ -45,6 +46,7 @@ export function createGame(
     lost: 0,
     produced: 0,
     nextBuildTick: 0,
+    camouflage: 0,
     drones: DRONE_START_STOCK,
     nextDroneTick: DRONE_RENEW_TICKS,
     upgrades: {},
@@ -74,6 +76,7 @@ export function createGame(
     wrecks: [],
     tunnels: [],
     drones: [],
+    recons: [],
     explored: unexplored(map),
     baseBlasts: [],
     supplyDrop: null,
@@ -108,6 +111,7 @@ export function createGame(
         tileCenter(x + facing * 3, y + facing * (i - 1)),
       );
   }
+  state.territory = startTerritory(state);
   revealVision(state);
   return state;
 }

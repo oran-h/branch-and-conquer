@@ -37,26 +37,6 @@ describe("Almanac Targets row", () => {
     },
   );
 
-  // Attack Helicopter (#328): infantry rifles cannot reach a helicopter, so only
-  // the Tank and the Turret are anti-air.
-  it("names the units that can and cannot shoot down an Aircraft", () => {
-    for (const kind of ["tank", "turret"] as const)
-      expect(targetsRow(kind), kind).toBe("Ground and air");
-    for (const kind of [
-      "soldier",
-      "shielded-sentinel",
-      "medic",
-      "artillery",
-      "sniper-tower",
-      "rpg-soldier",
-      "grenadier",
-      "gunboat",
-    ] as const)
-      expect(targetsRow(kind), kind).toBe("Ground only");
-    // Its chin gun reaches other flyers (#328 phase 2).
-    expect(targetsRow("aircraft")).toBe("Ground and air");
-  });
-
   it("leaves the row off pieces without a weapon and the drone", () => {
     for (const kind of [
       "harvester",
@@ -65,11 +45,5 @@ describe("Almanac Targets row", () => {
       "anti-tank-drone",
     ] as const)
       expect(targetsRow(kind), kind).toBeUndefined();
-  });
-
-  it("no longer lists only some anti-air units on the Aircraft card", () => {
-    const role = almanacEntry("aircraft").role;
-    expect(role).not.toContain("Sentinels and Turrets can shoot it down");
-    expect(role).toContain("Targets row");
   });
 });
