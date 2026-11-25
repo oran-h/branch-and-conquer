@@ -71,7 +71,11 @@ export class BridgeRenderer {
     const c = canvas.getContext("2d")!;
     c.scale(density, density);
     c.translate(-x0, -y0);
-    drawBrokenBridge(c, state.map, span.tiles, state.seed + id * 97);
+    const ground = this.scene.textures.exists("battlefield")
+      ? (this.scene.textures.get("battlefield").getSourceImage() as
+          HTMLCanvasElement | HTMLImageElement)
+      : undefined;
+    drawBrokenBridge(c, state.map, span.tiles, state.seed + id * 97, ground);
     const key = `broken-bridge-${id}`;
     if (this.scene.textures.exists(key)) this.scene.textures.remove(key);
     this.scene.textures.addCanvas(key, canvas);

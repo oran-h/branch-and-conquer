@@ -251,9 +251,12 @@ function collapse(state: GameState, span: BridgeSpan, owner: PlayerId): void {
     if (entity.health <= 0) continue;
     const ground = isGroundUnit(entity) && domainOf(entity.kind) === "ground";
     // Ground units on the span fall with it; `resolveOutcome` counts them
-    // as lost. Ships under it and flyers above it are unharmed.
+    // as lost. Ships under it and flyers above it are unharmed. A Harvester's
+    // cargo sinks with it: a salvage pile on water could never be collected.
     if (ground && onSpan(entity)) {
       entity.health = 0;
+      entity.cargo = 0;
+      delete entity.cargoValue;
       continue;
     }
     if (

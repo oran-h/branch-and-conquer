@@ -285,6 +285,19 @@ describe("bridge collapse (#594)", () => {
     expect(state.mines).toEqual([]);
   });
 
+  it("sinks a loaded Harvester's cargo with it instead of leaving salvage on the water", () => {
+    const state = river();
+    const span = north(state);
+    const harvester = spawnEntity(state, "harvester", 0, tileCenter(26, 7));
+    harvester.cargo = 100;
+    const deposits = state.map.deposits.length;
+    damageBridge(state, span, BRIDGE_HEALTH, 1);
+    step(state);
+    expect(state.entities.some((e) => e.id === harvester.id)).toBe(false);
+    expect(state.map.deposits).toHaveLength(deposits);
+    expect(state.map.deposits.some((d) => d.salvage)).toBe(false);
+  });
+
   it("makes a ground unit whose route crossed the span plan a new route around it", () => {
     const state = river();
     const span = north(state);

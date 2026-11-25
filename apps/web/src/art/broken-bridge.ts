@@ -54,66 +54,168 @@ function crossesEastWest(map: Battlefield, tiles: readonly number[]): boolean {
 }
 
 /**
+ * How many tiles along the river to look for open water to copy over the
+ * span: the nearest offset, upstream first, whose tiles (and a tile of
+ * overhang on each side) are all water. None when the river bends away.
+ */
+function riverShift(
+  map: Battlefield,
+  tiles: readonly number[],
+  eastWest: boolean,
+): { x: number; y: number } | undefined {
+  const b = spanBounds(tiles, map.width);
+  const size = eastWest ? b.y1 - b.y0 + 1 : b.x1 - b.x0 + 1;
+  const water = (x: number, y: number) =>
+    x >= 0 &&
+    y >= 0 &&
+    x < map.width &&
+    y < map.height &&
+    map.terrain[y * map.width + x] === WATER;
+  for (const step of [size + 1, size + 2, size + 3])
+    for (const sign of [-1, 1]) {
+      const shift = eastWest
+        ? { x: 0, y: sign * step }
+        : { x: sign * step, y: 0 };
+      const clear = tiles.every((tile) => {
+        const x = (tile % map.width) + shift.x,
+          y = (tile - (tile % map.width)) / map.width + shift.y;
+        return [-1, 0, 1].every((d) =>
+          eastWest ? water(x, y + d) : water(x + d, y),
+        );
+      });
+      if (clear) return shift;
+    }
+  return undefined;
+}
+
+/**
  * A collapsed bridge (#594): river water over the whole span, so the intact
  * deck baked into the battlefield texture disappears, then a jagged concrete
  * stub on each bank with snapped rebar, and broken slabs in the gap. Drawn in
- * battlefield pixels; the caller translates `c` to its canvas.
+ * battlefield pixels; the caller translates `c` to its canvas. `river` is
+ * the battlefield texture, to copy the river's own water from.
  */
 export function drawBrokenBridge(
   c: CanvasRenderingContext2D,
   map: Battlefield,
   tiles: readonly number[],
   seed: number,
+  river?: HTMLCanvasElement | HTMLImageElement,
 ): void {
   const T = TILE_PIXELS;
   const b = spanBounds(tiles, map.width);
+  const eastWest = crossesEastWest(map, tiles);
   c.save();
-  // Water, a little past each tile where the deck and its rails overhung.
-  const water = c.createLinearGradient(
-    b.x0 * T,
-    b.y0 * T,
-    (b.x1 + 1) * T,
-    (b.y1 + 1) * T,
-  );
-  water.addColorStop(0, "#174659");
-  water.addColorStop(0.5, "#1b556b");
-  water.addColorStop(1, "#123a4c");
-  c.fillStyle = water;
-  for (const tile of tiles) {
-    const x = tile % map.width,
-      y = (tile - x) / map.width;
-    c.fillRect(x * T - 3, y * T - 9, T + 6, T + 13);
-  }
-  for (const [i, tile] of tiles.entries()) {
-    const x = tile % map.width,
-      y = (tile - x) / map.width;
-    c.fillStyle = "rgba(146, 212, 228, 0.2)";
-    c.beginPath();
-    c.ellipse(
-      x * T + 8 + hash(seed + i) * 22,
-      y * T + 8 + hash(seed + i + 0.5) * 22,
-      7 + hash(seed + i + 0.25) * 8,
-      1.4,
-      -0.25,
-      0,
-      Math.PI * 2,
+  // Water, a little past each tile where the deck, its rails and its shadow
+  // overhung. Best: the same river copied from just up- or downstream, so
+  // it matches whatever the battlefield texture painted there.
+  // Only toward water: never over the bank, such as the inside corner of an
+  // irregular span.
+  const wet = (x: number, y: number) =>
+    x >= 0 &&
+    y >= 0 &&
+    x < map.width &&
+    y < map.height &&
+    map.terrain[y * map.width + x] === WATER;
+  const overhang = (x: number, y: number) => {
+    const left = wet(x - 1, y) ? 4 : 0,
+      right = wet(x + 1, y) ? 4 : 0,
+      top = wet(x, y - 1) ? 10 : 0,
+      bottom = wet(x, y + 1) ? 12 : 0;
+    return [
+      x * T - left,
+      y * T - top,
+      T + left + right,
+      T + top + bottom,
+    ] as const;
+  };
+  const shift = river && riverShift(map, tiles, eastWest);
+  if (river && shift) {
+    const density = river.width / (map.width * T);
+    for (const tile of tiles) {
+      const x = tile % map.width,
+        y = (tile - x) / map.width;
+      const [dx, dy, w, h] = overhang(x, y);
+      c.drawImage(
+        river,
+        (dx + shift.x * T) * density,
+        (dy + shift.y * T) * density,
+        w * density,
+        h * density,
+        dx,
+        dy,
+        w,
+        h,
+      );
+    }
+  } else {
+    const water = c.createLinearGradient(
+      b.x0 * T,
+      b.y0 * T,
+      (b.x1 + 1) * T,
+      (b.y1 + 1) * T,
     );
-    c.fill();
+    water.addColorStop(0, "#174659");
+    water.addColorStop(0.5, "#1b556b");
+    water.addColorStop(1, "#123a4c");
+    c.fillStyle = water;
+    for (const tile of tiles) {
+      const x = tile % map.width,
+        y = (tile - x) / map.width;
+      c.fillRect(...overhang(x, y));
+    }
+    for (const [i, tile] of tiles.entries()) {
+      const x = tile % map.width,
+        y = (tile - x) / map.width;
+      c.fillStyle = "rgba(146, 212, 228, 0.2)";
+      c.beginPath();
+      c.ellipse(
+        x * T + 8 + hash(seed + i) * 22,
+        y * T + 8 + hash(seed + i + 0.5) * 22,
+        7 + hash(seed + i + 0.25) * 8,
+        1.4,
+        -0.25,
+        0,
+        Math.PI * 2,
+      );
+      c.fill();
+    }
   }
 
   // Draw east-west; a north-south span is the same picture mirrored across
   // the diagonal, so swap axes for it.
-  const eastWest = crossesEastWest(map, tiles);
   if (!eastWest) c.transform(0, 1, 1, 0, 0, 0);
-  const along0 = (eastWest ? b.x0 : b.y0) * T,
-    along1 = ((eastWest ? b.x1 : b.y1) + 1) * T,
-    across0 = (eastWest ? b.y0 : b.x0) * T + 2,
-    across1 = ((eastWest ? b.y1 : b.x1) + 1) * T - 2;
-  const stub = Math.min(T * 0.55, (along1 - along0) * 0.3);
+  // Each row of the span (along the crossing) has its own two banks; an
+  // irregular span gets a stepped stub. Rows sharing both banks share a stub.
+  const rows = new Map<number, { min: number; max: number }>();
+  for (const tile of tiles) {
+    const x = tile % map.width,
+      y = (tile - x) / map.width;
+    const row = eastWest ? y : x,
+      along = eastWest ? x : y;
+    const r = rows.get(row) ?? { min: along, max: along };
+    rows.set(row, { min: Math.min(r.min, along), max: Math.max(r.max, along) });
+  }
+  const groups: { first: number; last: number; min: number; max: number }[] =
+    [];
+  for (const row of [...rows.keys()].sort((a, b2) => a - b2)) {
+    const { min, max } = rows.get(row)!;
+    const last = groups.at(-1);
+    if (last && last.last === row - 1 && last.min === min && last.max === max)
+      last.last = row;
+    else groups.push({ first: row, last: row, min, max });
+  }
 
   // `bank` is where the deck met land; `dir` points out over the water.
-  const drawStub = (bank: number, dir: 1 | -1, salt: number) => {
-    const teeth = 6;
+  const drawStub = (
+    bank: number,
+    dir: 1 | -1,
+    salt: number,
+    across0: number,
+    across1: number,
+    stub: number,
+  ) => {
+    const teeth = Math.max(3, Math.round((across1 - across0) / 13));
     const edge: [number, number][] = [];
     for (let i = 0; i <= teeth; i++) {
       const across = across0 + ((across1 - across0) * i) / teeth;
@@ -173,28 +275,35 @@ export function drawBrokenBridge(
     c.lineTo(bank + dir * stub * 0.5, across0 + (across1 - across0) * 0.62);
     c.stroke();
   };
-  drawStub(along0, 1, 11);
-  drawStub(along1, -1, 29);
+  for (const [g, group] of groups.entries()) {
+    const along0 = group.min * T,
+      along1 = (group.max + 1) * T,
+      across0 = group.first * T + 2,
+      across1 = (group.last + 1) * T - 2;
+    const stub = Math.min(T * 0.55, (along1 - along0) * 0.3);
+    drawStub(along0, 1, 11 + g * 7, across0, across1, stub);
+    drawStub(along1, -1, 29 + g * 7, across0, across1, stub);
 
-  // Broken slabs breaking the surface in the gap, with a little foam.
-  const gap0 = along0 + stub,
-    gap1 = along1 - stub;
-  for (let i = 0; i < 5; i++) {
-    const a = gap0 + (gap1 - gap0) * hash(seed + 41 + i);
-    const across = across0 + (across1 - across0) * hash(seed + 53 + i);
-    const size = 4 + hash(seed + 67 + i) * 5;
-    c.fillStyle = "rgba(156, 198, 192, 0.35)";
-    c.beginPath();
-    c.ellipse(a, across, size + 3, size * 0.6 + 2, 0, 0, Math.PI * 2);
-    c.fill();
-    c.fillStyle = i % 2 ? "#6a6d63" : "#555950";
-    c.beginPath();
-    c.moveTo(a - size, across);
-    c.lineTo(a - size * 0.2, across - size * 0.7);
-    c.lineTo(a + size, across - size * 0.2);
-    c.lineTo(a + size * 0.4, across + size * 0.6);
-    c.closePath();
-    c.fill();
+    // Broken slabs breaking the surface in the gap, with a little foam.
+    const gap0 = along0 + stub,
+      gap1 = along1 - stub;
+    for (let i = 0; i < 3; i++) {
+      const a = gap0 + (gap1 - gap0) * hash(seed + 41 + i + g * 5);
+      const across = across0 + (across1 - across0) * hash(seed + 53 + i + g);
+      const size = 3 + hash(seed + 67 + i + g) * 4;
+      c.fillStyle = "rgba(220, 236, 232, 0.18)";
+      c.beginPath();
+      c.ellipse(a, across, size + 2, size * 0.6 + 1.5, 0, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = i % 2 ? "#6f726a" : "#5c6058";
+      c.beginPath();
+      c.moveTo(a - size, across);
+      c.lineTo(a - size * 0.2, across - size * 0.7);
+      c.lineTo(a + size, across - size * 0.2);
+      c.lineTo(a + size * 0.4, across + size * 0.6);
+      c.closePath();
+      c.fill();
+    }
   }
   c.restore();
 }
