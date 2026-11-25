@@ -1,0 +1,15 @@
+# Branch & Conquer: production history
+
+Real screenshots of the deployed game, newest first. Each distinct production commit is captured automatically after publishing and revision verification. PR previews are excluded. History starts with the baseline capture; earlier releases are not reconstructed.
+
+[Play production](https://branch-and-conquer.david-kalmanson.workers.dev/) · [Course repository](https://github.com/dk8827/branch-and-conquer)
+
+161 captured versions · Pages: [1](README.md) · [2](gallery-2.md) · [3](gallery-3.md) · [4](gallery-4.md) · [5](gallery-5.md) · [6](gallery-6.md) · [7](gallery-7.md) · [8](gallery-8.md) · **9**
+
+## 2026-11-10 · bc96b6c
+
+[Source revision](https://github.com/dk8827/branch-and-conquer/commit/bc96b6ca3e55dfa03a82af3eb2f61ab480d6ca5e) · [Capture metadata](captures/bc96b6ca3e55dfa03a82af3eb2f61ab480d6ca5e.json)
+
+![Production game at bc96b6c](images/bc96b6ca3e55dfa03a82af3eb2f61ab480d6ca5e.jpg)
+
+Pages: [1](README.md) · [2](gallery-2.md) · [3](gallery-3.md) · [4](gallery-4.md) · [5](gallery-5.md) · [6](gallery-6.md) · [7](gallery-7.md) · [8](gallery-8.md) · **9**
