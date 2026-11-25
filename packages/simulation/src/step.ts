@@ -8,6 +8,7 @@ import { updateUnit } from "./systems/units";
 import { resolveOutcome } from "./systems/outcome";
 import { resolveMines } from "./systems/mines";
 import { resolveAirstrikes } from "./systems/airstrikes";
+import { resolveDemolitions } from "./systems/demolition";
 import { resolveBaseBlasts } from "./systems/base-blast";
 import { resolveWrecks } from "./systems/crashes";
 import { separateFlyers } from "./systems/flight";
@@ -69,6 +70,7 @@ export function step(
   resolveRepairs(state);
   resolveMines(state, observer);
   resolveAirstrikes(state, observer);
+  resolveDemolitions(state, observer);
   resolveWrecks(state, observer);
   if (state.tunnels.length) maintainTunnels(state);
   resolveCableCar(state);

@@ -72,6 +72,7 @@ export function createGame(
     outcome: "playing",
     mines: [],
     trenches: [],
+    charges: [],
     airstrikes: [],
     wrecks: [],
     tunnels: [],

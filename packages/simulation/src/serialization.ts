@@ -33,6 +33,7 @@ import { restoreTunnels } from "./tunnels/snapshots";
 import { restoreResearch } from "./research";
 import { restoreCableCar } from "./systems/cable-car";
 import { restoreBaseBlasts } from "./systems/base-blast";
+import { restoreDemolitions } from "./systems/demolition";
 import { restoreDrones } from "./systems/drones";
 import { restoreNaval } from "./naval";
 import { restoreRecons } from "./systems/recon";
@@ -491,6 +492,7 @@ export function restore(snapshot: string): GameState {
   restoreTerritory(state, tiles);
   restoreResearch(state);
   restoreBaseBlasts(state);
+  restoreDemolitions(state);
   restoreDrones(state);
   restoreRecons(state);
   restoreSurvival(state);

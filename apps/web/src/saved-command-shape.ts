@@ -52,6 +52,7 @@ const COMMAND_SHAPES: {
   "base-blast": { headquartersId: "id" },
   "dig-trench": { sentinelId: "id", tileX: "tileX", tileY: "tileY" },
   airstrike: { headquartersId: "id", tileX: "tileX", tileY: "tileY" },
+  "launch-charge": { headquartersId: "id", tileX: "tileX", tileY: "tileY" },
   "launch-drone": { headquartersId: "id", tileX: "tileX", tileY: "tileY" },
   "launch-recon": { headquartersId: "id", route: "route" },
   move: { entityIds: "ids", destination: "point", queued: "optionalBoolean" },
