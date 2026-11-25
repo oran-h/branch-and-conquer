@@ -7,6 +7,17 @@ registerTargeting("patrol", () => {
   view.patrolMode = false;
 });
 
+/**
+ * The P key (#603), next to E (Attack move) and X (Stop): does what clicking the Patrol button does, and only while that
+ * button is enabled (combat units selected, match started, running and not
+ * paused), so the key and the button always follow the same rules.
+ */
+export function patrolFromShortcut(): void {
+  const button = document.getElementById("patrol");
+  if (!(button instanceof HTMLButtonElement) || button.disabled) return;
+  togglePatrol();
+}
+
 export function togglePatrol(): void {
   if (view.patrolMode) {
     view.patrolMode = false;
