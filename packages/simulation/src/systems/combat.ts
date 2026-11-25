@@ -6,7 +6,12 @@ import { distance } from "../geometry";
 import { event } from "../events";
 import { advanceMoveOrder, setOrder } from "../orders";
 import { canTarget, isAirborne, layerOf } from "../targeting";
-import { move, moveIntoArea } from "./movement";
+import {
+  move,
+  moveIntoArea,
+  walkingPast,
+  type MovementResult,
+} from "./movement";
 import { advancePatrol } from "./patrol";
 import { canObserve } from "../observation";
 import { sameBattlefield } from "../layers";
@@ -17,7 +22,65 @@ import { explode } from "./splash";
 import { effectiveAttackDamage, effectiveAttackRange } from "../topography";
 import { spotted } from "./siege";
 import { shotDamage } from "../damage";
+import { isEntrenched } from "./trenches";
 import { reveal } from "./camouflage";
+
+/** Distance within which an idle combat unit assists a friendly unit taking fire (#509). */
+export const IDLE_ASSIST_RADIUS = 4 * TILE;
+/** Maximum distance an idle combat unit may step away from its guard post (#509). */
+export const IDLE_GUARD_LEASH = 3 * TILE;
+/** Recent shot window (ticks) that triggers nearby idle ally assistance (#509). */
+const IDLE_ASSIST_WINDOW_TICKS = 20;
+
+/**
+ * Finds the nearest observed, legally targetable enemy that recently shot a
+ * nearby friendly unit (within `IDLE_ASSIST_RADIUS` of `entity`) and can be
+ * engaged without stepping further than `IDLE_GUARD_LEASH` from `anchor`.
+ * Shares `autoAcquirable` with `nearestEnemy` and `retaliationTarget` so
+ * assisting an ally never bypasses weapon, fog, tunnel, camouflage or flyer rules.
+ */
+function allyUnderFireAttacker(
+  state: GameState,
+  entity: Entity,
+  anchor: Point,
+): Entity | undefined {
+  const def = DEFINITIONS[entity.kind];
+  if (distance(entity, anchor) > IDLE_GUARD_LEASH) return undefined;
+  const attackerIds = new Set<number>();
+  for (const ev of state.events) {
+    if (
+      ev.type !== "shot" ||
+      !ev.hit ||
+      ev.owner === entity.owner ||
+      ev.tick >= state.tick ||
+      state.tick - ev.tick > IDLE_ASSIST_WINDOW_TICKS ||
+      ev.hit.targetId === entity.id ||
+      DEFINITIONS[ev.hit.targetKind].speed <= 0
+    )
+      continue;
+    const victim = state.entities.find((u) => u.id === ev.hit!.targetId);
+    const victimPos = victim ?? ev.to;
+    if (victim && victim.owner !== entity.owner) continue;
+    if (distance(entity, victimPos) <= IDLE_ASSIST_RADIUS) {
+      attackerIds.add(ev.entityId);
+    }
+  }
+  if (attackerIds.size === 0) return undefined;
+  return state.entities
+    .filter(
+      (e) =>
+        attackerIds.has(e.id) &&
+        autoAcquirable(state, entity, e) &&
+        inRange(
+          anchor,
+          e,
+          effectiveAttackRange(state, entity, e, def.range) + IDLE_GUARD_LEASH,
+        ),
+    )
+    .sort(
+      (a, b) => distance(a, entity) - distance(b, entity) || a.id - b.id,
+    )[0];
+}
 
 export function inRange(entity: Point, target: Entity, range: number): boolean {
   return distance(entity, target) <= range + DEFINITIONS[target.kind].radius;
@@ -219,13 +282,16 @@ function splashShot(
   }
 }
 
-/** Fires at `target` when it is in range, and otherwise closes in on it. */
+/**
+ * Fires at `target` when it is in range ("arrived"), and otherwise closes in
+ * on it ("unreachable" when no route leads into range).
+ */
 function engage(
   state: GameState,
   entity: Entity,
   target: Entity,
   observer?: DamageObserver,
-): void {
+): MovementResult {
   const def = DEFINITIONS[entity.kind];
   // High ground lengthens the reach and low ground shortens it (#225).
   const range = effectiveAttackRange(state, entity, target, def.range);
@@ -238,9 +304,10 @@ function engage(
       fireShot(state, entity, target, observer);
       releaseHealPulse(state, entity);
     }
+    return "arrived";
   } else {
     const key = `fire:${target.id}:${Math.floor(target.x / TILE)},${Math.floor(target.y / TILE)}`;
-    moveIntoArea(
+    return moveIntoArea(
       state,
       entity,
       key,
@@ -331,21 +398,68 @@ export function updateCombatUnit(
         orderTargetCheck(entity.kind, e.kind).ok,
     );
     if (!target) setOrder(entity, { type: "idle" });
+  } else if (entity.order.type === "idle") {
+    // Idle target priority:
+    // 1. In-range enemy (ordinary auto-acquisition)
+    // 2. Self-retaliation (#273) when hit from beyond weapon range
+    // 3. Bounded nearby-ally assist (#509) within IDLE_GUARD_LEASH of guardPost
+    target =
+      nearestEnemy(state, entity, def.range) ??
+      retaliationTarget(state, entity);
+    if (
+      !target &&
+      !def.needsSpotter &&
+      !isAirborne(entity) &&
+      !isEntrenched(state, entity)
+    ) {
+      const anchor = entity.guardPost ?? { x: entity.x, y: entity.y };
+      const attacker = allyUnderFireAttacker(state, entity, anchor);
+      if (attacker) {
+        entity.guardPost ??= { x: entity.x, y: entity.y };
+        target = attacker;
+      }
+    }
   } else if (entity.order.type !== "move")
-    // Idle, attack-moving and patrolling units answer a longer-ranged
-    // attacker once nothing is within their own reach. Move and escort orders
-    // keep the player's intent; an explicit attack order already names its
-    // target.
+    // Attack-moving and patrolling units answer a longer-ranged attacker once
+    // nothing is within their own reach. Move and escort orders keep the
+    // player's intent; an explicit attack order already names its target.
     target =
       nearestEnemy(
         state,
         entity,
         def.range + (entity.order.type === "attack-move" ? 2000 : 0),
       ) ?? retaliationTarget(state, entity);
-  if (target) engage(state, entity, target, observer);
-  else {
+  // An attack-move walks past an enemy it found unreachable (#467) and tries
+  // it again only on its replan tick; meanwhile it still fires at enemies
+  // already within weapon range, which need no route.
+  let passing: number | undefined;
+  if (
+    target &&
+    entity.order.type === "attack-move" &&
+    walkingPast(state, entity, target.id)
+  ) {
+    passing = target.id;
+    target = nearestEnemy(state, entity, def.range);
+  }
+  const approach = target && engage(state, entity, target, observer);
+  if (target && approach === "unreachable") {
+    // Like a move to an unreachable spot, an attack order on a target no
+    // route can bring into range ends instead of waiting forever.
+    if (entity.order.type === "attack") setOrder(entity, { type: "idle" });
+    passing = target.id;
+  }
+  if (
+    !target ||
+    (approach === "unreachable" && entity.order.type === "attack-move")
+  ) {
     treatWounded(state, entity);
-    if (entity.order.type === "patrol")
+    if (entity.order.type === "idle" && entity.guardPost) {
+      const result = move(state, entity, entity.guardPost, {
+        settleInCrowd: true,
+      });
+      if (result === "arrived" || result === "unreachable")
+        delete entity.guardPost;
+    } else if (entity.order.type === "patrol")
       advancePatrol(state, entity, entity.order);
     else if (
       entity.order.type === "move" ||
@@ -353,6 +467,7 @@ export function updateCombatUnit(
     ) {
       const result = move(state, entity, entity.order.destination, {
         settleInCrowd: true,
+        passing,
       });
       if (result === "arrived" || result === "unreachable")
         advanceMoveOrder(entity);

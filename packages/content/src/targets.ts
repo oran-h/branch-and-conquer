@@ -13,6 +13,7 @@ export type TargetClass = "infantry" | "vehicle" | "building" | "air";
 export const VEHICLE_KINDS: ReadonlySet<EntityKind> = new Set<EntityKind>([
   "tank",
   "artillery",
+  "flak-truck",
   "harvester",
   "heavy-harvester",
   "bulldozer",

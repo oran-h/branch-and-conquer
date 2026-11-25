@@ -11,6 +11,7 @@ import {
 import { controlGroupBar } from "./ControlGroupPanel";
 import { buildButtons } from "./build-buttons";
 import { sellButton } from "./sell-button";
+import { unitUpgradeButtons } from "./unit-upgrade-button";
 import { camouflageButton } from "./camouflage-button";
 import { returnCargoButton } from "./return-cargo-button";
 import { clearObstacleButton } from "./clear-obstacle-button";
@@ -23,10 +24,12 @@ import { almanacDialog } from "./almanac";
 import { gameSpeedBadge } from "./game-speed";
 import { enemyHqStatusMarkup } from "./enemy-hq-status";
 import { researchButton } from "./research-button";
+import { scanButton } from "./scan-button";
 import { damageStat } from "./selection-damage";
 import { classesStat } from "./selection-classes";
 import { SELECT_ARMY_SHORTCUT } from "../input/action-shortcuts";
 import { cameraControlsMarkup } from "./camera-controls";
+import { tacticalMarkerMarkup } from "./tactical-marker-controls";
 import { idleHarvestersButton } from "./idle-harvesters-button";
 import { tunnelMarkup } from "./tunnel-panel";
 import { eventFeedSection } from "./event-feed-panel";
@@ -77,7 +80,7 @@ export function mountLayout(root: HTMLElement): void {
         ${damageStat()}
         ${classesStat()}
         <p id="selection-ability" class="selection-ability" hidden></p>
-        <div class="order-actions"><button id="attack-move">Attack move <kbd>E</kbd></button><button id="patrol" aria-pressed="false">Patrol</button><button id="stop">Stop <kbd>X</kbd></button><button id="place-mine" hidden><span>Place mine</span><span>◆ ${MINE_COST}</span></button>${camouflageButton()}<button id="dig-trench" aria-pressed="false" hidden><span>Dig trench</span><span>◆ ${TRENCH_COST}</span></button><button id="airstrike" aria-pressed="false" hidden><span>Airstrike</span><span>◆ ${AIRSTRIKE_COST}</span></button><button id="strike-drone" aria-pressed="false" hidden><span>Strike drone</span><span id="drone-stock" class="drone-stock">${DRONE_START_STOCK} / ${DRONE_MAX_STOCK} ready</span><small id="drone-next" class="drone-next"></small><span class="drone-progress" aria-hidden="true"><span id="drone-progress-fill"></span></span></button><button id="recon-drone" aria-pressed="false" hidden><span>Recon drone</span><span>◆ ${RECON_COST}</span></button>${researchButton()}${baseBlastButton()}${buildButtons()}${returnCargoButton()}${clearObstacleButton()}${sellButton()}</div>
+        <div class="order-actions"><button id="attack-move">Attack move <kbd>E</kbd></button><button id="patrol" aria-pressed="false">Patrol</button><button id="stop">Stop <kbd>X</kbd></button><button id="place-mine" hidden><span>Place mine</span><span>◆ ${MINE_COST}</span></button>${camouflageButton()}<button id="dig-trench" aria-pressed="false" hidden><span>Dig trench</span><span>◆ ${TRENCH_COST}</span></button><button id="fill-trench" aria-pressed="false" hidden>Fill trench</button><button id="airstrike" aria-pressed="false" hidden><span>Airstrike</span><span>◆ ${AIRSTRIKE_COST}</span></button><button id="strike-drone" aria-pressed="false" hidden><span>Strike drone</span><span id="drone-stock" class="drone-stock">${DRONE_START_STOCK} / ${DRONE_MAX_STOCK} ready</span><small id="drone-next" class="drone-next"></small><span class="drone-progress" aria-hidden="true"><span id="drone-progress-fill"></span></span></button>${scanButton()}<button id="recon-drone" aria-pressed="false" hidden><span>Recon drone</span><span>◆ ${RECON_COST}</span></button>${researchButton()}${baseBlastButton()}${buildButtons()}${returnCargoButton()}${clearObstacleButton()}${unitUpgradeButtons()}${sellButton()}</div>
       </section>
       <section class="production-panel">
         ${tunnelMarkup()}
@@ -86,7 +89,7 @@ export function mountLayout(root: HTMLElement): void {
         <div class="queue-heading"><span>PRODUCTION QUEUE</span><span id="queue-count">0 / 5</span></div>
         <div id="queue" class="queue"><p class="empty-queue">Queue a unit to reinforce your base.</p></div>
       </section>
-      <div class="minimap-panel"><span id="base-blast-alert" role="status" aria-atomic="true"></span><span id="supply-alert" role="status" aria-atomic="true" aria-live="polite" data-state="" data-phase=""></span><span id="attack-alert" role="status" aria-atomic="true"></span><div class="camera-guide">WASD <span>Pan</span> · SCROLL <span>Zoom</span></div><div class="minimap-dock"><canvas id="minimap" class="minimap" role="img" aria-label="Minimap of the battlefield; unexplored ground is dark. Click or drag to move the camera."></canvas>${cameraControlsMarkup()}</div></div>
+      <div class="minimap-panel">${tacticalMarkerMarkup()}<span id="base-blast-alert" role="status" aria-atomic="true"></span><span id="supply-alert" role="status" aria-atomic="true" aria-live="polite" data-state="" data-phase=""></span><span id="attack-alert" role="status" aria-atomic="true"></span><div class="camera-guide">WASD <span>Pan</span> · SCROLL <span>Zoom</span></div><div class="minimap-dock"><canvas id="minimap" class="minimap" role="img" aria-label="Minimap of the battlefield; unexplored ground is dark. Click or drag to move the camera."></canvas>${cameraControlsMarkup()}</div></div>
     </aside>
   </main>
   <footer class="statusbar"><div><span class="status-dot"></span><span id="message" role="status">Ready to take the field.</span></div><button id="toggle-control-hint" type="button" aria-controls="control-hint" aria-expanded="true" hidden>Hide control hint</button></footer>

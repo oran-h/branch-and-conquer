@@ -3,7 +3,6 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import {
   buildPbrHarvester,
   buildPbrHeadquarters,
-  buildPbrSentinel,
   buildPbrTank,
 } from "./assets-3d.js";
 import { createMilitaryMaterials } from "./materials.js";
@@ -176,23 +175,8 @@ async function run() {
         return harv;
       },
     });
-
-    // 4. Tactical Powered-Armor Sentinel (96x96 x 16 headings x 9 rows, heroic ~37.5 px/unit at displaySize=84)
-    results[`soldier-${team}.png`] = await bakeGrid({
-      frameSize: 96,
-      frustum: 1.12,
-      lookY: 0.74,
-      columns: 16,
-      rows: 9,
-      buildCell: (col, row) => {
-        const sentinel = buildPbrSentinel(mats, {
-          showRing: false,
-          stridePhase: row === 0 ? null : (row - 1) / 8,
-        });
-        sentinel.rotation.y = yawForScreenAngle((col * Math.PI * 2) / 16);
-        return sentinel;
-      },
-    });
+    // Sentinel (`soldier-0.png` / `soldier-1.png`) is owned by `bake-roster.mjs`
+    // (rigged tactical soldier pipeline) so this script never restores unrigged art.
   }
 
   window.__UNITS_RESULT__ = results;

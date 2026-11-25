@@ -21,6 +21,7 @@ export type FeedKind =
   | "unit-lost"
   | "building-lost"
   | "building-finished"
+  | "building-captured"
   | "unit-produced"
   | "under-attack"
   | "research"
@@ -98,6 +99,19 @@ export class EventFeed {
       }
       for (const entity of state.entities) {
         const before = this.known.get(entity.id);
+        // Both ends of a capture were observed, so this tells only what the
+        // player saw; a building that left the observation adds no line.
+        if (
+          before &&
+          before.owner !== entity.owner &&
+          isBuildingKind(entity.kind)
+        )
+          this.add("building-captured", tick, entity, {
+            text:
+              entity.owner === 0
+                ? `Enemy ${name(entity.kind, "building")} captured`
+                : `${name(entity.kind, "Building")} captured by the enemy`,
+          });
         if (
           before?.owner === 0 &&
           before.construction > 0 &&

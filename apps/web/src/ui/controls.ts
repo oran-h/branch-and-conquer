@@ -5,7 +5,7 @@ import { toggleAirstrike } from "../input/airstrike";
 import { toggleTrench } from "../input/trench";
 import { toggleDrone } from "../input/drone";
 import { toggleRecon } from "../input/recon";
-import { guardStaleFocus } from "../input/focused-control";
+import { guardStaleFocus, releasePointerFocus } from "../input/focused-control";
 import { toggleAttackMove } from "../input/attack-move";
 import { togglePatrol } from "../input/patrol";
 import { activeProducer, produceUnit } from "../input/production";
@@ -13,6 +13,7 @@ import { $ } from "./dom";
 import { downloadDiagnostics } from "../diagnostics";
 import { bindBuildButtons } from "./build-buttons";
 import { bindSellButton } from "./sell-button";
+import { bindUnitUpgradeButtons } from "./unit-upgrade-button";
 import { bindBaseBlastButton } from "./base-blast-button";
 import { bindProductionGroups } from "./production-buttons";
 import { bindProductionDetail } from "./production-detail";
@@ -27,12 +28,16 @@ import { bindSettings } from "./settings-dialog";
 import { bindControlHint } from "./control-hint";
 import { bindPersonalBests } from "./personal-bests";
 import { bindResearchButton } from "./research-button";
+import { bindScanButton } from "./scan-button";
 import { bindIdleHarvestersButton } from "./idle-harvesters-button";
 import { bindTunnelControls } from "./tunnel-panel";
 import { bindEventFeed } from "./event-feed-panel";
 import { bindRestartConfirmation } from "./restart-confirmation";
 export function bindControls(battle: BattleScene): void {
   guardStaleFocus(document);
+  // Only the command panel: its production and order buttons are clicked
+  // mid-match, right before Space is pressed to pause (#483).
+  releasePointerFocus(document.querySelector<HTMLElement>("aside.sidebar")!);
   $("download-diagnostics").addEventListener("click", () =>
     downloadDiagnostics(view.state),
   );
@@ -68,14 +73,17 @@ export function bindControls(battle: BattleScene): void {
     )
       view.message = "Mine placement ordered.";
   });
-  $("dig-trench").addEventListener("click", toggleTrench);
+  $("dig-trench").addEventListener("click", () => toggleTrench("dig"));
+  $("fill-trench").addEventListener("click", () => toggleTrench("fill"));
   $("airstrike").addEventListener("click", toggleAirstrike);
+  bindScanButton();
   $("strike-drone").addEventListener("click", toggleDrone);
   $("recon-drone").addEventListener("click", toggleRecon);
   bindResearchButton();
   bindBuildButtons();
   bindTunnelControls();
   bindSellButton();
+  bindUnitUpgradeButtons();
   bindReturnCargoButton();
   bindCamouflageButton();
   bindBaseBlastButton();

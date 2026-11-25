@@ -31,7 +31,7 @@ async function screenPoint(page: Page, world: Point): Promise<Point> {
   }, world);
 }
 
-test("explores, builds and delivers 100 credits to a central Refinery", async ({
+test("explores, builds and delivers mixed standard+rich credits (145) to a central Refinery", async ({
   page,
 }, testInfo) => {
   const errors: string[] = [];
@@ -234,12 +234,13 @@ test("explores, builds and delivers 100 credits to a central Refinery", async ({
       waveTick: SURVIVAL_WAVES[0]!.tick,
     },
   );
+  // Worker mined 10 standard crystals (10 cr) before redirecting to the rich central deposit (90 * 1.5 = 135 cr).
   expect(delivery).toMatchObject({
     assignedOrder: { type: "harvest", depositId: CENTRAL_DEPOSIT_ID },
-    event: { amount: 100, to: SITE },
+    event: { amount: 145, to: SITE },
     cargo: 0,
-    creditGain: 100,
-    gatheredGain: 100,
+    creditGain: 145,
+    gatheredGain: 145,
   });
   expect(delivery.workerHealth).toBeGreaterThan(0);
   await page.mouse.click(site.x, site.y);

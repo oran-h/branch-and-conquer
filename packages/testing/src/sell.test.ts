@@ -507,7 +507,9 @@ describe("sell execution (AC6)", () => {
   it("skips an entity that was killed before the sale ran", () => {
     const s = emptyGame();
     const victim = idle(s, "soldier", 12, 37);
-    const survivor = idle(s, "tank", 12, 41);
+    // Placed beyond the 4-tile #509 assist radius from victim so survivor stays
+    // an uninvolved bystander for the full-health refund check.
+    const survivor = idle(s, "tank", 8, 42);
     victim.health = 1;
     const raider = idle(s, "soldier", 14, 37, 1);
     const runAt = s.tick + 40;

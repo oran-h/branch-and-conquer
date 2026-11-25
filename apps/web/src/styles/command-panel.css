@@ -183,8 +183,10 @@
 }
 #place-mine,
 #dig-trench,
+#fill-trench,
 #airstrike,
 #strike-drone,
+#map-scan,
 #recon-drone,
 #research-sentinel-weapons,
 #research-production-efficiency,
@@ -196,6 +198,30 @@
 #clear-obstacle,
 #sell {
   grid-column: 1 / -1;
+}
+.order-actions .unit-upgrade {
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  border-color: #a8892f;
+  background: linear-gradient(#3f3a22, #2f2c1c);
+}
+.order-actions .unit-upgrade:disabled {
+  background: #202d2f;
+  border-color: #485758;
+}
+.unit-upgrade-cost {
+  margin-left: auto;
+  padding-left: 8px;
+  white-space: nowrap;
+}
+.unit-upgrade-note {
+  flex-basis: 100%;
+  min-width: 0;
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 500;
+  text-align: left;
+  color: #b9c8bd;
 }
 .order-actions #strike-drone {
   position: relative;
@@ -339,8 +365,8 @@
   font-size: 11px;
   line-height: 1;
 }
-/* Three tiles per row: a category of up to three units (the infantry with the
-   Grenadier) takes one row, so the queue stays inside the panel at 1366x768. */
+/* Three tiles per row. The expanded Infantry category (four units with the
+   RPG Soldier, #556) takes two rows and the queue still fits at 1366x768. */
 .production-group-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

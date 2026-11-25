@@ -59,6 +59,31 @@ test("Sentinel digs a trench within 2 tiles, deducts credits, blocks movement, a
     )
     .toBe(2);
 
+  const fill = page.locator("#fill-trench");
+  await expect(fill).toBeVisible();
+  await fill.click();
+  await expect(fill).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#message")).toHaveText(
+    "Trench filling cancelled.",
+  );
+  const creditsBeforeFill = await page.evaluate(
+    () => window.__BAC__!.snapshot().state.players[0].credits,
+  );
+  await fill.click();
+  await page.mouse.click(trench1.x + 40, trench1.y);
+  await expect
+    .poll(() =>
+      page.evaluate(() => window.__BAC__!.snapshot().state.trenches.length),
+    )
+    .toBe(1);
+  await expect
+    .poll(() =>
+      page.evaluate(() => window.__BAC__!.snapshot().state.players[0].credits),
+    )
+    .toBe(creditsBeforeFill + 30);
+  await expect(fill).toHaveAttribute("aria-pressed", "false");
+
   await page.screenshot({
     path: test.info().outputPath("occupied-trenches.png"),
   });
@@ -66,6 +91,7 @@ test("Sentinel digs a trench within 2 tiles, deducts credits, blocks movement, a
   // Field manual documents Dig trench, cover bonus, and blocking behavior.
   await page.getByRole("button", { name: "How to play" }).click();
   await expect(page.locator("#help-dialog")).toContainText("Dig trench");
+  await expect(page.locator("#help-dialog")).toContainText("Fill trench");
   await expect(page.locator("#help-dialog")).toContainText(
     "35% damage reduction",
   );

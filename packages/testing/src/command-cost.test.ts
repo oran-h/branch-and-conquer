@@ -11,6 +11,7 @@ import {
   HARVESTER_PRICE_STEP,
   MINE_COST,
   TRENCH_COST,
+  UNIT_UPGRADES,
   UPGRADES,
   repairCost,
   tileCenter,
@@ -49,6 +50,11 @@ describe("commandCost", () => {
         upgrade: "sentinel-weapons",
       },
       UPGRADES["sentinel-weapons"].cost,
+    ],
+    [
+      "upgrade-unit (per unit)",
+      { type: "upgrade-unit", upgrade: "tank-cannon", entityIds: [1, 2, 3] },
+      UNIT_UPGRADES["tank-cannon"].cost * 3,
     ],
     [
       "airstrike",

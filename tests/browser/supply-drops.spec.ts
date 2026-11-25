@@ -46,6 +46,8 @@ const FIRST_LAND = 600;
 const NOTICE = 300;
 /** SUPPLY_DROP.lifetimeTicks. */
 const LIFETIME = 900;
+/** SUPPLY_DROP.intervalTicks: the next crate lands 90 s after the last. */
+const INTERVAL = 1800;
 /** Changed pixels that count as a drawn marker in the clipped battlefield. */
 const MARKER_PIXELS = 80;
 /** Changed pixels that count as a drawn marker on the minimap near the site. */
@@ -896,5 +898,70 @@ test("on Copper Spring the first crate lands on its own shelf site and is captur
   expect(after.supplyDrop).toBeNull();
   expect(after.players[0].credits).toBe(credits + REWARD);
   await expect(alert).toHaveText(`Supply captured: +${REWARD}`);
+  expect(errors).toEqual([]);
+});
+
+/** Whether the minimap shows a near-white pixel within six pixels of a tile's centre. */
+async function minimapHasWhite(page: Page, drop: Drop) {
+  const pixels = await minimapPixels(page, drop.tileX, drop.tileY);
+  for (let i = 0; i < pixels.length; i += 4)
+    if (pixels[i]! > 240 && pixels[i + 1]! > 240 && pixels[i + 2]! > 240)
+      return true;
+  return false;
+}
+
+test("every second crate is a healing crate: named and marked from its announcement, it heals Blue's units instead of paying", async ({
+  page,
+}, info) => {
+  test.setTimeout(90_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const alert = page.locator("#supply-alert");
+  await start(page);
+  await clearField(page);
+
+  // The first crate pays credits: plain text, and no white cross on the
+  // minimap.
+  await advanceTo(page, FIRST_LAND + 1);
+  const first = (await supplyDrop(page))!;
+  await expectState(page, "neutral", "Supply crate open · expires 0:45");
+  await expect.poll(() => minimapHasWhite(page, first)).toBe(false);
+
+  // The second (#421) is a healing crate from its announcement on.
+  const secondLand = FIRST_LAND + INTERVAL;
+  await advanceTo(page, secondLand - NOTICE + 1);
+  const drop = (await supplyDrop(page))!;
+  expect(drop.landTick).toBe(secondLand);
+  await expectState(page, "announced", "Healing drop in 0:15");
+  await advanceTo(page, secondLand + 1);
+  await expectState(page, "neutral", "Healing crate open · expires 0:45");
+  await expect.poll(() => minimapHasWhite(page, drop)).toBe(true);
+  await frameSite(page, drop);
+  await page.screenshot({ path: info.outputPath("healing-crate.png") });
+
+  // A wounded Blue Sentinel holds it for the full capture time.
+  const id = await stageSentinel(page, 0, drop, 0);
+  await page.evaluate(
+    async ({ path, id }) => {
+      const { view }: { view: typeof gameView } = await import(
+        /* @vite-ignore */ path
+      );
+      const unit = view.state.entities.find((e) => e.id === id)!;
+      unit.health = unit.maxHealth - 80;
+    },
+    { path: sessionPath, id },
+  );
+  await page.evaluate(() => window.__BAC__!.advance(1));
+  await expectState(page, "blue", "Blue holding the healing crate · 5 s");
+  const credits = (await state(page)).players[0].credits;
+  await page.evaluate(() => window.__BAC__!.advance(99));
+  const after = await state(page);
+  expect(after.supplyDrop).toBeNull();
+  expect(after.players[0].credits).toBe(credits);
+  const unit = after.entities.find((e: { id: number }) => e.id === id)!;
+  expect(unit.health).toBe(unit.maxHealth - 20);
+  await expect(alert).toHaveText("Healing crate captured: +60 health nearby");
+  await expectOneLine(page);
   expect(errors).toEqual([]);
 });

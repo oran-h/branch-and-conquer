@@ -1,0 +1,357 @@
+import * as THREE from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { createMilitaryMaterials } from "./materials.js";
+import {
+  buildPbrAntiTankDrone,
+  buildPbrArtillery,
+  buildPbrAttackHelicopter,
+  buildPbrBulldozer,
+  buildPbrGunboat,
+  buildPbrHeavyHarvester,
+  buildPbrIronDome,
+  buildPbrPort,
+  buildPbrRefinery,
+  buildPbrSniperTower,
+  buildPbrStrikeDrone,
+  buildPbrTunnelEntrance,
+  buildPbrTurret,
+} from "./roster-3d.js";
+import { loadTacticalSoldier } from "./soldier-rig.js";
+
+function yawForScreenAngle(angle) {
+  return Math.PI / 2 - angle;
+}
+
+async function bakeGrid({
+  frameSize,
+  frustum,
+  lookY,
+  columns,
+  rows = 1,
+  castGroundShadow = true,
+  shadowOpacity = 0.38,
+  buildCell,
+}) {
+  const renderer = new THREE.WebGLRenderer({
+    alpha: true,
+    antialias: true,
+    preserveDrawingBuffer: true,
+  });
+  renderer.setSize(frameSize, frameSize, false);
+  renderer.setPixelRatio(1);
+  renderer.setClearColor(0x000000, 0);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.06;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+  const scene = new THREE.Scene();
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = 0.44;
+
+  const sun = new THREE.DirectionalLight(0xffeed0, 3.15);
+  sun.position.set(-10, 14, -8);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.near = 1;
+  sun.shadow.camera.far = 45;
+  sun.shadow.camera.left = -5;
+  sun.shadow.camera.right = 5;
+  sun.shadow.camera.top = 5;
+  sun.shadow.camera.bottom = -5;
+  sun.shadow.bias = -0.0005;
+  sun.shadow.normalBias = 0.03;
+  scene.add(sun);
+
+  scene.add(new THREE.HemisphereLight(0x94b8db, 0x3b4429, 0.78));
+
+  if (castGroundShadow) {
+    const shadowPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(16, 16),
+      new THREE.ShadowMaterial({ opacity: shadowOpacity }),
+    );
+    shadowPlane.rotation.x = -Math.PI / 2;
+    shadowPlane.receiveShadow = true;
+    scene.add(shadowPlane);
+  }
+
+  // Unified 42° Oblique Orthographic pitch matching PR #458 terrain, HQ, Tank, Harvester, Sentinel
+  const pitch = (42 * Math.PI) / 180;
+  const dist = 18;
+  const camera = new THREE.OrthographicCamera(
+    -frustum,
+    frustum,
+    frustum,
+    -frustum,
+    0.1,
+    60,
+  );
+  camera.position.set(
+    0,
+    lookY + Math.sin(pitch) * dist,
+    Math.cos(pitch) * dist,
+  );
+  camera.lookAt(0, lookY, 0);
+  camera.updateMatrixWorld(true);
+
+  const originNdc = new THREE.Vector3(0, 0, 0).project(camera);
+  const originY = (1 - originNdc.y) / 2;
+
+  const sheet = document.createElement("canvas");
+  sheet.width = frameSize * columns;
+  sheet.height = frameSize * rows;
+  const sc = sheet.getContext("2d");
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < columns; c++) {
+      const obj = buildCell(c, r);
+      scene.add(obj);
+      renderer.render(scene, camera);
+      sc.drawImage(renderer.domElement, c * frameSize, r * frameSize);
+      scene.remove(obj);
+    }
+  }
+
+  renderer.dispose();
+  return {
+    dataUrl: sheet.toDataURL("image/png"),
+    originY,
+    frameSize,
+    columns,
+    rows,
+  };
+}
+
+async function run() {
+  let resolveAssets;
+  const assetsLoaded = new Promise((r) => {
+    resolveAssets = r;
+  });
+  const manager = new THREE.LoadingManager(() => resolveAssets());
+  const loader = new THREE.TextureLoader(manager);
+
+  const teamMats = [
+    createMilitaryMaterials(loader, 0),
+    createMilitaryMaterials(loader, 1),
+  ];
+  await assetsLoaded;
+  await new Promise((r) => setTimeout(r, 250));
+
+  const soldierPoses = [
+    { clip: "Idle_Shoot", time: 0 },
+    ...Array.from({ length: 8 }, (_, phase) => ({
+      clip: "Run_Gun",
+      time: phase / 8,
+    })),
+  ];
+
+  const infantrySpecs = [
+    {
+      key: "soldier",
+      frameSize: 96,
+      frustum: 1.18,
+      lookY: 0.74,
+      columns: 16,
+      rows: 9,
+      poses: soldierPoses,
+    },
+    {
+      key: "medic",
+      frameSize: 96,
+      frustum: 1.18,
+      lookY: 0.74,
+      columns: 16,
+    },
+    {
+      key: "rpg-soldier",
+      frameSize: 96,
+      frustum: 1.26,
+      lookY: 0.74,
+      columns: 16,
+    },
+    {
+      key: "grenadier",
+      frameSize: 96,
+      frustum: 1.22,
+      lookY: 0.74,
+      columns: 16,
+    },
+    {
+      key: "shielded-sentinel",
+      frameSize: 96,
+      frustum: 1.24,
+      lookY: 0.74,
+      columns: 16,
+    },
+  ];
+
+  const specs = [
+    // Ground Vehicles & Economy (16 headings, unified ~34.5 px/unit)
+    {
+      key: "heavy-harvester",
+      build: buildPbrHeavyHarvester,
+      frameSize: 160,
+      frustum: 2.3,
+      lookY: 0.54,
+      columns: 16,
+    },
+    {
+      key: "artillery",
+      build: buildPbrArtillery,
+      frameSize: 160,
+      frustum: 2.4,
+      lookY: 0.56,
+      columns: 16,
+    },
+    {
+      key: "bulldozer",
+      build: buildPbrBulldozer,
+      frameSize: 144,
+      frustum: 2.02,
+      lookY: 0.48,
+      columns: 16,
+    },
+
+    // Air & Naval (16 headings; flyers omit ground shadow so live ground shadows handle altitude!)
+    {
+      key: "attack-helicopter",
+      build: buildPbrAttackHelicopter,
+      frameSize: 144,
+      frustum: 2.38,
+      lookY: 0.44,
+      columns: 16,
+      castGroundShadow: false,
+    },
+    {
+      key: "anti-tank-drone",
+      build: buildPbrAntiTankDrone,
+      frameSize: 96,
+      frustum: 1.24,
+      lookY: 0.34,
+      columns: 16,
+      castGroundShadow: false,
+    },
+    {
+      key: "drone",
+      build: buildPbrStrikeDrone,
+      frameSize: 96,
+      frustum: 1.28,
+      lookY: 0.34,
+      columns: 16,
+      castGroundShadow: false,
+    },
+    {
+      key: "gunboat",
+      build: buildPbrGunboat,
+      frameSize: 144,
+      frustum: 2.08,
+      lookY: 0.45,
+      columns: 16,
+      shadowOpacity: 0.24,
+    },
+
+    // Structures & Defenses (unified ~34.5 px/unit; turret baked in 16 headings with 3D gun)
+    {
+      key: "turret",
+      build: buildPbrTurret,
+      frameSize: 112,
+      frustum: 1.85,
+      lookY: 0.45,
+      columns: 16,
+    },
+    {
+      key: "sniper-tower",
+      build: buildPbrSniperTower,
+      frameSize: 192,
+      frustum: 2.0,
+      lookY: 1.15,
+      columns: 1,
+    },
+    {
+      key: "iron-dome",
+      build: buildPbrIronDome,
+      frameSize: 160,
+      frustum: 1.82,
+      lookY: 0.56,
+      columns: 1,
+    },
+    {
+      key: "refinery",
+      build: buildPbrRefinery,
+      frameSize: 160,
+      frustum: 1.82,
+      lookY: 0.52,
+      columns: 1,
+    },
+    {
+      key: "port",
+      build: buildPbrPort,
+      frameSize: 288,
+      frustum: 2.85,
+      lookY: 0.98,
+      columns: 1,
+    },
+    {
+      key: "tunnel-entrance",
+      build: buildPbrTunnelEntrance,
+      frameSize: 160,
+      frustum: 1.85,
+      lookY: 0.58,
+      columns: 1,
+    },
+  ];
+
+  const only = new URLSearchParams(window.location.search).get("only");
+  const filterSet = only ? new Set(only.split(",")) : null;
+  const results = {};
+  for (const team of [0, 1]) {
+    const mats = teamMats[team];
+    for (const inf of infantrySpecs) {
+      if (filterSet && !filterSet.has(inf.key)) continue;
+      const rig = await loadTacticalSoldier(inf.key, team, {
+        targetHeight: 1.54,
+      });
+      results[`${inf.key}-${team}.png`] = await bakeGrid({
+        frameSize: inf.frameSize,
+        frustum: inf.frustum,
+        lookY: inf.lookY,
+        columns: inf.columns,
+        rows: inf.rows ?? 1,
+        buildCell: (col, row) => {
+          if (inf.poses) {
+            rig.setPose(inf.poses[row]);
+          }
+          const angle = (col * Math.PI * 2) / 16;
+          rig.pivot.rotation.y = yawForScreenAngle(angle);
+          return rig.pivot;
+        },
+      });
+    }
+    for (const s of specs) {
+      if (filterSet && !filterSet.has(s.key)) continue;
+      results[`${s.key}-${team}.png`] = await bakeGrid({
+        frameSize: s.frameSize,
+        frustum: s.frustum,
+        lookY: s.lookY,
+        columns: s.columns,
+        castGroundShadow: s.castGroundShadow ?? true,
+        shadowOpacity: s.shadowOpacity ?? 0.38,
+        buildCell: (col) => {
+          const obj = s.build(mats);
+          if (s.columns > 1) {
+            obj.rotation.y = yawForScreenAngle((col * Math.PI * 2) / s.columns);
+          } else {
+            obj.rotation.y = 0.14;
+          }
+          return obj;
+        },
+      });
+    }
+  }
+
+  window.__ROSTER_RESULT__ = results;
+}
+
+run().catch((err) => console.error(err));

@@ -1,4 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
+import { clickCanvasAt } from "./canvas-input";
+import { resumeMatch } from "./match-controls";
 
 async function tilePoint(page: Page, x: number, y: number) {
   return page.evaluate(
@@ -36,7 +38,11 @@ test("Naval Warfare native economy, ship controls, actual finish and mode lifecy
     page.locator("#battlefield-choice option[value=tidal-reach]"),
   ).toHaveCount(0);
   await page.screenshot({ path: info.outputPath("naval-menu.png") });
+  await page.getByRole("radio", { name: /^Economy/ }).check();
   await naval.click();
+  expect(
+    (await page.evaluate(() => window.__BAC__!.snapshot().state)).opening,
+  ).toBeUndefined();
   await expect(page.locator("#operation-mode")).toHaveText("NAVAL WARFARE");
   await expect(page.locator("#operation-map")).toHaveText("TIDAL REACH");
   await expect(page.locator("#objective-detail")).toContainText(
@@ -73,8 +79,8 @@ test("Naval Warfare native economy, ship controls, actual finish and mode lifecy
     (id) => window.__BAC__!.screenPoint(id)!,
     port.id,
   );
-  await page.getByRole("button", { name: /^Resume/ }).click();
-  await page.mouse.click(portAt.x, portAt.y);
+  await resumeMatch(page);
+  await clickCanvasAt(page, portAt);
   await expect(page.locator("#production-title")).toHaveText("Port production");
   await expect(page.locator("#produce-soldier")).toBeHidden();
   await page.locator("#produce-gunboat").click();
@@ -92,8 +98,8 @@ test("Naval Warfare native economy, ship controls, actual finish and mode lifecy
     (id) => window.__BAC__!.screenPoint(id)!,
     ship.id,
   );
-  await page.getByRole("button", { name: /^Resume/ }).click();
-  await page.mouse.click(shipAt.x, shipAt.y);
+  await resumeMatch(page);
+  await clickCanvasAt(page, shipAt);
   await expect(page.locator("#selection-title")).toHaveText("Gunboat");
   const water = await tilePoint(page, 25, 24);
   await page.mouse.click(water.x, water.y, { button: "right" });
@@ -140,6 +146,7 @@ test("Naval Warfare native economy, ship controls, actual finish and mode lifecy
   await page.getByRole("button", { name: "Play again" }).click();
   const restarted = await page.evaluate(() => window.__BAC__!.snapshot().state);
   expect(restarted.mode).toBe("naval");
+  expect(restarted.opening).toBeUndefined();
   expect(restarted.map.id).toBe("tidal-reach");
   expect(restarted.players[0].produced).toBe(0);
   await page.getByRole("button", { name: /^Pause/ }).click();

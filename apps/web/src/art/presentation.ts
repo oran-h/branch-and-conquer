@@ -14,6 +14,7 @@ import { drawMedic } from "./units/medic";
 import { drawArtillery } from "./units/artillery";
 import { drawBulldozer } from "./units/bulldozer";
 import { drawRpgSoldier } from "./units/rpg-soldier";
+import { drawFlakTruck } from "./units/flak-truck";
 import {
   drawIronDome,
   IRON_DOME_MUZZLE,
@@ -173,6 +174,17 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     symbol: "✸",
     tracer: "grenade",
   },
+  "flak-truck": {
+    draw: drawFlakTruck,
+    textureSize: 96,
+    displaySize: 52,
+    selectionRadius: 24,
+    hitRadius: 650,
+    symbol: "◬",
+    tracer: "light",
+    damageMarks: true,
+    wreckSmoke: true,
+  },
   medic: {
     draw: drawMedic,
     textureSize: 64,
@@ -235,8 +247,8 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     selectionRadius: 24,
     hitRadius: 600,
     symbol: "◈",
-    // Muzzle height of the baked turret's gun.
-    barrel: { pivotY: 16, length: 24, width: 6, baked: true },
+    // Muzzle height of the baked 16-direction 3D PBR turret's twin gun.
+    barrel: { pivotY: 22, length: 24, width: 6, baked: true },
     damageMarks: true,
     wreckSmoke: true,
   },
@@ -247,8 +259,7 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     selectionRadius: 24,
     hitRadius: 650,
     symbol: "⌾",
-    // The rifle rests on the baked tower's platform, under the roof.
-    barrel: { pivotY: 40, length: 30, width: 4 },
+    barrel: { pivotY: 56, length: 32, width: 4 },
     reloadRing: true,
     tracer: "heavy",
     damageMarks: true,

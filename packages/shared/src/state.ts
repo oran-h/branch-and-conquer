@@ -1,3 +1,4 @@
+import type { OpeningKind } from "./openings";
 import type { PlayerId, Point, Battlefield } from "./world";
 import type { Entity, EntityKind } from "./entities";
 import type { GameCommand } from "./commands";
@@ -16,17 +17,22 @@ export interface PlayerState {
   produced: number;
   /** First tick at which this player may place another building. */
   nextBuildTick: number;
-  /**
-   * Research bought by this player: the tick at which each upgrade takes
-   * effect. A missing key means the upgrade has not been bought.
-   */
-  upgrades: Partial<Record<UpgradeKind, number>>;
   /** Camouflage gathered and not yet spent (#321), at most the stock limit. */
   camouflage: number;
   /** Strike drones ready to launch (#159). */
   drones: number;
   /** Tick at which the next drone is earned while below the maximum. */
   nextDroneTick: number;
+  /**
+   * Research bought by this player: the tick at which each upgrade takes
+   * effect. A missing key means the upgrade has not been bought.
+   */
+  upgrades: Partial<Record<UpgradeKind, number>>;
+  /**
+   * The map scan lasts while `state.tick < scanUntil`. Optional so snapshots
+   * made before scans existed restore as if no scan was ever bought.
+   */
+  scanUntil?: number;
 }
 
 export type BattleEvent = {
@@ -259,6 +265,8 @@ export interface GameState {
    * before modes existed are unchanged.
    */
   mode?: "survival" | "naval";
+  /** Skirmish start; absent in legacy/Standard snapshots and other modes. */
+  opening?: OpeningKind;
   /** Survival progress (issue #230); present exactly when `mode` is `"survival"`. */
   survival?: SurvivalState;
 }

@@ -19,6 +19,7 @@ export type EntityKind =
   | "bulldozer"
   | "rpg-soldier"
   | "grenadier"
+  | "flak-truck"
   | "port"
   | "gunboat"
   | "iron-dome"
@@ -45,6 +46,9 @@ export type ConstructibleKind = Exclude<
 
 /** The layer an entity occupies. Ground is the default. */
 export type Layer = "ground" | "air";
+
+/** A damage upgrade bought for individual units (see `UNIT_UPGRADES`). */
+export type UnitUpgradeKind = "tank-cannon" | "siege-shells";
 
 /**
  * Where a mobile unit can move. Ground units walk on open and bridge tiles;
@@ -210,6 +214,12 @@ export interface Entity extends Point {
   nextAttack: number;
   facing: number;
   cargo: number;
+  /**
+   * Credit value of currently carried crystals (#300), accumulated at harvest
+   * time so switching fields mid-load never reprices earlier crystals.
+   * Omitted in legacy snapshots, which default to `cargo` (1 credit/crystal).
+   */
+  cargoValue?: number;
   harvestProgress: number;
   queue: Production[];
   rally: Point;
@@ -240,4 +250,15 @@ export interface Entity extends Point {
   lastAttackedTick: number;
   /** Ticks accumulated toward clearing the current obstacle tile. */
   clearProgress: number;
+  /**
+   * The tick at which this unit's bought damage upgrade takes effect; absent
+   * until one is bought. Before that tick the unit is still upgrading.
+   */
+  upgradeReadyTick?: number;
+  /**
+   * Original idle position recorded when an idle combat unit steps forward
+   * to engage a nearby enemy within its guard radius (#509). Cleared once it
+   * returns to post or receives any new order. Absent in older snapshots.
+   */
+  guardPost?: Point;
 }

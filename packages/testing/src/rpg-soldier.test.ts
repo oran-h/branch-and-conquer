@@ -295,10 +295,10 @@ describe("RPG soldier", () => {
         const flyer = spawnNear(state, kind, other(owner), launcher, 2000);
         flyer.order = { type: "idle" };
         flyer.nextAttack = 1_000_000;
-        // The layer rule (#131) refuses it before the RPG's own rule.
+        // The layer rule (#131, #429) refuses it before the RPG's own rule.
         expect(order(state, owner, [launcher.id], flyer.id)).toEqual({
           ok: false,
-          reason: "Selected units cannot hit that target.",
+          reason: "Selected units cannot attack air targets.",
         });
         for (let i = 0; i < 30; i++) step(state);
         expect(flyer.health, `${kind}, owner ${owner}`).toBe(flyer.maxHealth);
@@ -336,6 +336,7 @@ describe("RPG soldier", () => {
       "tunnel-entrance": { auto: false, ordered: true },
       tank: { auto: true, ordered: true },
       artillery: { auto: true, ordered: true },
+      "flak-truck": { auto: true, ordered: true },
       harvester: { auto: true, ordered: true },
       "heavy-harvester": { auto: true, ordered: true },
       bulldozer: { auto: true, ordered: true },

@@ -17,19 +17,21 @@ import { updateBuildButtons } from "./build-buttons";
 import { updateDroneButton } from "./drone-button";
 import { updateReconButton } from "./recon-button";
 import { updateSellButton } from "./sell-button";
+import { updateUnitUpgradeButtons } from "./unit-upgrade-button";
 import { updateBaseBlastButton } from "./base-blast-button";
 import { updateReturnCargoButton } from "./return-cargo-button";
 import { updateCamouflageButton } from "./camouflage-button";
 import { updateClearObstacleButton } from "./clear-obstacle-button";
 import { placingBuilding } from "../input/building";
 import { targetingAirstrike } from "../input/airstrike";
-import { targetingTrench } from "../input/trench";
+import { targetingTrench, trenchMode } from "../input/trench";
 import { view } from "../game/session";
 import { describeOrder, unitName } from "./labels";
 import { $ } from "./dom";
 import { drawPortrait } from "../art/portraits";
 import { updateControlHint } from "./control-hint";
 import { updateResearchButton } from "./research-button";
+import { updateScanButton } from "./scan-button";
 import { updateDamageStat } from "./selection-damage";
 import { updateClassesStat } from "./selection-classes";
 export class SelectionPanel {
@@ -170,15 +172,24 @@ export class SelectionPanel {
     const trench = $<HTMLButtonElement>("dig-trench");
     trench.hidden = mine.hidden;
     const trenching = targetingTrench() !== undefined;
-    trench.setAttribute("aria-pressed", String(trenching));
-    trench.classList.toggle("active", trenching);
+    const digging = trenching && trenchMode() === "dig";
+    const filling = trenching && trenchMode() === "fill";
+    const fill = $<HTMLButtonElement>("fill-trench");
+    fill.hidden = mine.hidden;
+    fill.disabled =
+      !view.started || view.paused || view.state.outcome !== "playing";
+    fill.setAttribute("aria-pressed", String(filling));
+    fill.classList.toggle("active", filling);
+    fill.title = "Fill an adjacent friendly trench and recover half its cost.";
+    trench.setAttribute("aria-pressed", String(digging));
+    trench.classList.toggle("active", digging);
     if (!trench.hidden && first) {
       const ready = trenchReadiness(view.state, 0, first.id);
       trench.disabled =
         !view.started ||
         view.paused ||
         view.state.outcome !== "playing" ||
-        (!trenching && !ready.ok);
+        (!digging && !ready.ok);
       trench.title = view.paused
         ? "Resume the match to dig a trench."
         : ready.ok
@@ -191,6 +202,7 @@ export class SelectionPanel {
     const targeting = targetingAirstrike();
     const placement = placingBuilding();
     updateControlHint(selected, targeting, placement);
+    updateScanButton(selected);
     updateResearchButton(selected);
     updateDamageStat(selected);
     updateClassesStat(selected);
@@ -213,6 +225,7 @@ export class SelectionPanel {
     updateReconButton(selected);
     updateBuildButtons(selected);
     updateSellButton(selected);
+    updateUnitUpgradeButtons(selected);
     updateReturnCargoButton(selected);
     updateCamouflageButton(selected);
     updateClearObstacleButton(selected);

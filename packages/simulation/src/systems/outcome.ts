@@ -1,5 +1,6 @@
 import type { Entity, GameState } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
+import { carriedCreditValue } from "./harvesting";
 import { headquarters } from "../entities";
 import { event } from "../events";
 import { startCrash } from "./crashes";
@@ -40,11 +41,13 @@ function dropSalvage(state: GameState, entity: Entity): void {
   // a field already uses is skipped: a harvest order names one deposit only.
   let id = state.nextId++;
   while (state.map.deposits.some((d) => d.id === id)) id = state.nextId++;
+  const value = carriedCreditValue(entity);
   state.map.deposits.push({
     id,
     x: Math.round(entity.x),
     y: Math.round(entity.y),
     amount: entity.cargo,
     salvage: true,
+    ...(value > entity.cargo ? { creditValue: value } : {}),
   });
 }

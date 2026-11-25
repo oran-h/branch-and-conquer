@@ -187,7 +187,9 @@
   }
   .production-button strong {
     font-size: 13px;
-    min-height: 1.9em;
+    /* Two full lines (2 x line-height 1.05), so a tile in a row of one-line
+       names is as tall as one beside a two-line name (#556). */
+    min-height: 2.1em;
   }
   .unit-symbol {
     width: 18px;

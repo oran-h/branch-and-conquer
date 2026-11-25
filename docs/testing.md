@@ -111,6 +111,27 @@ pixel/target assertions, both viewport sizes and existing scenario deadlines.
 `drawn-view.spec.ts` checks pending input and rendered camera-bound no-ops;
 `sniper-tower.spec.ts` applies the wait before measuring either rifle target.
 
+### Resume, then a click on the battlefield
+
+After a click on Resume the pause banner stays on screen until the next panel
+update. At 1366×768 it covers the middle of the canvas, so a native click made
+straight away lands on the banner and never reaches the game (#309, #454, #459,
+#564). Use `resumeMatch(page)` from `tests/browser/match-controls.ts`: it clicks
+Resume and waits for the banner's real hidden state and a drawn view, not for a
+fixed delay.
+
+For a native click on the battlefield use `clickCanvasAt(page, point)` from
+`tests/browser/canvas-input.ts`. It checks which element is on top at that point.
+If something other than the canvas would receive the click, it fails naming that
+element (for example `#paused-banner`) and attaches the details to the test,
+instead of a later unrelated assertion failing. The click itself stays a real
+`page.mouse.click`: do not force it through an overlay, hide the banner or add a
+sleep to make a test pass. Use the helper only for intended canvas input;
+controls, dialogs and keyboard paths keep their own locators.
+`canvas-input.spec.ts` shows one deliberate interception and the normal
+Resume-to-canvas path. Specs that have not moved to the helpers yet may still
+click straight after Resume.
+
 ### Deterministic stepping
 
 Real-time browser checks advance the simulation from frame time. For scenarios that need game time to pass, the development hook `window.__BAC__.advance(ticks)` runs exactly `ticks` simulation ticks through the same per-tick path as normal play (opponent commands, command validation, and system order) and returns `{ advanced, tick, outcome }`.

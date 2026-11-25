@@ -138,6 +138,12 @@ export function bindPersonalBests(): void {
   $("clear-records").addEventListener("click", () => {
     const cleared = clearRecords(browserRecordStore());
     celebrate(false);
-    render([], cleared, recordedFor ? rulesetId(recordedFor.map) : "");
+    render(
+      [],
+      cleared,
+      recordedFor
+        ? (recordOf(recordedFor)?.ruleset ?? rulesetId(recordedFor.map))
+        : "",
+    );
   });
 }

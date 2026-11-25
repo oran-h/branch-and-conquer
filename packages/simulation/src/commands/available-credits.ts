@@ -4,6 +4,8 @@ import {
   DEFINITIONS,
   MINE_COST,
   RECON_COST,
+  SCAN_COST,
+  UNIT_UPGRADES,
   TRENCH_COST,
   UPGRADES,
   isHarvester,
@@ -37,8 +39,12 @@ export function commandCost(
       return AIRSTRIKE_COST;
     case "launch-recon":
       return RECON_COST;
+    case "scan":
+      return SCAN_COST;
     case "research":
       return UPGRADES[c.upgrade].cost;
+    case "upgrade-unit":
+      return UNIT_UPGRADES[c.upgrade].cost * c.entityIds.length;
     case "produce": {
       const buyer =
         owner ?? state.entities.find((e) => e.id === c.headquartersId)?.owner;

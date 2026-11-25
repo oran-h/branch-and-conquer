@@ -1,11 +1,15 @@
+import { ownSelection } from "../input/own-selection";
 import type Phaser from "phaser";
 import type { BattlefieldInput } from "../input/BattlefieldInput";
 import { observed, view } from "../game/session";
+import { tacticalMarkers } from "../game/tactical-markers";
 import { createEntityTextures, createGround } from "../art";
 import type { PreviousPosition } from "./sentinel-stride";
 import { HealthOverlay } from "./HealthOverlay";
 import { EntityRenderer } from "./EntityRenderer";
 import { EffectsRenderer } from "./EffectsRenderer";
+import { DecalRenderer } from "./DecalRenderer";
+import { WakeRenderer } from "./wakes";
 import { DeliveryEffects } from "./DeliveryEffects";
 import { SmokeTracker, drawSmoke } from "./smoke";
 import { RallyRenderer } from "./RallyRenderer";
@@ -30,7 +34,11 @@ import { isClearableTile } from "@bac/simulation";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
 import { drawTunnels, drawTunnelPreview } from "./tunnels";
 import { targetingAirstrike } from "../input/airstrike";
-import { hoveredTrenchTile, targetingTrench } from "../input/trench";
+import {
+  hoveredTrenchTile,
+  targetingTrench,
+  trenchMode,
+} from "../input/trench";
 import { targetingDrone } from "../input/drone";
 import {
   drawEnemyHoverRing,
@@ -50,6 +58,8 @@ export class BattlefieldRenderer {
   private readonly territory: TerritoryRenderer;
   private readonly alpine: AlpineTransit;
   private readonly effects = new EffectsRenderer();
+  private readonly decals = new DecalRenderer();
+  private readonly wakes = new WakeRenderer();
   private readonly deliveries: DeliveryEffects;
   private readonly smoke = new SmokeTracker();
   private readonly rally = new RallyRenderer();
@@ -87,11 +97,13 @@ export class BattlefieldRenderer {
     ).matches;
     g.clear();
     this.groundMarks.clear();
+    // Persistent battle scars & movement wakes sit on the ground under units,
+    // trenches, selection rings, and Fog of War (#523).
+    this.decals.render(state, this.groundMarks, reduced);
+    this.wakes.render(state, previousPositions, this.groundMarks, reduced);
     // Scenery is part of the ground, under every mark and unit (#315).
     this.scenery.render(state);
-    view.selected = view.selected.filter((id) =>
-      state.entities.some((e) => e.id === id),
-    );
+    view.selected = ownSelection(view.selected, state.entities);
     // Smoke goes first, so team, selection and target markers stay on top.
     this.smoke.update(state);
     drawSmoke(
@@ -119,14 +131,41 @@ export class BattlefieldRenderer {
       if (deposit.salvage) continue;
       const x = deposit.x * scale,
         y = deposit.y * scale;
+      const rich = deposit.tier === "rich";
       g.fillStyle(0x18251b, 0.8);
       g.fillRect(x - 23, y + 35, 46, 3);
-      g.fillStyle(deposit.amount > 0 ? 0xc3d78e : 0x74846c);
+      g.fillStyle(deposit.amount > 0 ? (rich ? 0xc084fc : 0xc3d78e) : 0x74846c);
       const ratio = Math.min(
         1,
         deposit.amount / (deposit.id < 3 ? 9000 : 10000),
       );
       g.fillRect(x - 23, y + 35, 46 * ratio, 3);
+      if (rich) {
+        // Distinct violet diamond emblem beside the reserve bar (non-color cue, #300).
+        const dx = x - 29,
+          dy = y + 36.5,
+          r = 4;
+        g.fillStyle(deposit.amount > 0 ? 0xc084fc : 0x74846c, 0.95);
+        g.fillPoints(
+          [
+            { x: dx, y: dy - r },
+            { x: dx + r, y: dy },
+            { x: dx, y: dy + r },
+            { x: dx - r, y: dy },
+          ] as Phaser.Math.Vector2[],
+          true,
+        );
+        g.lineStyle(1, 0x18251b, 0.9);
+        g.strokePoints(
+          [
+            { x: dx, y: dy - r },
+            { x: dx + r, y: dy },
+            { x: dx, y: dy + r },
+            { x: dx - r, y: dy },
+          ] as Phaser.Math.Vector2[],
+          true,
+        );
+      }
     }
     drawTrenches(this.groundMarks, state.trenches);
     drawMines(g, state.mines);
@@ -137,7 +176,7 @@ export class BattlefieldRenderer {
     const trenching = targetingTrench();
     if (placing) drawPlacementPreview(g, state, placing, hoveredTile());
     if (trenching !== undefined)
-      drawTrenchPreview(g, state, trenching, hoveredTrenchTile());
+      drawTrenchPreview(g, state, trenching, hoveredTrenchTile(), trenchMode());
     if (targetingClearObstacle()) {
       const hover = hoveredClearTile();
       if (hover) {
@@ -189,6 +228,23 @@ export class BattlefieldRenderer {
       }),
     );
     this.rally.render(g);
+    // Personal tactical flags use simulation positions, so they stay
+    // anchored to the map as the camera moves or zooms.
+    for (const marker of tacticalMarkers.markers) {
+      const x = marker.x * scale;
+      const y = marker.y * scale;
+
+      g.fillStyle(0x18251b, 0.55);
+      g.fillEllipse(x - 4, y + 9, 13, 5);
+      g.lineStyle(2.5, 0x1c281d, 1);
+      g.lineBetween(x - 4, y + 9, x - 4, y - 11);
+      g.lineStyle(1.5, 0xf6d16d, 1);
+      g.lineBetween(x - 4, y + 9, x - 4, y - 11);
+      g.fillStyle(0xf6d16d, 1);
+      g.fillTriangle(x - 4, y - 11, x + 10, y - 7, x - 4, y - 3);
+      g.lineStyle(1, 0x1c281d, 1);
+      g.strokeTriangle(x - 4, y - 11, x + 10, y - 7, x - 4, y - 3);
+    }
     if (feedback.box) {
       g.fillStyle(0xbad787, 0.12);
       g.fillRect(
@@ -252,6 +308,8 @@ export class BattlefieldRenderer {
     this.territory.reset();
     this.health.reset();
     this.effects.reset();
+    this.decals.reset();
+    this.wakes.reset();
     this.deliveries.reset();
     this.smoke.reset();
     this.scenery.reset();
