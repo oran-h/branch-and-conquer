@@ -230,8 +230,8 @@ export function createBattlefield(
   const deposits = [
     { id: 1, ...tileCenter(10, 34), amount: 9000 }, // Blue Home Deposit
     { id: 2, ...tileCenter(61, 13), amount: 9000 }, // Red Home Deposit
-    { id: 3, ...tileCenter(32, 24), amount: 10000 }, // Mid Island West Rich Crystal
-    { id: 4, ...tileCenter(39, 23), amount: 10000 }, // Mid Island East Rich Crystal
+    { id: 3, ...tileCenter(32, 24), amount: 10000, tier: "rich" as const }, // Mid Island West Rich Crystal
+    { id: 4, ...tileCenter(39, 23), amount: 10000, tier: "rich" as const }, // Mid Island East Rich Crystal
     { id: 5, ...tileCenter(8, 10), amount: 8500 }, // Blue Natural Expansion
     { id: 6, ...tileCenter(63, 37), amount: 8500 }, // Red Natural Expansion
     { id: 7, ...tileCenter(31, 41), amount: 9000 }, // South Contested Valley

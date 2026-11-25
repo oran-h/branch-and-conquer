@@ -13,6 +13,7 @@ import {
 } from "@bac/content";
 import { headquarters } from "../entities";
 import { tileOf } from "../buildings/occupancy";
+import { captureBuildings } from "./capture";
 import { isExplored } from "./vision";
 import { isCamouflaged } from "./camouflage";
 
@@ -202,6 +203,7 @@ export function updateTerritory(
   const [blue, red] = presence(state, rules);
   const core = rules.coreRadiusTiles ** 2;
   const { owner, progress } = territory;
+  const flipped: number[] = [];
   const decay = (i: number) => {
     const p = progress[i] ?? 0;
     progress[i] =
@@ -242,8 +244,10 @@ export function updateTerritory(
       if (direction * next >= limit) {
         owner[i] = challenger;
         progress[i] = 0;
+        flipped.push(i);
       }
     }
+  captureBuildings(state, flipped);
 }
 
 /**

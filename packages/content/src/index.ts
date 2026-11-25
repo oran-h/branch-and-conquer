@@ -62,6 +62,7 @@ export {
 export * from "./rules";
 export { harvestPrice } from "./harvester-price";
 export * from "./airstrikes";
+export * from "./scan";
 export * from "./base-blast";
 export * from "./drones";
 export * from "./recon";
@@ -70,6 +71,7 @@ export * from "./healing";
 export * from "./tunnels";
 export * from "./targets";
 export * from "./upgrades";
+export * from "./unit-upgrades";
 export * from "./damage";
 export * from "./survival";
 export * from "./supply-drops";

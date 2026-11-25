@@ -2,7 +2,10 @@ import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
 import { view } from "../game/session";
 import { $ } from "./dom";
 
-type Camera = Pick<BattlefieldCamera, "zoomBy" | "fitMap" | "zoomState">;
+type Camera = Pick<
+  BattlefieldCamera,
+  "zoomBy" | "fitMap" | "zoomState" | "followState" | "toggleFollow"
+>;
 
 export function cameraControlsMarkup(): string {
   return `<div id="camera-controls" class="camera-controls" role="group" aria-label="Camera controls" hidden>
@@ -10,6 +13,7 @@ export function cameraControlsMarkup(): string {
     <output id="zoom-level" aria-label="Zoom level" aria-live="polite" aria-atomic="true">100%</output>
     <button id="zoom-in" type="button" aria-label="Zoom in" title="Zoom in around the center of the view" aria-disabled="true">+</button>
     <button id="fit-map" class="fit-map" type="button" title="Show the entire battlefield">Fit map</button>
+    <button id="follow-unit" class="follow-unit" type="button" aria-pressed="false" aria-disabled="true" title="Keep one selected unit in view">Follow unit</button>
   </div>`;
 }
 
@@ -19,6 +23,7 @@ export class CameraControls {
   private readonly zoomIn = $("zoom-in");
   private readonly zoomOut = $("zoom-out");
   private readonly level = $("zoom-level");
+  private readonly follow = $<HTMLButtonElement>("follow-unit");
 
   constructor(private readonly camera: () => Camera | undefined) {
     for (const [button, factor] of [
@@ -38,6 +43,12 @@ export class CameraControls {
       this.activeCamera()?.fitMap();
       this.update();
     });
+    this.follow.addEventListener("click", () => {
+      const camera = this.activeCamera();
+      if (!camera || !camera.followState().canFollow) return;
+      camera.toggleFollow();
+      this.update();
+    });
     this.update();
   }
 
@@ -52,6 +63,9 @@ export class CameraControls {
     const camera = this.activeCamera();
     if (this.element.hidden !== !camera) this.element.hidden = !camera;
     if (!camera) return;
+    const { following, canFollow } = camera.followState();
+    this.follow.setAttribute("aria-pressed", String(following));
+    this.follow.setAttribute("aria-disabled", String(!canFollow));
     const { percent, canZoomIn, canZoomOut } = camera.zoomState();
     const label = `${percent}%`;
     if (this.level.textContent !== label) this.level.textContent = label;

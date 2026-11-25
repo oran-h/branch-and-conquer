@@ -57,8 +57,8 @@ export function createAlpineSpring(): Battlefield {
     deposits: [
       { id: 1, ...tileCenter(8, 22), amount: 9000 },
       { id: 2, ...tileCenter(31, 5), amount: 9000 },
-      { id: 3, ...tileCenter(12, 10), amount: 7000 },
-      { id: 4, ...tileCenter(27, 17), amount: 7000 },
+      { id: 3, ...tileCenter(12, 10), amount: 7000, tier: "rich" },
+      { id: 4, ...tileCenter(27, 17), amount: 7000, tier: "rich" },
     ],
   };
 }

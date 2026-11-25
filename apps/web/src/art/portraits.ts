@@ -28,6 +28,53 @@ function context(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
   return canvas.getContext("2d", { willReadFrequently: true })!;
 }
 
+/**
+ * Finds the non-transparent bounding box of a portrait source canvas and
+ * redraws it scaled to fill `target` with a small margin so every unit —
+ * whether a small soldier or a large tank — fills the portrait frame cleanly.
+ */
+function drawFittedPortrait(
+  source: HTMLCanvasElement,
+  target: HTMLCanvasElement,
+): void {
+  const w = source.width;
+  const h = source.height;
+  const srcCtx = context(source);
+  const { data } = srcCtx.getImageData(0, 0, w, h);
+  let minX = w;
+  let minY = h;
+  let maxX = -1;
+  let maxY = -1;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (data[(y * w + x) * 4 + 3]! > 16) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  const size = 96;
+  target.width = size;
+  target.height = size;
+  const dstCtx = context(target);
+  if (maxX < minX || maxY < minY) {
+    dstCtx.drawImage(source, 0, 0, size, size);
+    return;
+  }
+  const bw = maxX - minX + 1;
+  const bh = maxY - minY + 1;
+  const pad = 2;
+  const avail = size - pad * 2;
+  const scale = Math.min(avail / bw, avail / bh);
+  const dw = Math.round(bw * scale);
+  const dh = Math.round(bh * scale);
+  const dx = Math.round((size - dw) / 2);
+  const dy = Math.round((size - dh) / 2);
+  dstCtx.drawImage(source, minX, minY, bw, bh, dx, dy, dw, dh);
+}
+
 /** Draws the portrait into `canvas`; false when `kind` has no artwork yet. */
 export function drawPortrait(
   scene: Phaser.Scene,
@@ -37,16 +84,15 @@ export function drawPortrait(
 ): boolean {
   const frame = portraitFrame(scene, kind, owner);
   if (frame) {
-    const { width, height } = frame;
     const crop = portraitFrames.get(frame);
-    canvas.width = width;
-    canvas.height = height;
-    context(canvas).drawImage(crop, 0, 0);
+    drawFittedPortrait(crop, canvas);
     return true;
   }
   const painted = PRESENTATION[kind];
   if (!painted) return false;
-  canvas.width = canvas.height = painted.textureSize;
-  painted.draw(context(canvas), TEAM_COLORS[owner]);
+  const scratch = document.createElement("canvas");
+  scratch.width = scratch.height = painted.textureSize;
+  painted.draw(context(scratch), TEAM_COLORS[owner]);
+  drawFittedPortrait(scratch, canvas);
   return true;
 }

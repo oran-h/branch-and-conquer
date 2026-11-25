@@ -21,6 +21,19 @@ export function repairPrice(building: Entity): number {
   return repairCost(building.kind, building.maxHealth - building.health);
 }
 
+/**
+ * Credits for the part of a running repair not yet restored: the price paid
+ * for `repair.amount`, scaled by the ticks still to run. 0 when none runs.
+ */
+export function repairRefund(building: Entity): number {
+  const repair = building.repair;
+  if (!repair) return 0;
+  return Math.floor(
+    (repairCost(building.kind, repair.amount) * repair.remaining) /
+      REPAIR_TICKS,
+  );
+}
+
 /** Ticks until this building may be repaired again (0 when ready). */
 export function repairCooldownRemaining(
   state: Readonly<GameState>,

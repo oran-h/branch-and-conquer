@@ -24,6 +24,7 @@ import {
   updateTunnelHover,
 } from "./tunnels";
 import { view, issue, observed, togglePause } from "../game/session";
+import { tacticalMarkers } from "../game/tactical-markers";
 import { onSilhouette } from "../art/units3d";
 import { altitudeOf } from "../art/presentation";
 import { pickAt } from "./pick";
@@ -67,7 +68,6 @@ import {
   updateTrenchHover,
 } from "./trench";
 import { cancelDrone, handleDroneClick, targetingDrone } from "./drone";
-import { DOUBLE_PRESS_MS } from "./control-group-focus";
 import {
   cancelRecon,
   confirmRecon,
@@ -75,6 +75,11 @@ import {
   planningRecon,
   undoReconWaypoint,
 } from "./recon";
+import {
+  completesDoubleClick,
+  rememberUnitClick,
+  type UnitClick,
+} from "./double-click";
 
 export class BattlefieldInput {
   keys!: Record<string, Phaser.Input.Keyboard.Key>;
@@ -86,7 +91,7 @@ export class BattlefieldInput {
   } | null = null;
   box: { x: number; y: number; width: number; height: number } | null = null;
   marker: { x: number; y: number; tick: number } | null = null;
-  private lastUnitClick: { id: number; time: number } | null = null;
+  private lastUnitClick: UnitClick | null = null;
   private pointerClient: { x: number; y: number } | undefined;
   private readonly placementMatrix =
     new Phaser.GameObjects.Components.TransformMatrix();
@@ -217,6 +222,11 @@ export class BattlefieldInput {
       // A repeated delivery must not clear a group selected just afterwards.
       if (!this.firstDelivery(event) || view.state.outcome !== "playing")
         return;
+      if (tacticalMarkers.isPlacing) {
+        tacticalMarkers.cancelPlacement();
+        view.message = "Marker placement cancelled.";
+        return;
+      }
       if (targetingAirstrike()) {
         cancelAirstrike();
         view.message = "Airstrike cancelled.";
@@ -259,6 +269,10 @@ export class BattlefieldInput {
       }
       view.attackMode = false;
       view.selected = [];
+      // The selection is compared by content, which cannot tell "cleared and
+      // restored" from "never cleared" (for example Escape, then recalling a
+      // one-unit control group). Escape ends the gesture explicitly.
+      this.lastUnitClick = null;
     });
     this.scene.input.keyboard!.on("keydown", (event: KeyboardEvent) =>
       this.controlGroupKey(event),
@@ -446,6 +460,16 @@ export class BattlefieldInput {
     }
     const world = this.scene.cameras.main.getWorldPoint(p.x, p.y);
     const destination = this.roundWorld(world);
+    if (tacticalMarkers.isPlacing) {
+      if (start.button === 0 && !this.box) {
+        const marker = tacticalMarkers.place(destination, view.state.map);
+        if (marker) view.message = "Tactical marker placed.";
+      } else if (start.button !== 0) {
+        tacticalMarkers.cancelPlacement();
+      }
+      this.box = null;
+      return;
+    }
     if (
       handleTunnelPlacementClick(
         start.button,
@@ -494,9 +518,7 @@ export class BattlefieldInput {
         const now = performance.now();
         const isDoubleClick =
           isUnit(target) &&
-          previousClick !== null &&
-          previousClick.id === target.id &&
-          now - previousClick.time <= DOUBLE_PRESS_MS;
+          completesDoubleClick(previousClick, target.id, now, view.selected);
         if (isDoubleClick) {
           const camView = this.scene.cameras.main.worldView;
           const visibleIds = view.state.entities
@@ -521,7 +543,7 @@ export class BattlefieldInput {
             ? [...new Set([...view.selected, target.id])]
             : [target.id];
           this.lastUnitClick = isUnit(target)
-            ? { id: target.id, time: now }
+            ? rememberUnitClick(target.id, now, view.selected)
             : null;
         }
         sound("order");

@@ -1,12 +1,12 @@
 import type Phaser from "phaser";
-import type { GameState } from "@bac/shared";
+import type { GameState, PlayerId } from "@bac/shared";
 import { AIR_DEPTH, isReconContact, spriteDepth } from "./recon-contacts";
-import { entityTexture } from "../art";
 import { DEFINITIONS, OBSTACLE_CLEAR_TICKS, domainOf } from "@bac/content";
 import { altitudeOf, PRESENTATION } from "../art/presentation";
 import { droneFlightPose, drawDroneShadow } from "./drone-flight";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
-import { entitySheet, sheetFrame, sheetTexture } from "../art/units3d";
+import { entitySheet, sheetFrame } from "../art/units3d";
+import { spriteTexture } from "./sprite-texture";
 import {
   entityElevation,
   isBuilding,
@@ -29,6 +29,7 @@ import { orient } from "./orientation";
 import { drawIronDomeEffects } from "./iron-dome";
 import { drawRotorWash, FallingWrecks, HelicopterRotors } from "./helicopter";
 import { drawPortPier } from "./port";
+import { drawUpgradeLook, upgradeLook, UPGRADED_TINT } from "./upgrade-look";
 
 const SHIELD_BREAK_TICKS = 10;
 /** `Phaser.TintModes` values; this module imports Phaser for types only. */
@@ -62,6 +63,7 @@ function drawShieldOctagon(
 
 export class EntityRenderer {
   private sprites = new Map<number, Phaser.GameObjects.Image>();
+  private spriteOwners = new Map<number, PlayerId>();
   private previousShields = new Map<number, number>();
   private shieldBreakTick = new Map<number, number>();
   private readonly damage: DamageEffects;
@@ -115,6 +117,7 @@ export class EntityRenderer {
         sprite.destroy();
         this.cargo.remove(id);
         this.sprites.delete(id);
+        this.spriteOwners.delete(id);
         this.previousShields.delete(id);
         this.shieldBreakTick.delete(id);
       }
@@ -130,12 +133,15 @@ export class EntityRenderer {
         sprite = this.scene.add.image(
           0,
           0,
-          sheet
-            ? sheetTexture(entity.kind, entity.owner)
-            : entityTexture(entity.kind, entity.owner),
+          spriteTexture(entity.kind, entity.owner),
         );
         if (sheet) sprite.setOrigin(sheet.origin.x, sheet.origin.y);
         this.sprites.set(entity.id, sprite);
+        this.spriteOwners.set(entity.id, entity.owner);
+      } else if (this.spriteOwners.get(entity.id) !== entity.owner) {
+        // A captured building keeps its sprite but takes its new owner's colour.
+        sprite.setTexture(spriteTexture(entity.kind, entity.owner));
+        this.spriteOwners.set(entity.id, entity.owner);
       }
       const previous = previousPositions.get(entity.id) ?? entity;
       sprite.setVisible(true);
@@ -214,6 +220,19 @@ export class EntityRenderer {
       if (entity.kind === "port") drawPortPier(ground, state, entity, x, y);
       drawHealAura(ground, state, entity, x, y, interpolation);
       drawHealerBadge(g, entity, x, renderY - (sheet ? sheet.height : 20));
+      // A bought damage upgrade: a progress bar while it installs, then a
+      // ring and badge. Its gold body tint is set after the damage marks.
+      const look = upgradeLook(state, entity);
+      drawUpgradeLook(
+        g,
+        look,
+        state.tick,
+        x,
+        renderY,
+        renderY - (sheet ? sheet.height : 20),
+        PRESENTATION[entity.kind].selectionRadius,
+        reduced,
+      );
       drawBarrel(g, entity, x, renderY, state.tick);
       drawIronDomeEffects(g, entity, x, renderY, state.tick);
       drawConstruction(
@@ -251,6 +270,10 @@ export class EntityRenderer {
         sprite.setTintMode(TINT_MULTIPLY);
       // A flyer burns on its lifted body, not on its ground shadow.
       this.damage.draw(sprite, entity, x, y - lift, state.tick + interpolation);
+      // That clears an undamaged unit's tint every frame, so the upgrade's
+      // gold goes on afterwards; scorching keeps priority over it.
+      if (look.phase === "upgraded" && !sprite.isTinted)
+        sprite.setTint(UPGRADED_TINT);
       // A direct hit lights the target up for a moment (#493), so it is clear
       // who is being hurt.
       const flash = flashes.get(entity.id);
@@ -435,6 +458,7 @@ export class EntityRenderer {
       this.cargo.remove(id);
     }
     this.sprites.clear();
+    this.spriteOwners.clear();
     this.rotors.reset();
     this.wrecks.reset();
     this.previousShields.clear();

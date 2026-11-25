@@ -3,6 +3,8 @@ import {
   TERRITORY,
   type TerritoryRules,
   cargoCapacity,
+  crystalCreditValue,
+  depositTierOf,
   HARVEST_AMOUNT,
   HARVEST_TICKS,
 } from "@bac/content";
@@ -13,6 +15,16 @@ import { distance } from "../geometry";
 import { move } from "./movement";
 import { deliverCargo } from "./crystal-delivery";
 import { depositKnownOpenTo, depositOpenTo } from "./territory";
+
+/**
+ * Credit value of the crystals currently carried by `entity`.
+ * Legacy snapshots without `cargoValue` default to 1 credit per crystal (`cargo`).
+ */
+export function carriedCreditValue(
+  entity: Pick<Entity, "cargo" | "cargoValue">,
+): number {
+  return entity.cargoValue ?? entity.cargo;
+}
 
 export function harvesting(
   state: GameState,
@@ -68,7 +80,23 @@ export function harvesting(
         deposit.amount,
         capacity - entity.cargo,
       );
+      const prevValue = carriedCreditValue(entity);
+      let earned: number;
+      if (deposit.creditValue !== undefined) {
+        const remaining = deposit.amount - amount;
+        earned =
+          remaining <= 0
+            ? deposit.creditValue
+            : Math.max(
+                Math.floor((deposit.creditValue * amount) / deposit.amount),
+                deposit.creditValue - crystalCreditValue(remaining, "rich"),
+              );
+        deposit.creditValue -= earned;
+      } else {
+        earned = crystalCreditValue(amount, depositTierOf(deposit));
+      }
       entity.cargo += amount;
+      entity.cargoValue = prevValue + earned;
       deposit.amount -= amount;
       entity.harvestProgress = 0;
       event(state, "crystal-pickup", entity, deposit);

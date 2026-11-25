@@ -1,0 +1,72 @@
+.tactical-marker-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.tactical-marker-panel[hidden] {
+  display: none;
+}
+
+.tactical-marker-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+
+.tactical-marker-toolbar button {
+  padding: 5px 10px;
+  border: 1px solid #b8d28b80;
+  border-radius: 3px;
+  background: #24382c;
+  color: #e1ecbf;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.tactical-marker-toolbar button[aria-pressed="true"] {
+  border-color: #f4ce70;
+  color: #f4ce70;
+}
+
+.tactical-marker-toolbar button:disabled {
+  opacity: 0.45;
+}
+
+#tactical-marker-count {
+  color: #b9c6ae;
+  font-size: 11px;
+}
+
+.tactical-marker-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.tactical-marker-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 4px 2px 7px;
+  border: 1px solid #b8d28b55;
+  border-radius: 3px;
+  color: #f4ce70;
+  font-size: 10px;
+}
+
+.tactical-marker-item button {
+  border: 0;
+  background: transparent;
+  color: #f4ce70;
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.tactical-marker-item button:focus-visible,
+.tactical-marker-toolbar button:focus-visible {
+  outline: 2px solid #f4ce70;
+  outline-offset: 2px;
+}

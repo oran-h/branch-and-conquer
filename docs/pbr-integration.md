@@ -19,11 +19,13 @@ pnpm install --frozen-lockfile
 node tools/render-studio/fetch-assets.mjs
 node tools/render-studio/export-tiles.mjs
 node tools/render-studio/bake-verdant.mjs
-node tools/render-studio/bake-units.mjs
-node tools/render-studio/bake-props.mjs
+node tools/render-studio/bake-units.mjs      # headquarters, tank, harvester
+node tools/render-studio/bake-roster.mjs     # rigged infantry + full 42° PBR unit/structure roster
+node tools/render-studio/bake-portraits.mjs  # 24° hero portraits (portraits-0/1.png)
+node tools/render-studio/bake-props.mjs      # pines, granite-rocks, crystals
 ```
 
-The bakers start local Vite servers and use Playwright Chromium/WebGL. Source textures live in ignored tools/render-studio/assets; generated images ship in apps/web/src/art. `tools/sprite-baker` (`pnpm bake:sprites` and `pnpm bake:sprites --check`) explicitly excludes PBR-owned sheets (`soldier`, `tank`, `harvester`, `headquarters`, `pines`, `granite-rocks`) and rejects `--only` for them, so each shipped sheet has exactly one active bake pipeline. Raster bytes may differ between browser/GPU versions; verify geometry, framing and texture inputs as well as image appearance.
+The bakers start local Vite servers and use Playwright Chromium/WebGL. Source textures live in ignored tools/render-studio/assets; generated images ship in apps/web/src/art. `tools/sprite-baker` (`pnpm bake:sprites` and `pnpm bake:sprites --check`) explicitly excludes all PBR-owned sheets and rejects `--only` for them, leaving only `recon`, `moss-rocks`, and `terrain` under the legacy baker so each shipped sheet has exactly one active bake pipeline. `bake-units.mjs` covers only `headquarters`, `tank`, and `harvester`, while rigged `soldier` is owned exclusively by `bake-roster.mjs`. The newly merged `flak-truck` unit is outside this PBR roster/portrait bake list and uses its dedicated canvas art until a follow-up art pass adds it. Raster bytes may differ between browser/GPU versions; verify geometry, framing and texture inputs as well as image appearance.
 
 ## Validation and completion
 

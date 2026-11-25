@@ -247,8 +247,8 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     selectionRadius: 24,
     hitRadius: 600,
     symbol: "◈",
-    // Muzzle height of the baked turret's gun.
-    barrel: { pivotY: 16, length: 24, width: 6, baked: true },
+    // Muzzle height of the baked 16-direction 3D PBR turret's twin gun.
+    barrel: { pivotY: 22, length: 24, width: 6, baked: true },
     damageMarks: true,
     wreckSmoke: true,
   },
@@ -259,8 +259,7 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     selectionRadius: 24,
     hitRadius: 650,
     symbol: "⌾",
-    // The rifle rests on the baked tower's platform, under the roof.
-    barrel: { pivotY: 40, length: 30, width: 4 },
+    barrel: { pivotY: 56, length: 32, width: 4 },
     reloadRing: true,
     tracer: "heavy",
     damageMarks: true,

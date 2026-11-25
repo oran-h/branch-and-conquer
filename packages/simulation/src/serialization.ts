@@ -20,7 +20,9 @@ import {
   DEFINITIONS,
   airstrikeDuration,
   HARVESTER_PRICE_STEP,
+  crystalCreditValue,
   isBattlefieldId,
+  isDepositTier,
   isHarvester,
   isUnitKind,
   POPULATION_LIMIT,
@@ -29,9 +31,11 @@ import {
 } from "@bac/content";
 import { restoreTunnels } from "./tunnels/snapshots";
 import { restoreResearch } from "./research";
+import { restoreUnitUpgrades } from "./commands/unit-upgrade";
 import { restoreCableCar } from "./systems/cable-car";
 import { restoreBaseBlasts } from "./systems/base-blast";
 import { restoreDrones } from "./systems/drones";
+import { restoreScan } from "./scan";
 import { restoreNaval } from "./naval";
 import { restoreRecons } from "./systems/recon";
 import { restoreSurvival } from "./systems/survival";
@@ -183,6 +187,26 @@ export function restore(snapshot: string): GameState {
       (state.map.generatorVersion as number) < 1)
   )
     throw new Error("Invalid map generator version in snapshot");
+  for (const deposit of state.map.deposits) {
+    if (
+      deposit &&
+      typeof deposit === "object" &&
+      Object.hasOwn(deposit, "tier") &&
+      deposit.tier !== undefined &&
+      !isDepositTier(deposit.tier)
+    )
+      throw new Error("Invalid deposit tier in snapshot");
+    if (
+      deposit &&
+      typeof deposit === "object" &&
+      Object.hasOwn(deposit, "creditValue") &&
+      deposit.creditValue !== undefined &&
+      (!Number.isSafeInteger(deposit.creditValue) ||
+        deposit.creditValue < deposit.amount ||
+        deposit.creditValue > crystalCreditValue(deposit.amount, "rich"))
+    )
+      throw new Error("Invalid salvage credit value in snapshot");
+  }
   // Version 1 snapshots made before opponent difficulty existed default to Normal.
   // A present value must be a valid difficulty; anything else is corrupt.
   if (!Object.hasOwn(state, "difficulty"))
@@ -407,6 +431,29 @@ export function restore(snapshot: string): GameState {
       entity.clearProgress < 0
     )
       throw new Error("Unsupported or invalid snapshot");
+    // Older snapshots omit `cargoValue` (defaulting to `cargo` at 1:1).
+    // A present value must be a valid integer between standard and rich yield.
+    if (
+      Object.hasOwn(entity, "cargoValue") &&
+      entity.cargoValue !== undefined &&
+      (!Number.isSafeInteger(entity.cargoValue) ||
+        entity.cargoValue < entity.cargo ||
+        entity.cargoValue > crystalCreditValue(entity.cargo, "rich"))
+    )
+      throw new Error("Unsupported or invalid snapshot");
+    if (
+      Object.hasOwn(entity, "guardPost") &&
+      entity.guardPost !== undefined &&
+      (!entity.guardPost ||
+        typeof entity.guardPost !== "object" ||
+        !Number.isSafeInteger(entity.guardPost.x) ||
+        entity.guardPost.x < 0 ||
+        entity.guardPost.x > state.map.width * TILE ||
+        !Number.isSafeInteger(entity.guardPost.y) ||
+        entity.guardPost.y < 0 ||
+        entity.guardPost.y > state.map.height * TILE)
+    )
+      throw new Error("Unsupported or invalid snapshot");
   }
   for (const trench of state.trenches) {
     if (!trenchSiteCheck(state, trench.tileX, trench.tileY).ok)
@@ -445,6 +492,7 @@ export function restore(snapshot: string): GameState {
     throw new Error("Invalid explored tiles");
   restoreTerritory(state, tiles);
   restoreResearch(state);
+  restoreUnitUpgrades(state);
   restoreBaseBlasts(state);
   restoreDrones(state);
   restoreRecons(state);
@@ -454,6 +502,9 @@ export function restore(snapshot: string): GameState {
   // After the entities are checked, since a wreck's id may not be a living
   // entity's. Snapshots made before crashing wrecks (#328) have no list.
   restoreWrecks(state);
+  // Runs after the other migrations so it can put every migrated player field
+  // back in createGame order before hashState serializes the state.
+  restoreScan(state);
   return state;
 }
 

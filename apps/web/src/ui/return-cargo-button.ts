@@ -1,6 +1,6 @@
 import type { Entity } from "@bac/shared";
 import { isHarvester } from "@bac/content";
-import { validateCommand } from "@bac/simulation";
+import { carriedCreditValue, validateCommand } from "@bac/simulation";
 import { issue, view } from "../game/session";
 import { $ } from "./dom";
 
@@ -32,7 +32,12 @@ export function updateReturnCargoButton(selected: readonly Entity[]): void {
     harvesterId: unit.id,
   });
   const reason = view.paused ? "Match paused" : result.ok ? "" : result.reason;
-  const detail = reason || `${unit.cargo} crystals`;
+  const value = carriedCreditValue(unit);
+  const cargoText =
+    value > unit.cargo
+      ? `${unit.cargo} crystals (${value} cr)`
+      : `${unit.cargo} crystals`;
+  const detail = reason || cargoText;
   button.disabled = !view.started || !!reason;
   button.title = reason || "Deliver the current load and resume harvesting.";
   const label = $("return-cargo-detail");

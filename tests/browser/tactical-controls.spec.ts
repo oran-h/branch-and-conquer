@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { DOUBLE_CLICK_MS } from "../../apps/web/src/input/double-click";
 
 async function tilePoint(page: Page, tileX: number, tileY: number) {
   return page.evaluate(
@@ -309,4 +310,65 @@ test("a move order interrupts double-click selection", async ({ page }) => {
   expect(
     await page.evaluate(() => window.__BAC__!.snapshot().selected),
   ).toEqual([3]);
+});
+
+/**
+ * Runs `gesture` and checks the resulting selection, but only counts a run in
+ * which the whole gesture took less than the double-click window. On a slow
+ * runner a run that took longer is repeated, so the assertion cannot pass just
+ * because the window had already closed (#527). The measured span includes the
+ * test's own round trips, so it is an upper bound on the time between clicks.
+ */
+async function expectSelectionWithinDoubleClickWindow(
+  page: Page,
+  gesture: () => Promise<void>,
+  expected: number[],
+): Promise<void> {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const started = await page.evaluate(() => performance.now());
+    await gesture();
+    const selected = await page.evaluate(
+      () => window.__BAC__!.snapshot().selected,
+    );
+    const elapsed = (await page.evaluate(() => performance.now())) - started;
+    if (elapsed < DOUBLE_CLICK_MS) {
+      expect(selected).toEqual(expected);
+      return;
+    }
+    await page.keyboard.press("Escape");
+  }
+  throw new Error(
+    `The gesture never finished inside ${DOUBLE_CLICK_MS} ms in 5 attempts; the double-click window was not exercised.`,
+  );
+}
+
+test("Escape ends double-click selection: click, Escape, click selects one unit (#527)", async ({
+  page,
+}) => {
+  const sentinelPt = await page.evaluate(() => window.__BAC__!.screenPoint(3)!);
+  await expectSelectionWithinDoubleClickWindow(page, async () => {
+    await page.mouse.click(sentinelPt.x, sentinelPt.y);
+    await page.keyboard.press("Escape");
+    await page.mouse.click(sentinelPt.x, sentinelPt.y);
+  }, [3]);
+});
+
+test("Escape then recalling a one-unit control group does not complete a double-click (#527)", async ({
+  page,
+}) => {
+  const sentinelPt = await page.evaluate(() => window.__BAC__!.screenPoint(3)!);
+  await page.mouse.click(sentinelPt.x, sentinelPt.y);
+  await page.keyboard.press("Shift+Digit1");
+  // Clear the setup click too, so it cannot pair with the gesture's first click.
+  await page.keyboard.press("Escape");
+  await expect
+    .poll(() => page.evaluate(() => window.__BAC__!.snapshot().selected))
+    .toEqual([]);
+  await expectSelectionWithinDoubleClickWindow(page, async () => {
+    await page.mouse.click(sentinelPt.x, sentinelPt.y);
+    await page.keyboard.press("Escape");
+    // The recalled selection has the same content as after the first click.
+    await page.keyboard.press("Digit1");
+    await page.mouse.click(sentinelPt.x, sentinelPt.y);
+  }, [3]);
 });

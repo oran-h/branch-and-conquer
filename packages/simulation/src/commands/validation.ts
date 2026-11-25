@@ -35,7 +35,9 @@ import { canTarget, targetLayerRefusal } from "../targeting";
 import { repairCheck } from "../buildings/repair";
 import { canObserve, pointExplored } from "../observation";
 import { researchCheck } from "../research";
+import { scanCheck } from "../scan";
 import { validateSell } from "./sell";
+import { validateUnitUpgrade } from "./unit-upgrade";
 import { tunnelQuote } from "../tunnels/construction";
 import { validateTunnelEntry } from "../tunnels/transit";
 import { sameBattlefield } from "../layers";
@@ -69,6 +71,7 @@ export function validateCommand(
     "launch-drone": ["headquartersId", "tileX", "tileY"],
     "launch-recon": ["headquartersId", "route"],
     research: ["headquartersId", "upgrade"],
+    scan: ["headquartersId"],
     "base-blast": ["headquartersId"],
     cancel: ["headquartersId", "productionId"],
     build: ["buildingKind", "tileX", "tileY"],
@@ -85,6 +88,7 @@ export function validateCommand(
     "return-cargo": ["harvesterId"],
     stop: ["entityIds"],
     sell: ["entityIds"],
+    "upgrade-unit": ["upgrade", "entityIds"],
     camouflage: ["entityIds"],
     "board-cable-car": ["entityIds", "station"],
   };
@@ -148,6 +152,7 @@ export function validateCommand(
   }
   if (c.type === "research")
     return researchCheck(state, c.playerId, c.headquartersId, c.upgrade);
+  if (c.type === "scan") return scanCheck(state, c.playerId, c.headquartersId);
   if (c.type === "base-blast")
     return baseBlastAvailability(state, c.playerId, c.headquartersId);
   if (c.type === "set-rally") return validateRally(state, c);
@@ -161,6 +166,8 @@ export function validateCommand(
   if (c.type === "dig-trench")
     return validateTrench(state, c.playerId, c.sentinelId, c.tileX, c.tileY);
   if (c.type === "sell") return validateSell(state, c.playerId, c.entityIds);
+  if (c.type === "upgrade-unit")
+    return validateUnitUpgrade(state, c.playerId, c.upgrade, c.entityIds);
   if (c.type === "camouflage")
     return validateCamouflage(state, c.playerId, c.entityIds);
   if (c.type === "board-cable-car")

@@ -4,8 +4,8 @@ import {
   type PlayerId,
   type SupplyDrop,
 } from "@bac/shared";
-import { SUPPLY_DROP } from "@bac/content";
-import { isExplored } from "@bac/simulation";
+import { HEALING_CRATE, SUPPLY_DROP } from "@bac/content";
+import { isExplored, supplyDropKind } from "@bac/simulation";
 
 /**
  * How a crate ended. A capture keeps the crate's tile, since under fog of war
@@ -18,6 +18,8 @@ export type SupplyDropOutcome =
       tick: number;
       tileX: number;
       tileY: number;
+      /** Set for a healing crate (#421), which paid health instead of credits. */
+      healing?: true;
     }
   | { kind: "expired"; tick: number };
 
@@ -48,6 +50,7 @@ export class SupplyDropOutcomes {
         tick,
         tileX: before.tileX,
         tileY: before.tileY,
+        ...(supplyDropKind(before) === "healing" && { healing: true as const }),
       };
   }
 
@@ -75,6 +78,8 @@ export function supplyOutcomeText(
   observed: Readonly<GameState>,
 ): string {
   if (outcome.kind === "expired") return "Supply crate expired";
+  if (outcome.owner === 0 && outcome.healing)
+    return `Healing crate captured: +${HEALING_CRATE.amount} health nearby`;
   if (outcome.owner === 0) return `Supply captured: +${SUPPLY_DROP.reward}`;
   return isExplored(observed, 0, outcome.tileX, outcome.tileY)
     ? "Red captured the supply crate"

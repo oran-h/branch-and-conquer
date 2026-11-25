@@ -22,6 +22,8 @@ import {
   REFINERY_RADIUS_TILES,
   isBuildingKind,
   isConstructibleKind,
+  SCAN_COST,
+  SCAN_TICKS,
   TUNNEL_TILE_COST,
   TUNNEL_BUILD_TICKS_PER_TILE,
   isHarvester,
@@ -239,6 +241,8 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
   }
 
   details.push({ label: "Armor", value: ARMOR_LABELS[def.armor] });
+  if (kind === "headquarters")
+    note = `Map scan costs ◆ ${SCAN_COST} and reveals the whole battlefield, including enemy units, for ${seconds(SCAN_TICKS)} without permanently exploring ground or giving Artillery a spotter.`;
   if (isUnit) {
     details.push({
       label: "Speed",

@@ -15,6 +15,7 @@ import { sound } from "../audio";
 import { musicMode, updateMusic } from "../music";
 import { MatchLoop, type StepResult } from "./MatchLoop";
 import { view } from "./session";
+import { tacticalMarkers } from "./tactical-markers";
 import { matchSeed } from "./match-seed";
 import { GAME_SPEED_FACTORS, settings } from "../settings";
 import { preloadSurface } from "../art/battlefield-surface";
@@ -147,6 +148,9 @@ export class BattleScene extends Phaser.Scene {
   get holding(): boolean {
     return this.loop.holding;
   }
+  continueTutorial(): void {
+    this.loop.continueTutorial();
+  }
   /**
    * Starts the guided first match from the main menu. The tutorial always
    * plays on the default battlefield, so every new player gets the same
@@ -261,6 +265,7 @@ export class BattleScene extends Phaser.Scene {
             difficulty,
           ));
     view.selected = [];
+    tacticalMarkers.reset();
     clearControlGroups();
     view.paused = false;
     view.attackMode = false;
@@ -299,6 +304,7 @@ export class BattleScene extends Phaser.Scene {
         delta,
         !usesArrowKeys(document.activeElement),
       );
+    this.cameraController.updateFollow();
     this.controls.updatePlacement();
     this.battlefieldRenderer.render(
       this.loop.previousPositions,

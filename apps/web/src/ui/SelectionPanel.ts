@@ -17,6 +17,7 @@ import { updateBuildButtons } from "./build-buttons";
 import { updateDroneButton } from "./drone-button";
 import { updateReconButton } from "./recon-button";
 import { updateSellButton } from "./sell-button";
+import { updateUnitUpgradeButtons } from "./unit-upgrade-button";
 import { updateBaseBlastButton } from "./base-blast-button";
 import { updateReturnCargoButton } from "./return-cargo-button";
 import { updateCamouflageButton } from "./camouflage-button";
@@ -30,6 +31,7 @@ import { $ } from "./dom";
 import { drawPortrait } from "../art/portraits";
 import { updateControlHint } from "./control-hint";
 import { updateResearchButton } from "./research-button";
+import { updateScanButton } from "./scan-button";
 import { updateDamageStat } from "./selection-damage";
 import { updateClassesStat } from "./selection-classes";
 export class SelectionPanel {
@@ -191,6 +193,7 @@ export class SelectionPanel {
     const targeting = targetingAirstrike();
     const placement = placingBuilding();
     updateControlHint(selected, targeting, placement);
+    updateScanButton(selected);
     updateResearchButton(selected);
     updateDamageStat(selected);
     updateClassesStat(selected);
@@ -213,6 +216,7 @@ export class SelectionPanel {
     updateReconButton(selected);
     updateBuildButtons(selected);
     updateSellButton(selected);
+    updateUnitUpgradeButtons(selected);
     updateReturnCargoButton(selected);
     updateCamouflageButton(selected);
     updateClearObstacleButton(selected);

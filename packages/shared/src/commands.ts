@@ -1,5 +1,5 @@
 import type { PlayerId, Point } from "./world";
-import type { ConstructibleKind, UnitKind } from "./entities";
+import type { ConstructibleKind, UnitKind, UnitUpgradeKind } from "./entities";
 import type { TunnelTile } from "./tunnels";
 import type { CableCarStation, UpgradeKind } from "./state";
 
@@ -65,6 +65,11 @@ export type GameCommand =
       entityIds: number[];
     })
   | (CommandBase & { type: "sell"; entityIds: number[] })
+  | (CommandBase & {
+      type: "upgrade-unit";
+      upgrade: UnitUpgradeKind;
+      entityIds: number[];
+    })
   | (CommandBase & { type: "produce"; headquartersId: number; kind: UnitKind })
   | (CommandBase & {
       type: "cancel";
@@ -83,6 +88,10 @@ export type GameCommand =
       type: "research";
       headquartersId: number;
       upgrade: UpgradeKind;
+    })
+  | (CommandBase & {
+      type: "scan";
+      headquartersId: number;
     })
   | (CommandBase & {
       type: "set-rally";

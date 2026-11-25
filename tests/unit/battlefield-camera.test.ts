@@ -222,3 +222,118 @@ describe("whole-map camera overview", () => {
     expect(controller.center()).toEqual(center);
   });
 });
+
+describe("camera follow mode", () => {
+  function trackedUnit() {
+    return view.state.entities.find(
+      (entity) => entity.owner === 0 && entity.kind === "harvester",
+    )!;
+  }
+
+  beforeEach(() => {
+    view.started = true;
+    const unit = trackedUnit();
+    unit.x = 14000;
+    unit.y = 10000;
+    view.selected = [unit.id];
+  });
+
+  it("follows a selected friendly unit as it moves", () => {
+    const { controller } = setup(400, 300);
+    const unit = trackedUnit();
+
+    controller.reset();
+    expect(controller.followState()).toEqual({
+      following: false,
+      canFollow: true,
+    });
+
+    controller.toggleFollow();
+    expect(controller.followState().following).toBe(true);
+    expect(controller.center()).toEqual({
+      x: unit.x * 0.04,
+      y: unit.y * 0.04,
+    });
+
+    unit.x += 1000;
+    controller.updateFollow();
+
+    expect(controller.center().x).toBe(unit.x * 0.04);
+  });
+
+  it("allows toggling tracking off and preserves zoom", () => {
+    const { controller } = setup(400, 300);
+    controller.reset();
+    controller.toggleFollow();
+
+    controller.zoomBy(1.1);
+    expect(controller.followState().following).toBe(true);
+
+    controller.toggleFollow();
+    expect(controller.followState().following).toBe(false);
+  });
+
+  it("stops when selection changes or the unit dies", () => {
+    const { controller } = setup(400, 300);
+    controller.reset();
+    controller.toggleFollow();
+
+    view.selected = [];
+    controller.updateFollow();
+    expect(controller.followState().following).toBe(false);
+
+    view.selected = [trackedUnit().id];
+    controller.toggleFollow();
+    expect(controller.followState().following).toBe(true);
+
+    trackedUnit().health = 0;
+    controller.updateFollow();
+    expect(controller.followState()).toEqual({
+      following: false,
+      canFollow: false,
+    });
+  });
+
+  it("cancels tracking on manual navigation and reset", () => {
+    const { controller } = setup(400, 300);
+    controller.reset();
+    controller.toggleFollow();
+
+    const keys = Object.fromEntries(
+      ["A", "D", "W", "S", "LEFT", "RIGHT", "UP", "DOWN"].map((key) => [
+        key,
+        { isDown: key === "D" },
+      ]),
+    );
+
+    controller.pan(
+      keys as unknown as Record<string, Phaser.Input.Keyboard.Key>,
+      16,
+    );
+    expect(controller.followState().following).toBe(false);
+
+    controller.toggleFollow();
+    controller.fitMap();
+    expect(controller.followState().following).toBe(false);
+
+    controller.toggleFollow();
+    controller.centerOnScreenPoint({ x: 500, y: 400 });
+    expect(controller.followState().following).toBe(false);
+
+    controller.toggleFollow();
+    controller.reset();
+    expect(controller.followState().following).toBe(false);
+  });
+
+  it("does not track buildings or multiple units", () => {
+    const { controller } = setup(400, 300);
+
+    view.selected = [1];
+    expect(controller.followState().canFollow).toBe(false);
+    controller.toggleFollow();
+    expect(controller.followState().following).toBe(false);
+
+    view.selected = [trackedUnit().id, 1];
+    expect(controller.followState().canFollow).toBe(false);
+  });
+});

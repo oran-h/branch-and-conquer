@@ -255,6 +255,7 @@ export class TerrainRenderer {
     for (const deposit of map.deposits) {
       // A salvage pile (from a restored snapshot) is drawn by SalvageRenderer.
       if (deposit.salvage) continue;
+      const rich = deposit.tier === "rich";
       const crystals: { image: Phaser.GameObjects.Image; frame: number }[] = [];
       for (let i = 0; i < CRYSTALS_PER_DEPOSIT; i++) {
         const isCenter = i === 0;
@@ -271,17 +272,16 @@ export class TerrainRenderer {
         const cSize = isCenter
           ? CRYSTAL_SHEET.displaySize * 1.15
           : CRYSTAL_SHEET.displaySize * (0.82 + random() * 0.18);
-        crystals.push({
+        const image = placeCrystal(
+          deposit.x * scale + ox,
+          deposit.y * scale + oy,
           frame,
-          image: placeCrystal(
-            deposit.x * scale + ox,
-            deposit.y * scale + oy,
-            frame,
-            cSize,
-          )
-            .setFlipX(random() < 0.5)
-            .setVisible(false),
-        });
+          cSize,
+        )
+          .setFlipX(random() < 0.5)
+          .setVisible(false);
+        if (rich && deposit.amount > 0) image.setTint(0xc084fc);
+        crystals.push({ frame, image });
       }
       this.crystals.set(deposit.id, crystals);
     }
@@ -386,8 +386,12 @@ export class TerrainRenderer {
       const depleted = deposit.amount <= 0;
       if (this.depleted.get(deposit.id) === depleted) continue;
       this.depleted.set(deposit.id, depleted);
-      for (const { image, frame } of this.crystals.get(deposit.id) ?? [])
+      const rich = deposit.tier === "rich";
+      for (const { image, frame } of this.crystals.get(deposit.id) ?? []) {
         image.setFrame(depleted ? frame + CRYSTAL_SHEET.depletedOffset : frame);
+        if (rich && !depleted) image.setTint(0xc084fc);
+        else image.clearTint();
+      }
     }
     const vps = state.map.vantagePoints ?? [];
     if (this.vantageGraphics && vps.length > 0) {
