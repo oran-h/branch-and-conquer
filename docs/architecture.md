@@ -289,4 +289,15 @@ You can introduce new mechanics, split responsibilities, replace algorithms, and
 
 For authoritative behavior, add headless scenarios. For presentation and input, validate the browser flow and inspect the game. See [testing](testing.md) and [contributing](../CONTRIBUTING.md).
 
+## Skirmish openings
+
+`content/src/openings.ts` defines Standard, Economy and Armored Defense. Their shared budget is the original 360 credits plus Standard's roster at definition prices, excluding the common HQ. Each side receives the same selected roster and the remaining budget as credits. Later purchases retain normal population-based pricing. `createGame` accepts an optional fifth opening argument, defaulting to Standard, and reuses the original mirrored deployment slots. Nonstandard starts record `GameState.opening`. Legacy snapshots without it mean Standard. Restore rejects unsupported metadata and custom openings in other modes.
+
+Native radio cards show both armies' roster and remaining credits before launch. Restart and Play again preserve the match opening, while Tutorial and Survival use their existing starts. Nonstandard openings get separate personal-best ruleset suffixes. The opening catalog is omitted from the common content fingerprint so adding these choices preserves Standard's previous record identity. Trial rosters have equal asset prices, with balance to be established through playtesting.
+
+Skirmish openings compose with the local Save/Continue slot. `BattleScene.reset` keeps its loaded `GameState` argument and accepts the new-game opening separately, so continuing uses the restored state and restarting uses its opening. New-game radio choices cannot override a continued match. The menu compacts introductory text when Continue is visible to retain access to both controls and opening cards on short screens.
 Naval mode composes with Random map selection and the local Save/Continue slot. Tidal Reach remains paired exclusively with Naval Warfare, while land modes retain their selected map and random seed. The save envelope accepts the naval mode and restores its validated exact state. Existing legal Sentinel land-mine placements on the home islands also round-trip, without adding sea-mine behavior or changing the shared mine representation.
+
+## Filling trenches
+
+A Sentinel can fill a friendly trench on its tile or an adjacent tile with the deterministic `fill-trench` command. Validation checks ownership, range and pending duplicates; execution rechecks before removing the trench and refunding half its cost. Infantry remain on the tile and no longer receive cover. The command shape is accepted by saved games, and older snapshots require no new state.

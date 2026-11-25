@@ -75,4 +75,5 @@ export * from "./unit-upgrades";
 export * from "./damage";
 export * from "./survival";
 export * from "./supply-drops";
+export * from "./openings";
 export * from "./territory";

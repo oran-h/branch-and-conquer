@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { UNIT_KINDS } from "../../packages/content/src";
+import { DEFINITIONS, UNIT_KINDS } from "../../packages/content/src";
 import {
   groupProductionUnits,
   productionGroupOf,
@@ -15,6 +15,40 @@ test("classifies every trainable unit into Infantry, Vehicles & Siege, or Suppor
   expect(productionGroupOf("harvester")).toBe("support");
   expect(productionGroupOf("heavy-harvester")).toBe("support");
   expect(productionGroupOf("medic")).toBe("support");
+});
+
+test("lists infantry by role, not weapon: the RPG Soldier's rockets are a cannon weapon but it is Infantry (#556)", () => {
+  expect(productionGroupOf("rpg-soldier")).toBe("infantry");
+  const groups = groupProductionUnits();
+  const holding = groups.filter((g) => g.kinds.includes("rpg-soldier"));
+  expect(holding.map((g) => g.id)).toEqual(["infantry"]);
+
+  // The units categorised before #556 keep their category and display order.
+  // Units added later (the Flak Truck, for example) may join any category
+  // without changing this test.
+  const before = {
+    infantry: ["soldier", "shielded-sentinel", "rpg-soldier", "grenadier"],
+    vehicles: ["artillery", "tank", "anti-tank-drone", "aircraft", "bulldozer"],
+    support: ["harvester", "heavy-harvester", "medic"],
+    ships: ["gunboat"],
+  } as const;
+  for (const [id, kinds] of Object.entries(before)) {
+    const group = groups.find((g) => g.id === id)!;
+    expect(
+      group.kinds.filter((kind) => (kinds as readonly string[]).includes(kind)),
+      id,
+    ).toEqual(kinds);
+  }
+
+  // The infantry role decides before the weapon or armor heuristics, while a
+  // cannon-armed unit that is not infantry is still a vehicle.
+  expect(
+    productionGroupOf("rpg-soldier", {
+      ...DEFINITIONS["rpg-soldier"],
+      armor: "heavy",
+    }),
+  ).toBe("infantry");
+  expect(productionGroupOf("artillery")).toBe("vehicles");
 });
 
 test("groups all UNIT_KINDS without loss; the headquarters list opens only the Sentinel category, and the ships (listed only at a port) open", () => {

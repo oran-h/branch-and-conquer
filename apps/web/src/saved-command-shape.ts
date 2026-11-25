@@ -53,6 +53,7 @@ const COMMAND_SHAPES: {
   "place-mine": { sentinelId: "id" },
   "base-blast": { headquartersId: "id" },
   "dig-trench": { sentinelId: "id", tileX: "tileX", tileY: "tileY" },
+  "fill-trench": { sentinelId: "id", tileX: "tileX", tileY: "tileY" },
   airstrike: { headquartersId: "id", tileX: "tileX", tileY: "tileY" },
   "launch-drone": { headquartersId: "id", tileX: "tileX", tileY: "tileY" },
   "launch-recon": { headquartersId: "id", route: "route" },

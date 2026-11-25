@@ -113,6 +113,15 @@ test("production categories start with only Infantry expanded, fit without scrol
     }
   }
 
+  // The RPG Soldier is a foot soldier: its tile is in the Infantry body, not
+  // in Vehicles & Siege, although its rockets are a cannon weapon (#556).
+  await expect(
+    page.locator("#production-group-body-infantry #produce-rpg-soldier"),
+  ).toBeVisible();
+  await expect(
+    page.locator("#production-group-body-vehicles #produce-rpg-soldier"),
+  ).toHaveCount(0);
+
   // Opening state (Sentinel group + collapsed headers + queue heading) fits without scrolling.
   const queue = (await page.locator(".queue-heading").boundingBox())!;
   const infantryBoxes = [];

@@ -23,7 +23,11 @@ import {
   tunnelRefund,
 } from "@bac/simulation";
 import { issue, view } from "../game/session";
-import { placingBuilding, togglePlacement } from "../input/building";
+import {
+  cancelPlacement,
+  placingBuilding,
+  togglePlacement,
+} from "../input/building";
 import { BUILD_SHORTCUTS } from "../input/action-shortcuts";
 import { $ } from "./dom";
 
@@ -117,7 +121,15 @@ export function updateBuildButtons(selected: Entity[]): void {
     first.owner === 0;
   const active =
     view.started && !view.paused && view.state.outcome === "playing";
-  const placing = placingBuilding();
+  let placing = placingBuilding();
+  // #558: choosing a site belongs to its Build button. Once that button is
+  // hidden (the headquarters is no longer the whole selection, or the
+  // building is not available in this mode), placement ends as Escape would.
+  if (placing && (!hqSelected || !availableInMode(placing, view.state.mode))) {
+    cancelPlacement();
+    view.message = "Construction cancelled.";
+    placing = undefined;
+  }
   const cooldown = buildCooldownRemaining(view.state, 0);
   for (const kind of CONSTRUCTIBLE_KINDS) {
     const button = $<HTMLButtonElement>(`build-${kind}`);

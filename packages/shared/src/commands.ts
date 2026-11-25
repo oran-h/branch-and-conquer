@@ -24,6 +24,12 @@ export type GameCommand =
       tileY: number;
     })
   | (CommandBase & {
+      type: "fill-trench";
+      sentinelId: number;
+      tileX: number;
+      tileY: number;
+    })
+  | (CommandBase & {
       type: "airstrike";
       headquartersId: number;
       tileX: number;

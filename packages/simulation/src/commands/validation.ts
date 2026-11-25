@@ -22,7 +22,7 @@ import { isProducer, queuedUnits } from "./producers";
 import { availableCredits } from "./available-credits";
 import { productionPrice } from "../production-price";
 import { validateMine } from "../systems/mines";
-import { validateTrench } from "../systems/trenches";
+import { validateTrench, validateFillTrench } from "../systems/trenches";
 import { airstrikeAvailability, validStrikeTile } from "../systems/airstrikes";
 import { baseBlastAvailability } from "../systems/base-blast";
 import { droneAvailability, droneTargetExplored } from "../systems/drones";
@@ -67,6 +67,7 @@ export function validateCommand(
     produce: ["headquartersId", "kind"],
     "place-mine": ["sentinelId"],
     "dig-trench": ["sentinelId", "tileX", "tileY"],
+    "fill-trench": ["sentinelId", "tileX", "tileY"],
     airstrike: ["headquartersId", "tileX", "tileY"],
     "launch-drone": ["headquartersId", "tileX", "tileY"],
     "launch-recon": ["headquartersId", "route"],
@@ -165,6 +166,14 @@ export function validateCommand(
     return validateMine(state, c.playerId, c.sentinelId);
   if (c.type === "dig-trench")
     return validateTrench(state, c.playerId, c.sentinelId, c.tileX, c.tileY);
+  if (c.type === "fill-trench")
+    return validateFillTrench(
+      state,
+      c.playerId,
+      c.sentinelId,
+      c.tileX,
+      c.tileY,
+    );
   if (c.type === "sell") return validateSell(state, c.playerId, c.entityIds);
   if (c.type === "upgrade-unit")
     return validateUnitUpgrade(state, c.playerId, c.upgrade, c.entityIds);

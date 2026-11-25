@@ -8,8 +8,11 @@ import {
   isClearableTerrain,
 } from "@bac/content";
 import {
+  DEFAULT_DIFFICULTY,
   TILE,
+  isDifficulty,
   type BattlefieldId,
+  type Difficulty,
   type GameMode,
   type GameState,
 } from "@bac/shared";
@@ -356,13 +359,36 @@ export function loadSavedGame(
 }
 
 /**
- * What the main menu shows for the slot: the envelope only, without
- * restoring the snapshot. Null when the slot is empty, unreadable or not a
- * saved-game envelope; the full checks run when the player continues.
+ * The saved match's opponent difficulty, for the menu. It lives inside the
+ * snapshot rather than on the slot (#572). A snapshot from before difficulty
+ * existed means Normal, as `restore` reads it; anything unreadable is left
+ * out rather than guessed.
+ */
+function snapshotDifficulty(snapshot: unknown): Difficulty | undefined {
+  if (typeof snapshot !== "string") return undefined;
+  try {
+    const state = JSON.parse(snapshot) as Record<string, unknown> | null;
+    if (!state || typeof state !== "object") return undefined;
+    if (!Object.hasOwn(state, "difficulty")) return DEFAULT_DIFFICULTY;
+    return isDifficulty(state.difficulty) ? state.difficulty : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * What the main menu shows for the slot: the envelope and the snapshot's
+ * difficulty, without restoring the snapshot. Null when the slot is empty,
+ * unreadable or not a saved-game envelope; the full checks run when the
+ * player continues.
  */
 export function peekSavedGame(
   store: SaveStore | undefined = browserSaveStore(),
-): Pick<SavedGame, "battlefield" | "mode" | "tick" | "savedAt"> | null {
+):
+  | (Pick<SavedGame, "battlefield" | "mode" | "tick" | "savedAt"> & {
+      difficulty?: Difficulty;
+    })
+  | null {
   try {
     const text = store?.getItem(SAVE_KEY) ?? null;
     if (text === null || text.length > MAX_SAVE_CHARS) return null;
@@ -386,6 +412,7 @@ export function peekSavedGame(
       mode: value.mode,
       tick: value.tick,
       savedAt: value.savedAt,
+      difficulty: snapshotDifficulty(value.snapshot),
     };
   } catch {
     return null;

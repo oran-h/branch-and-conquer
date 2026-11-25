@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { isDifficulty, type Difficulty } from "@bac/shared";
+import { isDifficulty, type Difficulty, type OpeningKind } from "@bac/shared";
 import { createGame } from "@bac/simulation";
 import type { GameMode, GameState } from "@bac/shared";
 import { createTutorialGame, Tutorial } from "@bac/computer-ai";
@@ -173,7 +173,12 @@ export class BattleScene extends Phaser.Scene {
    * leaving it out keeps the current mode, so Play again repeats it.
    * For `"random"` maps, `seed` pins the generated battlefield deterministically.
    */
-  start(battlefield?: BattlefieldId, mode?: GameMode, seed?: number): void {
+  start(
+    battlefield?: BattlefieldId,
+    mode?: GameMode,
+    seed?: number,
+    opening?: OpeningKind,
+  ): void {
     if (mode === "naval") battlefield = NAVAL_BATTLEFIELD;
     else if (mode && view.state.mode === "naval")
       battlefield ??= DEFAULT_BATTLEFIELD;
@@ -182,9 +187,16 @@ export class BattleScene extends Phaser.Scene {
     const modeChanged = mode !== undefined && mode !== this.mode;
     const seedChanged =
       next === "random" && seed !== undefined && seed >>> 0 !== view.state.seed;
-    if (modeChanged || next !== active || seedChanged) {
+    const chosenOpening = opening ?? view.state.opening ?? "standard";
+    const openingChanged = chosenOpening !== (view.state.opening ?? "standard");
+    if (modeChanged || next !== active || seedChanged || openingChanged) {
       if (mode) this.mode = mode;
-      this.reset(next, next === "random" ? seed : undefined);
+      this.reset(
+        next,
+        next === "random" ? seed : undefined,
+        undefined,
+        chosenOpening,
+      );
     }
     view.started = true;
     view.paused = false;
@@ -219,7 +231,7 @@ export class BattleScene extends Phaser.Scene {
         ? DEFAULT_BATTLEFIELD
         : (view.state.map.id ?? DEFAULT_BATTLEFIELD);
     const seed = active === "random" ? view.state.seed : undefined;
-    this.reset(active, seed);
+    this.reset(active, seed, undefined, "standard");
     view.started = false;
     view.message = "Ready to take the field.";
   }
@@ -241,6 +253,7 @@ export class BattleScene extends Phaser.Scene {
     battlefield = view.state.map.id ?? DEFAULT_BATTLEFIELD,
     seed?: number,
     loaded?: GameState,
+    opening: OpeningKind = view.state.opening ?? "standard",
   ): void {
     const difficulty = view.state.difficulty;
     view.replay = null;
@@ -263,6 +276,7 @@ export class BattleScene extends Phaser.Scene {
             battlefield,
             this.mode,
             difficulty,
+            this.mode === "skirmish" ? opening : "standard",
           ));
     view.selected = [];
     tacticalMarkers.reset();

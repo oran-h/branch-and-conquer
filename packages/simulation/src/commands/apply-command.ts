@@ -16,7 +16,7 @@ import { applyPatrol } from "./patrol";
 import { applyRally } from "./rally";
 import { productionRefund } from "../systems/production";
 import { placeMine } from "../systems/mines";
-import { digTrench } from "../systems/trenches";
+import { digTrench, fillTrench } from "../systems/trenches";
 
 import { scheduleAirstrike } from "../systems/airstrikes";
 import { startBaseBlast } from "../systems/base-blast";
@@ -55,6 +55,7 @@ export function applyCommand(state: GameState, command: GameCommand): void {
   if (command.type === "place-mine")
     return placeMine(state, command.playerId, command.sentinelId);
   if (command.type === "dig-trench") return digTrench(state, command);
+  if (command.type === "fill-trench") return fillTrench(state, command);
   if (command.type === "airstrike") return scheduleAirstrike(state, command);
   if (command.type === "launch-drone") return launchDrone(state, command);
   if (command.type === "launch-recon") return launchRecon(state, command);

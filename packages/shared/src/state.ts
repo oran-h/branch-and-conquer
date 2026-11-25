@@ -1,3 +1,4 @@
+import type { OpeningKind } from "./openings";
 import type { PlayerId, Point, Battlefield } from "./world";
 import type { Entity, EntityKind } from "./entities";
 import type { GameCommand } from "./commands";
@@ -264,6 +265,8 @@ export interface GameState {
    * before modes existed are unchanged.
    */
   mode?: "survival" | "naval";
+  /** Skirmish start; absent in legacy/Standard snapshots and other modes. */
+  opening?: OpeningKind;
   /** Survival progress (issue #230); present exactly when `mode` is `"survival"`. */
   survival?: SurvivalState;
 }

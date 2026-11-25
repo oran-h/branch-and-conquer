@@ -183,6 +183,7 @@
 }
 #place-mine,
 #dig-trench,
+#fill-trench,
 #airstrike,
 #strike-drone,
 #map-scan,
@@ -364,8 +365,8 @@
   font-size: 11px;
   line-height: 1;
 }
-/* Three tiles per row: a category of up to three units (the infantry with the
-   Grenadier) takes one row, so the queue stays inside the panel at 1366x768. */
+/* Three tiles per row. The expanded Infantry category (four units with the
+   RPG Soldier, #556) takes two rows and the queue still fits at 1366x768. */
 .production-group-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

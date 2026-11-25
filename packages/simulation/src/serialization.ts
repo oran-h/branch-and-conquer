@@ -7,6 +7,7 @@ import {
   TERRAIN_MUD,
   TILE,
   isDifficulty,
+  isOpeningKind,
   type GameState,
 } from "@bac/shared";
 import { trenchSiteCheck } from "./systems/trenches";
@@ -497,6 +498,11 @@ export function restore(snapshot: string): GameState {
   restoreDrones(state);
   restoreRecons(state);
   restoreSurvival(state);
+  if (
+    Object.hasOwn(state, "opening") &&
+    (!isOpeningKind(state.opening) || state.mode !== undefined)
+  )
+    throw new Error("Invalid Skirmish opening in snapshot");
   restoreSupplyDrop(state);
   restoreNaval(state);
   // After the entities are checked, since a wreck's id may not be a living

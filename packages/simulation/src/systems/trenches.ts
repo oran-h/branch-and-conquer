@@ -236,3 +236,65 @@ export function digTrench(
   state.players[command.playerId].credits -= TRENCH_COST;
   state.trenches.push(result.trench);
 }
+
+/** Validate the same friendly-trench fill rules for either owner. */
+export function validateFillTrench(
+  state: Readonly<GameState>,
+  owner: PlayerId,
+  sentinelId: unknown,
+  tileX: unknown,
+  tileY: unknown,
+  queued = true,
+): CommandResult {
+  const sentinel = findSentinel(state, owner, sentinelId);
+  if (!sentinel) return { ok: false, reason: "Select one of your Sentinels." };
+  if (!Number.isSafeInteger(tileX) || !Number.isSafeInteger(tileY))
+    return { ok: false, reason: "Choose a friendly trench." };
+  const x = tileX as number,
+    y = tileY as number;
+  if (x < 0 || y < 0 || x >= state.map.width || y >= state.map.height)
+    return { ok: false, reason: "Choose a friendly trench." };
+  const origin = tileOf(sentinel);
+  if (Math.max(Math.abs(origin.tileX - x), Math.abs(origin.tileY - y)) > 1)
+    return { ok: false, reason: "Trench must be adjacent to the Sentinel." };
+  if (trenchAt(state, x, y)?.owner !== owner)
+    return { ok: false, reason: "Choose a friendly trench." };
+  if (
+    queued &&
+    state.commands.some(
+      (c) =>
+        c.type === "fill-trench" &&
+        c.playerId === owner &&
+        c.tileX === x &&
+        c.tileY === y,
+    )
+  )
+    return { ok: false, reason: "That trench is already queued for filling." };
+  return { ok: true };
+}
+
+export function fillTrench(
+  state: GameState,
+  command: Extract<GameCommand, { type: "fill-trench" }>,
+): void {
+  if (
+    !validateFillTrench(
+      state,
+      command.playerId,
+      command.sentinelId,
+      command.tileX,
+      command.tileY,
+      false,
+    ).ok
+  )
+    return;
+  const index = state.trenches.findIndex(
+    (trench) =>
+      trench.owner === command.playerId &&
+      trench.tileX === command.tileX &&
+      trench.tileY === command.tileY,
+  );
+  if (index < 0) return;
+  state.trenches.splice(index, 1);
+  state.players[command.playerId].credits += Math.floor(TRENCH_COST / 2);
+}

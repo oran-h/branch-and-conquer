@@ -65,6 +65,7 @@ import {
   cancelTrench,
   handleTrenchClick,
   targetingTrench,
+  trenchMode,
   updateTrenchHover,
 } from "./trench";
 import { cancelDrone, handleDroneClick, targetingDrone } from "./drone";
@@ -234,7 +235,10 @@ export class BattlefieldInput {
       }
       if (targetingTrench() !== undefined) {
         cancelTrench();
-        view.message = "Trench digging cancelled.";
+        view.message =
+          trenchMode() === "fill"
+            ? "Trench filling cancelled."
+            : "Trench digging cancelled.";
         return;
       }
       if (placingTunnel()) {

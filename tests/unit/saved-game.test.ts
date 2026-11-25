@@ -595,9 +595,38 @@ describe("saved game round trip", () => {
       mode: "skirmish",
       tick: 400,
       savedAt: 4242,
+      difficulty: "normal",
     });
     clearSave(store);
     expect(peekSavedGame(store)).toBeNull();
+  });
+
+  it("reads the saved match's difficulty for the menu (#572)", () => {
+    const store = memoryStore();
+    saveGame(createGame(77, "verdant-divide", "survival", "hard"), store, 4242);
+    expect(peekSavedGame(store)).toMatchObject({
+      mode: "survival",
+      difficulty: "hard",
+    });
+
+    // A snapshot from before difficulty existed restores as Normal, so the
+    // menu says Normal too.
+    const slot = JSON.parse(store.text!) as { snapshot: string };
+    const old = JSON.parse(slot.snapshot) as Record<string, unknown>;
+    delete old.difficulty;
+    const legacy = memoryStore(
+      JSON.stringify({ ...slot, snapshot: JSON.stringify(old) }),
+    );
+    expect(peekSavedGame(legacy)?.difficulty).toBe("normal");
+
+    // A damaged snapshot still offers Continue, without guessing a
+    // difficulty; continuing then reports the damage as before.
+    const damaged = memoryStore(
+      JSON.stringify({ ...slot, snapshot: "{not json" }),
+    );
+    expect(peekSavedGame(damaged)).toMatchObject({ mode: "survival" });
+    expect(peekSavedGame(damaged)?.difficulty).toBeUndefined();
+    expect(loadSavedGame(damaged).ok).toBe(false);
   });
 
   it("identifies the rules with a stable fingerprint", () => {

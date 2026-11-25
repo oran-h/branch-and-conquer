@@ -73,7 +73,8 @@ export function bindControls(battle: BattleScene): void {
     )
       view.message = "Mine placement ordered.";
   });
-  $("dig-trench").addEventListener("click", toggleTrench);
+  $("dig-trench").addEventListener("click", () => toggleTrench("dig"));
+  $("fill-trench").addEventListener("click", () => toggleTrench("fill"));
   $("airstrike").addEventListener("click", toggleAirstrike);
   bindScanButton();
   $("strike-drone").addEventListener("click", toggleDrone);

@@ -24,7 +24,7 @@ import { updateCamouflageButton } from "./camouflage-button";
 import { updateClearObstacleButton } from "./clear-obstacle-button";
 import { placingBuilding } from "../input/building";
 import { targetingAirstrike } from "../input/airstrike";
-import { targetingTrench } from "../input/trench";
+import { targetingTrench, trenchMode } from "../input/trench";
 import { view } from "../game/session";
 import { describeOrder, unitName } from "./labels";
 import { $ } from "./dom";
@@ -172,15 +172,24 @@ export class SelectionPanel {
     const trench = $<HTMLButtonElement>("dig-trench");
     trench.hidden = mine.hidden;
     const trenching = targetingTrench() !== undefined;
-    trench.setAttribute("aria-pressed", String(trenching));
-    trench.classList.toggle("active", trenching);
+    const digging = trenching && trenchMode() === "dig";
+    const filling = trenching && trenchMode() === "fill";
+    const fill = $<HTMLButtonElement>("fill-trench");
+    fill.hidden = mine.hidden;
+    fill.disabled =
+      !view.started || view.paused || view.state.outcome !== "playing";
+    fill.setAttribute("aria-pressed", String(filling));
+    fill.classList.toggle("active", filling);
+    fill.title = "Fill an adjacent friendly trench and recover half its cost.";
+    trench.setAttribute("aria-pressed", String(digging));
+    trench.classList.toggle("active", digging);
     if (!trench.hidden && first) {
       const ready = trenchReadiness(view.state, 0, first.id);
       trench.disabled =
         !view.started ||
         view.paused ||
         view.state.outcome !== "playing" ||
-        (!trenching && !ready.ok);
+        (!digging && !ready.ok);
       trench.title = view.paused
         ? "Resume the match to dig a trench."
         : ready.ok
