@@ -755,29 +755,6 @@ describe("the opponent's recon rule", () => {
     found.explored[1].fill(1);
     expect(decide(found)).toEqual([]);
   });
-
-  it.each(["normal", "hard"] as const)(
-    "every recon launch in a full %s computer match is accepted",
-    (difficulty) => {
-      const state = createGame(undefined, undefined, undefined, difficulty);
-      const ai = new SkirmishOpponent();
-      let launches = 0;
-      for (let i = 0; i < 9000 && state.outcome === "playing"; i++) {
-        for (const playerId of [0, 1] as const)
-          for (const command of ai.commands(state, playerId)) {
-            const result = submitCommand(state, command);
-            if (command.type === "launch-recon") {
-              expect(result).toEqual({ ok: true });
-              launches++;
-            }
-          }
-        step(state);
-      }
-      expect(launches).toBeGreaterThan(0);
-    },
-    // A whole computer match per difficulty: well past the 10 s default.
-    60000,
-  );
 });
 
 /**

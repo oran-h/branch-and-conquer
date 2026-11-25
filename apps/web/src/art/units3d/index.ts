@@ -29,6 +29,9 @@ import port0 from "./port-0.png";
 import port1 from "./port-1.png";
 import terrain from "./terrain.png";
 import mossRocks from "./moss-rocks.png";
+import graniteRocks from "./granite-rocks.png";
+import pines from "./pines.png";
+import crystals from "./crystals.png";
 import strikeDrone0 from "./drone-0.png";
 import strikeDrone1 from "./drone-1.png";
 import recon0 from "./recon-0.png";
@@ -90,20 +93,18 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
     frame: 96,
     directional: true,
     standing: true,
-    displaySize: 80,
-    origin: { x: 0.5, y: 0.699 },
-    height: 37,
+    displaySize: 84,
+    origin: { x: 0.5, y: 0.746 },
+    height: 44,
   },
   tank: {
     urls: { 0: tank0, 1: tank1 },
-    frame: 96,
+    frame: 160,
     directional: true,
     standing: false,
-    displaySize: 84,
-    origin: { x: 0.5, y: 0.619 },
-    height: 32,
-    // The hull and turret rise about 35 pixels above the position at zoom 1,
-    // beyond the 700-unit hit radius, so clicks on them use the sprite.
+    displaySize: 152,
+    origin: { x: 0.5, y: 0.571 },
+    height: 44,
     silhouette: true,
   },
   // The Attack Helicopter (#328), sized like the Tank. The game lifts it to
@@ -194,12 +195,13 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
   },
   harvester: {
     urls: { 0: harvester0, 1: harvester1 },
-    frame: 80,
+    frame: 144,
     directional: true,
     standing: false,
-    displaySize: 84,
-    origin: { x: 0.5, y: 0.619 },
-    height: 30,
+    displaySize: 132,
+    origin: { x: 0.5, y: 0.588 },
+    height: 38,
+    silhouette: true,
   },
   // A ship is drawn from 16 headings and sits on the water at its position.
   gunboat: {
@@ -236,16 +238,9 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
     frame: 368,
     directional: false,
     standing: false,
-    // The army compound (#316) is drawn larger than the 3×3 footprint: its
-    // sandbag ring and outbuildings stand on the army yard around it.
-    displaySize: 339,
-    // A little above the baker's origin (0.593), so the bunker sits on the
-    // footprint's centre.
-    origin: { x: 0.5, y: 0.599 },
-    // The bar sits above the bunker's radar, about 95 pixels above the position
-    // at zoom 1.
-    height: 95,
-    // Clicks anywhere on the drawn compound are tested against the sprite.
+    displaySize: 218,
+    origin: { x: 0.5, y: 0.642 },
+    height: 94,
     silhouette: true,
   },
 };
@@ -267,6 +262,33 @@ export const ROCK_SHEET = {
   frame: 256,
   origin: { x: 0.5, y: 0.619 },
   frames: [0, 1, 2, 3, 4, 5],
+} as const;
+
+export const GRANITE_SHEET = {
+  texture: "granite-rocks",
+  frame: 256,
+  origin: { x: 0.5, y: 0.554 },
+  frames: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+  hero: [0, 1, 2, 3],
+  medium: [4, 5, 6, 7],
+  boulder: [8, 9, 10, 11],
+} as const;
+
+export const PINE_SHEET = {
+  texture: "verdant-pines",
+  frame: 256,
+  origin: { x: 0.5, y: 0.714 },
+  trees: [0, 1, 2, 3, 4, 5],
+  scrubs: [6, 7],
+} as const;
+
+export const CRYSTAL_SHEET = {
+  texture: "pbr-crystals",
+  frame: 160,
+  displaySize: 108,
+  origin: { x: 0.5, y: 0.635 },
+  active: [0, 1, 2, 3],
+  depletedOffset: 4,
 } as const;
 
 /**
@@ -336,6 +358,18 @@ export function preloadSheets(scene: Phaser.Scene): void {
   scene.load.spritesheet(ROCK_SHEET.texture, mossRocks, {
     frameWidth: ROCK_SHEET.frame,
     frameHeight: ROCK_SHEET.frame,
+  });
+  scene.load.spritesheet(GRANITE_SHEET.texture, graniteRocks, {
+    frameWidth: GRANITE_SHEET.frame,
+    frameHeight: GRANITE_SHEET.frame,
+  });
+  scene.load.spritesheet(PINE_SHEET.texture, pines, {
+    frameWidth: PINE_SHEET.frame,
+    frameHeight: PINE_SHEET.frame,
+  });
+  scene.load.spritesheet(CRYSTAL_SHEET.texture, crystals, {
+    frameWidth: CRYSTAL_SHEET.frame,
+    frameHeight: CRYSTAL_SHEET.frame,
   });
   scene.load.spritesheet(TERRAIN_SHEET.texture, terrain, {
     frameWidth: TERRAIN_SHEET.frame,

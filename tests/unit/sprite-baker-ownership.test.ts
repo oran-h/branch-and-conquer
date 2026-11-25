@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+// @ts-expect-error Plain JS sprite-baker registry has no .d.ts
+import { SHEETS } from "../../tools/sprite-baker/sheets.js";
+// @ts-expect-error Plain ESM sprite-baker selection helper has no .d.ts
+import * as selection from "../../tools/sprite-baker/selection.mjs";
+
+const ownedSheets = selection.PBR_OWNED_SHEETS as ReadonlySet<string>;
+const selectSheets = selection.selectLegacySheets as (
+  only?: string,
+) => [string, unknown][];
+
+describe("sprite-baker PBR/legacy output ownership", () => {
+  it("excludes all PBR-owned sheets from default legacy selection and check", () => {
+    const selected = selectSheets(undefined).map(([name]) => name);
+    expect(selected.length).toBeGreaterThan(0);
+    for (const pbrSheet of ownedSheets) {
+      expect(selected).not.toContain(pbrSheet);
+    }
+    // Remaining legacy roster sheets stay active in the legacy baker.
+    for (const legacy of [
+      "medic",
+      "grenadier",
+      "rpg-soldier",
+      "turret",
+      "gunboat",
+      "port",
+    ]) {
+      expect(selected).toContain(legacy);
+    }
+  });
+
+  it("does not register conflicting legacy pines or granite-rocks sheets", () => {
+    expect(Object.hasOwn(SHEETS, "pines")).toBe(false);
+    expect(Object.hasOwn(SHEETS, "granite-rocks")).toBe(false);
+  });
+
+  it("explicitly rejects --only for any PBR-owned sheet", () => {
+    for (const pbrSheet of ownedSheets) {
+      expect(() => selectSheets(pbrSheet)).toThrow(/tools\/render-studio/);
+    }
+  });
+
+  it("allows --only for remaining legacy sheets and rejects unknown names", () => {
+    const medic = selectSheets("medic");
+    expect(medic).toHaveLength(1);
+    expect(medic[0]?.[0]).toBe("medic");
+    expect(() => selectSheets("nonexistent-sheet")).toThrow(/Unknown legacy/);
+  });
+});
