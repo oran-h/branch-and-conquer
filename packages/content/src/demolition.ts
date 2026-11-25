@@ -3,7 +3,8 @@ import { TICKS_PER_SECOND, TILE } from "@bac/shared";
 /**
  * Demolition Charge: a Headquarters ability that lands a timed charge on an
  * explored tile. It sits in the open with a visible fuse; an enemy ground unit
- * that reaches it before the fuse ends defuses it, otherwise it detonates for
+ * standing within defuse range when the fuse ends defuses it, so the defender
+ * must commit a unit to the charge until it goes off; otherwise it detonates for
  * area damage to units and buildings alike (the headquarters is exempt, as with
  * the Airstrike and the Base Blast). Unlike the Strike Drone (instant on
  * contact) and the Airstrike (unavoidable), the target can answer this one, so

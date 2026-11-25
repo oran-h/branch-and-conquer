@@ -20,8 +20,8 @@ import {
 import { TILE, type GameState, type PlayerId } from "@bac/shared";
 import { exploreAll } from "./explore";
 
-// Demolition Charge (#NNN): a timed HQ charge the target can defuse by reaching
-// it before the fuse ends, otherwise it detonates for area damage.
+// Demolition Charge (#608): a timed HQ charge the target can defuse by standing
+// a ground unit in range when the fuse ends, otherwise it detonates for area damage.
 
 const TANK_HP = DEFINITIONS.tank.health;
 
@@ -65,7 +65,7 @@ function runOutFuse(state: GameState) {
   for (let t = 0; t <= DEMOLITION_FUSE_TICKS + 2; t++) step(state);
 }
 
-describe("Demolition Charge (#NNN)", () => {
+describe("Demolition Charge (#608)", () => {
   it("detonates after the fuse, hitting units within the blast radius but not beyond", () => {
     const state = field();
     const { tileX, tileY } = centreTile(state);
