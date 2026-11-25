@@ -13,6 +13,7 @@ import {
   isUpgradeKind,
 } from "@bac/content";
 import { availableCredits } from "./commands/available-credits";
+import { unitUpgradeBonus } from "./commands/unit-upgrade";
 
 type ResearchCommand = Extract<GameCommand, { type: "research" }>;
 
@@ -96,12 +97,16 @@ export function researchRemaining(
   return readyTick === undefined ? 0 : Math.max(0, readyTick - state.tick);
 }
 
-/** Damage of one shot from `entity`, including its owner's completed research. */
+/**
+ * Damage of one shot from `entity`, including its owner's completed research
+ * and the entity's own completed upgrade.
+ */
 export function weaponDamage(
   state: Readonly<GameState>,
   entity: Entity,
 ): number {
-  let damage = DEFINITIONS[entity.kind].damage;
+  let damage =
+    DEFINITIONS[entity.kind].damage + unitUpgradeBonus(state, entity);
   for (const upgrade of UPGRADE_KINDS) {
     const definition = UPGRADES[upgrade];
     if (

@@ -37,6 +37,7 @@ import { canObserve, pointExplored } from "../observation";
 import { researchCheck } from "../research";
 import { scanCheck } from "../scan";
 import { validateSell } from "./sell";
+import { validateUnitUpgrade } from "./unit-upgrade";
 import { tunnelQuote } from "../tunnels/construction";
 import { validateTunnelEntry } from "../tunnels/transit";
 import { sameBattlefield } from "../layers";
@@ -89,6 +90,7 @@ export function validateCommand(
     "return-cargo": ["harvesterId"],
     stop: ["entityIds"],
     sell: ["entityIds"],
+    "upgrade-unit": ["upgrade", "entityIds"],
     camouflage: ["entityIds"],
     "board-cable-car": ["entityIds", "station"],
   };
@@ -166,6 +168,8 @@ export function validateCommand(
   if (c.type === "dig-trench")
     return validateTrench(state, c.playerId, c.sentinelId, c.tileX, c.tileY);
   if (c.type === "sell") return validateSell(state, c.playerId, c.entityIds);
+  if (c.type === "upgrade-unit")
+    return validateUnitUpgrade(state, c.playerId, c.upgrade, c.entityIds);
   if (c.type === "camouflage")
     return validateCamouflage(state, c.playerId, c.entityIds);
   if (c.type === "board-cable-car")

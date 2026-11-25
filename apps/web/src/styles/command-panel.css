@@ -198,6 +198,30 @@
 #sell {
   grid-column: 1 / -1;
 }
+.order-actions .unit-upgrade {
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  border-color: #a8892f;
+  background: linear-gradient(#3f3a22, #2f2c1c);
+}
+.order-actions .unit-upgrade:disabled {
+  background: #202d2f;
+  border-color: #485758;
+}
+.unit-upgrade-cost {
+  margin-left: auto;
+  padding-left: 8px;
+  white-space: nowrap;
+}
+.unit-upgrade-note {
+  flex-basis: 100%;
+  min-width: 0;
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 500;
+  text-align: left;
+  color: #b9c8bd;
+}
 .order-actions #strike-drone {
   position: relative;
   flex-wrap: wrap;

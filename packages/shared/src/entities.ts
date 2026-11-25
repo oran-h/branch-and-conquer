@@ -47,6 +47,9 @@ export type ConstructibleKind = Exclude<
 /** The layer an entity occupies. Ground is the default. */
 export type Layer = "ground" | "air";
 
+/** A damage upgrade bought for individual units (see `UNIT_UPGRADES`). */
+export type UnitUpgradeKind = "tank-cannon" | "siege-shells";
+
 /**
  * Where a mobile unit can move. Ground units walk on open and bridge tiles;
  * water units sail on water and bridge tiles (under the bridge).
@@ -248,6 +251,11 @@ export interface Entity extends Point {
   lastAttackedTick: number;
   /** Ticks accumulated toward clearing the current obstacle tile. */
   clearProgress: number;
+  /**
+   * The tick at which this unit's bought damage upgrade takes effect; absent
+   * until one is bought. Before that tick the unit is still upgrading.
+   */
+  upgradeReadyTick?: number;
   /**
    * Original idle position recorded when an idle combat unit steps forward
    * to engage a nearby enemy within its guard radius (#509). Cleared once it

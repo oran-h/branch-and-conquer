@@ -91,6 +91,12 @@ export function validateCancelBuild(
     : { ok: false, reason: "Select one of your buildings under construction." };
 }
 
+/** Credits for the unbuilt part of a building still under construction. */
+export function constructionRefund(site: Entity): number {
+  const def = DEFINITIONS[site.kind];
+  return Math.floor((def.cost * site.construction) / def.buildTicks);
+}
+
 /** Cancels construction and refunds the unbuilt part. The cooldown stays. */
 export function cancelBuilding(
   state: GameState,
@@ -100,9 +106,6 @@ export function cancelBuilding(
   if (!site) return;
   if (site.kind === "tunnel-entrance")
     return cancelTunnel(state, command.playerId, site.id);
-  const def = DEFINITIONS[site.kind];
-  state.players[site.owner].credits += Math.floor(
-    (def.cost * site.construction) / def.buildTicks,
-  );
+  state.players[site.owner].credits += constructionRefund(site);
   state.entities = state.entities.filter((e) => e !== site);
 }

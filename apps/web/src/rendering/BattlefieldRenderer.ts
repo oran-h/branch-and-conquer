@@ -1,3 +1,4 @@
+import { ownSelection } from "../input/own-selection";
 import type Phaser from "phaser";
 import type { BattlefieldInput } from "../input/BattlefieldInput";
 import { observed, view } from "../game/session";
@@ -93,9 +94,7 @@ export class BattlefieldRenderer {
     this.groundMarks.clear();
     // Scenery is part of the ground, under every mark and unit (#315).
     this.scenery.render(state);
-    view.selected = view.selected.filter((id) =>
-      state.entities.some((e) => e.id === id),
-    );
+    view.selected = ownSelection(view.selected, state.entities);
     // Smoke goes first, so team, selection and target markers stay on top.
     this.smoke.update(state);
     drawSmoke(

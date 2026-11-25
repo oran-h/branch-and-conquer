@@ -3,6 +3,7 @@ import {
   createGame,
   hashState,
   serialize,
+  spawnEntity,
   step,
   submitCommand,
 } from "../../packages/simulation/src";
@@ -220,6 +221,13 @@ const SAMPLES: GameCommand[] = [
   },
   { type: "sell", playerId: 0, tick: 100, entityIds: [3] },
   {
+    type: "upgrade-unit",
+    playerId: 0,
+    tick: 100,
+    upgrade: "tank-cannon",
+    entityIds: [3],
+  },
+  {
     type: "produce",
     playerId: 0,
     tick: 100,
@@ -391,6 +399,17 @@ describe("saved pending command shapes", () => {
     expect(commandShapeOk(state, null)).toBe(false);
     expect(commandShapeOk(state, "move")).toBe(false);
   });
+
+  it("keeps unit upgrades and headquarters research apart", () => {
+    const as = (type: GameCommand["type"], upgrade: string) => ({
+      ...copy(sample(type)),
+      upgrade,
+    });
+    expect(commandShapeOk(state, as("upgrade-unit", "sentinel-weapons"))).toBe(
+      false,
+    );
+    expect(commandShapeOk(state, as("research", "tank-cannon"))).toBe(false);
+  });
 });
 
 describe("saved game round trip", () => {
@@ -408,6 +427,30 @@ describe("saved game round trip", () => {
     const after = original.entities.find((e) => e.id === 3)!;
     // The order ran in both games, and they stayed identical.
     expect([after.x, after.y]).not.toEqual([before.x, before.y]);
+    expect(hashState(loaded.state)).toBe(hashState(original));
+  });
+
+  it("continues a unit upgrade order that was still queued", () => {
+    const original = createGame(77);
+    const tank = spawnEntity(original, "tank", 0, tileCenter(10, 10));
+    expect(
+      submitCommand(original, {
+        type: "upgrade-unit",
+        playerId: 0,
+        tick: original.tick,
+        upgrade: "tank-cannon",
+        entityIds: [tank.id],
+      }).ok,
+    ).toBe(true);
+    const store = memoryStore();
+    expect(saveGame(original, store)).toBe(true);
+    const loaded = loadSavedGame(store);
+    if (!loaded.ok) throw new Error(loaded.reason);
+    advance(original, 5);
+    advance(loaded.state, 5);
+    expect(
+      loaded.state.entities.find((e) => e.id === tank.id)?.upgradeReadyTick,
+    ).toBeDefined();
     expect(hashState(loaded.state)).toBe(hashState(original));
   });
 

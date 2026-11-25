@@ -7,6 +7,7 @@ import {
   TERRAIN_MUD,
   TILE,
   isDifficulty,
+  isOpeningKind,
   type GameState,
 } from "@bac/shared";
 import { trenchSiteCheck } from "./systems/trenches";
@@ -31,6 +32,7 @@ import {
 } from "@bac/content";
 import { restoreTunnels } from "./tunnels/snapshots";
 import { restoreResearch } from "./research";
+import { restoreUnitUpgrades } from "./commands/unit-upgrade";
 import { restoreCableCar } from "./systems/cable-car";
 import { restoreBaseBlasts } from "./systems/base-blast";
 import { restoreDrones } from "./systems/drones";
@@ -492,10 +494,16 @@ export function restore(snapshot: string): GameState {
     throw new Error("Invalid explored tiles");
   restoreTerritory(state, tiles);
   restoreResearch(state);
+  restoreUnitUpgrades(state);
   restoreBaseBlasts(state);
   restoreDrones(state);
   restoreRecons(state);
   restoreSurvival(state);
+  if (
+    Object.hasOwn(state, "opening") &&
+    (!isOpeningKind(state.opening) || state.mode !== undefined)
+  )
+    throw new Error("Invalid Skirmish opening in snapshot");
   // Before the crate check: the crate region depends on the bridges (#594).
   restoreBridges(state);
   restoreSupplyDrop(state);

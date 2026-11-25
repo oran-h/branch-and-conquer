@@ -7,6 +7,7 @@ import { scanActive } from "./scan";
 import { inBuildArea } from "./buildings/placement";
 import { isCamouflaged } from "./systems/camouflage";
 import { reconSees } from "./systems/recon";
+import { observedUnitUpgrade } from "./commands/unit-upgrade";
 
 /** The `entityId` of an observed event whose source is on unexplored ground. */
 export const HIDDEN_SOURCE = 0;
@@ -110,6 +111,8 @@ function knownTunnel(
  * the screen both read this, so neither sees more than the other could.
  *
  * - Enemy entities and crystal deposits appear only on explored tiles.
+ * - An enemy unit's damage upgrade shows as installing or in effect, without
+ *   its real ready tick (`observedUnitUpgrade`).
  * - Mines are hidden from the other player, even on explored tiles, except
  *   inside that player's own build area. No new mine may be laid there, so
  *   this only shows mines from older snapshots, which building placement
@@ -197,6 +200,7 @@ export function observe(
         visible = { ...visible };
         delete visible.passageMove;
       }
+      if (e.owner !== player) visible = observedUnitUpgrade(state, visible);
       return visible;
     });
   return {

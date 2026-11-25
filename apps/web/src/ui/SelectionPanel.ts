@@ -17,6 +17,7 @@ import { updateBuildButtons } from "./build-buttons";
 import { updateDroneButton } from "./drone-button";
 import { updateReconButton } from "./recon-button";
 import { updateSellButton } from "./sell-button";
+import { updateUnitUpgradeButtons } from "./unit-upgrade-button";
 import { updateBaseBlastButton } from "./base-blast-button";
 import { updateReturnCargoButton } from "./return-cargo-button";
 import { updateCamouflageButton } from "./camouflage-button";
@@ -216,6 +217,7 @@ export class SelectionPanel {
     updateReconButton(selected);
     updateBuildButtons(selected);
     updateSellButton(selected);
+    updateUnitUpgradeButtons(selected);
     updateReturnCargoButton(selected);
     updateCamouflageButton(selected);
     updateClearObstacleButton(selected);

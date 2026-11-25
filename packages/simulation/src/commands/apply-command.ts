@@ -29,6 +29,7 @@ import { startRepair } from "../buildings/repair";
 import { startResearch } from "../research";
 import { startScan } from "../scan";
 import { sellEntities } from "./sell";
+import { startUnitUpgrades } from "./unit-upgrade";
 import { buildTunnel } from "../tunnels/construction";
 import { orderTunnelEntry } from "../tunnels/transit";
 import { sameBattlefield } from "../layers";
@@ -66,6 +67,7 @@ export function applyCommand(state: GameState, command: GameCommand): void {
   if (command.type === "cancel-build") return cancelBuilding(state, command);
   if (command.type === "repair") return startRepair(state, command);
   if (command.type === "sell") return sellEntities(state, command);
+  if (command.type === "upgrade-unit") return startUnitUpgrades(state, command);
   if (command.type === "camouflage")
     return applyCamouflage(state, command.playerId, command.entityIds);
   if (command.type === "board-cable-car")
