@@ -1,5 +1,5 @@
 import type { Entity, GameState } from "@bac/shared";
-import { DEFINITIONS } from "@bac/content";
+import { DEFINITIONS, HEALERS } from "@bac/content";
 import { carriedCreditValue } from "./harvesting";
 import { headquarters } from "../entities";
 import { event } from "../events";
@@ -46,7 +46,10 @@ function creditVeterancy(state: GameState, victim: Entity): void {
     killer &&
     killer.health > 0 &&
     killer.owner !== victim.owner &&
-    isUnit(killer)
+    isUnit(killer) &&
+    // Healers (the Medic) are support units: an incidental killing shot from a
+    // heal pulse does not earn them a combat rank.
+    HEALERS[killer.kind] === undefined
   )
     killer.kills++;
 }

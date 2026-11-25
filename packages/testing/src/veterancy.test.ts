@@ -118,6 +118,24 @@ describe("earning kills in combat", () => {
     expect(killsOf(state, tank.id)).toBe(0);
   });
 
+  it("gives no kill to a healer (Medic), but does to a plain unit in the same spot", () => {
+    // A healer's weapon fires to heal; a kill it happens to land is incidental,
+    // so it earns no combat rank. Staged by hand so the only difference between
+    // the two runs is the killer's kind, isolating the healer guard.
+    const stage = (killerKind: "medic" | "soldier") => {
+      const state = field();
+      const killer = spawnEntity(state, killerKind, 0, at(10, 10));
+      const victim = spawnEntity(state, "soldier", 1, at(60, 40));
+      victim.health = 0;
+      victim.lastAttackerId = killer.id;
+      victim.lastAttackedTick = state.tick;
+      step(state);
+      return killsOf(state, killer.id);
+    };
+    expect(stage("medic")).toBe(0);
+    expect(stage("soldier")).toBe(1);
+  });
+
   it("gives no kill when the lethal blow was not a shot this tick, or was friendly", () => {
     // No combat (units out of range); deaths are staged by hand to isolate the
     // credit rule that resolveOutcome applies.
