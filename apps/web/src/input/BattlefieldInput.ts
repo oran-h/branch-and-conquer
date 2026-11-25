@@ -16,6 +16,13 @@ import {
   toggleClearObstacle,
   updateClearHover,
 } from "./clearing";
+import {
+  cancelDemolishBridge,
+  handleDemolishClick,
+  targetingDemolishBridge,
+  toggleDemolishBridge,
+  updateDemolishHover,
+} from "./demolish-bridge";
 import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
 import {
   cancelTunnelPlacement,
@@ -185,6 +192,11 @@ export class BattlefieldInput {
       if (event.repeat || !this.firstDelivery(event)) return;
       if (view.state.outcome === "playing") toggleClearObstacle();
     });
+    this.scene.input.keyboard!.on("keydown-J", (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.repeat || !this.firstDelivery(event)) return;
+      if (view.state.outcome === "playing") toggleDemolishBridge();
+    });
     this.scene.input.keyboard!.on("keydown-X", (event: KeyboardEvent) => {
       if (event.repeat || !this.firstDelivery(event)) return;
       stopSelected();
@@ -261,6 +273,11 @@ export class BattlefieldInput {
       if (targetingClearObstacle()) {
         cancelClearObstacle();
         view.message = "Clear obstacle cancelled.";
+        return;
+      }
+      if (targetingDemolishBridge()) {
+        cancelDemolishBridge();
+        view.message = "Demolish bridge cancelled.";
         return;
       }
       if (view.patrolMode) {
@@ -372,6 +389,7 @@ export class BattlefieldInput {
     cancelRecon();
     cancelPlacement();
     cancelClearObstacle();
+    cancelDemolishBridge();
     this.pointerStart = null;
     this.box = null;
     this.marker = null;
@@ -398,9 +416,11 @@ export class BattlefieldInput {
   updatePlacement(): void {
     const placing = Boolean(placingBuilding());
     const clearing = targetingClearObstacle();
+    const demolishing = targetingDemolishBridge();
     if (
       !placing &&
       !clearing &&
+      !demolishing &&
       !placingTunnel() &&
       targetingTrench() === undefined
     )
@@ -414,6 +434,7 @@ export class BattlefieldInput {
       updateTunnelHover(undefined);
       if (placing) updatePlacementHover(undefined);
       if (clearing) updateClearHover(undefined);
+      if (demolishing) updateDemolishHover(undefined);
       updateTrenchHover(undefined);
       return;
     }
@@ -438,6 +459,7 @@ export class BattlefieldInput {
     const world = this.roundWorld(matrix.applyInverse(x, y));
     if (placing) updatePlacementHover(world);
     if (clearing) updateClearHover(world);
+    if (demolishing) updateDemolishHover(world);
     updateTrenchHover(world);
     updateTunnelHover(world);
   }
@@ -482,6 +504,7 @@ export class BattlefieldInput {
       handleDroneClick(start.button, Boolean(this.box), destination) ||
       handleReconClick(start.button, Boolean(this.box), destination) ||
       handleClearClick(start.button, Boolean(this.box), destination) ||
+      handleDemolishClick(start.button, Boolean(this.box), destination) ||
       handlePatrolClick(start.button, Boolean(this.box), destination)
     ) {
       this.box = null;

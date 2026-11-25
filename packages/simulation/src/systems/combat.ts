@@ -24,6 +24,7 @@ import { spotted } from "./siege";
 import { shotDamage } from "../damage";
 import { isEntrenched } from "./trenches";
 import { reveal } from "./camouflage";
+import { updateBridgeAttack } from "./bridges";
 
 /** Distance within which an idle combat unit assists a friendly unit taking fire (#509). */
 export const IDLE_ASSIST_RADIUS = 4 * TILE;
@@ -368,6 +369,11 @@ export function updateCombatUnit(
       engage(state, entity, threat, observer);
       return;
     }
+  }
+  // An explicit bridge order (#594) fires only at the bridge.
+  if (entity.order.type === "attack-bridge") {
+    updateBridgeAttack(state, entity);
+    return;
   }
   let target: Entity | undefined;
   if (entity.order.type === "escort") {

@@ -12,6 +12,7 @@ import {
   DEFAULT_BATTLEFIELD,
   DRONE_RENEW_TICKS,
   DRONE_START_STOCK,
+  findBridgeSpans,
   isBattlefieldId,
   tileCenter,
 } from "@bac/content";
@@ -73,6 +74,7 @@ export function createGame(
     outcome: "playing",
     mines: [],
     trenches: [],
+    bridges: findBridgeSpans(map),
     airstrikes: [],
     wrecks: [],
     tunnels: [],

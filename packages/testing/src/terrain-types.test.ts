@@ -92,6 +92,8 @@ describe("new terrain types (lakes, forests, mud)", () => {
     // A prototype snapshot predates territory (#365), so it has none; restore
     // builds the starting territory for the map it loads.
     delete state.territory;
+    // It predates destructible bridges (#594) too.
+    delete (state as { bridges?: unknown }).bridges;
     state.map.terrain[0] = 4;
     state.map.terrain[1] = 5;
     expect(restore(serialize(state)).map.terrain.slice(0, 2)).toEqual([

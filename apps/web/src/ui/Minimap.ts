@@ -201,9 +201,12 @@ export class Minimap {
     // (exploration can change without a tick, as staged in tests).
     let discovered = 0;
     for (const tile of state.explored[0]) discovered += tile;
+    // The sum of terrain codes: clearing a rock (1 to 0) and a bridge
+    // collapsing (3 to 2, #594) both only ever lower it, so it changes
+    // whenever the terrain does.
     let obstacles = 0;
     for (let i = 0; i < state.map.terrain.length; i++)
-      if (state.map.terrain[i] !== 0) obstacles++;
+      obstacles += state.map.terrain[i]!;
     // Territory (#365) can also be staged without a tick.
     const border = state.territory
       ? territorySignature(state.territory.owner)

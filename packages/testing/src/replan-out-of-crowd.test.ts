@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { tileCenter } from "@bac/content";
+import { tileCenter, findBridgeSpans } from "@bac/content";
 import {
   createGame,
   hashState,
@@ -53,6 +53,8 @@ function emptyMatch(): GameState {
         map.terrain[index] = 0;
         if (map.elevation) map.elevation[index] = 0;
       }
+  // The staged terrain decides which bridges exist (#594).
+  state.bridges = findBridgeSpans(state.map);
   for (const hq of state.entities) hq.health = hq.maxHealth = 1_000_000;
   return state;
 }

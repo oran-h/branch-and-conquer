@@ -21,6 +21,7 @@ import { updateBaseBlastButton } from "./base-blast-button";
 import { updateReturnCargoButton } from "./return-cargo-button";
 import { updateCamouflageButton } from "./camouflage-button";
 import { updateClearObstacleButton } from "./clear-obstacle-button";
+import { updateDemolishBridgeButton } from "./demolish-bridge-button";
 import { placingBuilding } from "../input/building";
 import { targetingAirstrike } from "../input/airstrike";
 import { targetingTrench } from "../input/trench";
@@ -218,6 +219,7 @@ export class SelectionPanel {
     updateReturnCargoButton(selected);
     updateCamouflageButton(selected);
     updateClearObstacleButton(selected);
+    updateDemolishBridgeButton(selected);
     $("portrait").hidden = !first;
     $("portrait-placeholder").hidden = !!first;
     const hasCombatUnit = selected.some(

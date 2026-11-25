@@ -68,6 +68,7 @@ export {
 export * from "./rules";
 export { harvestPrice } from "./harvester-price";
 export * from "./airstrikes";
+export * from "./bridges";
 export * from "./scan";
 export * from "./base-blast";
 export * from "./drones";

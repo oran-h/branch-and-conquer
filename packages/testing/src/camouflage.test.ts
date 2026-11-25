@@ -20,6 +20,7 @@ import {
   DRONE_HEALTH,
   TERRAIN_FOREST,
   tileCenter,
+  findBridgeSpans,
 } from "@bac/content";
 import type { Entity, GameState, PlayerId, UnitKind } from "@bac/shared";
 import { applyDamage } from "../../simulation/src/entities";
@@ -46,6 +47,8 @@ function forestField(): GameState {
     [21, 11],
   ] as const)
     state.map.terrain[y * width + x] = TERRAIN_FOREST;
+  // The staged terrain decides which bridges exist (#594).
+  state.bridges = findBridgeSpans(state.map);
   return state;
 }
 

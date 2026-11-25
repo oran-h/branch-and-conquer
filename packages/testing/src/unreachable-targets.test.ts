@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { tileCenter } from "@bac/content";
+import { tileCenter, findBridgeSpans } from "@bac/content";
 import {
   TERRAIN_OPEN,
   TERRAIN_ROCK,
@@ -62,6 +62,8 @@ function rockPocket(): { state: GameState; enemy: Entity } {
     for (let x = 21; x <= 27; x++)
       if (Math.max(Math.abs(x - 24), Math.abs(y - 20)) >= 2)
         terrain[y * width + x] = TERRAIN_ROCK;
+  // The staged terrain decides which bridges exist (#594).
+  state.bridges = findBridgeSpans(state.map);
   return { state, enemy: spawn(state, "soldier", 1, [24, 20]) };
 }
 

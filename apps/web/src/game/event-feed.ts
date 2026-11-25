@@ -25,7 +25,8 @@ export type FeedKind =
   | "under-attack"
   | "research"
   | "delivery"
-  | "enemy-destroyed";
+  | "enemy-destroyed"
+  | "bridge-destroyed";
 
 export interface FeedLine {
   id: number;
@@ -86,6 +87,11 @@ export class EventFeed {
         if (e.tick !== tick) continue;
         if (e.type === "destroyed")
           this.destroyed(e.entityId, e.owner, e.from, tick);
+        // Either side's, wherever the player has explored (#594).
+        else if (e.type === "bridge-destroyed")
+          this.add("bridge-destroyed", tick, e.from, {
+            text: "Bridge destroyed",
+          });
         else if (e.type === "produced" && e.owner === 0) {
           const unit = state.entities.find(
             (entity) => entity.id === e.entityId,

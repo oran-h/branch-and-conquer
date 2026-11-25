@@ -19,6 +19,7 @@ import { occupiesTile } from "../buildings/occupancy";
 import { applyDamage } from "../entities";
 import { shootDownStrikePlane } from "./interception";
 import { protectedTunnel } from "../tunnels/protection";
+import { bridgeAt, damageBridge } from "./bridges";
 
 export function airstrikeAvailability(
   state: GameState,
@@ -120,6 +121,9 @@ export function resolveAirstrikes(
         )
           applyDamage(target, AIRSTRIKE_DAMAGE, observer);
       }
+      // A missile on a bridge tile damages that span in full (#594).
+      const span = bridgeAt(state, drop.tileX, strike.tileY);
+      if (span) damageBridge(state, span, AIRSTRIKE_DAMAGE, strike.owner);
       const center = tileCenter(drop.tileX, strike.tileY);
       state.events.push({
         tick: state.tick,

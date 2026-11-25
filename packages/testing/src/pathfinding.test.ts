@@ -15,7 +15,7 @@ import {
   step,
   submitCommand,
 } from "@bac/simulation";
-import { DEFINITIONS, tileCenter } from "@bac/content";
+import { DEFINITIONS, tileCenter, findBridgeSpans } from "@bac/content";
 import { TILE, type GameState, type Point } from "@bac/shared";
 import { advance } from "./index";
 import { productionExitTiles } from "../../simulation/src/systems/spawn-perimeter";
@@ -34,6 +34,8 @@ const tile = (p: Point): [number, number] => [
 function openField(): GameState {
   const state = createGame();
   state.map = { ...state.map, terrain: state.map.terrain.map(() => 0) };
+  // The staged terrain decides which bridges exist (#594).
+  state.bridges = findBridgeSpans(state.map);
   state.entities = state.entities.filter((e) => e.kind === "headquarters");
   return state;
 }

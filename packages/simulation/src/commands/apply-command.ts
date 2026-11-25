@@ -35,6 +35,7 @@ import { sameBattlefield } from "../layers";
 import { protectedTunnel } from "../tunnels/protection";
 import { applyReturnCargo } from "./return-cargo";
 import { applyCamouflage } from "../systems/camouflage";
+import { applyAttackBridge } from "../systems/bridges";
 import { productionPrice } from "../production-price";
 import {
   applyCableCarBoarding,
@@ -134,6 +135,8 @@ export function applyCommand(state: GameState, command: GameCommand): void {
     return applyMoveOrders(state, command, entities);
   if (command.type === "patrol")
     return applyPatrol(state, entities, command.destination);
+  if (command.type === "attack-bridge")
+    return applyAttackBridge(state, command, entities);
   for (const entity of entities) {
     switch (command.type) {
       case "stop":

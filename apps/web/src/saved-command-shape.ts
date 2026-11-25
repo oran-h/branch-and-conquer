@@ -63,6 +63,7 @@ const COMMAND_SHAPES: {
   },
   patrol: { entityIds: "ids", destination: "point" },
   attack: { entityIds: "ids", targetId: "id" },
+  "attack-bridge": { entityIds: "ids", bridgeId: "id" },
   escort: { entityIds: "ids", targetId: "id" },
   harvest: { entityIds: "ids", depositId: "id" },
   "clear-obstacle": { entityIds: "ids", tileX: "tileX", tileY: "tileY" },

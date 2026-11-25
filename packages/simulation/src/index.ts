@@ -103,6 +103,7 @@ export {
   walkable,
 } from "./pathfinding";
 export { isClearableTile } from "./systems/clearing";
+export { bridgeAt, canDemolish, validateAttackBridge } from "./systems/bridges";
 export {
   blockedByStructure,
   footprintCovers,

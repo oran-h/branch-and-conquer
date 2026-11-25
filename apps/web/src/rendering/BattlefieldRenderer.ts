@@ -20,6 +20,7 @@ import { DroneSprites } from "./drones";
 import { ReconSprites } from "./recons";
 import { planningRecon } from "../input/recon";
 import { TerrainRenderer } from "./TerrainRenderer";
+import { BridgeRenderer } from "./BridgeRenderer";
 import { AlpineTransit } from "./AlpineTransit";
 import { ShroudRenderer } from "./ShroudRenderer";
 import { TerritoryRenderer } from "./TerritoryRenderer";
@@ -47,6 +48,7 @@ export class BattlefieldRenderer {
   readonly entities: EntityRenderer;
   private readonly health: HealthOverlay;
   private readonly terrain: TerrainRenderer;
+  private readonly bridges: BridgeRenderer;
   private readonly shroud: ShroudRenderer;
   private readonly territory: TerritoryRenderer;
   private readonly alpine: AlpineTransit;
@@ -62,6 +64,7 @@ export class BattlefieldRenderer {
     createEntityTextures(scene);
     this.ground = createGround(scene, view.state.map, view.state.seed);
     this.terrain = new TerrainRenderer(scene, view.state.map, view.state.seed);
+    this.bridges = new BridgeRenderer(scene);
     this.alpine = new AlpineTransit(scene, view.state.map);
     this.shroud = new ShroudRenderer(scene);
     this.territory = new TerritoryRenderer(scene);
@@ -112,6 +115,7 @@ export class BattlefieldRenderer {
       reduced,
     );
     this.terrain.render(state);
+    this.bridges.render(state, g);
     this.territory.render(state);
     this.alpine.render(state, interpolation, reduced);
     this.shroud.render(state);
@@ -301,6 +305,7 @@ export class BattlefieldRenderer {
     this.smoke.reset();
     this.scenery.reset();
     this.salvage.reset();
+    this.bridges.reset();
     this.rebuildTerrain();
     this.alpine.reset(view.state.map);
   }

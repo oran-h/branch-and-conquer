@@ -50,6 +50,7 @@ import {
   validateCableCarBoarding,
 } from "../systems/cable-car";
 import { validateClearObstacle } from "../systems/clearing";
+import { validateAttackBridge } from "../systems/bridges";
 
 export function validateCommand(
   state: GameState,
@@ -81,6 +82,7 @@ export function validateCommand(
     "attack-move": ["entityIds", "destination", "queued"],
     patrol: ["entityIds", "destination"],
     attack: ["entityIds", "targetId"],
+    "attack-bridge": ["entityIds", "bridgeId"],
     escort: ["entityIds", "targetId"],
     harvest: ["entityIds", "depositId"],
     "clear-obstacle": ["entityIds", "tileX", "tileY"],
@@ -172,6 +174,8 @@ export function validateCommand(
     const result = validateReturnCargo(state, c.playerId, c.harvesterId);
     return result.ok ? { ok: true } : result;
   }
+  if (c.type === "attack-bridge")
+    return validateAttackBridge(state, c.playerId, c.entityIds, c.bridgeId);
   if (c.type === "clear-obstacle")
     return validateClearObstacle(
       state,

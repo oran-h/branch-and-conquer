@@ -9,7 +9,12 @@ import {
   step,
   submitCommand,
 } from "@bac/simulation";
-import { DEFINITIONS, HEALERS, tileCenter } from "@bac/content";
+import {
+  DEFINITIONS,
+  HEALERS,
+  tileCenter,
+  findBridgeSpans,
+} from "@bac/content";
 import type { Entity, GameState, PlayerId } from "@bac/shared";
 import { advance } from "./index";
 import { exploreAll } from "./explore";
@@ -21,6 +26,8 @@ function emptyField(): GameState {
   const state = createGame();
   state.entities = state.entities.filter((e) => e.kind === "headquarters");
   state.map.terrain.fill(0);
+  // The staged terrain decides which bridges exist (#594).
+  state.bridges = findBridgeSpans(state.map);
   // Duels measure combat, not scouting.
   return exploreAll(state);
 }

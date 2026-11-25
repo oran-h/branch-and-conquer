@@ -3,6 +3,7 @@ import { DEFINITIONS, isHarvester } from "@bac/content";
 import { canRideCableCar, isUnit } from "@bac/simulation";
 import { view } from "../game/session";
 import { targetingClearObstacle } from "../input/clearing";
+import { targetingDemolishBridge } from "../input/demolish-bridge";
 import { settings, updateSettings } from "../settings";
 import { targetingDrone } from "../input/drone";
 import { planningRecon, reconWaypoints } from "../input/recon";
@@ -59,6 +60,8 @@ function nextAction(
       : "Click open ground near headquarters to build. Esc cancels.";
   if (targetingClearObstacle())
     return "Click a rock obstacle to clear it. Esc cancels.";
+  if (targetingDemolishBridge())
+    return "Click a bridge to demolish it. Esc cancels.";
   if (view.patrolMode)
     return "Click the far end of the patrol route. Esc cancels.";
   if (view.attackMode)

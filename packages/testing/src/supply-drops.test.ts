@@ -8,6 +8,7 @@ import {
   createBattlefield,
   tileCenter,
   validateSupplySites,
+  findBridgeSpans,
 } from "@bac/content";
 import {
   TICKS_PER_SECOND,
@@ -318,6 +319,8 @@ describe("supply drop sites", () => {
     ({ hills, channels, tileX, tileY }) => {
       const state = battlefield(1);
       state.map = createBattlefield(hills, channels);
+      // The older layout's own bridges (#594).
+      state.bridges = findBridgeSpans(state.map);
       const landTick = SUPPLY_DROP.firstLandTick + SUPPLY_DROP.intervalTicks;
       state.tick = landTick;
       state.supplyDrop = {

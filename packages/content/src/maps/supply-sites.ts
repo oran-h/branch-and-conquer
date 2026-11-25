@@ -2,6 +2,7 @@ import {
   TILE,
   type Battlefield,
   type BattlefieldId,
+  type BridgeSpan,
   type SupplySite,
 } from "@bac/shared";
 import { createBattlefield } from "./verdant-divide";
@@ -343,9 +344,20 @@ const preChannelHillRegion = freeze(
   supplyRegion(createBattlefield(true, false)),
 );
 
-/** The permanent crossing at (22,16) distinguishes snapshots from before the canals joined the river. */
-export function verdantSupplyRegion(map: Battlefield) {
-  const hasChannels = map.terrain[16 * map.width + 22] === TERRAIN_BRIDGE;
+/**
+ * The crossing at (22,16) distinguishes snapshots from before the canals
+ * joined the river. That bridge can be destroyed (#594), so a tile of a
+ * collapsed span in `bridges` still counts as the bridge it was: the crate
+ * region never changes in the middle of a match or between save and load.
+ */
+export function verdantSupplyRegion(
+  map: Battlefield,
+  bridges: readonly Readonly<BridgeSpan>[] = [],
+) {
+  const crossing = 16 * map.width + 22;
+  const hasChannels =
+    map.terrain[crossing] === TERRAIN_BRIDGE ||
+    bridges.some((span) => span.tiles.includes(crossing));
   if (!map.vantagePoints?.length)
     return hasChannels ? flatChannelRegion : LEGACY_VERDANT_SUPPLY_REGION;
   return hasChannels

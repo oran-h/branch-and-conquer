@@ -242,8 +242,11 @@ describe("Randomly Generated Map (#299)", () => {
     // A corrupt random-map snapshot whose terrain leaves zero supply sites is rejected.
     const emptyRegion = JSON.parse(serialize(createGame(42, "random"))) as {
       map: { terrain: number[] };
+      bridges: unknown[];
     };
     emptyRegion.map.terrain = emptyRegion.map.terrain.map(() => TERRAIN_ROCK);
+    // No bridge stands on all-rock terrain (#594).
+    emptyRegion.bridges = [];
     expect(() => restore(JSON.stringify(emptyRegion))).toThrow(
       /Invalid battlefield in snapshot/,
     );

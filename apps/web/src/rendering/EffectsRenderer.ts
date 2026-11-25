@@ -395,6 +395,32 @@ export class EffectsRenderer {
           }
         }
       }
+      if (event.type === "bridge-destroyed" && age < 36) {
+        // A collapsing span (#594): spreading splash rings and falling slabs.
+        const progress = age / 36,
+          alpha = 1 - progress;
+        const seed = event.bridgeId ?? 1;
+        for (let ring = 0; ring < 3; ring++) {
+          const radius = reduced ? 28 + ring * 10 : 14 + ring * 12 + age * 1.4;
+          g.lineStyle(2, 0xbfe3e8, alpha * (0.75 - ring * 0.2));
+          g.strokeCircle(x, y, radius);
+        }
+        g.fillStyle(0x9a958a, alpha * 0.35);
+        g.fillCircle(x, y, reduced ? 30 : 18 + progress * 30);
+        if (!reduced) {
+          for (let i = 0; i < 10; i++) {
+            const angle = (seed * 1.9 + i * (Math.PI / 5)) % (Math.PI * 2);
+            const dist = 10 + progress * 46;
+            g.fillStyle(i % 2 === 0 ? 0x6a6d63 : 0x8e8677, alpha);
+            g.fillRect(
+              x + Math.cos(angle) * dist - 3,
+              y + Math.sin(angle) * dist - 3 + progress * 10,
+              6,
+              5,
+            );
+          }
+        }
+      }
       if (event.type === "destroyed" && age < DESTRUCTION_LIFETIME) {
         const progress = age / DESTRUCTION_LIFETIME,
           alpha = 1 - progress;

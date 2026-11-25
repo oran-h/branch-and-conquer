@@ -153,6 +153,7 @@ export type Order =
   | { type: "move" | "attack-move"; destination: Point }
   | { type: "patrol"; origin: Point; destination: Point; returning: boolean }
   | { type: "attack"; targetId: number }
+  | { type: "attack-bridge"; bridgeId: number }
   | { type: "escort"; targetId: number }
   | {
       type: "board-cable-car";

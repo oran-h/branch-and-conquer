@@ -40,6 +40,7 @@ import { restoreRecons } from "./systems/recon";
 import { restoreSurvival } from "./systems/survival";
 import { restoreSupplyDrop } from "./systems/supply-drops";
 import { restoreWrecks } from "./systems/crashes";
+import { restoreBridges } from "./systems/bridges";
 import { inVantageBuildRadius } from "./topography";
 
 export function serialize(state: GameState): string {
@@ -495,6 +496,8 @@ export function restore(snapshot: string): GameState {
   restoreDrones(state);
   restoreRecons(state);
   restoreSurvival(state);
+  // Before the crate check: the crate region depends on the bridges (#594).
+  restoreBridges(state);
   restoreSupplyDrop(state);
   restoreNaval(state);
   // After the entities are checked, since a wreck's id may not be a living

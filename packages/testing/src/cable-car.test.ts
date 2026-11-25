@@ -1,4 +1,4 @@
-import { tileCenter, POPULATION_LIMIT } from "@bac/content";
+import { tileCenter, POPULATION_LIMIT, findBridgeSpans } from "@bac/content";
 import {
   type CableCarStation,
   TILE,
@@ -33,6 +33,8 @@ function cableCarFixture() {
   for (let y = 6; y <= 9; y++)
     for (let x = 11; x <= 27; x++)
       state.map.terrain[y * state.map.width + x] = 2;
+  // The staged terrain decides which bridges exist (#594).
+  state.bridges = findBridgeSpans(state.map);
   state.explored[0].fill(1);
   state.explored[1].fill(1);
   return state;

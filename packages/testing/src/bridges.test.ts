@@ -1,0 +1,561 @@
+import { describe, expect, it } from "vitest";
+import { saveGame, loadSavedGame } from "../../../apps/web/src/saved-game";
+import { Replayer } from "../../../apps/web/src/replay/replayer";
+import type {
+  RecordedCommand,
+  ReplayRecord,
+} from "../../../apps/web/src/replay/record";
+import { SkirmishOpponent } from "@bac/computer-ai";
+import {
+  AIRSTRIKE_DAMAGE,
+  BRIDGE_HEALTH,
+  DEFINITIONS,
+  SUPPLY_DROP,
+  SUPPLY_SITES,
+  tileCenter,
+  verdantSupplyRegion,
+} from "@bac/content";
+import {
+  TILE,
+  type Entity,
+  type GameState,
+  type PlayerId,
+  type Point,
+} from "@bac/shared";
+import {
+  bridgeAt,
+  createGame,
+  hashState,
+  headquarters,
+  navigable,
+  restore,
+  serialize,
+  spawnEntity,
+  step,
+  submitCommand,
+  supplyDropSite,
+  walkable,
+} from "@bac/simulation";
+import { damageBridge } from "../../simulation/src/systems/bridges";
+import { exploreAll } from "./explore";
+
+/** Terrain codes (content/src/maps/terrain.ts). */
+const WATER = 2,
+  BRIDGE = 3;
+
+/** Verdant Divide with only the headquarters left and every tile explored. */
+function river(seed = 1): GameState {
+  const state = createGame(seed);
+  state.entities = state.entities.filter((e) => e.kind === "headquarters");
+  return exploreAll(state);
+}
+
+/** The north flank bridge of Verdant Divide: tiles x26-27, y7-8. */
+const north = (state: GameState) => bridgeAt(state, 26, 7)!;
+
+const tileIndex = (state: GameState, point: Point) =>
+  Math.floor(point.y / TILE) * state.map.width + Math.floor(point.x / TILE);
+
+function attackBridge(
+  state: GameState,
+  units: readonly Entity[],
+  bridgeId: number,
+  playerId: PlayerId = 0,
+) {
+  return submitCommand(state, {
+    type: "attack-bridge",
+    playerId,
+    tick: state.tick,
+    entityIds: units.map((u) => u.id),
+    bridgeId,
+  });
+}
+
+function stepUntil(state: GameState, done: () => boolean, limit: number) {
+  for (let t = 0; t < limit && !done(); t++) step(state);
+  expect(done(), `reached within ${limit} ticks`).toBe(true);
+}
+
+describe("bridge spans (#594)", () => {
+  it("groups each 4-connected run of bridge tiles into one numbered span", () => {
+    const state = createGame(1);
+    const { width } = state.map;
+    const neighbours = (t: number) => [t - 1, t + 1, t - width, t + width];
+    expect(state.bridges.map((s) => s.id)).toEqual(
+      state.bridges.map((_, i) => i + 1),
+    );
+    // Every bridge tile is in exactly one span.
+    const all = state.bridges.flatMap((s) => s.tiles);
+    expect(new Set(all).size).toBe(all.length);
+    expect(all.sort((a, b) => a - b)).toEqual(
+      state.map.terrain.flatMap((t, i) => (t === BRIDGE ? [i] : [])),
+    );
+    for (const span of state.bridges) {
+      // Connected: a flood fill from its first tile reaches all of it...
+      const reached = new Set([span.tiles[0]!]);
+      for (const t of reached)
+        for (const n of neighbours(t))
+          if (span.tiles.includes(n)) reached.add(n);
+      expect(reached.size).toBe(span.tiles.length);
+      // ...and maximal: no other span touches it side to side.
+      for (const other of state.bridges)
+        if (other !== span)
+          expect(
+            span.tiles.some((t) =>
+              neighbours(t).some((n) => other.tiles.includes(n)),
+            ),
+          ).toBe(false);
+    }
+    expect(north(state).tiles).toEqual(
+      [
+        [26, 7],
+        [27, 7],
+        [26, 8],
+        [27, 8],
+      ].map(([x, y]) => y! * state.map.width + x!),
+    );
+    // A generated map finds its own bridges; a map without any has none.
+    expect(createGame(2, "random").bridges).toHaveLength(3);
+    expect(createGame(1, "copper-spring").bridges).toEqual([]);
+  });
+});
+
+describe("attack-bridge orders (#594)", () => {
+  it("accepts armed ground-attack units and refuses everything else with a reason", () => {
+    const state = river();
+    const id = north(state).id;
+    const tank = spawnEntity(state, "tank", 0, tileCenter(22, 7));
+    const rpg = spawnEntity(state, "rpg-soldier", 0, tileCenter(22, 9));
+    const enemy = spawnEntity(state, "tank", 1, tileCenter(31, 7));
+    const harvester = spawnEntity(state, "harvester", 0, tileCenter(21, 7));
+    const flak = spawnEntity(state, "flak-truck", 0, tileCenter(21, 9));
+    const drone = spawnEntity(state, "anti-tank-drone", 0, tileCenter(20, 9));
+
+    expect(attackBridge(state, [tank, rpg], id)).toEqual({ ok: true });
+    expect(attackBridge(state, [enemy], id).ok).toBe(false);
+    for (const unarmed of [harvester, flak, drone])
+      expect(attackBridge(state, [tank, unarmed], id)).toEqual({
+        ok: false,
+        reason: "Selected units cannot attack a bridge.",
+      });
+    for (const bad of [0, 99, "1"])
+      expect(attackBridge(state, [tank], bad as number).ok).toBe(false);
+    expect(
+      submitCommand(state, {
+        type: "attack-bridge",
+        playerId: 0,
+        tick: state.tick,
+        entityIds: [tank.id],
+        bridgeId: id,
+        targetId: enemy.id,
+      }).ok,
+    ).toBe(false);
+    step(state);
+    expect(tank.order).toEqual({ type: "attack-bridge", bridgeId: id });
+    expect(rpg.order).toEqual({ type: "attack-bridge", bridgeId: id });
+  });
+
+  it("refuses a bridge the player has not explored, or one already destroyed", () => {
+    const state = createGame(1);
+    const tank = spawnEntity(state, "tank", 0, tileCenter(10, 24));
+    const far = bridgeAt(state, 60, 30)!;
+    expect(far.tiles.some((t) => state.explored[0][t] === 1)).toBe(false);
+    expect(attackBridge(state, [tank], far.id)).toEqual({
+      ok: false,
+      reason: "Choose an intact bridge you have explored.",
+    });
+    exploreAll(state);
+    expect(attackBridge(state, [tank], far.id).ok).toBe(true);
+    damageBridge(state, far, BRIDGE_HEALTH, 0);
+    expect(attackBridge(state, [tank], far.id).ok).toBe(false);
+  });
+
+  it("is never chosen automatically: idle and attack-moving units leave it alone", () => {
+    const state = river();
+    const span = north(state);
+    const idle = spawnEntity(state, "tank", 0, tileCenter(25, 7));
+    const mover = spawnEntity(state, "grenadier", 0, tileCenter(23, 8));
+    expect(
+      submitCommand(state, {
+        type: "attack-move",
+        playerId: 0,
+        tick: state.tick,
+        entityIds: [mover.id],
+        destination: tileCenter(31, 8),
+      }).ok,
+    ).toBe(true);
+    for (let t = 0; t < 600; t++) step(state);
+    expect(idle.order.type).toBe("idle");
+    expect(span.health).toBe(BRIDGE_HEALTH);
+  });
+});
+
+describe("bridge damage (#594)", () => {
+  /** What one shot from a fresh `kind` under an attack order takes off the north bridge. */
+  function firstShot(kind: "tank" | "soldier"): number {
+    const state = river();
+    const span = north(state);
+    const unit = spawnEntity(state, kind, 0, tileCenter(23, 7));
+    expect(attackBridge(state, [unit], span.id).ok).toBe(true);
+    stepUntil(state, () => span.health < BRIDGE_HEALTH, 300);
+    return BRIDGE_HEALTH - span.health;
+  }
+
+  it("takes far less of a rifle's damage than of a cannon's, but never nothing", () => {
+    const rifle = firstShot("soldier"),
+      cannon = firstShot("tank");
+    expect(rifle).toBeGreaterThanOrEqual(1);
+    expect(cannon).toBeGreaterThanOrEqual(1);
+    // Compared as a share of each weapon's own damage, so the rule holds
+    // whatever the Sentinel's and Tank's base damage are tuned to: a rifle
+    // keeps at most a third of the share a cannon keeps.
+    const rifleShare = rifle / DEFINITIONS.soldier.damage,
+      cannonShare = cannon / DEFINITIONS.tank.damage;
+    expect(rifleShare).toBeLessThanOrEqual(cannonShare / 3);
+  });
+
+  it("takes an airstrike missile's full damage on each of its tiles hit", () => {
+    const state = river();
+    const span = north(state);
+    state.players[0].credits = 1000;
+    // Missiles land on x25, x26 and x27 of row 7: two of them on the bridge.
+    expect(
+      submitCommand(state, {
+        type: "airstrike",
+        playerId: 0,
+        tick: state.tick,
+        headquartersId: headquarters(state, 0)!.id,
+        tileX: 26,
+        tileY: 7,
+      }).ok,
+    ).toBe(true);
+    stepUntil(state, () => state.airstrikes.length > 0, 5);
+    stepUntil(state, () => state.airstrikes.length === 0, 2000);
+    expect(span.health).toBe(BRIDGE_HEALTH - 2 * AIRSTRIKE_DAMAGE);
+  });
+});
+
+describe("bridge collapse (#594)", () => {
+  it("turns the span into water when its health reaches 0, and ends the order", () => {
+    const state = river();
+    const span = north(state);
+    const tank = spawnEntity(state, "tank", 0, tileCenter(23, 7));
+    expect(attackBridge(state, [tank], span.id).ok).toBe(true);
+    stepUntil(state, () => span.health === 0, 1500);
+    for (const tile of span.tiles) expect(state.map.terrain[tile]).toBe(WATER);
+    expect(walkable(state, 26, 7)).toBe(false);
+    expect(navigable(state, 26, 7)).toBe(true);
+    const collapse = state.events.filter((e) => e.type === "bridge-destroyed");
+    expect(collapse).toEqual([
+      expect.objectContaining({
+        bridgeId: span.id,
+        owner: 0,
+        from: { x: span.x, y: span.y },
+      }),
+    ]);
+    expect(tank.order.type).toBe("idle");
+  });
+
+  it("destroys ground units and mines on the span, but not ships under it or flyers over it", () => {
+    const state = river();
+    const span = north(state);
+    const soldier = spawnEntity(state, "soldier", 0, tileCenter(26, 7));
+    const harvester = spawnEntity(state, "harvester", 1, tileCenter(27, 8));
+    const ship = spawnEntity(state, "gunboat", 1, tileCenter(26, 8));
+    const flyer = spawnEntity(state, "aircraft", 1, tileCenter(27, 7));
+    const beside = spawnEntity(state, "soldier", 0, tileCenter(24, 7));
+    state.mines.push({ owner: 1, tileX: 27, tileY: 8 });
+    const lost = state.players.map((p) => p.lost);
+    damageBridge(state, span, BRIDGE_HEALTH, 0);
+    step(state);
+    const alive = new Set(state.entities.map((e) => e.id));
+    expect(alive.has(soldier.id)).toBe(false);
+    expect(alive.has(harvester.id)).toBe(false);
+    expect(alive.has(ship.id)).toBe(true);
+    expect(alive.has(flyer.id)).toBe(true);
+    expect(alive.has(beside.id)).toBe(true);
+    expect(state.players.map((p) => p.lost)).toEqual([
+      lost[0]! + 1,
+      lost[1]! + 1,
+    ]);
+    const destroyed = state.events.filter((e) => e.type === "destroyed");
+    expect(destroyed.map((e) => e.entityId).sort()).toEqual(
+      [soldier.id, harvester.id].sort(),
+    );
+    expect(state.mines).toEqual([]);
+  });
+
+  it("makes a ground unit whose route crossed the span plan a new route around it", () => {
+    const state = river();
+    const span = north(state);
+    const soldier = spawnEntity(state, "soldier", 0, tileCenter(23, 7));
+    const goal = tileCenter(31, 7);
+    expect(
+      submitCommand(state, {
+        type: "move",
+        playerId: 0,
+        tick: state.tick,
+        entityIds: [soldier.id],
+        destination: goal,
+      }).ok,
+    ).toBe(true);
+    for (let t = 0; t < 3; t++) step(state);
+    const onSpan = (p: Point) => span.tiles.includes(tileIndex(state, p));
+    expect(soldier.path.some(onSpan), "first route uses the bridge").toBe(true);
+    damageBridge(state, span, BRIDGE_HEALTH, 1);
+    expect(soldier.health).toBeGreaterThan(0);
+    stepUntil(
+      state,
+      () => {
+        expect(state.map.terrain[tileIndex(state, soldier)]).not.toBe(WATER);
+        return Math.hypot(soldier.x - goal.x, soldier.y - goal.y) < TILE;
+      },
+      6000,
+    );
+  });
+
+  it("still lets a ship sail through where the bridge stood", () => {
+    const state = river();
+    const span = north(state);
+    damageBridge(state, span, BRIDGE_HEALTH, 0);
+    const ship = spawnEntity(state, "gunboat", 0, tileCenter(26, 4));
+    const goal = tileCenter(26, 11);
+    expect(
+      submitCommand(state, {
+        type: "move",
+        playerId: 0,
+        tick: state.tick,
+        entityIds: [ship.id],
+        destination: goal,
+      }).ok,
+    ).toBe(true);
+    let crossed = false;
+    stepUntil(
+      state,
+      () => {
+        if (span.tiles.includes(tileIndex(state, ship))) crossed = true;
+        return Math.hypot(ship.x - goal.x, ship.y - goal.y) < TILE;
+      },
+      1200,
+    );
+    expect(crossed).toBe(true);
+  });
+});
+
+describe("bridge snapshots and replays (#594)", () => {
+  function collapsed(): GameState {
+    const state = river(3);
+    damageBridge(state, north(state), BRIDGE_HEALTH, 0);
+    damageBridge(state, bridgeAt(state, 43, 22)!, 140, 1);
+    step(state);
+    return state;
+  }
+
+  it("restores destroyed and damaged bridges and continues identically", () => {
+    const state = collapsed();
+    const copy = restore(serialize(state));
+    expect(copy.bridges).toEqual(state.bridges);
+    expect(hashState(copy)).toBe(hashState(state));
+    for (const game of [state, copy]) {
+      const tank = spawnEntity(game, "tank", 0, tileCenter(40, 22));
+      expect(attackBridge(game, [tank], 4).ok).toBe(true);
+      for (let t = 0; t < 600; t++) step(game);
+    }
+    expect(hashState(copy)).toBe(hashState(state));
+    expect(copy.bridges[3]!.health).toBe(0);
+  });
+
+  it("loads a browser save with a destroyed bridge", () => {
+    const state = collapsed();
+    let saved: string | null = null;
+    const store = {
+      getItem: () => saved,
+      setItem: (_key: string, value: string) => {
+        saved = value;
+      },
+      removeItem: () => {
+        saved = null;
+      },
+    };
+    expect(saveGame(state, store, 1)).toBe(true);
+    const loaded = loadSavedGame(store);
+    if (!loaded.ok) throw new Error(loaded.reason);
+    expect(hashState(loaded.state)).toBe(hashState(state));
+  });
+
+  it("finds the bridges of a snapshot made before #594", () => {
+    const state = createGame(1);
+    const legacy = JSON.parse(serialize(state)) as Record<string, unknown>;
+    delete legacy.bridges;
+    expect(restore(JSON.stringify(legacy)).bridges).toEqual(state.bridges);
+  });
+
+  it.each<[string, (snapshot: GameState) => void]>([
+    ["health above the maximum", (s) => void (s.bridges[0]!.health = 401)],
+    ["an intact span over water", (s) => void (s.bridges[1]!.health = 50)],
+    ["a destroyed span still standing", (s) => void (s.bridges[2]!.health = 0)],
+    ["a bridge tile without a span", (s) => void s.bridges.pop()],
+    [
+      "a span with a tile out of range",
+      (s) => void s.bridges[0]!.tiles.push(1e9),
+    ],
+    [
+      "an order on a destroyed bridge",
+      (s) =>
+        void (s.entities[0]!.order = {
+          type: "attack-bridge",
+          bridgeId: s.bridges[1]!.id,
+        }),
+    ],
+  ])("refuses a snapshot with %s", (_name, corrupt) => {
+    const state = createGame(1);
+    // Span 2 (x10-11, y16-17) is collapsed; spans 1 and 3 stand.
+    damageBridge(state, state.bridges[1]!, BRIDGE_HEALTH, 0);
+    const snapshot = JSON.parse(serialize(state)) as GameState;
+    expect(() => restore(JSON.stringify(snapshot))).not.toThrow();
+    corrupt(snapshot);
+    expect(() => restore(JSON.stringify(snapshot))).toThrow();
+  });
+
+  it("rebuilds a match that destroyed a bridge from its recorded commands", () => {
+    const state = createGame(11);
+    const commands: RecordedCommand[] = [];
+    const submit = (command: Parameters<typeof submitCommand>[1]) => {
+      const ok = submitCommand(state, command).ok;
+      if (ok)
+        commands.push({
+          tick: state.tick,
+          command: structuredClone(command) as RecordedCommand["command"],
+        });
+      return ok;
+    };
+    // Blue's three starting Sentinels walk to the canal bridge nearest its
+    // base, attack it once they have explored it, and an airstrike helps,
+    // while the opponent plays normally.
+    const span = bridgeAt(state, 22, 16)!;
+    const sentinels = state.entities
+      .filter((e) => e.owner === 0 && e.kind === "soldier")
+      .map((e) => e.id);
+    const ai = new SkirmishOpponent();
+    let ordered = false;
+    expect(
+      submit({
+        type: "move",
+        playerId: 0,
+        tick: state.tick,
+        entityIds: sentinels,
+        destination: tileCenter(20, 16),
+      }),
+    ).toBe(true);
+    for (let t = 0; t < 3000 && span.health > 0; t++) {
+      if (!ordered && span.tiles.some((i) => state.explored[0][i] === 1)) {
+        ordered = true;
+        expect(
+          submit({
+            type: "attack-bridge",
+            playerId: 0,
+            tick: state.tick,
+            entityIds: sentinels,
+            bridgeId: span.id,
+          }),
+        ).toBe(true);
+        expect(
+          submit({
+            type: "airstrike",
+            playerId: 0,
+            tick: state.tick,
+            headquartersId: headquarters(state, 0)!.id,
+            tileX: 22,
+            tileY: 16,
+          }),
+        ).toBe(true);
+      }
+      for (const command of ai.commands(state, 1)) submit(command);
+      step(state);
+    }
+    expect(ordered).toBe(true);
+    expect(span.health).toBe(0);
+    // Play on a little after the collapse.
+    for (let t = 0; t < 100; t++) {
+      for (const command of ai.commands(state, 1)) submit(command);
+      step(state);
+    }
+    const record: ReplayRecord = {
+      formatVersion: 1,
+      build: "test",
+      seed: 11,
+      battlefield: "verdant-divide",
+      mode: "skirmish",
+      difficulty: state.difficulty,
+      commands,
+      checkpoints: [],
+      endTick: state.tick,
+      outcome: state.outcome,
+      endHash: hashState(state),
+    };
+    const replay = new Replayer(record);
+    while (!replay.finished) replay.stepSilently();
+    expect(replay.mismatch).toBeNull();
+    expect(replay.verified).toBe(true);
+    expect(replay.state.bridges).toEqual(state.bridges);
+    expect(replay.state.map.terrain).toEqual(state.map.terrain);
+  });
+});
+
+describe("bridges and supply crates (#594)", () => {
+  it("keeps Verdant Divide's crate region and schedule when the (22,16) bridge falls", () => {
+    const state = createGame(5);
+    const before = Array.from({ length: 12 }, (_, k) =>
+      supplyDropSite(state.seed, k, state.map, false, state.bridges),
+    );
+    const canal = bridgeAt(state, 22, 16)!;
+    damageBridge(state, canal, BRIDGE_HEALTH, 0);
+    expect(state.map.terrain[16 * state.map.width + 22]).toBe(WATER);
+    // Read from the terrain alone, the region would change mid-match.
+    expect(verdantSupplyRegion(state.map)).not.toBe(
+      SUPPLY_SITES["verdant-divide"].region,
+    );
+    expect(verdantSupplyRegion(state.map, state.bridges)).toBe(
+      SUPPLY_SITES["verdant-divide"].region,
+    );
+    expect(
+      Array.from({ length: 12 }, (_, k) =>
+        supplyDropSite(state.seed, k, state.map, false, state.bridges),
+      ),
+    ).toEqual(before);
+    expect(before.slice(1)).toEqual(
+      Array.from({ length: 11 }, (_, k) => supplyDropSite(state.seed, k + 1)),
+    );
+  });
+
+  it("restores a save with a scheduled crate after that bridge falls, and announces the next crate on schedule", () => {
+    const state = createGame(5);
+    state.entities = state.entities.filter((e) => e.kind === "headquarters");
+    const landTick = SUPPLY_DROP.firstLandTick + SUPPLY_DROP.intervalTicks;
+    const site = supplyDropSite(state.seed, 1);
+    state.tick = landTick + 20;
+    state.supplyDrop = { ...site, landTick, holder: null, progress: 0 };
+    damageBridge(state, bridgeAt(state, 22, 16)!, BRIDGE_HEALTH, 0);
+    const resumed = restore(serialize(state));
+    expect(resumed.supplyDrop).toEqual(state.supplyDrop);
+    let saved: string | null = null;
+    const store = {
+      getItem: () => saved,
+      setItem: (_key: string, value: string) => {
+        saved = value;
+      },
+      removeItem: () => {
+        saved = null;
+      },
+    };
+    expect(saveGame(state, store, 1)).toBe(true);
+    const loaded = loadSavedGame(store);
+    if (!loaded.ok) throw new Error(loaded.reason);
+    expect(loaded.state.supplyDrop).toEqual(state.supplyDrop);
+    const next = landTick + SUPPLY_DROP.intervalTicks;
+    resumed.tick = next - SUPPLY_DROP.noticeTicks;
+    resumed.supplyDrop = null;
+    step(resumed);
+    expect(resumed.supplyDrop).toMatchObject(supplyDropSite(state.seed, 2));
+  });
+});
