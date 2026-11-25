@@ -8,11 +8,14 @@ let lastGroupSignature = "";
 
 export function updateUnitTypeFilter(): void {
   const element = $("unit-type-filter");
-  selection.sync(view.state.entities, view.selected);
+  selection.sync(
+    view.state.entities,
+    view.selected,
+    view.state.cableCar?.journey?.passengers,
+  );
   const groups = selection.groups(view.state.entities, view.selected);
   element.hidden =
     (groups.length < 2 && !selection.filtering) ||
-    groups.length === 0 ||
     !view.started ||
     view.state.outcome !== "playing";
   if (element.hidden) return;
@@ -50,13 +53,18 @@ export function bindUnitTypeFilter(): void {
     );
     if (!button || !view.started || view.state.outcome !== "playing") return;
     const next = button.dataset.restoreSelection
-      ? selection.restore(view.state.entities, view.selected)
+      ? selection.restore(
+          view.state.entities,
+          view.selected,
+          view.state.cableCar?.journey?.passengers,
+        )
       : button.dataset.unitKind
         ? selection.filter(
             button.dataset
               .unitKind as (typeof view.state.entities)[number]["kind"],
             view.state.entities,
             view.selected,
+            view.state.cableCar?.journey?.passengers,
           )
         : null;
     if (next) view.selected = next;
