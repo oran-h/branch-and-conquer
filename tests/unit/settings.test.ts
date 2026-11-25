@@ -39,7 +39,6 @@ test("valid preferences survive saving and a fresh load, with legacy sound migra
     gameSpeed: "slow" as const,
     showControlHints: false,
     teamMarkers: true,
-    terrainStyle: "realistic" as const,
   };
   saveSettings(value, store);
   expect(loadSettings(store)).toEqual(value);
@@ -63,7 +62,7 @@ test("settings saved before category volumes keep their values and gain the defa
     showControlHints: false,
   };
   expect(parseSettings(saved)).toEqual({
-    // Other settings added since (game speed, team markers, terrain style)
+    // Other settings added since (game speed, team markers)
     // get their defaults too.
     ...DEFAULT_SETTINGS,
     ...saved,
@@ -134,5 +133,47 @@ test.each(["slow", "normal", "fast"] as const)(
   (gameSpeed) => {
     expect(parseSettings({ gameSpeed }).gameSpeed).toBe(gameSpeed);
     expect(GAME_SPEED_FACTORS[gameSpeed]).toBeGreaterThan(0);
+  },
+);
+
+// Old style choices are retired; other preferences must survive the transition.
+test.each(["classic", "realistic"])(
+  "loads retired terrain style %s without resetting other preferences",
+  (terrainStyle) => {
+    const values = new Map([
+      [
+        SETTINGS_KEY,
+        JSON.stringify({
+          terrainStyle,
+          sound: false,
+          volume: 35,
+          panSpeed: "fast",
+          gameSpeed: "slow",
+          showControlHints: false,
+          teamMarkers: true,
+        }),
+      ],
+    ]);
+    const store = {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        values.set(key, value);
+      },
+    };
+    const migrated = loadSettings(store);
+    expect(migrated).toEqual({
+      ...DEFAULT_SETTINGS,
+      sound: false,
+      volume: 35,
+      panSpeed: "fast",
+      gameSpeed: "slow",
+      showControlHints: false,
+      teamMarkers: true,
+    });
+    saveSettings(migrated, store);
+    expect(JSON.parse(values.get(SETTINGS_KEY)!)).not.toHaveProperty(
+      "terrainStyle",
+    );
+    expect(loadSettings(store)).toEqual(migrated);
   },
 );

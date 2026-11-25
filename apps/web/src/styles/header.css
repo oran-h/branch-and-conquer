@@ -234,12 +234,17 @@
   color: var(--accent);
   font-variant-numeric: tabular-nums;
 }
+/*
+ * Key hints (#475): 10px and #bcc7b7 reach 4.5:1 on the lightest surface a
+ * hint sits on, a hovered production tile (#3c5250); the old 8px #8b9d8a gave
+ * 2.9:1 there. Labels stay brighter (#dce3d5), so the hint is still quieter.
+ */
 kbd {
   font:
-    8px "Barlow",
+    10px "Barlow",
     Arial,
     sans-serif;
-  color: #8b9d8a;
+  color: #bcc7b7;
   letter-spacing: 0.6px;
 }
 

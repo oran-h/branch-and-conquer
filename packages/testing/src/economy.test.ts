@@ -74,7 +74,7 @@ describe("economy scenarios", () => {
   it.each([
     [100, 90], // Waiting behind another item.
     [49, 44], // Partial progress rounds down.
-    [0, 0], // Finished, waiting for a free exit.
+    [0, 90], // Finished, waiting for a free exit: the full price (#89).
   ])(
     "quotes and pays the same refund at %i ticks remaining",
     (remaining, refund) => {

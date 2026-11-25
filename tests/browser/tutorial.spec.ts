@@ -88,6 +88,7 @@ async function boxSelect(page: Page, units: number[]) {
 test("teaches six steps in order, holding the battlefield for each order", async ({
   page,
 }) => {
+  test.setTimeout(120_000);
   await page.goto("/");
   await page
     .getByRole("button", { name: "New here? Play the tutorial" })
@@ -110,14 +111,48 @@ test("teaches six steps in order, holding the battlefield for each order", async
   // 2. Train the basic fighter at headquarters.
   await expectHolding(page, 2);
   await selectHeadquarters(page);
+  const trainButton = page.locator(`#produce-${UNIT}`);
+  await expect(trainButton).toHaveClass(/tutorial-command-cue/);
+  await expect
+    .poll(async () =>
+      trainButton.evaluate((button) => {
+        const sidebar = button.closest(".sidebar")!;
+        const bounds = button.getBoundingClientRect();
+        const panel = sidebar.getBoundingClientRect();
+        return bounds.top >= panel.top && bounds.bottom <= panel.bottom;
+      }),
+    )
+    .toBe(true);
+  const sidebar = page.locator(".sidebar");
+  await sidebar.evaluate((element) => {
+    element.scrollTop = 0;
+  });
+  await page.waitForTimeout(350);
+  expect(await sidebar.evaluate((element) => element.scrollTop)).toBe(0);
+  // A collapsed production category is hinted before its unit button.
+  const category = trainButton.locator(
+    "xpath=ancestor::section[contains(@class,'production-group')]",
+  );
+  const categoryToggle = category.locator(".production-group-toggle");
+  await categoryToggle.click();
+  await expect(categoryToggle).toHaveClass(/tutorial-command-cue/);
+  await categoryToggle.click();
+  await expect(trainButton).toHaveClass(/tutorial-command-cue/);
   await page.locator(`#produce-${UNIT}`).click();
   expect(await advance(page)).toBeGreaterThan(0);
   expect(await ids(page, UNIT)).toHaveLength(4);
+  await expect(trainButton).not.toHaveClass(/tutorial-command-cue/);
 
   // 3. Build the cheapest building beside the base.
   await expectHolding(page, 3);
   await selectHeadquarters(page);
+  await expect(page.locator(`#build-${BUILDING}`)).toHaveClass(
+    /tutorial-command-cue/,
+  );
   await page.locator(`#build-${BUILDING}`).click();
+  await expect(page.locator(`#build-${BUILDING}`)).not.toHaveClass(
+    /tutorial-command-cue/,
+  );
   const hq = (await state(page)).entities.find(
     (e) => e.owner === 0 && e.kind === "headquarters",
   )!;
@@ -152,7 +187,11 @@ test("teaches six steps in order, holding the battlefield for each order", async
   // 6. Airstrike on open ground.
   await expectHolding(page, 6);
   await selectHeadquarters(page);
+  await expect(page.locator("#airstrike")).toHaveClass(/tutorial-command-cue/);
   await page.locator("#airstrike").click();
+  await expect(page.locator("#airstrike")).not.toHaveClass(
+    /tutorial-command-cue/,
+  );
   point = await screenOf(page, { x: hq.x + 6000, y: hq.y - 4000 });
   await page.mouse.click(point.x, point.y);
   // Nothing holds after the last step, so run only the strike's own time.
@@ -181,6 +220,87 @@ test("teaches six steps in order, holding the battlefield for each order", async
   // Red trains an army again, as in any skirmish.
   expect(await red()).toBeGreaterThan(before);
   expect((await state(page)).outcome).toBe("playing");
+});
+
+test("tutorial waits for a hidden command before revealing it", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page
+    .getByRole("button", { name: "New here? Play the tutorial" })
+    .click();
+  await page.waitForFunction(() => window.__BAC__!.viewDrawn());
+  await page.evaluate(async () => {
+    const path = "/src/game/create-renderer.ts";
+    const { battle } = (await import(
+      /* @vite-ignore */ path
+    )) as typeof import("../../apps/web/src/game/create-renderer");
+    Object.assign(battle.tutorial!, { index: 1 });
+    document.getElementById("produce-soldier")!.style.display = "none";
+  });
+  await expectHolding(page, 2);
+  await selectHeadquarters(page);
+  const train = page.locator(`#produce-${UNIT}`);
+  await expect(train).not.toHaveClass(/tutorial-command-cue/);
+  await train.evaluate((element) => {
+    element.style.display = "";
+  });
+  await expect(train).toHaveClass(/tutorial-command-cue/);
+  await expect
+    .poll(() =>
+      train.evaluate((button) => {
+        const sidebar = button.closest(".sidebar")!.getBoundingClientRect();
+        const target = button.getBoundingClientRect();
+        return target.top >= sidebar.top && target.bottom <= sidebar.bottom;
+      }),
+    )
+    .toBe(true);
+});
+
+test("tutorial cues preserve keyboard focus through resizing and clear after restart", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page
+    .getByRole("button", { name: "New here? Play the tutorial" })
+    .click();
+  await page.waitForFunction(() => window.__BAC__!.viewDrawn());
+  await page.evaluate(async () => {
+    const path = "/src/game/create-renderer.ts";
+    const { battle } = (await import(
+      /* @vite-ignore */ path
+    )) as typeof import("../../apps/web/src/game/create-renderer");
+    Object.assign(battle.tutorial!, { index: 1 });
+  });
+  await expectHolding(page, 2);
+  await selectHeadquarters(page);
+  const train = page.locator(`#produce-${UNIT}`);
+  await expect(train).toHaveClass(/tutorial-command-cue/);
+  const toggle = train
+    .locator("xpath=ancestor::section[contains(@class,'production-group')]")
+    .locator(".production-group-toggle");
+  await toggle.focus();
+  await page.keyboard.press("Enter");
+  await expect(toggle).toHaveClass(/tutorial-command-cue/);
+  await expect(toggle).toBeFocused();
+  expect(
+    await toggle.evaluate((element) => getComputedStyle(element).boxShadow),
+  ).toContain("242, 201, 76");
+  await page.keyboard.press("Enter");
+  await expect(train).toHaveClass(/tutorial-command-cue/);
+  await expect(toggle).toBeFocused();
+  const size = page.viewportSize()!;
+  await page.setViewportSize({
+    width: size.width - 80,
+    height: size.height - 40,
+  });
+  await expect(train).toHaveClass(/tutorial-command-cue/);
+  await expect(toggle).toBeFocused();
+  await page.locator("#pause").click();
+  await page.locator("#restart-match").click();
+  await page.locator("#restart-match").press("Enter");
+  await expectHolding(page, 1);
+  await expect(train).not.toHaveClass(/tutorial-command-cue/);
 });
 
 test("the last card starts a fresh skirmish", async ({ page }) => {

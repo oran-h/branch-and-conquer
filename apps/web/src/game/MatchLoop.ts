@@ -21,9 +21,16 @@ import { eventFeed } from "./event-feed";
 import { supplyDropOutcomes } from "./supply-drop-outcome";
 import { view } from "./session";
 import { recordCommand } from "../diagnostics";
+import type { ReplayPlayback } from "../replay/playback";
+import { matchRecorder } from "../replay/record";
 
 /** Largest synthetic advance in one call: ten minutes of game time. */
 export const MAX_STEP_TICKS = 10 * 60 * TICKS_PER_SECOND;
+/** Whether a modal dialog is open; those pause the match while they are. */
+const pausingDialogOpen = (): boolean =>
+  document.querySelector("dialog[open]") !== null;
+/** Longest a frame spends jumping through a replay before drawing again. */
+const SEEK_BUDGET_MS = 40;
 
 export interface StepResult {
   advanced: number;
@@ -40,16 +47,26 @@ export class MatchLoop {
   tutorial: Tutorial | null = null;
   private readonly damageObserver: DamageObserver = {
     owner: 0,
-    hit: (victim) => attackAlerts.record(victim, view.state.tick),
+    hit: (victim) => {
+      attackAlerts.record(victim, view.state.tick);
+      eventFeed.attack(victim, view.state.tick);
+    },
   };
   previousPositions = new Map<number, PreviousPosition>();
   /** Whether a tutorial step holds the battlefield still for an order. */
   get holding(): boolean {
     return this.tutorial?.holding(view.state) ?? false;
   }
+  /**
+   * Called when a replay jumps to a new state, so the view can drop what it
+   * drew for the old one.
+   */
+  onReplayJump: (() => void) | null = null;
   get interpolation(): number {
-    if (view.paused || view.state.outcome !== "playing" || this.holding)
-      return 1;
+    const frozen = view.replay
+      ? view.replay.paused || view.replay.seeking || pausingDialogOpen()
+      : view.paused;
+    if (frozen || view.state.outcome !== "playing" || this.holding) return 1;
     return this.accumulator / (1000 / TICKS_PER_SECOND);
   }
 
@@ -59,23 +76,35 @@ export class MatchLoop {
       view.state.entities,
       this.previousPositions,
     );
-    // During a tutorial the opponent only does what the tutorial asks; once
-    // it is complete, the opponent plays as in any skirmish. Survival uses
-    // its wave controller instead (#230).
-    const opponent =
-      this.tutorial && this.tutorial.step !== null
-        ? this.tutorial.commands(view.state)
-        : view.state.mode === "survival"
-          ? this.survivalOpponent.commands(view.state, 1)
-          : view.state.mode === "naval"
-            ? this.navalOpponent.commands(view.state, 1)
-            : this.opponent.commands(view.state, 1);
-    for (const command of opponent) {
-      if (submitCommand(view.state, command).ok) recordCommand(command);
+    const replay = view.replay;
+    if (replay) {
+      // A replay feeds back what both sides did; nothing decides anew.
+      replay.replayer.applyCommands();
+    } else {
+      // During a tutorial the opponent only does what the tutorial asks; once
+      // it is complete, the opponent plays as in any skirmish. Survival uses
+      // its wave controller instead (#230).
+      const opponent =
+        this.tutorial && this.tutorial.step !== null
+          ? this.tutorial.commands(view.state)
+          : view.state.mode === "survival"
+            ? this.survivalOpponent.commands(view.state, 1)
+            : view.state.mode === "naval"
+              ? this.navalOpponent.commands(view.state, 1)
+              : this.opponent.commands(view.state, 1);
+      for (const command of opponent) {
+        if (submitCommand(view.state, command).ok) {
+          recordCommand(command);
+          matchRecorder.add(view.state.tick, command);
+        }
+      }
+      matchRecorder.checkpoint(view.state);
     }
     const drop = view.state.supplyDrop;
     const tick = view.state.tick;
     step(view.state, this.damageObserver);
+    if (replay) replay.replayer.afterStep();
+    else matchRecorder.finish(view.state);
     if (
       view.state.events.some(
         (event) =>
@@ -99,6 +128,10 @@ export class MatchLoop {
    * A tutorial's fast-forward multiplies it.
    */
   advance(delta: number, speed = 1): boolean {
+    if (view.replay) {
+      this.advanceReplay(view.replay, delta);
+      return true;
+    }
     if (view.started && !view.paused && view.state.outcome === "playing") {
       if (document.hidden) {
         this.accumulator = 0;
@@ -122,6 +155,70 @@ export class MatchLoop {
       }
     }
     return true;
+  }
+
+  /**
+   * Plays the replay in real time at its own speed (1×, 2× or 4×), or works
+   * towards the tick a seek asked for. Every tick goes through `tick`, so the
+   * feed, alerts and effects behave as in the match.
+   */
+  private advanceReplay(replay: ReplayPlayback, delta: number): void {
+    if (document.hidden || pausingDialogOpen()) {
+      // A dialog that pauses the match (Field manual, Settings, Almanac) holds
+      // the replay too; it carries on from the same tick when the dialog closes,
+      // and whether the replay was paused is left as the player set it.
+      this.accumulator = 0;
+      return;
+    }
+    if (replay.seekTarget !== null) {
+      this.seekReplay(replay, replay.seekTarget);
+      return;
+    }
+    if (replay.paused || replay.ended) {
+      this.accumulator = 0;
+      return;
+    }
+    this.accumulator += Math.min(delta, 250) * replay.speed;
+    while (this.accumulator >= 1000 / TICKS_PER_SECOND && !replay.ended) {
+      this.tick();
+      this.accumulator -= 1000 / TICKS_PER_SECOND;
+    }
+    if (replay.ended) this.accumulator = 0;
+  }
+
+  /**
+   * Jumps through the replay without drawing, for at most a few milliseconds
+   * a frame so the page stays responsive. A target behind the current tick
+   * starts again from the first tick; that is the whole cost of seeking.
+   */
+  private seekReplay(replay: ReplayPlayback, target: number): void {
+    const { replayer } = replay;
+    if (target < replayer.tick) {
+      replayer.rewind();
+      view.state = replayer.state;
+      this.clearDisplayState();
+      this.onReplayJump?.();
+    }
+    const deadline = performance.now() + SEEK_BUDGET_MS;
+    while (replayer.tick < target && !replayer.finished) {
+      replayer.stepSilently();
+      if (performance.now() >= deadline) break;
+    }
+    if (replayer.tick >= target || replayer.finished) {
+      replay.seekTarget = null;
+      this.clearDisplayState();
+      this.onReplayJump?.();
+    }
+  }
+
+  /** Forgets what the feed, alerts and income meter saw of another state. */
+  clearDisplayState(): void {
+    this.accumulator = 0;
+    this.previousPositions.clear();
+    attackAlerts.reset();
+    eventFeed.reset();
+    supplyDropOutcomes.reset();
+    crystalIncome.reset();
   }
 
   /**
@@ -152,11 +249,6 @@ export class MatchLoop {
   /** Starts a new match: a tutorial when one is given, else a skirmish. */
   reset(tutorial: Tutorial | null = null): void {
     this.tutorial = tutorial;
-    this.accumulator = 0;
-    this.previousPositions.clear();
-    attackAlerts.reset();
-    eventFeed.reset();
-    supplyDropOutcomes.reset();
-    crystalIncome.reset();
+    this.clearDisplayState();
   }
 }

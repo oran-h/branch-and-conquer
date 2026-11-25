@@ -7,9 +7,11 @@ Renders 3D models into sprite sheets for the 2D game. The game never loads the m
 ```sh
 pnpm install --frozen-lockfile
 pnpm exec playwright install chromium   # once
-pnpm bake:sprites            # writes the sheets
-pnpm bake:sprites --check    # writes nothing; compares with the committed sheets
+pnpm bake:sprites            # writes only legacy-owned sheets (skips PBR-owned sheets)
+pnpm bake:sprites --check    # writes nothing; compares legacy-owned sheets with committed PNGs
 ```
+
+> **Pipeline ownership:** `soldier`, `tank`, `harvester`, `headquarters`, `pines`, and `granite-rocks` are owned by the PBR render studio (`tools/render-studio`, see `docs/pbr-integration.md`). `pnpm bake:sprites` automatically skips them by default and rejects `--only=<name>` for any PBR-owned sheet so the legacy baker never overwrites PBR outputs. Shared source models remain in `models/` for legacy units (`medic`, `grenadier`, `rpg-soldier`, `shielded-sentinel`, etc.).
 
 The source models in `models/` are committed. The strike drone, the recon drone and the Bulldozer have no model file: `procedural.js` builds them from three.js shapes, so they have no outside source or license. Their origin, license, and SHA-256 are in `models/README.md`, and the tool stops if a file's checksum is different.
 

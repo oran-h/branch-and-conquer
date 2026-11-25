@@ -21,6 +21,8 @@ export type FeedKind =
   | "unit-lost"
   | "building-lost"
   | "building-finished"
+  | "unit-produced"
+  | "under-attack"
   | "research"
   | "delivery"
   | "enemy-destroyed";
@@ -84,7 +86,14 @@ export class EventFeed {
         if (e.tick !== tick) continue;
         if (e.type === "destroyed")
           this.destroyed(e.entityId, e.owner, e.from, tick);
-        else if (e.type === "delivered" && e.owner === 0)
+        else if (e.type === "produced" && e.owner === 0) {
+          const unit = state.entities.find(
+            (entity) => entity.id === e.entityId,
+          );
+          this.add("unit-produced", tick, e.from, {
+            text: `${name(unit?.kind, "Unit")} produced`,
+          });
+        } else if (e.type === "delivered" && e.owner === 0)
           this.delivered(e.amount ?? 0, e.from, tick);
       }
       for (const entity of state.entities) {
@@ -120,6 +129,24 @@ export class EventFeed {
         construction: e.construction,
       });
     this.primed = true;
+  }
+
+  /** Victim-only damage warning, rate-limited near the same position. */
+  attack(
+    victim: Readonly<Point & { kind: EntityKind; health: number }>,
+    tick: number,
+  ): void {
+    if (victim.health <= 0) return;
+    const recent = this.lines.some(
+      (line) =>
+        line.kind === "under-attack" &&
+        tick - line.tick < DELIVERY_MERGE_TICKS &&
+        Math.hypot(line.at.x - victim.x, line.at.y - victim.y) < 3000,
+    );
+    if (!recent)
+      this.add("under-attack", tick, victim, {
+        text: `${name(victim.kind, "Unit")} under attack`,
+      });
   }
 
   private destroyed(id: number, owner: 0 | 1, at: Point, tick: number): void {
@@ -171,6 +198,11 @@ export class EventFeed {
     });
     if (this.lines.length > FEED_KEEP)
       this.lines.splice(0, this.lines.length - FEED_KEEP);
+  }
+
+  /** Bounded, observed events for the current session, newest first. */
+  history(): FeedLine[] {
+    return this.lines.slice().reverse();
   }
 
   /** The lines to show at `tick`, newest first. */

@@ -75,8 +75,8 @@ export function enemyAirThreats(
  * buildings it has seen that can shoot a helicopter and would reach one
  * firing at `target`. A helicopter fires from its own range, so a defender
  * covers the target when it stands within (its range + a helicopter's body +
- * a tile of slack - the helicopter's range) of it: a Tank next to a Harvester
- * does, one three tiles away does not.
+ * a tile of slack - the helicopter's range) of it: a Flak Truck next to a
+ * Harvester does, one five tiles away does not.
  */
 export function coverOf(
   seen: Readonly<GameState>,

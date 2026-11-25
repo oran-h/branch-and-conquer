@@ -48,6 +48,8 @@ import { pruneSnapshots } from "./retention.mjs";
 import { staticPublisherConfig } from "./publisher-config.mjs";
 import { matchEvidence } from "./match-evidence.mjs";
 import { readArtifact } from "./artifacts.mjs";
+import { equivalentBuilds } from "./build-equivalence.mjs";
+import { candidateEvidenceMatches } from "./candidate-evidence.mjs";
 import { storagePath, workspaceStorage } from "./storage.mjs";
 import { planQueue } from "./queue-plan.mjs";
 import {
@@ -176,7 +178,7 @@ function container(work, command, network, log) {
     "--cap-drop=ALL",
     "--security-opt=no-new-privileges",
     "--pids-limit=512",
-    "--cpus=2",
+    "--cpus=4",
     "--memory=4g",
     "--shm-size=1g",
     "--env",
@@ -230,6 +232,24 @@ function prepare(sha, ref) {
     throw new Error("Wrong local revision");
   return { dir, work };
 }
+function verificationEnvironment() {
+  const harnessDigest = hash(
+    Buffer.concat(
+      [
+        ...readdirSync(resolve(ROOT, "scripts/maintainer")).filter(
+          (name) => name.endsWith(".mjs") && !name.endsWith(".test.mjs"),
+        ),
+        "Dockerfile",
+      ]
+        .sort()
+        .map((name) => readFileSync(resolve(ROOT, "scripts/maintainer", name))),
+    ),
+  );
+  const imageId = docker(["image", "inspect", IMAGE, "--format", "{{.Id}}"], {
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  return { harnessDigest, imageId };
+}
 async function verify(sha, ref, metadata, requirements = requirementsFor([])) {
   const { dir, work } = prepare(sha, ref);
   const resultPath = resolve(dir, "result.json");
@@ -246,22 +266,9 @@ async function verify(sha, ref, metadata, requirements = requirementsFor([])) {
       return false;
     }
   }
-  const harnessDigest = hash(
-    Buffer.concat(
-      [
-        ...readdirSync(resolve(ROOT, "scripts/maintainer")).filter(
-          (name) => name.endsWith(".mjs") && !name.endsWith(".test.mjs"),
-        ),
-        "Dockerfile",
-      ]
-        .sort()
-        .map((name) => readFileSync(resolve(ROOT, "scripts/maintainer", name))),
-    ),
-  );
-  const imageId = docker(["image", "inspect", IMAGE, "--format", "{{.Id}}"], {
-    stdio: ["ignore", "pipe", "pipe"],
-  });
+  const { harnessDigest, imageId } = verificationEnvironment();
   if (
+    !args.includes("--fresh") &&
     cached?.passed &&
     cached.requirementsDigest === requirementsDigest(requirements) &&
     Object.entries(metadata).every(([key, value]) => cached[key] === value) &&
@@ -297,6 +304,7 @@ async function verify(sha, ref, metadata, requirements = requirementsFor([])) {
     imageId,
     harnessDigest,
     fullMatch,
+    startedAt: new Date().toISOString(),
     checks: [],
     passed: false,
   };
@@ -359,6 +367,8 @@ async function verify(sha, ref, metadata, requirements = requirementsFor([])) {
   } finally {
     closeSync(fd);
     result.finishedAt = new Date().toISOString();
+    result.seconds =
+      (Date.parse(result.finishedAt) - Date.parse(result.startedAt)) / 1000;
     result.logDigest = hash(readFileSync(logPath));
     save(resultPath, result);
     console.log(`Evidence: ${resultPath}`);
@@ -497,6 +507,157 @@ async function commitRequirements(sha) {
   }
   return requirementsFor(files);
 }
+async function adoptCandidate(revision, tree, requirements) {
+  if (args.includes("--fresh") || args.includes("--full-match")) return null;
+  const proof =
+    integration.state.current?.revision === revision
+      ? integration.state.current.candidateEvidence
+      : null;
+  if (
+    !proof ||
+    proof.tree !== tree ||
+    !/^[a-f0-9]{40}$/.test(proof.merge ?? "")
+  )
+    return null;
+  const candidateDir = resolve(storagePath(STATE, "runs"), proof.merge);
+  const candidateWork = resolve(candidateDir, "source");
+  const tested = load(resolve(candidateDir, "result.json"));
+  const { harnessDigest, imageId } = verificationEnvironment();
+  if (
+    !candidateEvidenceMatches(
+      proof,
+      tested,
+      requirements,
+      harnessDigest,
+      imageId,
+    )
+  )
+    return null;
+  try {
+    if (
+      !existsSync(resolve(candidateWork, "node_modules")) ||
+      hash(readFileSync(resolve(candidateDir, "checks.log"))) !==
+        tested.logDigest ||
+      digestBuild(candidateWork) !== tested.buildDigest ||
+      git(["rev-parse", "HEAD^{tree}"], candidateWork) !== tree
+    )
+      return null;
+    clean(candidateWork);
+    if (
+      requirements.fullMatch &&
+      matchEvidence(
+        readArtifact(candidateWork, "output/full-match-report.json"),
+      ).reportDigest !== tested.matchEvidence?.reportDigest
+    )
+      return null;
+  } catch {
+    return null;
+  }
+  const { dir, work } = prepare(revision, revision);
+  if (git(["rev-parse", "HEAD^{tree}"], work) !== tree)
+    throw new Error("Actual-main source tree changed");
+  clean(work);
+  const cached = load(resolve(dir, "result.json"));
+  if (
+    cached?.passed &&
+    cached.main === revision &&
+    cached.evidenceOrigin?.merge === proof.merge &&
+    cached.evidenceOrigin.logDigest === tested.logDigest &&
+    cached.harnessDigest === harnessDigest &&
+    cached.imageId === imageId &&
+    cached.requirementsDigest === requirementsDigest(requirements) &&
+    existsSync(resolve(work, "node_modules")) &&
+    existsSync(resolve(dir, "adoption-build.log")) &&
+    existsSync(resolve(work, "apps/web/dist/build-info.json")) &&
+    hash(readFileSync(resolve(dir, "adoption-build.log"))) ===
+      cached.logDigest &&
+    digestBuild(work) === cached.buildDigest
+  ) {
+    equivalentBuilds(candidateWork, proof.merge, work, revision);
+    console.log(
+      "Reusing actual-main build and explicitly inherited candidate tests",
+    );
+    return { ...cached, dir, work };
+  }
+  // Preserve any previous actual-main failure; normal failure guards also refuse
+  // quarantined revisions before reaching this function.
+  if (cached && !cached.passed) return null;
+  const logPath = resolve(dir, "adoption-build.log"),
+    fd = openSync(logPath, "w");
+  const started = Date.now();
+  let equivalence;
+  try {
+    container(
+      work,
+      "pnpm install --frozen-lockfile --store-dir /pnpm-store",
+      "bridge",
+      fd,
+    );
+    try {
+      container(work, "pnpm build", "none", fd);
+    } catch (error) {
+      if (error.exitCode > 0 && error.exitCode < 125)
+        error.failedCheck = "pnpm build";
+      throw error;
+    }
+    clean(work);
+    try {
+      equivalence = equivalentBuilds(
+        candidateWork,
+        proof.merge,
+        work,
+        revision,
+      );
+    } catch (error) {
+      save(resolve(dir, "equivalence-fallback.json"), {
+        revision,
+        candidate: proof.merge,
+        reason: error.message,
+        at: new Date().toISOString(),
+      });
+      console.log(
+        "Build equivalence not established; running full actual-main verification",
+      );
+      return null;
+    }
+  } finally {
+    closeSync(fd);
+  }
+  const result = {
+    schema: 1,
+    repository: REPOSITORY,
+    main: revision,
+    policyVersion: requirements.policyVersion,
+    requirementsDigest: requirementsDigest(requirements),
+    imageId,
+    harnessDigest,
+    passed: true,
+    checks: [
+      {
+        command: "pnpm build",
+        exitCode: 0,
+        seconds: Math.ceil((Date.now() - started) / 1000),
+      },
+    ],
+    evidenceOrigin: {
+      ...proof,
+      kind: "tested-identical-tree",
+      checks: tested.checks,
+      fullMatch: tested.fullMatch,
+      matchEvidence: tested.matchEvidence,
+    },
+    equivalence,
+    buildDigest: digestBuild(work),
+    logDigest: hash(readFileSync(logPath)),
+    completedAt: new Date().toISOString(),
+    finishedAt: new Date().toISOString(),
+  };
+  save(resolve(dir, "result.json"), result);
+  console.log(
+    `Actual-main build matches candidate; inherited tests: ${proof.merge}`,
+  );
+  return { ...result, dir, work };
+}
 async function verifyMain(sha = undefined) {
   const revision = sha ?? (await mainRef());
   if (revision !== (await mainRef()))
@@ -506,7 +667,9 @@ async function verifyMain(sha = undefined) {
   const requirements = await commitRequirements(revision);
   let result;
   try {
-    result = await verify(revision, revision, { main: revision }, requirements);
+    result =
+      (await adoptCandidate(revision, commit.tree.sha, requirements)) ??
+      (await verify(revision, revision, { main: revision }, requirements));
   } catch (error) {
     if (error.failedCheck) {
       integration.save(
@@ -600,33 +763,34 @@ function releaseIO() {
         sha,
         result.work,
       ]);
-      // Node HTTP integrity and a browser's own asset request path can diverge
-      // during rollout. Establish bounded bootstrap convergence without retrying
-      // or weakening the functional suite that follows.
+      // Browser bytes, both native journeys and actual capture share two fresh contexts.
       container(
         result.work,
-        `node scripts/maintainer/verify-browser-deployment.mjs ${production} ${sha} /work output/production-readiness`,
-        "bridge",
-      );
-      // Real hosted assets get the same production assertions, with no credentials.
-      container(
-        result.work,
-        `BAC_BASE_URL=${production} BAC_EXPECTED_REVISION=${sha} pnpm test:production`,
+        `node scripts/maintainer/verify-browser-deployment.mjs ${production} ${sha} /work output/production-readiness --journey`,
         "bridge",
       );
     },
     async capture(sha, result) {
-      container(
-        result.work,
-        `node scripts/capture-production.mjs ${production} ${sha} output/production-capture`,
-        "bridge",
+      const capture = JSON.parse(
+        readArtifact(
+          result.work,
+          "output/production-capture/capture.json",
+          65536,
+        ),
       );
-      readArtifact(
+      const image = readArtifact(
         result.work,
-        "output/production-capture/capture.json",
-        65536,
+        "output/production-capture/game.jpg",
       );
-      readArtifact(result.work, "output/production-capture/game.jpg");
+      if (
+        capture.revision !== sha ||
+        capture.productionUrl !== new URL(production).href ||
+        capture.source !== "verified-hosted-journey" ||
+        capture.imageSha256 !== hash(image)
+      )
+        throw new Error(
+          "Verified hosted capture is missing or changed; repair the pinned release",
+        );
     },
     async archive(result) {
       run(
@@ -703,6 +867,8 @@ async function cleanup() {
       ledger.state.attempt?.previousGood?.revision,
       ledger.state.rollback?.revision,
       integration.state.current?.revision,
+      integration.state.current?.candidateEvidence?.merge,
+      integration.state.current?.evidenceOrigin?.merge,
     ].filter(Boolean),
   );
   for (let page = 1; ; page++) {
@@ -712,6 +878,13 @@ async function cleanup() {
     for (const pr of prs)
       if (pr.merge_commit_sha) pinned.add(pr.merge_commit_sha);
     if (prs.length < 100) break;
+  }
+  for (const revision of [...pinned]) {
+    const result = load(
+      resolve(storagePath(STATE, "runs"), revision, "result.json"),
+    );
+    if (/^[a-f0-9]{40}$/.test(result?.evidenceOrigin?.merge ?? ""))
+      pinned.add(result.evidenceOrigin.merge);
   }
   const ids = docker(["ps", "--format", "{{.ID}}"], {
     stdio: ["ignore", "pipe", "pipe"],
@@ -881,7 +1054,14 @@ try {
       await commentsFor(api, number),
       requirements,
     );
-    if (!existing) {
+    // Fresh verification of an unchanged head (for example after retention)
+    // needs a new immutable receipt when its evidence identity changed.
+    if (
+      !existing ||
+      ["buildDigest", "logDigest", "harnessDigest", "completedAt"].some(
+        (key) => existing.receipt[key] !== result[key],
+      )
+    ) {
       const { dir, work, passed, imageId, ...receipt } = result;
       void dir;
       void work;
@@ -1031,6 +1211,18 @@ try {
     }
     if ((await mainRef()) !== pr.base.sha)
       throw new Error("Main advanced; retest against the new base");
+    const testedResult = load(
+      resolve(storagePath(STATE, "runs"), pr.merge_commit_sha, "result.json"),
+    );
+    if (
+      !testedResult?.passed ||
+      ["buildDigest", "logDigest", "harnessDigest"].some(
+        (key) => testedResult[key] !== matched.receipt[key],
+      )
+    )
+      throw new Error(
+        "Merged candidate evidence unavailable; actual main requires fresh verification",
+      );
     const merged = await api(`${repoPath}/pulls/${number}/merge`, "PUT", {
       sha: pr.head.sha,
       merge_method: "merge",
@@ -1061,7 +1253,25 @@ try {
     }
     integration.save(
       "merged-main-pending",
-      pendingIntegration(integration.state, merged.sha, tree),
+      pendingIntegration(integration.state, merged.sha, tree, {
+        ...Object.fromEntries(
+          [
+            "pr",
+            "head",
+            "base",
+            "merge",
+            "tree",
+            "buildDigest",
+            "logDigest",
+            "harnessDigest",
+            "imageId",
+            "requirementsDigest",
+            "completedAt",
+          ].map((key) => [key, matched.receipt[key]]),
+        ),
+        imageId: testedResult.imageId,
+        receiptId: matched.comment.id,
+      }),
     );
     console.log(`Merged verified PR #${number}: ${merged.sha}`);
   } else if (action === "release-status")
@@ -1154,7 +1364,7 @@ try {
   else if (action === "preview") await publish(true);
   else
     throw new Error(
-      "Usage: scan | queue-plan | test-pr N [--full-match] | review-controls N --review-file FILE [--recovery] | review N --head SHA --event EVENT --review-file FILE | attest N --review-file FILE | note-review N | update-branch N | retry-gate N | merge N [--recovery] | verify-main [--full-match] | integration-status | publish-main [--recovery] | release-status | storage-status | freeze --reason-file FILE | resume --reason-file FILE | rollback --reason-file FILE [--revision SHA] | protect-history | cleanup [--apply] | sync-main | preview N",
+      "Usage: scan | queue-plan | test-pr N [--full-match] | review-controls N --review-file FILE [--recovery] | review N --head SHA --event EVENT --review-file FILE | attest N --review-file FILE | note-review N | update-branch N | retry-gate N | merge N [--recovery] | verify-main [--full-match] [--fresh] | integration-status | publish-main [--recovery] | release-status | storage-status | freeze --reason-file FILE | resume --reason-file FILE | rollback --reason-file FILE [--revision SHA] | protect-history | cleanup [--apply] | sync-main | preview N",
     );
 } finally {
   rmSync(lock, { recursive: true, force: true });

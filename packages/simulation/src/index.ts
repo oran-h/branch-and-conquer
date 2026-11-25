@@ -19,7 +19,12 @@ export {
 } from "./systems/cable-car";
 export { autoTargetable, orderTargetCheck } from "./target-rules";
 export { survivedAllWaves } from "./systems/survival";
-export { canTarget, isAirborne, layerOf } from "./targeting";
+export {
+  canTarget,
+  isAirborne,
+  layerOf,
+  targetLayerRefusal,
+} from "./targeting";
 export { airstrikeAvailability } from "./systems/airstrikes";
 export {
   camouflageAvailable,

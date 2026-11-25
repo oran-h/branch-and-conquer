@@ -21,12 +21,20 @@ function selectedHQ(): Entity | undefined {
   );
 }
 
+const DRONE_PROMPT =
+  "Click explored ground to target the strike drone. Escape or right click cancels.";
+const DRONE_CANCELLED = "Strike drone cancelled.";
+
 export function targetingDrone(): boolean {
   if (
     targetingHQ !== undefined &&
     (selectedHQ()?.id !== targetingHQ || view.state.outcome !== "playing")
-  )
+  ) {
     targetingHQ = undefined;
+    // The headquarters is no longer selected (#507): stop asking for a
+    // target, but keep any newer message, such as the match result.
+    if (view.message === DRONE_PROMPT) view.message = DRONE_CANCELLED;
+  }
   return targetingHQ !== undefined;
 }
 
@@ -59,7 +67,7 @@ export function droneAim(
 export function toggleDrone(): void {
   if (targetingDrone()) {
     cancelDrone();
-    view.message = "Strike drone cancelled.";
+    view.message = DRONE_CANCELLED;
     return;
   }
   const hq = selectedHQ();
@@ -72,8 +80,7 @@ export function toggleDrone(): void {
   }
   enterTargeting("drone");
   targetingHQ = hq.id;
-  view.message =
-    "Click explored ground to target the strike drone. Escape or right click cancels.";
+  view.message = DRONE_PROMPT;
 }
 
 export function handleDroneClick(
@@ -84,7 +91,7 @@ export function handleDroneClick(
   if (!targetingDrone() || targetingHQ === undefined) return false;
   if (button === 2) {
     cancelDrone();
-    view.message = "Strike drone cancelled.";
+    view.message = DRONE_CANCELLED;
   } else if (button === 0 && !dragged) {
     if (
       issue({

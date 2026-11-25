@@ -103,4 +103,11 @@ test("blocked exits do not promise later completion", async ({ page }) => {
     "Exit blocked",
     "Waiting for exit",
   ]);
+  // A finished unit waiting at a blocked exit refunds its full price (#89).
+  await expect(
+    page.locator("#queue .queue-item").first().locator(".queue-cancel"),
+  ).toHaveAttribute(
+    "aria-label",
+    `Cancel Sentinel · Refund ${DEFINITIONS.soldier.cost} credits`,
+  );
 });

@@ -185,6 +185,9 @@ describe("the opponent's forward Turrets", () => {
         const state = ready(owner);
         state.players[owner].credits = credits;
         const [rx, ry] = BATTLEFIELDS["verdant-divide"].rally[owner];
+        // Satisfy the #429 Flak Truck quota so Normal AI chooses an Attack Helicopter next.
+        for (let i = 0; i < 2; i++)
+          spawnEntity(state, "flak-truck", owner, tileCenter(rx + i, ry));
         spawnEntity(state, "aircraft", owner === 0 ? 1 : 0, tileCenter(rx, ry));
         state.difficulty = "normal";
         const commands = new SkirmishOpponent().commands(state, owner);

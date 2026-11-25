@@ -12,6 +12,7 @@ import { updateEnemyHqStatus } from "./enemy-hq-status";
 import { $ } from "./dom";
 import { formatMatchTime } from "./match-summary";
 import { showResult } from "./result-screen";
+import { updateReplayUi } from "./replay-bar";
 import { updateIdleHarvestersButton } from "./idle-harvesters-button";
 import { disarmRestart } from "./restart-confirmation";
 import { updateSurvivalHud } from "./survival";
@@ -51,22 +52,25 @@ export class MatchPanel {
       units.filter((e) => DEFINITIONS[e.kind].behavior === "combat").length,
     ).padStart(2, "0");
 
+    const paused = view.replay ? view.replay.paused : view.paused;
     const bannerHidden =
-      !view.paused || !view.started || state.outcome !== "playing";
+      !paused || !view.started || state.outcome !== "playing" || !!view.replay;
     $("paused-banner").hidden = bannerHidden;
     if (bannerHidden) disarmRestart();
     // The tutorial's director lives outside the saved state (#147).
     $("pause-save").hidden = view.practice;
-    $("pause").innerHTML =
-      `${view.paused ? "Resume" : "Pause"} <kbd>SPACE</kbd>`;
+    $("pause").innerHTML = `${paused ? "Resume" : "Pause"} <kbd>SPACE</kbd>`;
     $("message").textContent = view.patrolMode
       ? "Click the far end of the patrol route. Esc cancels."
       : view.attackMode
         ? "Attack move: click a destination on the battlefield."
         : view.message;
-    if (state.outcome !== "playing") {
+    // A replay ends in the same state as the match; it must not show the
+    // result card again or count the match a second time.
+    if (state.outcome !== "playing" && !view.replay) {
       settleSavedGame();
       showResult(state);
     }
+    updateReplayUi();
   }
 }

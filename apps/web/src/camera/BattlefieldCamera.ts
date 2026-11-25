@@ -34,12 +34,12 @@ export class BattlefieldCamera {
     };
   }
 
-  /** Zoom that shows the entire battlefield with a minimal margin. */
+  /** Zoom that shows the entire battlefield cleanly (tiny 1px/side safety epsilon for exact fit). */
   private fitZoom(): number {
     const map = this.mapPixels;
     return Math.min(
-      this.camera.width / (map.width + 24),
-      this.camera.height / (map.height + 24),
+      this.camera.width / (map.width + 2),
+      this.camera.height / (map.height + 2),
     );
   }
 
@@ -47,12 +47,12 @@ export class BattlefieldCamera {
     return Math.min(MIN_ZOOM, this.fitZoom());
   }
 
-  /** Bounds that let the map be centered at the current zoom without exposing large empty margins. */
+  /** Bounds that clamp strictly to map edges during Pan/Zoom and center cleanly in Fit Map. */
   private updateBounds(): void {
     const map = this.mapPixels,
       zoom = this.camera.zoom;
-    const padX = Math.max(16, (this.camera.width / zoom - map.width) / 2);
-    const padY = Math.max(16, (this.camera.height / zoom - map.height) / 2);
+    const padX = Math.max(0, (this.camera.width / zoom - map.width) / 2);
+    const padY = Math.max(0, (this.camera.height / zoom - map.height) / 2);
     this.camera.setBounds(
       -padX,
       -padY,

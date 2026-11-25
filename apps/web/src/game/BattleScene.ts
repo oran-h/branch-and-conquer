@@ -20,6 +20,9 @@ import { GAME_SPEED_FACTORS, settings } from "../settings";
 import { preloadSurface } from "../art/battlefield-surface";
 import { preloadSheets } from "../art/units3d";
 import { resetDiagnostics } from "../diagnostics";
+import { BUILD_INFO } from "../build-info";
+import { ReplayPlayback } from "../replay/playback";
+import { matchRecorder } from "../replay/record";
 import { WORLD_TO_SCREEN } from "../rendering/metrics";
 import type { BattlefieldId, Point } from "@bac/shared";
 export class BattleScene extends Phaser.Scene {
@@ -51,7 +54,52 @@ export class BattleScene extends Phaser.Scene {
     this.controls = new BattlefieldInput(this, this.cameraController, (id) =>
       this.battlefieldRenderer.entities.spriteFor(id),
     );
+    this.loop.onReplayJump = () => this.battlefieldRenderer.reset();
     this.markReady();
+  }
+  /**
+   * Opens the replay of the finished match on screen. The finished match is
+   * kept aside and shown again when the replay is closed. Returns false when
+   * there is no finished, recorded match to watch.
+   */
+  startReplay(): boolean {
+    const record = matchRecorder.record();
+    if (!record || view.replay || view.state.outcome === "playing")
+      return false;
+    const playback = new ReplayPlayback(record, view.state);
+    view.replay = playback;
+    view.state = playback.state;
+    // Paused keeps every order control refusing, as it does in a paused match.
+    view.paused = true;
+    this.enterOrLeaveReplay(
+      "Replay: watch the match again; orders are disabled.",
+    );
+    return true;
+  }
+  /** Closes the replay and shows the finished match and its results again. */
+  stopReplay(): void {
+    const playback = view.replay;
+    if (!playback) return;
+    view.replay = null;
+    view.state = playback.live;
+    view.paused = false;
+    this.enterOrLeaveReplay("Match finished.");
+  }
+  /** Jumps the replay to a tick; the match loop gets there over some frames. */
+  seekReplay(tick: number): void {
+    view.replay?.seek(tick);
+  }
+  private enterOrLeaveReplay(message: string): void {
+    view.selected = [];
+    clearControlGroups();
+    view.attackMode = false;
+    view.patrolMode = false;
+    view.inspectingResult = false;
+    view.message = message;
+    this.loop.clearDisplayState();
+    this.controls.reset();
+    this.battlefieldRenderer.reset();
+    this.cameraController.reset();
   }
   get camera(): BattlefieldCamera {
     return this.cameraController;
@@ -136,6 +184,12 @@ export class BattleScene extends Phaser.Scene {
     }
     view.started = true;
     view.paused = false;
+    // The tutorial's start is scripted, so only real matches can be replayed.
+    matchRecorder.begin(
+      view.state,
+      this.mode !== "tutorial",
+      BUILD_INFO.revision,
+    );
     view.message =
       this.mode === "survival"
         ? "Survival: build up your defenses. The first wave arrives in one minute."
@@ -185,6 +239,10 @@ export class BattleScene extends Phaser.Scene {
     loaded?: GameState,
   ): void {
     const difficulty = view.state.difficulty;
+    view.replay = null;
+    // A new match, including one loaded from the save slot, has no recording
+    // of the previous one; `start` begins a new one for matches that can be.
+    matchRecorder.clear();
     view.inspectingResult = false;
     view.resumedFromSave = false;
     // A tutorial-origin run never counts as an ordinary skirmish.
@@ -233,6 +291,7 @@ export class BattleScene extends Phaser.Scene {
       return;
     if (
       view.inspectingResult ||
+      view.replay ||
       (view.started && !view.paused && view.state.outcome === "playing")
     )
       this.cameraController.pan(

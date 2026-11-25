@@ -339,3 +339,67 @@ test("restarting a match runs one music loop from the beginning", async ({
   expect(opening).toEqual([110, 220]);
   expect(errors).toEqual([]);
 });
+
+test("distinct action sounds follow command outcomes and mute settings", async ({
+  page,
+}) => {
+  await recordTones(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.evaluate(async () => {
+    const path = "/src/audio.ts";
+    const audio = await import(/* @vite-ignore */ path);
+    audio.setCategoryVolume("music", 0);
+  });
+  await clearTones(page);
+  const result = await page.evaluate(async () => {
+    const path = "/src/game/session.ts";
+    const { issue, view } = await import(/* @vite-ignore */ path);
+    view.state.players[0].credits = 10000;
+    return issue({
+      type: "build",
+      buildingKind: "turret",
+      tileX: -1,
+      tileY: -1,
+    });
+  });
+  expect(result).toBe(false);
+  await expect.poll(() => tones(page)).toEqual([220]);
+  await clearTones(page);
+  await page.evaluate(async () => {
+    const path = "/src/game/session.ts";
+    const { issue } = await import(/* @vite-ignore */ path);
+    issue({ type: "produce", headquartersId: 1, kind: "soldier" });
+  });
+  await expect.poll(() => tones(page)).toEqual(PURCHASE);
+  await page.evaluate(() => window.__BAC__!.advance(1));
+  await clearTones(page);
+  const cancelled = await page.evaluate(async () => {
+    const path = "/src/game/session.ts";
+    const { issue } = await import(/* @vite-ignore */ path);
+    return issue({ type: "cancel", headquartersId: 1 });
+  });
+  expect(cancelled).toBe(true);
+  await expect.poll(() => tones(page)).toEqual([350]);
+  await clearTones(page);
+  const deployed = await page.evaluate(async () => {
+    const path = "/src/game/session.ts";
+    const { issue } = await import(/* @vite-ignore */ path);
+    return issue({
+      type: "build",
+      buildingKind: "turret",
+      tileX: 13,
+      tileY: 37,
+    });
+  });
+  expect(deployed).toBe(true);
+  await expect.poll(() => tones(page)).toEqual([180]);
+  await page.locator("#audio").click();
+  await clearTones(page);
+  await page.evaluate(async () => {
+    const path = "/src/game/session.ts";
+    const { issue } = await import(/* @vite-ignore */ path);
+    issue({ type: "build", buildingKind: "turret", tileX: -1, tileY: -1 });
+  });
+  expect(await tones(page)).toEqual([]);
+});

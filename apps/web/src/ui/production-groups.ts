@@ -1,5 +1,5 @@
 import type { UnitDefinition, UnitKind } from "@bac/shared";
-import { DEFINITIONS, HEALERS, UNIT_KINDS } from "@bac/content";
+import { DEFINITIONS, HEALERS, UNIT_KINDS, VEHICLE_KINDS } from "@bac/content";
 
 export type ProductionGroupId = "infantry" | "vehicles" | "support" | "ships";
 
@@ -31,7 +31,8 @@ export function productionGroupOf(
   if (
     definition.layer === "air" ||
     definition.armor === "heavy" ||
-    definition.weapon === "cannon"
+    definition.weapon === "cannon" ||
+    VEHICLE_KINDS.has(kind)
   )
     return "vehicles";
   return "infantry";

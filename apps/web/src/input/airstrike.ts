@@ -14,12 +14,20 @@ function selectedHQ(): Entity | undefined {
   );
 }
 
+const AIRSTRIKE_PROMPT =
+  "Click the center of the run. Escape or right click cancels.";
+const AIRSTRIKE_CANCELLED = "Airstrike cancelled.";
+
 export function targetingAirstrike(): boolean {
   if (
     targetingHQ !== undefined &&
     (selectedHQ()?.id !== targetingHQ || view.state.outcome !== "playing")
-  )
+  ) {
     targetingHQ = undefined;
+    // The headquarters is no longer selected (#507): stop asking for a
+    // target, but keep any newer message, such as the match result.
+    if (view.message === AIRSTRIKE_PROMPT) view.message = AIRSTRIKE_CANCELLED;
+  }
   return targetingHQ !== undefined;
 }
 export function cancelAirstrike(): void {
@@ -47,7 +55,7 @@ export function airstrikeAim(world: Point | undefined): AimedTile[] {
 export function toggleAirstrike(): void {
   if (targetingAirstrike()) {
     cancelAirstrike();
-    view.message = "Airstrike cancelled.";
+    view.message = AIRSTRIKE_CANCELLED;
     return;
   }
   const hq = selectedHQ();
@@ -60,7 +68,7 @@ export function toggleAirstrike(): void {
   }
   enterTargeting("airstrike");
   targetingHQ = hq.id;
-  view.message = "Click the center of the run. Escape or right click cancels.";
+  view.message = AIRSTRIKE_PROMPT;
 }
 
 export function handleAirstrikeClick(
@@ -71,7 +79,7 @@ export function handleAirstrikeClick(
   if (!targetingAirstrike() || targetingHQ === undefined) return false;
   if (button === 2) {
     cancelAirstrike();
-    view.message = "Airstrike cancelled.";
+    view.message = AIRSTRIKE_CANCELLED;
   } else if (button === 0 && !dragged) {
     if (
       issue({

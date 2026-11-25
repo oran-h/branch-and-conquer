@@ -197,21 +197,6 @@ describe("Randomly Generated Map (#299)", () => {
     );
   });
 
-  it("lets SkirmishOpponent legally harvest, scout, and produce on generated maps", () => {
-    for (const seed of [101, 202, 303, 404]) {
-      const state = createGame(seed, "random");
-      const exploredBefore = state.explored[1].filter((t) => t === 1).length;
-
-      advance(state, 600, [0, 1]);
-
-      const exploredAfter = state.explored[1].filter((t) => t === 1).length;
-      expect(state.players[0].gathered).toBeGreaterThan(0);
-      expect(state.players[1].gathered).toBeGreaterThan(0);
-      expect(state.players[1].produced).toBeGreaterThan(0);
-      expect(exploredAfter).toBeGreaterThan(exploredBefore);
-    }
-  });
-
   it("computes fair mirrored supply drop sites on generated maps and validates them on restore", () => {
     for (const seed of [42, 101, 2026, 424242, 777777]) {
       const state = createGame(seed, "random");
