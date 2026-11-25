@@ -430,6 +430,9 @@ export function restore(snapshot: string): GameState {
       entity.clearProgress < 0
     )
       throw new Error("Unsupported or invalid snapshot");
+    if (!Object.hasOwn(entity, "kills")) entity.kills = 0;
+    else if (!Number.isSafeInteger(entity.kills) || entity.kills < 0)
+      throw new Error("Unsupported or invalid snapshot");
     // Older snapshots omit `cargoValue` (defaulting to `cargo` at 1:1).
     // A present value must be a valid integer between standard and rich yield.
     if (

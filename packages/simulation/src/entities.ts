@@ -47,6 +47,7 @@ export function spawnEntity(
     lastAttackerId: null,
     lastAttackedTick: -1,
     clearProgress: 0,
+    kills: 0,
   };
   state.entities.push(entity);
   return entity;

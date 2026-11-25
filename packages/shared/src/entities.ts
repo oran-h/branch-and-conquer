@@ -247,6 +247,8 @@ export interface Entity extends Point {
   lastAttackedTick: number;
   /** Ticks accumulated toward clearing the current obstacle tile. */
   clearProgress: number;
+  /** Enemy units this one has killed (veterancy); buildings stay 0. */
+  kills: number;
   /**
    * Original idle position recorded when an idle combat unit steps forward
    * to engage a nearby enemy within its guard radius (#509). Cleared once it
