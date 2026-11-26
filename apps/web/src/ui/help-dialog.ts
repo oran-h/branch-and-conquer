@@ -37,6 +37,8 @@ import { unitRosterHtml } from "./unit-roster";
 const REFINERY = DEFINITIONS.refinery;
 const SNIPER = DEFINITIONS["sniper-tower"];
 const DOME = DEFINITIONS["iron-dome"];
+const UAV = DEFINITIONS.uav;
+const TRANSPORT = DEFINITIONS["troop-transport"];
 const PORT = DEFINITIONS.port;
 const GUNBOAT = DEFINITIONS.gunboat;
 const EFFICIENCY = UPGRADES["production-efficiency"];
@@ -57,8 +59,9 @@ export function helpDialog(): string {
       <dl id="manual-controls">
       <dt>Left click / drag</dt><dd>Select one / many units</dd>
       <dt>Double-click unit</dt><dd>Select all visible units of the same type</dd>
-      <dt>Shift + select</dt><dd>Add units to your selection</dd>
-      <dt>Dig trench</dt><dd>Select one Sentinel to dig a sandbagged trench on its tile or an open tile within 2 tiles for 60 credits (up to 8 per team). Friendly infantry can enter trenches for 35% damage reduction, while enemy units and vehicles are blocked and must route around. Right click or Escape cancels targeting.</dd>
+      <dt>Shift + select</dt><dd>Add or remove individual units (Shift-drag still adds units)</dd>
+      <dt>Tank</dt><dd>A heavy armored unit. It costs more and takes longer to build than a Sentinel, but hits harder.</dd>
+      <dt>Dig trench</dt><dd>Select one Sentinel to dig a sandbagged trench on its tile or an open tile within 2 tiles for 60 credits (up to 8 per team). Friendly infantry can enter trenches for 35% damage reduction, while enemy units and vehicles are blocked and must route around. Select Fill trench and click an adjacent friendly trench to remove it and recover half its cost. Right click or Escape cancels targeting.</dd>
       <dt>Bulldozer + right click rock / C</dt><dd>Clear a loose rock into open ground over 3 seconds. Copper Spring cliffs are permanent.</dd>
       <dt>Lakes, forests, and mud</dt><dd>Lakes block ground units and construction, though units can fire across them. Dense forest blocks ground movement. Sparse forests slow ground movement by 30% and mud slows it by 45%. Aircraft fly over these tiles and ships use water and bridges. Buildings require open ground. Ground units can take diagonal steps and may route through slow terrain.</dd>
       <dt>High ground &amp; vantage points</dt><dd>Units and defenses on high ground gain +1 tile range and +15% damage against lower targets, while uphill fire deals 20% less damage. Securing a hilltop Vantage Point grants +1 extra tile of range on that hill and lets you build Turrets and Sniper Towers within 3 tiles of the beacon.</dd>
@@ -75,6 +78,8 @@ export function helpDialog(): string {
       <dt>Building → Repair</dt><dd>Select a damaged building to repair it. The price is proportional to the damage (a full repair costs half the building's price); health returns over 10 seconds while it keeps fighting, and the same building can be repaired again 30 seconds after a repair starts. Headquarters cannot be repaired.</dd>
       <dt>Tank Cannon / Siege Shells</dt><dd>Select a Tank or an Artillery to buy its damage upgrade for that unit only. The unit keeps fighting while it installs, then deals more damage per shot and shows a gold ring, a chevron badge and a faint gold tint. Bought per unit. An order for several units applies to all of them or none: if one is lost before the order is carried out, nothing is charged. The upgrade price is never refunded, whether the unit is lost or sold; selling returns only the value of the unit itself.</dd>
       <dt>Sell</dt><dd>Sell selected units and buildings on your territory for half their base price, scaled by remaining health and shield. Selling a Port also refunds the ships in its queue, as Cancel would. Crystals a Harvester carries are lost. The headquarters, tunnel entrances, underground units, sites under construction and buildings being repaired cannot be sold.</dd>
+      <dt>Headquarters → UAV</dt><dd>Costs ${UAV.cost} credits and takes ${UAV.buildTicks / TICKS_PER_SECOND} seconds to build. Right click ground to send it there: it circles that area and reveals what it overflies. It never fires by itself: right click a ground target in its area and it fires one of its ${UAV.munitions!.load} munitions every ${UAV.cooldown / TICKS_PER_SECOND} seconds until the target is destroyed or out of sight. With none left it flies home, rearms for ${UAV.munitions!.rearmTicks / TICKS_PER_SECOND} seconds at your headquarters and returns to its area; Return to rearm sends it early. It flies too high for rifles, Turrets, Sniper Towers and Artillery: only Attack Helicopters and Iron Domes can shoot it down.</dd>
+      <dt>Headquarters → Troop Transport</dt><dd>Costs ${TRANSPORT.cost} credits and takes ${TRANSPORT.buildTicks / TICKS_PER_SECOND} seconds to build. It is a fast, fragile, unarmed jeep that carries up to ${TRANSPORT.transport!.capacity} Sentinels. Select Sentinels and right click your transport to send them aboard: they walk to it and board, and cannot be ordered or hit while inside. Select the transport and press Unload to put them down on free tiles around it. If it is destroyed its Sentinels come out with half their health, and any that find no free tile are lost.</dd>
       <dt>Headquarters → Airstrike</dt><dd>Click the center of a row of three tiles to spend ${AIRSTRIKE_COST} credits. A plane flies across the map and drops missiles in sequence. Each hit deals ${AIRSTRIKE_DAMAGE} damage to friendly and enemy units and buildings on that tile (headquarters are not damaged; Attack Helicopters fly clear of the missiles). Right click or Escape cancels targeting.</dd>
       <dt>Headquarters → Map scan</dt><dd>Spend ${SCAN_COST} credits to reveal the whole battlefield, including enemy units, for ${seconds(SCAN_TICKS)} seconds. The fog returns exactly as it was: scanning never reveals ground permanently, and it does not reveal mines, enemy credits or research. Your weapons still need their own sight, so Artillery cannot fire at a target the scan alone reveals.</dd>
       <dt>Headquarters → Base Blast</dt><dd>Once per match, for a base under siege: click twice to confirm. A red zone of ${BASE_BLAST_RADIUS / TILE} tiles around your headquarters charges for ${BASE_BLAST_CHARGE_TICKS / TICKS_PER_SECOND} seconds, then every unit above ground in it, yours too, takes ${BASE_BLAST_DAMAGE} damage. Attack Helicopters are hit too; underground troops and buildings are not hurt. A traveller that exits into the zone before detonation is hit. The headquarters loses a quarter of its health, and the enemy can retreat while it charges. The computer fires its own when you besiege its base: pull back from its red zone.</dd>
@@ -109,8 +114,10 @@ export function helpDialog(): string {
       <dt>1–9 twice quickly</dt><dd>Select a control group and centre the camera on it (B goes back); double-clicking its button in the group bar does the same</dd>
       <dt>WASD / arrows</dt><dd>Pan the camera</dd>
       <dt>Click / drag minimap</dt><dd>Move the camera across the battlefield. While Attack move or Patrol is armed, a click sets its destination instead</dd>
+      <dt>Double-click minimap</dt><dd>Move the camera there and zoom in to a close-up (never zooms out)</dd>
       <dt>Right click minimap</dt><dd>Order selected units (or set rally point) without moving the camera</dd>
       <dt>Mouse wheel / H</dt><dd>Zoom toward the mouse pointer / select and focus headquarters</dd>
+      <dt>Trackpad swipe or pinch</dt><dd>Zoom gradually toward the pointer: the zoom follows the size of the movement instead of a full step for each small scroll</dd>
       <dt>B</dt><dd>Return to the view you left with H or the Headquarters button</dd>
       <dt>Camera controls above the minimap</dt><dd>Use minus and plus to zoom around the center of your view; the percentage shows the current zoom. Fit map shows the whole battlefield and keeps it fitted when you resize, until you move or zoom again. Tab between these buttons and press Enter or Space to use them, including while paused or inspecting the final battlefield.</dd>
       <dt>Space / Escape</dt><dd>Pause / clear selection</dd>

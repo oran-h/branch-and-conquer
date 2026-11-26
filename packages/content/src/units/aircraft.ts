@@ -40,6 +40,8 @@ export const aircraftDefinition: UnitDefinition = {
   // Rockets for the ground; against another flyer it fires its chin gun for
   // 60% of the damage and no splash (#328 phase 2: helicopters fight in the air).
   targets: ["ground", "air"],
+  // Its chin gun also reaches the high-flying UAV (#589).
+  reachesHighAltitude: true,
   airDamagePercent: 60,
   // An enemy helicopter within sight comes first: it breaks off a raid or an
   // assault to fight it, then carries on (not during a plain move).

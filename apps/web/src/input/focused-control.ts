@@ -56,6 +56,30 @@ export function releasePointerFocus(root: HTMLElement): void {
   });
 }
 
+let pointerActivated: HTMLElement | null = null;
+
+/**
+ * Records the control that each pointer click activates, before any of its
+ * own handlers run, so a dialog it opens can tell whether its opener was
+ * clicked with the mouse (#563). A keyboard-dispatched click (`detail` 0)
+ * clears the record: Tab + Space/Enter keeps focus on the opener (#74).
+ */
+export function trackPointerActivation(doc: Document): void {
+  doc.addEventListener(
+    "click",
+    (event) => {
+      pointerActivated =
+        event.detail === 0 ? null : focusedControl(event.target);
+    },
+    true,
+  );
+}
+
+/** Whether the most recent click on `control` came from a pointer. */
+export function activatedByPointer(control: Element | null): boolean {
+  return control !== null && control === pointerActivated;
+}
+
 /**
  * Drops Enter on a stale focused control and moves focus to the page. Runs in
  * the capture phase, before any other handler or the native activation.

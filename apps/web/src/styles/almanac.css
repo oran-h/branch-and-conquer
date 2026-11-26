@@ -26,7 +26,7 @@
 }
 .almanac-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
   gap: 10px;
 }
 .almanac-card {
@@ -34,8 +34,8 @@
   grid-template-columns: 76px 1fr;
   gap: 14px;
   padding: 14px;
-  background: #1f2b23;
-  border: 1px solid #a7bc8133;
+  background: #0e120e80;
+  border: 1px solid #3c4738;
   border-radius: 3px;
 }
 .almanac-portrait {
@@ -44,7 +44,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #142019;
+  background: #171d15;
   border: 1px solid #ffffff10;
   border-radius: 3px;
   font-size: 26px;

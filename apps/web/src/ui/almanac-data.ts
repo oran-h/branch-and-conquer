@@ -76,6 +76,9 @@ const ROLES: Partial<Record<EntityKind, string>> = {
     "A heavy gunship that flies over rocks, buildings and ground units and fires rocket salvos that also hit the enemies next to its target. It hunts unescorted Tanks and Harvesters well, and fights other flyers with a weaker chin gun. General ground units cannot shoot it down: only pieces whose Targets row reads Air only or Ground and air (Flak Trucks, Turrets and other helicopters) can answer it, and mines and airstrikes miss it. When it is shot down it spins to the ground, and the falling wreck damages everything beneath it, yours included.",
   "flak-truck":
     "Your mobile anti-air escort. Fast enough to travel with ground armies and long-ranged enough to shut down Attack Helicopters, Anti-Tank Drones and Strike Drones. It hits air targets only and has light armor, so ground units and RPG Soldiers can eliminate it to open your force to air raids.",
+  uav: "A high-flying watcher with a strike: send it to an area and it circles there, revealing what it overflies. It never fires by itself: right-click a ground target and it spends one of its 15 munitions per shot. When they run out it flies home, rearms at your headquarters and returns to its circle; Return to rearm sends it early. Only Attack Helicopters and Iron Domes can reach it.",
+  "troop-transport":
+    "A fast, fragile, unarmed jeep that carries up to four Sentinels across the map. Right-click it with Sentinels selected and they walk aboard; select it and press Unload to put them down on free tiles around it. It never fights, and if it is destroyed its Sentinels come out with half their health, or are lost if there is no room.",
   artillery:
     "A mobile siege gun that can hit the enemy base from friendly territory. Right-click an enemy to prioritize it during the long reload cycle.",
   medic:
@@ -147,8 +150,15 @@ export function armorNote(
 }
 
 const ALL_KINDS = Object.keys(DEFINITIONS) as EntityKind[];
-/** One flying and one ground kind, used to ask `canTarget` about each layer. */
-const AIR_KIND = ALL_KINDS.find((kind) => DEFINITIONS[kind].layer === "air");
+/**
+ * One flying, one high-flying (the UAV, #589) and one ground kind, used to
+ * ask `canTarget` about each.
+ */
+const AIR_KIND = ALL_KINDS.find(
+  (kind) =>
+    DEFINITIONS[kind].layer === "air" && !DEFINITIONS[kind].highAltitude,
+);
+const HIGH_KIND = ALL_KINDS.find((kind) => DEFINITIONS[kind].highAltitude);
 const GROUND_KIND = ALL_KINDS.find(
   (kind) => (DEFINITIONS[kind].layer ?? "ground") === "ground",
 );
@@ -163,9 +173,12 @@ export function targetsLabel(kind: EntityKind): string | undefined {
   if (!AIR_KIND || !GROUND_KIND) return undefined;
   const ground = canTarget({ kind }, { kind: GROUND_KIND });
   const air = canTarget({ kind }, { kind: AIR_KIND });
-  if (ground && air) return "Ground and air";
+  // Only a few weapons reach the high-flying UAV, so the row names it.
+  const high =
+    HIGH_KIND !== undefined && canTarget({ kind }, { kind: HIGH_KIND });
+  if (ground && air) return high ? "Ground, air and UAV" : "Ground and air";
   if (ground) return "Ground only";
-  if (air) return "Air only";
+  if (air) return high ? "Air and UAV" : "Air only";
   return undefined;
 }
 

@@ -224,6 +224,8 @@ resumes from snapshots and is private to the owner during a match.
 
 The Iron Dome (`content/src/units/iron-dome.ts`) is a `defense` building with `targets: ["air"]` and one shot (400 damage) above any flyer's health (the Attack Helicopter has 350), so a hit destroys an Aircraft. An airstrike is not an entity but an `AirstrikeFlight` record, so `resolveAirstrikes` asks `shootDownStrikePlane` (`simulation/src/systems/interception.ts`) once per tick for each strike whose plane is still flying. The plane is on the strike's row at `aircraftColumn`, so a dome engages it as soon as it comes within range of that point, from simulation positions and ticks only. What is drawn never decides a hit.
 
+The UAV (#589, `content/src/units/uav.ts`) is an air unit with `highAltitude`. `canTarget` refuses a high flyer to any weapon whose definition lacks `reachesHighAltitude`, which only the Attack Helicopter and the Iron Dome set, so every attack order, automatic target and interface check agrees. Its `TARGET_RULES` entry has no automatic classes, so it holds fire and strikes only ordered ground targets. `Entity.uav` (`UavState`) holds its munitions, loiter point and step, and whether it is returning or rearming; `updateUav` (`simulation/src/systems/uav.ts`) flies it straight to a move point and then round a twelve-point integer circle, runs an attack order through `updateCombatUnit` and counts a munition whenever that fires, and after the last one flies it home to rearm for `munitions.rearmTicks`. The `rearm` command sends it early. `uavStateValid` limits restored values to those the system produces.
+
 ### Ordering, recorded
 
 Within one tick, for each strike, `resolveAirstrikes` does these in order:
@@ -301,3 +303,7 @@ Native radio cards show both armies' roster and remaining credits before launch.
 
 Skirmish openings compose with the local Save/Continue slot. `BattleScene.reset` keeps its loaded `GameState` argument and accepts the new-game opening separately, so continuing uses the restored state and restarting uses its opening. New-game radio choices cannot override a continued match. The menu compacts introductory text when Continue is visible to retain access to both controls and opening cards on short screens.
 Naval mode composes with Random map selection and the local Save/Continue slot. Tidal Reach remains paired exclusively with Naval Warfare, while land modes retain their selected map and random seed. The save envelope accepts the naval mode and restores its validated exact state. Existing legal Sentinel land-mine placements on the home islands also round-trip, without adding sea-mine behavior or changing the shared mine representation.
+
+## Filling trenches
+
+A Sentinel can fill a friendly trench on its tile or an adjacent tile with the deterministic `fill-trench` command. Validation checks ownership, range and pending duplicates; execution rechecks before removing the trench and refunding half its cost. Infantry remain on the tile and no longer receive cover. The command shape is accepted by saved games, and older snapshots require no new state.

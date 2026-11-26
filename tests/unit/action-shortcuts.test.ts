@@ -36,6 +36,7 @@ function key(
     ctrlKey: false,
     metaKey: false,
     altKey: false,
+    shiftKey: false,
     target,
     ...rest,
   };
@@ -87,6 +88,20 @@ describe("shortcut keys", () => {
       kind: "harvester",
     });
     expect(shortcutAction(key("KeyG"))).toEqual({ type: "select-army" });
+    expect(shortcutAction(key("KeyG", { shiftKey: true }))).toEqual({
+      type: "select-idle-combat",
+    });
+    expect(
+      shortcutAction(
+        key("KeyG", {
+          shiftKey: true,
+          insideTextEntry: true,
+        }),
+      ),
+    ).toBeNull();
+    expect(
+      shortcutAction(key("KeyG", { shiftKey: true, ctrlKey: true })),
+    ).toBeNull();
     expect(shortcutAction(key("KeyY"))).toBeNull();
     expect(shortcutAction(key("Digit1"))).toBeNull();
   });

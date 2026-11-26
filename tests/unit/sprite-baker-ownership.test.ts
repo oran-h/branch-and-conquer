@@ -42,7 +42,15 @@ describe("sprite-baker PBR/legacy output ownership", () => {
       expect(selected).not.toContain(migrated);
     }
     // Genuinely remaining legacy outputs stay active in the legacy baker.
-    expect(selected.sort()).toEqual(["moss-rocks", "recon", "terrain"]);
+    // The UAV (#589) and the Troop Transport (#392) are baked here too, like
+    // the recon drone.
+    expect(selected.sort()).toEqual([
+      "moss-rocks",
+      "recon",
+      "terrain",
+      "troop-transport",
+      "uav",
+    ]);
   });
 
   it("does not register conflicting legacy pines or granite-rocks sheets", () => {
@@ -57,7 +65,7 @@ describe("sprite-baker PBR/legacy output ownership", () => {
   });
 
   it("allows --only for remaining legacy sheets and rejects unknown names", () => {
-    for (const legacy of ["recon", "moss-rocks", "terrain"]) {
+    for (const legacy of ["recon", "moss-rocks", "terrain", "uav"]) {
       const picked = selectSheets(legacy);
       expect(picked).toHaveLength(1);
       expect(picked[0]?.[0]).toBe(legacy);

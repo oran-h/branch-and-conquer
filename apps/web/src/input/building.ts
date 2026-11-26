@@ -1,3 +1,4 @@
+import { showCommandTab } from "../ui/command-tabs";
 import { TILE, type ConstructibleKind, type Point } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
 
@@ -74,6 +75,7 @@ export function buildFromShortcut(kind: ConstructibleKind): void {
     if (decision.reason) view.message = decision.reason;
     return;
   }
+  showCommandTab("buildings");
   togglePlacement(kind);
 }
 

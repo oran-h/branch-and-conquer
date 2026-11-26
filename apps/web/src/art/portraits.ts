@@ -81,8 +81,9 @@ export function drawPortrait(
   kind: EntityKind,
   owner: PlayerId,
   canvas: HTMLCanvasElement,
+  upgraded = false,
 ): boolean {
-  const frame = portraitFrame(scene, kind, owner);
+  const frame = portraitFrame(scene, kind, owner, upgraded);
   if (frame) {
     const crop = portraitFrames.get(frame);
     drawFittedPortrait(crop, canvas);

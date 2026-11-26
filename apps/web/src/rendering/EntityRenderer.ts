@@ -17,6 +17,7 @@ import {
   protectedTunnel,
 } from "@bac/simulation";
 import { drawBarrel, drawConstruction, drawRepair } from "./buildings";
+import { drawLoiterCircle, drawMunitionPips } from "./uav-overlay";
 import { DamageEffects } from "./damage";
 import { activeRifleHits, drawRifleHit, recoil } from "./rifle-hit";
 import { activeHitFlashes, hitFlashTint } from "./hit-flash";
@@ -29,7 +30,12 @@ import { orient } from "./orientation";
 import { drawIronDomeEffects } from "./iron-dome";
 import { drawRotorWash, FallingWrecks, HelicopterRotors } from "./helicopter";
 import { drawPortPier } from "./port";
-import { drawUpgradeLook, upgradeLook, UPGRADED_TINT } from "./upgrade-look";
+import {
+  drawUpgradeLook,
+  upgradeLook,
+  UPGRADED_TINT,
+  visualUpgradeFor,
+} from "./upgrade-look";
 
 const SHIELD_BREAK_TICKS = 10;
 /** `Phaser.TintModes` values; this module imports Phaser for types only. */
@@ -128,19 +134,24 @@ export class EntityRenderer {
       }
       // Pre-rendered 3D sprites use one frame per direction instead of rotating.
       const sheet = entitySheet(entity.kind);
+      const upgraded =
+        visualUpgradeFor(state, entity.kind, entity.owner) !== null;
+      const desiredTexture = spriteTexture(entity.kind, entity.owner, upgraded);
       let sprite = this.sprites.get(entity.id);
       if (!sprite) {
-        sprite = this.scene.add.image(
-          0,
-          0,
-          spriteTexture(entity.kind, entity.owner),
-        );
+        sprite = this.scene.add.image(0, 0, desiredTexture);
         if (sheet) sprite.setOrigin(sheet.origin.x, sheet.origin.y);
         this.sprites.set(entity.id, sprite);
         this.spriteOwners.set(entity.id, entity.owner);
-      } else if (this.spriteOwners.get(entity.id) !== entity.owner) {
-        // A captured building keeps its sprite but takes its new owner's colour.
-        sprite.setTexture(spriteTexture(entity.kind, entity.owner));
+      } else if (
+        this.spriteOwners.get(entity.id) !== entity.owner ||
+        (sheet &&
+          sprite.texture?.key !== desiredTexture &&
+          typeof sprite.setTexture === "function" &&
+          (!this.scene.textures || this.scene.textures.exists(desiredTexture)))
+      ) {
+        // Live seamless swap for upgrades and captured buildings, preserving facing/stride frame.
+        sprite.setTexture(desiredTexture, sprite.frame?.name);
         this.spriteOwners.set(entity.id, entity.owner);
       }
       const previous = previousPositions.get(entity.id) ?? entity;
@@ -347,6 +358,8 @@ export class EntityRenderer {
           g.lineStyle(1, 0xbad787, 0.5);
           g.lineBetween(x, ringY, x, y - lift);
         }
+        // A UAV of yours shows the area it circles (#589).
+        if (entity.uav && entity.owner === 0) drawLoiterCircle(ground, entity);
         const baseRange = DEFINITIONS[entity.kind].range;
         if (baseRange > 0 && entityElevation(state, entity) > 0) {
           ground.lineStyle(1, 0xd8ec9c, 0.34);
@@ -422,6 +435,14 @@ export class EntityRenderer {
           width * Math.max(0, entity.health / entity.maxHealth),
           3,
         );
+        // A selected UAV of yours shows its munitions under the bar (#589).
+        if (entity.uav && entity.owner === 0 && selected)
+          drawMunitionPips(
+            g,
+            entity,
+            x,
+            barY + (entity.maxShield > 0 ? 8 : 5) + 1,
+          );
         if (entity.maxShield > 0) {
           g.fillStyle(0x1d3540, 0.95);
           g.fillRect(x - width / 2, barY + 4, width, 2);

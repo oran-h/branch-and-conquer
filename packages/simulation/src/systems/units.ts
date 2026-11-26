@@ -9,6 +9,9 @@ import { updateInterceptor } from "./interceptor";
 import { updateDefense } from "./defense";
 import { approachCableCar } from "./cable-car";
 import { updateBulldozer } from "./clearing";
+import { updateUav } from "./uav";
+import { updateTransport } from "./transport";
+import { approachTransport } from "./passengers";
 function updateHarvester(
   state: GameState,
   entity: Entity,
@@ -50,6 +53,7 @@ const behaviors: Record<
   defense: updateDefense,
   clear: updateBulldozer,
   intercept: updateInterceptor,
+  transport: updateTransport,
 };
 export function updateUnit(
   state: GameState,
@@ -59,6 +63,11 @@ export function updateUnit(
 ): void {
   if (entity.order.type === "board-cable-car")
     return approachCableCar(state, entity);
+  // A Sentinel walking to a Troop Transport (#392) boards it on arrival.
+  if (entity.order.type === "board-transport")
+    return approachTransport(state, entity);
+  // A UAV (#589) has its own flight, loiter and munitions rules.
+  if (entity.uav) return updateUav(state, entity, observer);
   // Only the harvester behaviour reads the territory rules (#365).
   behaviors[DEFINITIONS[entity.kind].behavior](
     state,

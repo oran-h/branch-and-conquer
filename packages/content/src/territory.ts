@@ -80,10 +80,15 @@ export const TERRITORY: TerritoryRules = {
 const positive = (n: number) => Number.isSafeInteger(n) && n > 0;
 
 /**
- * Work units never push the border: Harvesters and the Bulldozer (#267) do
- * not fight, so they cannot take ground for free.
+ * Work units never push the border: Harvesters, the Bulldozer (#267) and
+ * the Troop Transport (#392) do not fight, so they cannot take ground for
+ * free.
  */
-export const WORKER_BEHAVIORS: readonly string[] = ["harvest", "clear"];
+export const WORKER_BEHAVIORS: readonly string[] = [
+  "harvest",
+  "clear",
+  "transport",
+];
 
 /** Throws when the rules are inconsistent or let a flyer, ship or harvester count. */
 export function validateTerritory(rules: TerritoryRules): void {

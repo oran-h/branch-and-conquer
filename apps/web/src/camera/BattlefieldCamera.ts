@@ -14,7 +14,7 @@ const MIN_VISIBLE_TILES = 14;
 const MAX_ZOOM = 1.6;
 /** The closest zoom-out limit; small screens may go further to fit the whole map. */
 const MIN_ZOOM = 0.42;
-const PAN_KEYS = ["A", "D", "W", "S", "LEFT", "RIGHT", "UP", "DOWN"] as const;
+type PanKey = "A" | "D" | "W" | "S" | "LEFT" | "RIGHT" | "UP" | "DOWN";
 const ARROW_KEYS: readonly string[] = ["LEFT", "RIGHT", "UP", "DOWN"];
 
 export class BattlefieldCamera {
@@ -120,13 +120,33 @@ export class BattlefieldCamera {
   reset(): void {
     this.followedUnitId = null;
     this.bookmark.clear();
-    const startZoom = Math.min(
+    this.camera.setZoom(this.readableZoom());
+    this.updateBounds();
+    this.focusHeadquarters();
+  }
+
+  /** The starting view's zoom: tiles at their natural size, or enough of them across a narrow viewport. */
+  private readableZoom(): number {
+    const zoom = Math.min(
       DEFAULT_ZOOM,
       this.camera.width / (MIN_VISIBLE_TILES * TILE_PIXELS),
     );
-    this.camera.setZoom(Math.max(this.minZoom(), startZoom));
+    return Math.max(this.minZoom(), zoom);
+  }
+
+  /**
+   * Centres on a battlefield point (screen pixels at zoom 1) and zooms in to
+   * at least the starting view's readable zoom (#602). It never zooms out, so
+   * a closer view the player chose is kept.
+   */
+  closeUpOnScreenPoint(point: Point): void {
+    const zoom = Math.min(
+      MAX_ZOOM,
+      Math.max(this.camera.zoom, this.readableZoom()),
+    );
+    this.camera.setZoom(zoom);
     this.updateBounds();
-    this.focusHeadquarters();
+    this.centerOnScreenPoint(point);
   }
 
   /**
@@ -272,26 +292,45 @@ export class BattlefieldCamera {
   }
 
   /**
-   * Pans with the held keys. Without `arrows` (a focused form field owns the
-   * arrow keys), only WASD pans.
+   * Pans by a screen-space pointer drag delta (middle-mouse drag), scaled by
+   * the current zoom so the battlefield tracks directly beneath the cursor.
+   */
+  panByScreenDelta(dx: number, dy: number): void {
+    if (!dx && !dy) return;
+    this.fittingMap = false;
+    this.followedUnitId = null;
+    const camera = this.camera;
+    camera.scrollX = camera.clampX(camera.scrollX - dx / camera.zoom);
+    camera.scrollY = camera.clampY(camera.scrollY - dy / camera.zoom);
+  }
+
+  /**
+   * Pans with the held keys and optional viewport edge-scroll direction.
+   * Without `arrows` (a focused form field owns the arrow keys), only WASD
+   * and edge scrolling pan.
    */
   pan(
     keys: Record<string, Phaser.Input.Keyboard.Key>,
     delta: number,
     arrows = true,
+    edge?: Point,
   ): void {
     const speed =
         (delta * PAN_SPEED_FACTORS[settings().panSpeed]) / this.camera.zoom,
       camera = this.camera;
-    const down = (key: (typeof PAN_KEYS)[number]) =>
+    const down = (key: PanKey) =>
       keys[key]!.isDown && (arrows || !ARROW_KEYS.includes(key));
-    if (PAN_KEYS.some(down)) {
-      this.fittingMap = false;
-      this.followedUnitId = null;
-    }
-    if (down("A") || down("LEFT")) camera.scrollX -= speed;
-    if (down("D") || down("RIGHT")) camera.scrollX += speed;
-    if (down("W") || down("UP")) camera.scrollY -= speed;
-    if (down("S") || down("DOWN")) camera.scrollY += speed;
+    const keyX =
+      (down("D") || down("RIGHT") ? 1 : 0) -
+      (down("A") || down("LEFT") ? 1 : 0);
+    const keyY =
+      (down("S") || down("DOWN") ? 1 : 0) - (down("W") || down("UP") ? 1 : 0);
+    const moveX = keyX !== 0 ? keyX : (edge?.x ?? 0);
+    const moveY = keyY !== 0 ? keyY : (edge?.y ?? 0);
+    if (!moveX && !moveY) return;
+    if (this.fittingMap) this.fittingMap = false;
+    this.followedUnitId = null;
+    camera.scrollX = camera.clampX(camera.scrollX + moveX * speed);
+    camera.scrollY = camera.clampY(camera.scrollY + moveY * speed);
   }
 }

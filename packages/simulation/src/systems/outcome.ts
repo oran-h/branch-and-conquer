@@ -5,9 +5,11 @@ import { headquarters } from "../entities";
 import { event } from "../events";
 import { startCrash } from "./crashes";
 import { survivedAllWaves } from "./survival";
+import { releaseWreckage } from "./passengers";
 export function resolveOutcome(state: GameState): void {
   for (const entity of state.entities.filter((e) => e.health <= 0)) {
     state.players[entity.owner].lost++;
+    releaseWreckage(state, entity);
     event(state, "destroyed", entity, entity);
     dropSalvage(state, entity);
     startCrash(state, entity);

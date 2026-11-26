@@ -17,6 +17,7 @@ export const VEHICLE_KINDS: ReadonlySet<EntityKind> = new Set<EntityKind>([
   "harvester",
   "heavy-harvester",
   "bulldozer",
+  "troop-transport",
   "gunboat",
 ]);
 
@@ -43,5 +44,12 @@ export const TARGET_RULES: Partial<Record<EntityKind, TargetRule>> = {
     automatic: ["vehicle"],
     ordered: ["vehicle", "building"],
     reason: "RPG soldiers can only attack vehicles and buildings.",
+  },
+  // The UAV (#589) never picks a target by itself: it fires only where its
+  // player orders, so its 15 munitions are spent on the player's choices.
+  uav: {
+    automatic: [],
+    ordered: ["infantry", "vehicle", "building"],
+    reason: "The UAV strikes ground targets only.",
   },
 };

@@ -34,6 +34,7 @@ export type ShortcutAction =
   | { type: "produce"; kind: UnitKind }
   | { type: "build"; kind: ConstructibleKind }
   | { type: "select-army" }
+  | { type: "select-idle-combat" }
   | { type: "camouflage" };
 
 const ACTIONS = new Map<string, ShortcutAction>([
@@ -64,7 +65,7 @@ export function isTextEntryTarget(target: EventTarget | null): boolean {
 
 export type ShortcutKeyEvent = Pick<
   KeyboardEvent,
-  "code" | "ctrlKey" | "metaKey" | "altKey" | "target"
+  "code" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey" | "target"
 >;
 
 /**
@@ -76,6 +77,8 @@ export function shortcutAction(event: ShortcutKeyEvent): ShortcutAction | null {
   const action = ACTIONS.get(event.code);
   if (!action || event.ctrlKey || event.metaKey || event.altKey) return null;
   if (isTextEntryTarget(event.target)) return null;
+  if (action.type === "select-army" && event.shiftKey)
+    return { type: "select-idle-combat" };
   return action;
 }
 

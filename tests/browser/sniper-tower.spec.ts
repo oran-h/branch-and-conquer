@@ -79,8 +79,7 @@ async function buildTower(
   whilePreviewing?: (site: ScreenPoint) => Promise<unknown>,
 ) {
   const build = page.getByRole("button", { name: /Build Sniper Tower/ });
-  const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
-  await page.mouse.click(hq.x, hq.y);
+  await page.locator("#production-group-toggle-buildings").click();
   await expect(build).toBeEnabled();
   await build.click();
   await expect(build).toHaveAttribute("aria-pressed", "true");

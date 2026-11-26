@@ -1,4 +1,4 @@
-import type { Entity, GameState } from "@bac/shared";
+import { TICKS_PER_SECOND, type Entity, type GameState } from "@bac/shared";
 import {
   carriedCreditValue,
   constructionTotal,
@@ -29,6 +29,9 @@ export function describeOrder(entity: Entity, state?: GameState): string {
     return `Under construction · ${done}% · ${entity.kind === "tunnel-entrance" ? "protected from enemy attacks until both entrances finish" : "inactive until complete"}`;
   }
   if (entity.repair) return "Repairing · health restores over time";
+  if (entity.uav) return describeUav(entity, state);
+  const seats = DEFINITIONS[entity.kind].transport?.capacity;
+  if (seats) return describeTransport(entity, seats);
   if (DEFINITIONS[entity.kind].behavior === "defense") {
     const { targets } = DEFINITIONS[entity.kind];
     // An air-only battery never fires at the ground, so it says what it hits.
@@ -87,3 +90,35 @@ export function describeOrder(entity: Entity, state?: GameState): string {
 }
 export const unitName = (entity: Entity): string =>
   DEFINITIONS[entity.kind].name;
+
+/** A Troop Transport's load and what the player can do with it (#392). */
+function describeTransport(entity: Entity, seats: number): string {
+  const aboard = entity.passengers?.length ?? 0;
+  const moving =
+    entity.order.type === "move" || entity.order.type === "attack-move";
+  return `${moving ? "Driving" : "Ready"} · Sentinels aboard ${aboard}/${seats} · right click it with Sentinels selected to board · Unload puts them down`;
+}
+
+/**
+ * A UAV's state (#589): where it is in its loiter, strike and rearm cycle,
+ * with the munitions it has left.
+ */
+function describeUav(entity: Entity, state?: GameState): string {
+  const uav = entity.uav!;
+  const load = DEFINITIONS[entity.kind].munitions!.load;
+  const munitions = `Munitions ${uav.munitions}/${load}`;
+  if (uav.rearmUntil !== null) {
+    const left = state
+      ? Math.max(0, Math.ceil((uav.rearmUntil - state.tick) / TICKS_PER_SECOND))
+      : undefined;
+    return left === undefined
+      ? `Rearming · ${munitions}`
+      : `Rearming · ${left}s · ${munitions}`;
+  }
+  if (uav.returning) return `Returning to rearm · ${munitions}`;
+  if (entity.order.type === "attack") return `Striking · ${munitions}`;
+  if (entity.order.type !== "idle") return `Flying to position · ${munitions}`;
+  return uav.loiter
+    ? `Circling · ${munitions} · Right click a ground target to strike`
+    : `Holding · ${munitions} · Right click to send it to an area`;
+}

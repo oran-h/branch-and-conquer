@@ -36,6 +36,7 @@ test("valid preferences survive saving and a fresh load, with legacy sound migra
     combatVolume: 0,
     interfaceVolume: 75,
     panSpeed: "fast" as const,
+    edgeScroll: false,
     gameSpeed: "slow" as const,
     showControlHints: false,
     teamMarkers: true,

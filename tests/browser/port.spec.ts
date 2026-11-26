@@ -129,10 +129,11 @@ test("build a Port on a river bank, train a Gunboat there, and it sails on the w
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());
   await frames(page);
 
-  // Select the headquarters, press Build Port, and the status line says where.
+  // Open the Buildings tab, press Build Port, and the status line says where.
   const hqAt = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
   await page.mouse.click(hqAt.x, hqAt.y);
   await expect(page.locator("#selection-title")).toHaveText("Headquarters");
+  await page.locator("#production-group-toggle-buildings").click();
   const buildPort = page.getByRole("button", { name: /Build Port/ });
   await expect(buildPort).toBeVisible();
   await expect(buildPort).toBeEnabled();

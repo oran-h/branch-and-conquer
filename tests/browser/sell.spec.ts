@@ -307,9 +307,6 @@ test("C: the headquarters alone and an empty selection offer no Sell button", as
   const hq = await point(page, 1);
   await page.mouse.click(hq.x, hq.y);
   await expect(page.locator("#selection-title")).toHaveText("Headquarters");
-  await expect(
-    page.getByRole("button", { name: /Build Turret/ }),
-  ).toBeVisible();
   await expect(sell).toBeHidden();
   // Control: a unit next to it does offer selling.
   const sentinel = await point(page, 4);

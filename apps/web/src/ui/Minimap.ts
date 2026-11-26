@@ -37,8 +37,9 @@ const TILE_SIZE = 4;
 /**
  * Overview of the battlefield as the player knows it: terrain, crystals and
  * both armies on explored ground, unexplored ground dark, and the current
- * camera view. Clicking or dragging moves the camera; it never
- * issues orders or changes the selection.
+ * camera view. Clicking or dragging moves the camera, and a double-click also
+ * zooms in to a close-up there (#602); it never issues orders or changes the
+ * selection.
  */
 export class Minimap {
   private readonly context: CanvasRenderingContext2D;
@@ -46,6 +47,12 @@ export class Minimap {
   private terrainMap: Battlefield | null = null;
   private terrainObstacles = -1;
   private dragging = false;
+  /**
+   * Left presses in a row that moved the camera. A double-click zooms in only
+   * when both of its presses did, so a press taken by an armed Attack move or
+   * Patrol never ends in a zoom.
+   */
+  private cameraPresses = 0;
   private readonly alerts = new AttackAlertDisplay();
   private readonly blastWarning = $("base-blast-alert");
   private readonly supplyDrop = new SupplyDropMinimap();
@@ -75,15 +82,28 @@ export class Minimap {
         e.button === 0 &&
         this.terrainMap &&
         this.onTarget?.(this.toWorld(e, this.terrainMap), e.shiftKey)
-      )
+      ) {
+        this.cameraPresses = 0;
         return;
+      }
       if (e.button === 0) {
+        this.cameraPresses++;
         this.dragging = true;
         canvas.setPointerCapture(e.pointerId);
         this.moveCamera(e);
-      } else if (e.button === 2 && this.terrainMap && this.onOrder) {
-        this.onOrder(this.toWorld(e, this.terrainMap), e.shiftKey);
+      } else {
+        this.cameraPresses = 0;
+        if (e.button === 2 && this.terrainMap && this.onOrder)
+          this.onOrder(this.toWorld(e, this.terrainMap), e.shiftKey);
       }
+    });
+    canvas.addEventListener("dblclick", (e) => {
+      const presses = this.cameraPresses;
+      this.cameraPresses = 0;
+      if (e.button !== 0 || presses < 2) return;
+      const camera = this.camera();
+      if (camera && this.terrainMap)
+        camera.closeUpOnScreenPoint(this.toBattlefield(e, this.terrainMap));
     });
     canvas.addEventListener("pointermove", (e) => {
       if (this.dragging) this.moveCamera(e);
@@ -97,7 +117,7 @@ export class Minimap {
     canvas.addEventListener("pointercancel", stop);
   }
 
-  private pointerFraction(e: PointerEvent): Point {
+  private pointerFraction(e: MouseEvent): Point {
     return minimapFraction(
       this.canvas,
       getComputedStyle(this.canvas),
@@ -107,7 +127,7 @@ export class Minimap {
   }
 
   /** Converts a pointer position on the minimap to a battlefield position in screen pixels at zoom 1. */
-  private toBattlefield(e: PointerEvent, map: Battlefield): Point {
+  private toBattlefield(e: MouseEvent, map: Battlefield): Point {
     const f = this.pointerFraction(e);
     return {
       x: f.x * map.width * TILE_PIXELS,

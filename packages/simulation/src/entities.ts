@@ -53,6 +53,14 @@ export function spawnEntity(
     lastAttackedTick: -1,
     clearProgress: 0,
   };
+  if (def.munitions)
+    entity.uav = {
+      munitions: def.munitions.load,
+      loiter: null,
+      loiterStep: 0,
+      returning: false,
+      rearmUntil: null,
+    };
   state.entities.push(entity);
   return entity;
 }

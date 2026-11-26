@@ -85,7 +85,7 @@ function nextAction(
     return "Right-click crystals to harvest or ground to move.";
   if (selected.some((e) => e.kind === "bulldozer"))
     return "Right-click a rock obstacle to clear it, or press C to target.";
-  return "Click a unit to select it. Shift-click to add units or drag to select a group.";
+  return "Click a unit to select it. Shift-click to add or remove individual units; drag to select a group.";
 }
 
 export function updateControlHint(

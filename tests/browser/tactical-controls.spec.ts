@@ -204,6 +204,7 @@ test("minimap right-click orders units, sets HQ rally, and cancels targeting wit
       .toEqual(edge.tile);
   }
 
+  await page.locator("#production-group-toggle-buildings").click();
   const buildBtn = page.getByRole("button", { name: /Build Turret/ });
   await buildBtn.click();
   await expect(buildBtn).toHaveAttribute("aria-pressed", "true");

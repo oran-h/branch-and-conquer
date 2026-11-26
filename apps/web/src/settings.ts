@@ -16,6 +16,7 @@ export interface Settings {
   /** Orders, purchases, unit-ready and alert sounds, from 0 to 100, relative to the master volume. */
   interfaceVolume: number;
   panSpeed: PanSpeed;
+  edgeScroll: boolean;
   gameSpeed: GameSpeed;
   showControlHints: boolean;
   teamMarkers: boolean;
@@ -53,6 +54,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   combatVolume: 100,
   interfaceVolume: 100,
   panSpeed: "normal",
+  edgeScroll: true,
   gameSpeed: "normal",
   showControlHints: true,
   teamMarkers: false,
@@ -85,6 +87,10 @@ export function parseSettings(
   const panSpeed = PAN_SPEEDS.includes(value.panSpeed as PanSpeed)
     ? (value.panSpeed as PanSpeed)
     : DEFAULT_SETTINGS.panSpeed;
+  const edgeScroll =
+    typeof value.edgeScroll === "boolean"
+      ? value.edgeScroll
+      : DEFAULT_SETTINGS.edgeScroll;
   const gameSpeed = GAME_SPEEDS.includes(value.gameSpeed as GameSpeed)
     ? (value.gameSpeed as GameSpeed)
     : DEFAULT_SETTINGS.gameSpeed;
@@ -100,6 +106,7 @@ export function parseSettings(
     combatVolume: percent("combatVolume"),
     interfaceVolume: percent("interfaceVolume"),
     panSpeed,
+    edgeScroll,
     gameSpeed,
     showControlHints,
     teamMarkers,

@@ -87,13 +87,14 @@ test("a confirmed Base Blast charges a visible zone, the opponent retreats and u
   );
   await frames(page);
 
-  // Select the headquarters with a native click; the button needs two clicks.
+  // Open the Abilities tab; Base Blast needs two clicks.
   const at = await page.evaluate(
     (id) => window.__BAC__!.screenPoint(id)!,
     hq.id,
   );
   await page.mouse.click(at.x, at.y);
   await expect(page.locator("#selection-title")).toHaveText("Headquarters");
+  await page.locator("#production-group-toggle-abilities").click();
   const button = page.locator("#base-blast");
   await expect(button).toBeVisible();
   await expect(button).toBeEnabled();

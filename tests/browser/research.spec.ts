@@ -64,10 +64,11 @@ test("researches Sentinel Weapons from headquarters alongside production and upg
   await expect(damageValue).toHaveText("13 / shot before armor");
   await expect(research).toBeHidden();
 
-  // Headquarters offers the upgrade with its price and explanation.
+  // Upgrades tab offers the upgrade with its price and explanation.
   await clickEntity(page, hqId);
   await expect(page.locator("#selection-title")).toHaveText(/Headquarters/);
   await expect(damageValue).toHaveText("No attack");
+  await page.locator("#production-group-toggle-upgrades").click();
   await expect(research).toBeVisible();
   await expect(research).toBeEnabled();
   await expect(status).toHaveText("◆ 150");
@@ -109,7 +110,9 @@ test("researches Sentinel Weapons from headquarters alongside production and upg
   await page.getByRole("button", { name: /^Resume/ }).click();
   await expect(page.locator("#paused-banner")).toBeHidden();
   const beforeProduce = await state(page);
+  await page.locator("#production-group-toggle-infantry").click();
   await page.locator("#produce-soldier").click();
+  await page.locator("#production-group-toggle-upgrades").click();
   await page.getByRole("button", { name: /^Pause/ }).click();
   // The click may land before the next tick; apply the pending command.
   if ((await state(page)).commands.some((c) => c.type === "produce"))
@@ -230,10 +233,13 @@ test("explains that Sentinel Weapons is unaffordable and lists it in the Field m
   expect(credits).toBe(360);
 
   await clickEntity(page, hqId);
-  const research = page.getByRole("button", { name: /Sentinel Weapons/ });
+  await page.locator("#production-group-toggle-upgrades").click();
+  const research = page.locator("#research-sentinel-weapons");
   await expect(research).toBeEnabled();
+  await page.locator("#production-group-toggle-infantry").click();
   for (let i = 0; i < 3; i++) await page.locator("#produce-soldier").click();
   await expect(page.locator("#credits")).toHaveText(String(credits - 270));
+  await page.locator("#production-group-toggle-upgrades").click();
   await expect(research).toBeVisible();
   await expect(research).toBeDisabled();
   await expect(research).toHaveAttribute("title", "Not enough credits.");

@@ -317,6 +317,7 @@ export class BattleScene extends Phaser.Scene {
         this.controls.keys,
         delta,
         !usesArrowKeys(document.activeElement),
+        this.controls.edgePanVector(),
       );
     this.cameraController.updateFollow();
     this.controls.updatePlacement();

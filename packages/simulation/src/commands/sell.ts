@@ -66,6 +66,9 @@ export function sellCheck(
       reason: "Use Cancel construction while it is being built.",
     };
   if (entity.repair) return { ok: false, reason: "Repair in progress." };
+  // A loaded Troop Transport (#392) would take its squad down with it.
+  if (entity.passengers?.length)
+    return { ok: false, reason: "Unload passengers before selling." };
   const hq = headquarters(state, owner);
   if (!hq) return { ok: false, reason: "Your headquarters is required." };
   // Territory (#365): anything standing on its owner's territory, connected

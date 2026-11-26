@@ -1,4 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
+import { clickCanvasAt } from "./canvas-input";
+import { resumeMatch } from "./match-controls";
 
 async function tilePoint(page: Page, x: number, y: number) {
   return page.evaluate(
@@ -57,6 +59,7 @@ test("Naval Warfare native economy, ship controls, actual finish and mode lifecy
   await expect(page.locator("#message")).toContainText(
     "unavailable in Naval Warfare",
   );
+  await page.locator("#production-group-toggle-buildings").click();
   await page.locator("#build-port").click();
   const bank = await tilePoint(page, 18, 20);
   await page.mouse.move(bank.x, bank.y);
@@ -77,8 +80,8 @@ test("Naval Warfare native economy, ship controls, actual finish and mode lifecy
     (id) => window.__BAC__!.screenPoint(id)!,
     port.id,
   );
-  await page.getByRole("button", { name: /^Resume/ }).click();
-  await page.mouse.click(portAt.x, portAt.y);
+  await resumeMatch(page);
+  await clickCanvasAt(page, portAt);
   await expect(page.locator("#production-title")).toHaveText("Port production");
   await expect(page.locator("#produce-soldier")).toBeHidden();
   await page.locator("#produce-gunboat").click();
@@ -96,8 +99,8 @@ test("Naval Warfare native economy, ship controls, actual finish and mode lifecy
     (id) => window.__BAC__!.screenPoint(id)!,
     ship.id,
   );
-  await page.getByRole("button", { name: /^Resume/ }).click();
-  await page.mouse.click(shipAt.x, shipAt.y);
+  await resumeMatch(page);
+  await clickCanvasAt(page, shipAt);
   await expect(page.locator("#selection-title")).toHaveText("Gunboat");
   const water = await tilePoint(page, 25, 24);
   await page.mouse.click(water.x, water.y, { button: "right" });

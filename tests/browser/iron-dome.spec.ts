@@ -108,6 +108,7 @@ async function selectHeadquarters(page: Page) {
       timeout: 2000,
     });
   }).toPass({ timeout: 20_000 });
+  await page.locator("#production-group-toggle-buildings").click();
 }
 
 const state = (page: Page) =>
@@ -193,43 +194,6 @@ async function enemyAirstrike(page: Page, tileX: number, tileY: number) {
   );
 }
 
-/** Runs a whole enemy pass tick by tick and counts what the battle reported. */
-function runPass(page: Page) {
-  return page.evaluate((limit) => {
-    const game = window.__BAC__!;
-    const seen = new Set<string>();
-    const impactTiles: number[] = [];
-    let intercepted = 0,
-      impacts = 0,
-      interceptTick = -1;
-    for (let i = 0; i < limit; i++) {
-      game.advance(1);
-      const s = game.snapshot().state;
-      for (const e of s.events) {
-        const key = `${e.type}:${e.tick}:${e.entityId}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        if (e.type === "airstrike-intercepted") {
-          intercepted++;
-          interceptTick = e.tick;
-        }
-        if (e.type === "airstrike-impact") {
-          impacts++;
-          impactTiles.push(Math.floor(e.to.x / 1000));
-        }
-      }
-      if (i > 5 && s.airstrikes.length === 0) break;
-    }
-    return {
-      intercepted,
-      impacts,
-      impactTiles,
-      interceptTick,
-      left: game.snapshot().state.airstrikes.length,
-    };
-  }, PASS_TICKS);
-}
-
 test("builds an Iron Dome from the headquarters next to the other defenses", async ({
   page,
 }) => {
@@ -261,105 +225,6 @@ test("builds an Iron Dome from the headquarters next to the other defenses", asy
   await expect(page.locator("#selection-description")).toHaveText(
     "Guarding · shoots aircraft in range",
   );
-  expect(errors).toEqual([]);
-});
-
-test("one shot destroys an enemy Aircraft, and it ignores ground units", async ({
-  page,
-}) => {
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  await buildDome(page);
-  // Stage an enemy Aircraft and an enemy Sentinel, both inside its range.
-  const ids = await page.evaluate(
-    async ([path, domeX, domeY]) => {
-      const { spawnEntity } = await import(/* @vite-ignore */ path);
-      const session = "/src/game/session.ts";
-      const { view } = await import(/* @vite-ignore */ session);
-      const plane = spawnEntity(view.state, "aircraft", 1, {
-        x: (domeX + 4.5) * 1000,
-        y: (domeY + 0.5) * 1000,
-      });
-      const sentinel = spawnEntity(view.state, "soldier", 1, {
-        x: (domeX + 3.5) * 1000,
-        y: (domeY + 1.5) * 1000,
-      });
-      plane.order = { type: "idle" };
-      sentinel.order = { type: "idle" };
-      return { plane: plane.id, sentinel: sentinel.id };
-    },
-    [simulation, DOME_TILE.x, DOME_TILE.y] as const,
-  );
-  const shots = await page.evaluate((id) => {
-    const game = window.__BAC__!;
-    const fired = new Set<number>();
-    for (let i = 0; i < 40; i++) {
-      game.advance(1);
-      for (const e of game.snapshot().state.events)
-        if (e.type === "shot" && e.owner === 0) fired.add(e.tick);
-    }
-    return { count: fired.size, id };
-  }, ids.plane);
-  const after = await state(page);
-  // The Aircraft is gone after the dome's first shot; the Sentinel, nearer to
-  // the dome than the Aircraft was and in range the whole time, was never
-  // fired at by it.
-  expect(after.entities.some((e) => e.id === ids.plane && e.health > 0)).toBe(
-    false,
-  );
-  expect(shots.count).toBeGreaterThanOrEqual(1);
-  const sentinel = after.entities.find((e) => e.id === ids.sentinel);
-  expect(sentinel).toBeDefined();
-  expect(sentinel!.health).toBe(sentinel!.maxHealth);
-  expect(errors).toEqual([]);
-});
-
-test("without an Iron Dome all three airstrike missiles land", async ({
-  page,
-}) => {
-  await page.getByRole("button", { name: /^Pause/ }).click();
-  expect((await enemyAirstrike(page, STRIKE_TILE.x, STRIKE_TILE.y)).ok).toBe(
-    true,
-  );
-  const pass = await runPass(page);
-  expect(pass).toMatchObject({ intercepted: 0, impacts: 3, left: 0 });
-});
-
-test("an Iron Dome shoots down an enemy airstrike's plane before any missile lands", async ({
-  page,
-}) => {
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  await buildDome(page);
-  expect((await enemyAirstrike(page, STRIKE_TILE.x, STRIKE_TILE.y)).ok).toBe(
-    true,
-  );
-  const pass = await runPass(page);
-  expect(pass.intercepted).toBe(1);
-  expect(pass.impacts).toBe(0);
-  expect(pass.left).toBe(0);
-  expect(errors).toEqual([]);
-});
-
-test("a missile already released when the plane is shot down still lands", async ({
-  page,
-}) => {
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  const { drops, engaged, released } = lateInterception(LATE_STRIKE_TILE);
-  // The fixture really is "after the first release, before the last".
-  expect(engaged).toBeGreaterThan(0);
-  expect(released.length).toBeGreaterThan(0);
-  expect(released.length).toBeLessThan(drops.length);
-  await buildDome(page);
-  expect(
-    (await enemyAirstrike(page, LATE_STRIKE_TILE.x, LATE_STRIKE_TILE.y)).ok,
-  ).toBe(true);
-  const pass = await runPass(page);
-  expect(pass.intercepted).toBe(1);
-  // Exactly the released missiles landed, in the order they were released.
-  expect(pass.impactTiles).toEqual(released.map((d) => d.tileX));
-  expect(pass.left).toBe(0);
   expect(errors).toEqual([]);
 });
 

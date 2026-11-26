@@ -83,7 +83,7 @@ Play your change as well. Use `pnpm benchmark` for performance work and `pnpm te
 
 ## Play
 
-Elapsed match time stays in the top bar while you scroll the command panel. The clock pauses with the match and resets when you restart. Use the mouse wheel over the battlefield to zoom toward the point under the pointer; near map edges, the camera keeps the view inside its bounds.
+Elapsed match time stays in the top bar while you scroll the command panel. The clock pauses with the match and resets when you restart. Use the mouse wheel over the battlefield to zoom toward the point under the pointer (one notch is one zoom step; a trackpad swipe or pinch zooms gradually, in proportion to the movement); near map edges, the camera keeps the view inside its bounds.
 
 The camera controls above the minimap show the current zoom percentage. Use **− / +** to zoom around the center of your view, or **Fit map** to see the entire battlefield. Fit map keeps the overview complete when you resize the window; moving or zooming the camera returns to normal navigation. Tab between the buttons and press Enter or Space to activate them. These controls also work while paused and while inspecting a completed match.
 
@@ -118,6 +118,7 @@ Harvesters collect crystals and deliver them automatically. Use the command pane
 | 1–9 twice quickly                      | Select a control group and centre on it            |
 | WASD or arrows / mouse wheel           | Pan / zoom                                         |
 | Click or drag the minimap              | Move the camera                                    |
+| Double-click the minimap               | Move the camera there and zoom in to a close-up    |
 | E or Patrol, then click the minimap    | Attack-move or patrol to that point                |
 | H / Escape                             | Select and focus headquarters / clear selection    |
 | B                                      | Return to the view left by H or Headquarters       |
@@ -128,6 +129,8 @@ Turrets, Sniper Towers, and Iron Domes can be placed on open ground within 8 til
 An Attack Helicopter flies in a straight line over rocks, buildings, and ground units, so it can raid Harvesters and escape over terrain nothing else can cross. Its rockets hit its target and up to three enemies next to it, and they are strong against Tanks. Against another flyer it fires its chin gun instead, for 60% of the damage and without splash, so helicopters can fight each other. Only Tanks, Turrets, Iron Domes and other helicopters can shoot it down: infantry (Sentinels, Shielded Sentinels and Medics), the Sniper Tower and the Artillery cannot. Mines and airstrikes do not affect it. When it is destroyed it spins and falls for a moment, and the wreck damages every ground unit and building beneath it, of either side. Its shadow shows where it is on the ground; click the helicopter itself to select it. The computer opponent builds helicopters too: a few once its army has grown (not in the first three minutes), and more as soon as it sees yours. It hunts the helicopters of yours it can see, then raids the Harvesters it can see, preferring targets it sees no Tank, Turret or helicopter guarding, and attacking a guarded one only with more helicopters than its guards. Any helicopter, yours or the opponent's, breaks off what it is doing to fight an enemy helicopter that comes within its sight, and carries on afterwards; only a plain move order keeps it flying past.
 
 An Iron Dome is built like a Turret (300 credits, 14 seconds) but can only shoot the air. One shot destroys an Attack Helicopter, and it shoots an enemy airstrike's plane down as soon as the plane comes within 6 tiles, so the plane releases no more missiles; any it had already released still land. The plane always arrives from the enemy's side, so place the dome toward that approach: it protects what lies behind it, and a dome that only reaches the plane after it has released its missiles does not save the target. It reloads in 1.5 seconds and cannot hurt anything on the ground, so pair it with a Turret or Sentinels.
+
+A UAV (400 credits, 20 seconds) flies far above the battlefield. Right click ground to send it to an area: it circles there and reveals what it overflies. It never fires by itself; right click a ground target and it fires one of its 15 munitions every 2 seconds until the target is gone. With none left it flies home, rearms for 15 seconds at the headquarters and returns to its area, and Return to rearm sends it home early. It flies too high for rifles, Turrets, Sniper Towers and Artillery: only Attack Helicopters and Iron Domes can shoot it down.
 
 The plane drops on the selected tile and each horizontal neighbor. Each missile deals 80 damage to friendly and enemy units and buildings on its tile at impact; headquarters are not damaged. Escape or right click cancels targeting before purchase.
 

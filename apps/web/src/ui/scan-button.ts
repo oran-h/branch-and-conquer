@@ -52,9 +52,11 @@ export function scanButtonView(
   };
 }
 
-/** The map-scan button shown with Headquarters selected. */
+const SCAN_ART = `<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="34" r="20" fill="none" stroke="#6ec6ff" stroke-width="1.6" stroke-dasharray="4 3" opacity="0.7"/><circle cx="32" cy="34" r="12" fill="none" stroke="#7dffea" stroke-width="1.6" opacity="0.85"/><path d="M32 34L48 22A20 20 0 0 0 32 14Z" fill="#7dffea" opacity="0.32"/><path d="M32 10v48M12 34h40" stroke="#6ec6ff" stroke-width="1.2" opacity="0.45"/><circle cx="32" cy="34" r="3" fill="#7dffea"/></svg>`;
+
+/** The map-scan button shown with Headquarters selected (in Abilities tab). */
 export function scanButton(): string {
-  return `<button id="map-scan" hidden><span>Map scan</span><span id="map-scan-status">◆ ${SCAN_COST}</span></button>`;
+  return `<button id="map-scan" class="production-button" hidden><span class="unit-symbol" aria-hidden="true">${SCAN_ART}</span><strong>Map scan</strong><span class="unit-meta"><span id="map-scan-status" class="unit-cost">◆ ${SCAN_COST}</span><span class="unit-time">Scan</span></span></button>`;
 }
 
 export function bindScanButton(): void {

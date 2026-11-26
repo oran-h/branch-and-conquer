@@ -1,24 +1,20 @@
-import { TILE, type Entity, type Point } from "@bac/shared";
+import { TILE, type Point } from "@bac/shared";
 import { DRONE_BLAST_TILES } from "@bac/content";
-import { droneAvailability } from "@bac/simulation";
+import { droneAvailability, headquarters } from "@bac/simulation";
 import { issue, view } from "../game/session";
 import { enterTargeting, registerTargeting } from "./targeting";
 
 /**
- * Aiming a strike drone (#159): with the headquarters selected, the Strike
- * drone button enters targeting; a left click on the battlefield launches at
- * that tile, and right click or Escape cancels. Mutually exclusive with the
- * airstrike and building placement through `enterTargeting`.
+ * Aiming a strike drone (#159): the Strike drone button in the Abilities tab
+ * enters targeting; a left click on the battlefield launches at that tile, and
+ * right click or Escape cancels. Mutually exclusive with the airstrike and
+ * building placement through `enterTargeting`.
  */
 
 let targetingHQ: number | undefined;
 
-function selectedHQ(): Entity | undefined {
-  if (view.selected.length !== 1) return undefined;
-  return view.state.entities.find(
-    (e) =>
-      e.id === view.selected[0] && e.owner === 0 && e.kind === "headquarters",
-  );
+function ownHQ() {
+  return headquarters(view.state, 0);
 }
 
 const DRONE_PROMPT =
@@ -28,7 +24,7 @@ const DRONE_CANCELLED = "Strike drone cancelled.";
 export function targetingDrone(): boolean {
   if (
     targetingHQ !== undefined &&
-    (selectedHQ()?.id !== targetingHQ || view.state.outcome !== "playing")
+    (ownHQ()?.id !== targetingHQ || view.state.outcome !== "playing")
   ) {
     targetingHQ = undefined;
     // The headquarters is no longer selected (#507): stop asking for a
@@ -70,7 +66,7 @@ export function toggleDrone(): void {
     view.message = DRONE_CANCELLED;
     return;
   }
-  const hq = selectedHQ();
+  const hq = ownHQ();
   if (!hq || !view.started || view.paused || view.state.outcome !== "playing")
     return;
   const result = droneAvailability(view.state, 0, hq.id);

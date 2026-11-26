@@ -3,6 +3,8 @@ import { drawTunnelEntrance } from "./units/tunnel-entrance";
 import { drawShieldedSentinel } from "./units/shielded-sentinel";
 import { drawSoldier } from "./units/soldier";
 import { drawAircraft } from "./units/aircraft";
+import { drawUav } from "./units/uav";
+import { drawTroopTransport } from "./units/troop-transport";
 import { drawHarvester } from "./units/harvester";
 import { drawAntiTankDrone } from "./units/anti-tank-drone";
 import { drawTank } from "./units/tank";
@@ -141,6 +143,26 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     altitude: 38,
     tracer: "salvo",
     damageMarks: true,
+  },
+  // High above the helicopter layer (#589).
+  uav: {
+    draw: drawUav,
+    textureSize: 96,
+    displaySize: 72,
+    selectionRadius: 24,
+    hitRadius: 600,
+    symbol: "✈",
+    altitude: 64,
+    tracer: "rocket",
+    damageMarks: true,
+  },
+  "troop-transport": {
+    draw: drawTroopTransport,
+    textureSize: 96,
+    displaySize: 64,
+    selectionRadius: 24,
+    hitRadius: 550,
+    symbol: "▣",
   },
   artillery: {
     draw: drawArtillery,

@@ -5,7 +5,10 @@ import {
   DEFINITIONS,
   POPULATION_LIMIT,
 } from "@bac/content";
-import { countCableCarPassengers } from "@bac/simulation";
+import {
+  countCableCarPassengers,
+  countTransportPassengers,
+} from "@bac/simulation";
 import { crystalIncome } from "../game/crystal-income";
 import { observed, view } from "../game/session";
 import { updateEnemyHqStatus } from "./enemy-hq-status";
@@ -14,6 +17,8 @@ import { formatMatchTime } from "./match-summary";
 import { showResult } from "./result-screen";
 import { updateReplayUi } from "./replay-bar";
 import { updateIdleHarvestersButton } from "./idle-harvesters-button";
+import { idleCombatUnits } from "../input/idle-combat-units";
+import { selectArmyShortcutAllowed } from "../input/action-shortcuts";
 import { disarmRestart } from "./restart-confirmation";
 import { updateSurvivalHud } from "./survival";
 import { settleSavedGame } from "./saved-game-ui";
@@ -38,6 +43,10 @@ export class MatchPanel {
           : `${state.map.width} × ${state.map.height} · ${state.mode === "naval" ? "NAVAL WARFARE" : "FOG OF WAR"}`;
     }
     updateIdleHarvestersButton(units);
+    const idleCount = idleCombatUnits(state.entities).length;
+    $("idle-combat-count").textContent = String(idleCount).padStart(2, "0");
+    $<HTMLButtonElement>("select-idle-combat").disabled =
+      idleCount === 0 || !selectArmyShortcutAllowed(view);
     $("credits").textContent = state.players[0].credits.toLocaleString();
     const income = $("crystal-income");
     const rate = `+${crystalIncome.rate.toLocaleString()}/min`;
@@ -46,7 +55,11 @@ export class MatchPanel {
     $("match-time").textContent = formatMatchTime(state.tick);
     updateEnemyHqStatus(observed());
     updateSurvivalHud(state);
-    const population = units.length + countCableCarPassengers(state, 0);
+    // Riders still count against the limit, as production counts them.
+    const population =
+      units.length +
+      countCableCarPassengers(state, 0) +
+      countTransportPassengers(state, 0);
     $("population").textContent = `${population} / ${POPULATION_LIMIT}`;
     $("army-count").textContent = String(
       units.filter((e) => DEFINITIONS[e.kind].behavior === "combat").length,

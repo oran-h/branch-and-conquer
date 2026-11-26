@@ -2,11 +2,77 @@ import type Phaser from "phaser";
 import type { PlayerId } from "@bac/shared";
 import { TEAM_COLORS } from "./entity-textures";
 
+export type ApronBiome = "verdant" | "copper" | "alpine" | "tidal";
+
+interface ApronTheme {
+  collarFill: string;
+  collarTexture: string;
+  slabTop: string;
+  slabMid: string;
+  slabBottom: string;
+  shadowColor: string;
+  dustTint: string;
+  oilTint: string;
+  tuftPrimary: string;
+  tuftSecondary: string;
+}
+
+const APRON_THEMES: Record<ApronBiome, ApronTheme> = {
+  verdant: {
+    collarFill: "#7a6d54",
+    collarTexture: "pbr-dirt-mud",
+    slabTop: "#83857d",
+    slabMid: "#6b6e67",
+    slabBottom: "#535751",
+    shadowColor: "rgba(18, 22, 16, 0.42)",
+    dustTint: "rgba(134, 118, 90, 0.34)",
+    oilTint: "rgba(32, 34, 29, 0.28)",
+    tuftPrimary: "rgba(74, 88, 44, 0.62)",
+    tuftSecondary: "rgba(126, 112, 84, 0.48)",
+  },
+  copper: {
+    collarFill: "#b88254",
+    collarTexture: "copper-spring-sand",
+    slabTop: "#9a8a76",
+    slabMid: "#7d6d5c",
+    slabBottom: "#5d4e42",
+    shadowColor: "rgba(54, 24, 18, 0.46)",
+    dustTint: "rgba(214, 164, 112, 0.36)",
+    oilTint: "rgba(56, 36, 26, 0.3)",
+    tuftPrimary: "rgba(176, 128, 82, 0.56)",
+    tuftSecondary: "rgba(138, 92, 58, 0.46)",
+  },
+  alpine: {
+    collarFill: "#9eb4c4",
+    collarTexture: "alpine-snow",
+    slabTop: "#8f9ea8",
+    slabMid: "#718390",
+    slabBottom: "#536574",
+    shadowColor: "rgba(20, 42, 66, 0.44)",
+    dustTint: "rgba(230, 242, 250, 0.36)",
+    oilTint: "rgba(30, 46, 60, 0.3)",
+    tuftPrimary: "rgba(232, 242, 248, 0.72)",
+    tuftSecondary: "rgba(154, 180, 198, 0.52)",
+  },
+  tidal: {
+    collarFill: "#8f886e",
+    collarTexture: "pbr-dirt-mud",
+    slabTop: "#848c8a",
+    slabMid: "#697374",
+    slabBottom: "#4d595c",
+    shadowColor: "rgba(14, 30, 38, 0.46)",
+    dustTint: "rgba(176, 164, 132, 0.32)",
+    oilTint: "rgba(24, 38, 44, 0.3)",
+    tuftPrimary: "rgba(146, 140, 108, 0.56)",
+    tuftSecondary: "rgba(86, 102, 76, 0.46)",
+  },
+};
+
 /**
  * Draws an embedded weathered military concrete foundation pad beneath each
- * Headquarters: an organic feathered gravel/dirt collar blending into the
- * surrounding meadow, a textured concrete octagonal slab with expansion seams,
- * oil weathering, worn hazard bars, and directional ground contact AO.
+ * Headquarters: an organic feathered collar blending into the surrounding
+ * biome, a textured concrete octagonal slab with expansion seams, weathering,
+ * worn hazard bars, and directional NW->SE ground contact AO.
  */
 export function drawHeadquartersApron(
   scene: Phaser.Scene,
@@ -14,13 +80,15 @@ export function drawHeadquartersApron(
   hx: number,
   hy: number,
   team: PlayerId,
+  biome: ApronBiome = "verdant",
 ): void {
+  const theme = APRON_THEMES[biome];
   const hash = (i: number) => {
     const v = Math.sin(i * 127.1 + team * 311.7) * 43758.5453;
     return v - Math.floor(v);
   };
 
-  // 1. Feathered organic gravel/packed-earth transition collar (embeds slab in terrain)
+  // 1. Feathered organic transition collar (embeds slab in biome terrain)
   const collarSize = 310;
   const collar = document.createElement("canvas");
   collar.width = collarSize;
@@ -28,12 +96,13 @@ export function drawHeadquartersApron(
   const cg = collar.getContext("2d")!;
   cg.translate(collarSize / 2, collarSize / 2);
 
-  // Fill collar with real PBR dirt/mud texture tinted to warm compacted gravel
-  cg.fillStyle = "#7a6d54";
+  cg.fillStyle = theme.collarFill;
   cg.fillRect(-collarSize / 2, -collarSize / 2, collarSize, collarSize);
-  const collarKey = scene.textures.exists("pbr-dirt-mud")
-    ? "pbr-dirt-mud"
-    : "copper-spring-sand";
+  const collarKey = scene.textures.exists(theme.collarTexture)
+    ? theme.collarTexture
+    : scene.textures.exists("pbr-dirt-mud")
+      ? "pbr-dirt-mud"
+      : "copper-spring-sand";
   if (scene.textures.exists(collarKey)) {
     const img = scene.textures
       .get(collarKey)
@@ -43,8 +112,10 @@ export function drawHeadquartersApron(
       pat.setTransform(new DOMMatrix().scale(190 / img.width));
       cg.save();
       cg.globalCompositeOperation =
-        collarKey === "pbr-dirt-mud" ? "source-over" : "soft-light";
-      cg.globalAlpha = collarKey === "pbr-dirt-mud" ? 0.86 : 0.88;
+        collarKey === "pbr-dirt-mud" && biome === "verdant"
+          ? "source-over"
+          : "soft-light";
+      cg.globalAlpha = 0.82;
       cg.fillStyle = pat;
       cg.fillRect(-collarSize / 2, -collarSize / 2, collarSize, collarSize);
       cg.restore();
@@ -90,15 +161,15 @@ export function drawHeadquartersApron(
   // Ground contact shadow + beveled concrete curb lip (SE drop)
   c.save();
   c.translate(4, 5);
-  c.fillStyle = "rgba(18, 22, 16, 0.42)";
+  c.fillStyle = theme.shadowColor;
   c.fill(oct);
   c.restore();
 
   // Concrete base gradient (sunlit NW concrete to shaded SE concrete)
   const slabGrad = c.createLinearGradient(-hw, -hh, hw, hh);
-  slabGrad.addColorStop(0, "#83857d");
-  slabGrad.addColorStop(0.55, "#6b6e67");
-  slabGrad.addColorStop(1, "#535751");
+  slabGrad.addColorStop(0, theme.slabTop);
+  slabGrad.addColorStop(0.55, theme.slabMid);
+  slabGrad.addColorStop(1, theme.slabBottom);
   c.fillStyle = slabGrad;
   c.fill(oct);
 
@@ -175,10 +246,7 @@ export function drawHeadquartersApron(
     const r = 10 + hash(i + 300) * 22;
     const isDust = hash(i + 400) > 0.48;
     const g = c.createRadialGradient(bx, by, 1, bx, by, r);
-    g.addColorStop(
-      0,
-      isDust ? "rgba(134, 118, 90, 0.34)" : "rgba(32, 34, 29, 0.28)",
-    );
+    g.addColorStop(0, isDust ? theme.dustTint : theme.oilTint);
     g.addColorStop(1, "rgba(0,0,0,0)");
     c.fillStyle = g;
     c.fillRect(bx - r, by - r, r * 2, r * 2);
@@ -215,15 +283,12 @@ export function drawHeadquartersApron(
   c.strokeStyle = "rgba(42, 45, 39, 0.72)";
   c.stroke(oct);
 
-  // Subtle dirt/grass tufts encroaching on the concrete perimeter corners
+  // Subtle biome tufts / snowdrifts / gravel encroaching on the concrete perimeter corners
   for (let i = 0; i < 18; i++) {
     const a = (i / 18) * Math.PI * 2 + hash(i + 500) * 0.25;
     const gx = Math.cos(a) * (hw - 4 + hash(i + 600) * 10);
     const gy = Math.sin(a) * (hh - 4 + hash(i + 700) * 10);
-    c.fillStyle =
-      hash(i + 800) < 0.5
-        ? "rgba(74, 88, 44, 0.62)"
-        : "rgba(126, 112, 84, 0.48)";
+    c.fillStyle = hash(i + 800) < 0.5 ? theme.tuftPrimary : theme.tuftSecondary;
     c.beginPath();
     c.ellipse(
       gx,
