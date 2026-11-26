@@ -73,7 +73,7 @@ test("search finds the camera return and zoom controls from main", async ({
     "Return to the view you left with H or the Headquarters button",
   ]);
   await search(page).fill("mouse pointer");
-  await expect(terms(page)).toHaveText(["Mouse wheel / H"]);
+  await expect(terms(page)).toHaveText(["Trackpad pinch"]);
   await search(page).fill("fit map");
   await expect(terms(page)).toHaveText(["Camera controls above the minimap"]);
   await expect(descriptions(page)).toContainText(

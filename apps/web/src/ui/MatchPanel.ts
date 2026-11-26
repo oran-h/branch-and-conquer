@@ -14,6 +14,11 @@ import { observed, view } from "../game/session";
 import { updateEnemyHqStatus } from "./enemy-hq-status";
 import { $ } from "./dom";
 import { formatMatchTime } from "./match-summary";
+import {
+  RAIN_SPEED_PERCENT,
+  raining,
+  ticksUntilWeatherChange,
+} from "@bac/content";
 import { showResult } from "./result-screen";
 import { updateReplayUi } from "./replay-bar";
 import { updateIdleHarvestersButton } from "./idle-harvesters-button";
@@ -24,9 +29,11 @@ import { updateSurvivalHud } from "./survival";
 import { settleSavedGame } from "./saved-game-ui";
 export class MatchPanel {
   private map: Battlefield | null = null;
+  private weatherPhase: boolean | undefined;
   update(state: GameState, units: Entity[]): void {
     if (this.map !== state.map) {
       this.map = state.map;
+      this.weatherPhase = undefined;
       const id = state.map.id ?? DEFAULT_BATTLEFIELD;
       const name = BATTLEFIELDS[id].name.toUpperCase();
       $("objective-title").textContent =
@@ -53,6 +60,28 @@ export class MatchPanel {
     if (income.textContent !== rate) income.textContent = rate;
     income.classList.toggle("income-falling", crystalIncome.falling);
     $("match-time").textContent = formatMatchTime(state.tick);
+    const wet = raining(state.tick);
+    const change = formatMatchTime(ticksUntilWeatherChange(state.tick));
+    const weather = $("weather");
+    weather.classList.toggle("raining", wet);
+    const forecast = wet
+      ? `☂ Rain · −${100 - RAIN_SPEED_PERCENT}% speed · ${change}`
+      : `☀ Clear · rain in ${change}`;
+    if (weather.textContent !== forecast) weather.textContent = forecast;
+    const announcement = $("weather-announcement");
+    if (!view.started || view.replay || state.outcome !== "playing") {
+      this.weatherPhase = undefined;
+      if (announcement.textContent) announcement.textContent = "";
+    } else {
+      if (this.weatherPhase === undefined) {
+        if (announcement.textContent) announcement.textContent = "";
+      } else if (this.weatherPhase !== wet) {
+        announcement.textContent = wet
+          ? `Rain started. Ground units move ${100 - RAIN_SPEED_PERCENT}% slower.`
+          : "Rain ended.";
+      }
+      this.weatherPhase = wet;
+    }
     updateEnemyHqStatus(observed());
     updateSurvivalHud(state);
     // Riders still count against the limit, as production counts them.

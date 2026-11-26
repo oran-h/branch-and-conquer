@@ -466,6 +466,19 @@ export function restore(snapshot: string): GameState {
         entity.guardPost.y > state.map.height * TILE)
     )
       throw new Error("Unsupported or invalid snapshot");
+    // Older snapshots omit `crowdStall` (#228); a present one must hold
+    // non-negative integers.
+    if (
+      Object.hasOwn(entity, "crowdStall") &&
+      entity.crowdStall !== undefined &&
+      (!entity.crowdStall ||
+        typeof entity.crowdStall !== "object" ||
+        !Number.isSafeInteger(entity.crowdStall.replans) ||
+        entity.crowdStall.replans < 0 ||
+        !Number.isSafeInteger(entity.crowdStall.closest) ||
+        entity.crowdStall.closest < 0)
+    )
+      throw new Error("Unsupported or invalid snapshot");
   }
   for (const trench of state.trenches) {
     if (!trenchSiteCheck(state, trench.tileX, trench.tileY).ok)

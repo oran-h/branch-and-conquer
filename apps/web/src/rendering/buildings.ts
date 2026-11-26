@@ -19,18 +19,19 @@ import {
   siteCheck,
 } from "@bac/simulation";
 import { PRESENTATION } from "../art/presentation";
+import { coverageStyle } from "./coverage-style";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
 
 type Graphics = Phaser.GameObjects.Graphics;
 
 const VALID = 0xbad787;
 const INVALID = 0xf2735e;
-const EXISTING_COVERAGE = 0x87c9ef;
-const COVERAGE_DASHES = 32;
-const COVERAGE_DASH_STEP = (Math.PI * 2) / COVERAGE_DASHES;
-
+/**
+ * The reach of the player's finished defenses: blue dashes for those that
+ * also protect the ground, violet dots for air-only ones like the Iron Dome,
+ * which must not look like ground cover (#490).
+ */
 function drawExistingCoverage(g: Graphics, state: GameState): void {
-  g.lineStyle(1.5, EXISTING_COVERAGE, 0.68);
   for (const entity of state.entities) {
     const definition = DEFINITIONS[entity.kind];
     if (
@@ -44,11 +45,14 @@ function drawExistingCoverage(g: Graphics, state: GameState): void {
     const x = entity.x * scale;
     const y = entity.y * scale;
     const radius = definition.range * scale;
+    const style = coverageStyle(entity.kind);
+    const step = (Math.PI * 2) / style.marks;
+    g.lineStyle(style.width, style.color, style.alpha);
     g.beginPath();
-    for (let dash = 0; dash < COVERAGE_DASHES; dash++) {
-      const start = dash * COVERAGE_DASH_STEP;
+    for (let mark = 0; mark < style.marks; mark++) {
+      const start = mark * step;
       g.moveTo(x + Math.cos(start) * radius, y + Math.sin(start) * radius);
-      g.arc(x, y, radius, start, start + COVERAGE_DASH_STEP * 0.6);
+      g.arc(x, y, radius, start, start + step * style.drawn);
     }
     g.strokePath();
   }
@@ -57,7 +61,8 @@ function drawExistingCoverage(g: Graphics, state: GameState): void {
 /**
  * Placement preview: the build range around the relevant landmarks, the footprint
  * under the pointer (green when legal, red otherwise) and the building's
- * weapon range. Blue dashed rings show the nominal range of existing defenses.
+ * weapon range. Blue dashed rings show the nominal range of existing defenses
+ * that protect the ground; violet dotted rings show air-only ones (#490).
  * Uses the simulation's own site rules.
  */
 export function drawPlacementPreview(

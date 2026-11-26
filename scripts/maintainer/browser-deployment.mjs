@@ -26,6 +26,50 @@ export function browserAssetFailure(url, status, body, baseUrl, manifest) {
   return null;
 }
 
+/**
+ * A byte-mismatched entry can reference the previous Vite entry's hashed JS
+ * and CSS. Its direct same-origin references and their failed requests are
+ * delivery evidence, not runtime evidence for the verified application.
+ * Everything else stays fatal, including unexpected URLs on verified HTML.
+ */
+export function bootstrapDeliveryFailures(failures, baseUrl, required) {
+  const base = new URL(baseUrl);
+  if (
+    !failures.some(
+      (failure) =>
+        failure.kind === "asset" &&
+        failure.url === base.href &&
+        failure.reason === "Browser bytes differ from verified build",
+    )
+  )
+    return failures;
+  const direct = new Set();
+  for (const value of required) {
+    try {
+      const url = new URL(value);
+      if (
+        url.origin === base.origin &&
+        !url.search &&
+        !url.hash &&
+        /^\/assets\/index-[A-Za-z0-9_-]{8}\.(?:js|css)$/.test(url.pathname)
+      )
+        direct.add(url.href);
+    } catch {
+      // Malformed references do not establish a known delivery dependency.
+    }
+  }
+  return failures.map((failure) =>
+    failure.kind === "runtime" && direct.has(failure.url)
+      ? {
+          ...failure,
+          kind: "asset",
+          originalKind: "runtime",
+          deliveryContext: "byte-mismatched-entry-reference",
+        }
+      : failure,
+  );
+}
+
 export function bootstrapVerdict({ failures, pageErrors, startReady }) {
   const all = [...failures];
   // Wrong/missing delivered code cannot establish an application regression.

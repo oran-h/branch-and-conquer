@@ -3,7 +3,7 @@ import type { UnitDefinition } from "@bac/shared";
 export const ironDomeDefinition: UnitDefinition = {
   name: "Iron Dome",
   description:
-    "Anti-air battery: one shot destroys an aircraft or an airstrike bomber",
+    "Anti-air battery: one shot destroys an aircraft, an airstrike bomber, a strike drone or a recon drone",
   category: "building",
   behavior: "defense",
   // First-guess numbers, not tuned balance. The point of this building is
@@ -32,4 +32,7 @@ export const ironDomeDefinition: UnitDefinition = {
   // full damage to the light armor of every flyer so far.
   armor: "structure",
   weapon: "cannon",
+  // Cannons cannot track a drone, but an anti-air battery is built to: it
+  // shoots strike and recon drones down with the same shot and reload (#474).
+  interceptsDrones: true,
 };

@@ -256,3 +256,27 @@ kbd {
   color: #bcc7b7;
   letter-spacing: 0.6px;
 }
+.weather {
+  flex-shrink: 0;
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  font-size: 11px;
+  white-space: nowrap;
+  color: #c9d6c2;
+  font-variant-numeric: tabular-nums;
+}
+.weather.raining {
+  border-color: #8fb8d8;
+  background: #8fb8d822;
+  color: #e3f0ff;
+}
+
+.weather-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

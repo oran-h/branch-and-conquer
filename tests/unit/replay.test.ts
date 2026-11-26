@@ -140,6 +140,39 @@ describe("the match recorder", () => {
     expect(finished.checkpoints.map(([tick]) => tick)).toEqual([0]);
   });
 
+  test.each(["standard", "economy", "armored-defense"] as const)(
+    "rebuilds the %s opening at playback start and after rewind",
+    (opening) => {
+      const recorder = new MatchRecorder();
+      const state = createGame(
+        SEED,
+        "verdant-divide",
+        "skirmish",
+        "normal",
+        opening,
+      );
+      recorder.begin(state);
+      recorder.checkpoint(state);
+      const startHash = hashState(state);
+      step(state);
+      const nextHash = hashState(state);
+      recorder.finish({ ...state, tick: 2, outcome: "red" });
+
+      const replayer = new Replayer(recorder.record()!);
+      expect(hashState(replayer.state)).toBe(startHash);
+      replayer.stepSilently();
+      expect(replayer.mismatch).toBeNull();
+      expect(hashState(replayer.state)).toBe(nextHash);
+
+      replayer.rewind();
+      expect(replayer.tick).toBe(0);
+      expect(hashState(replayer.state)).toBe(startHash);
+      replayer.stepSilently();
+      expect(replayer.mismatch).toBeNull();
+      expect(hashState(replayer.state)).toBe(nextHash);
+    },
+  );
+
   test("keeps no record before the match ends or without a clean start", () => {
     const recorder = new MatchRecorder();
     const state = createGame();

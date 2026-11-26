@@ -8,15 +8,14 @@ import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
 import { entitySheet, sheetFrame } from "../art/units3d";
 import { spriteTexture } from "./sprite-texture";
 import {
-  entityElevation,
   isBuilding,
   isCamouflaged,
   isEntrenched,
-  maxEffectiveRange,
   constructionTotal,
   protectedTunnel,
 } from "@bac/simulation";
 import { drawBarrel, drawConstruction, drawRepair } from "./buildings";
+import { highGroundRangeRadius } from "./range-rings";
 import { drawLoiterCircle, drawMunitionPips } from "./uav-overlay";
 import { DamageEffects } from "./damage";
 import { activeRifleHits, drawRifleHit, recoil } from "./rifle-hit";
@@ -360,14 +359,14 @@ export class EntityRenderer {
         }
         // A UAV of yours shows the area it circles (#589).
         if (entity.uav && entity.owner === 0) drawLoiterCircle(ground, entity);
-        const baseRange = DEFINITIONS[entity.kind].range;
-        if (baseRange > 0 && entityElevation(state, entity) > 0) {
+        const highGroundRange = highGroundRangeRadius(
+          state,
+          entity,
+          settings().showAttackRangeRings,
+        );
+        if (highGroundRange !== null) {
           ground.lineStyle(1, 0xd8ec9c, 0.34);
-          ground.strokeCircle(
-            x,
-            y,
-            maxEffectiveRange(state, entity, baseRange) * scale,
-          );
+          ground.strokeCircle(x, y, highGroundRange * scale);
         }
         if (
           entity.order.type === "move" ||
