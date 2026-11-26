@@ -1,7 +1,7 @@
 import type { UnitDefinition } from "@bac/shared";
 
 // Infantry whose grenade bursts on its target and hurts every enemy around it
-// (blast radius in `SPLASH`). It shares the Sentinel's range: against packed
+// (blast in its `splash` profile). It shares the Sentinel's range: against packed
 // infantry it wins, while spread-out infantry beats it, since a Sentinel
 // (110 health) then takes eight grenades and only one is hit at a time. Its
 // slow reload makes a Tank, which outranges it, its natural counter. Tuned in
@@ -26,4 +26,8 @@ export const grenadierDefinition: UnitDefinition = {
   // Grenades are lobbed at the ground: they never hit a flying unit, as the
   // target or in the blast (#131).
   targets: ["ground"],
+  // The grenade bursts on its target: every enemy whose body, or building
+  // whose footprint, the 750 blast touches takes a full shot, the target
+  // included.
+  splash: { radius: 750, reach: "body", primary: "included", percent: 100 },
 };

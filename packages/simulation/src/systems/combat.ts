@@ -1,11 +1,11 @@
 import type { DamageObserver } from "../entities";
 import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
 import { applyDamage, escortTarget } from "../entities";
-import { DEFINITIONS, RETALIATION_TICKS, SPLASH } from "@bac/content";
+import { DEFINITIONS, RETALIATION_TICKS } from "@bac/content";
 import { distance } from "../geometry";
 import { event } from "../events";
 import { advanceMoveOrder, setOrder } from "../orders";
-import { canTarget, isAirborne, layerOf } from "../targeting";
+import { canTarget, isAirborne } from "../targeting";
 import {
   move,
   moveIntoArea,
@@ -18,7 +18,7 @@ import { sameBattlefield } from "../layers";
 import { protectedTunnel } from "../tunnels/protection";
 import { releaseHealPulse, treatWounded } from "./healing";
 import { autoTargetable, orderTargetCheck } from "../target-rules";
-import { explode } from "./splash";
+import { splashShot } from "./splash";
 import { effectiveAttackDamage, effectiveAttackRange } from "../topography";
 import { spotted } from "./siege";
 import { shotDamage } from "../damage";
@@ -174,18 +174,17 @@ export function fireShot(
   const shield = target.shield;
   // Firing gives a camouflaged unit away (#321).
   reveal(attacker);
-  // A splash weapon (the Grenadier) hits every enemy in its blast, the
-  // primary target included; every other weapon hits only its target. Both
-  // apply the height difference between shooter and victim (topography).
-  const splash = SPLASH[attacker.kind];
-  if (splash)
-    explode(
-      state,
-      attacker,
-      { x: target.x, y: target.y },
-      splash.radius,
-      observer,
-    );
+  // The splash belongs to the main weapon; a secondary anti-air gun's shot
+  // at a flyer does not splash. A blast that includes the target (the
+  // Grenadier) replaces the direct hit; otherwise the target takes the direct
+  // hit and the splash, if any, follows the shot. Every hit applies the
+  // height difference between shooter and victim (topography).
+  const splash =
+    def.splash && !(def.airDamagePercent !== undefined && isAirborne(target))
+      ? def.splash
+      : undefined;
+  if (splash?.primary === "included")
+    splashShot(state, attacker, target, splash, observer);
   else
     applyDamage(
       target,
@@ -211,75 +210,8 @@ export function fireShot(
           ? "absorbed"
           : "broken",
   });
-  // The splash belongs to the main weapon; a secondary anti-air gun's shot
-  // at a flyer does not splash.
-  if (def.splash && !(def.airDamagePercent !== undefined && isAirborne(target)))
-    splashShot(state, attacker, target, def.splash, observer);
-}
-
-/**
- * The other enemies a splash weapon hits around `target`: on the target's
- * layer, that the weapon can hit and that are not protected tunnel
- * entrances, within the splash radius of the target's
- * centre, nearest first (ties by id, so the choice is deterministic).
- */
-export function splashTargets(
-  state: Readonly<GameState>,
-  attacker: Entity,
-  target: Entity,
-  splash: { tileRadius: number; maxTargets: number },
-): Entity[] {
-  const layer = layerOf(target.kind);
-  return state.entities
-    .filter(
-      (e) =>
-        e.id !== target.id &&
-        e.owner !== attacker.owner &&
-        e.health > 0 &&
-        layerOf(e.kind) === layer &&
-        canTarget(attacker, e) &&
-        // An enemy tunnel entrance stays protected until the whole connection
-        // is built; the filter runs before the cap, so it takes no victim slot.
-        !protectedTunnel(state, e) &&
-        distance(e, target) <= splash.tileRadius * TILE,
-    )
-    .sort((a, b) => distance(a, target) - distance(b, target) || a.id - b.id)
-    .slice(0, splash.maxTargets);
-}
-
-/**
- * Splash damage: a share of a direct shot against that victim, so armor,
- * shields and the height between shooter and victim apply as for a direct hit.
- */
-function splashShot(
-  state: GameState,
-  attacker: Entity,
-  target: Entity,
-  splash: { percent: number; tileRadius: number; maxTargets: number },
-  observer?: DamageObserver,
-): void {
-  for (const victim of splashTargets(state, attacker, target, splash)) {
-    const direct = effectiveAttackDamage(
-      state,
-      attacker,
-      victim,
-      shotDamage(state, attacker, victim),
-    );
-    applyDamage(
-      victim,
-      Math.max(1, Math.floor((direct * splash.percent + 50) / 100)),
-      observer,
-    );
-    // From the impact point to the neighbor, so the effect spreads outwards.
-    state.events.push({
-      tick: state.tick,
-      type: "splash-hit",
-      entityId: attacker.id,
-      from: { x: target.x, y: target.y },
-      to: { x: victim.x, y: victim.y },
-      owner: attacker.owner,
-    });
-  }
+  if (splash?.primary === "excluded")
+    splashShot(state, attacker, target, splash, observer);
 }
 
 /**

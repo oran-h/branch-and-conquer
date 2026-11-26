@@ -2,21 +2,6 @@ import type { TargetRule } from "./targets";
 import { TILE, type EntityKind, type UnitDefinition } from "@bac/shared";
 import { ARMOR_CLASSES, DAMAGE_PERCENT, WEAPON_CLASSES } from "./damage";
 import { HARVEST_AMOUNT } from "./rules";
-import type { SplashProfile } from "./splash";
-
-/** A blast needs a positive whole radius and a weapon to fire it. */
-export function validateSplash(
-  definitions: Record<EntityKind, UnitDefinition>,
-  splash: Partial<Record<EntityKind, SplashProfile>>,
-): void {
-  for (const [kind, profile] of Object.entries(splash)) {
-    const radius = profile?.radius;
-    if (typeof radius !== "number" || !Number.isInteger(radius) || radius <= 0)
-      throw new Error(`Invalid ${kind} splash: expected a positive integer`);
-    if (!(kind in definitions) || definitions[kind as EntityKind].damage <= 0)
-      throw new Error(`Invalid ${kind} splash: the kind has no weapon`);
-  }
-}
 
 /** The farthest a point can be from the centre of the tile it stands on. */
 const HALF_TILE_DIAGONAL = Math.ceil((TILE * Math.SQRT2) / 2);
@@ -108,18 +93,22 @@ export function validateDefinitions(
         (definition.damage > 0 && definition.targets.length === 0))
     )
       throw new Error(`Invalid ${kind}.targets`);
-    // Optional rules of the Attack Helicopter (#328): each value a positive
-    // integer, a splash share at most 100%, and only on a weapon.
+    // Optional weapon rules: a splash (#375) on a weapon only, with a
+    // positive whole radius, a known reach and primary rule, a share of at
+    // most 100% and, when capped, a positive whole victim count; a crash
+    // (#328) made of positive integers on a unit.
     const positive = (value: unknown) =>
       typeof value === "number" && Number.isSafeInteger(value) && value > 0;
     const { splash, crash } = definition;
     if (
       splash !== undefined &&
       (definition.damage <= 0 ||
+        !positive(splash.radius) ||
+        !["body", "centre"].includes(splash.reach) ||
+        !["included", "excluded"].includes(splash.primary) ||
         !positive(splash.percent) ||
         splash.percent > 100 ||
-        !positive(splash.tileRadius) ||
-        !positive(splash.maxTargets))
+        (splash.maxTargets !== undefined && !positive(splash.maxTargets)))
     )
       throw new Error(`Invalid ${kind}.splash`);
     if (

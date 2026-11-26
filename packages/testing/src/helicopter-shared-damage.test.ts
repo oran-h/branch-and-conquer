@@ -18,7 +18,10 @@ import { tunnelGame } from "./tunnel-fixtures";
  * tunnel stays protected from enemy damage until its whole connection is built,
  * and a shot is scaled by the height between shooter and each victim.
  */
-const SPLASH = DEFINITIONS.aircraft.splash!;
+const SPLASH = {
+  ...DEFINITIONS.aircraft.splash!,
+  maxTargets: DEFINITIONS.aircraft.splash!.maxTargets!,
+};
 const CRASH = DEFINITIONS.aircraft.crash!;
 const other = (p: PlayerId): PlayerId => (p === 0 ? 1 : 0);
 
@@ -63,7 +66,7 @@ const damaged = (e: Entity) => e.health < e.maxHealth;
 describe("rocket splash and protected tunnel entrances", () => {
   it("is configured as the tests assume", () => {
     expect(SPLASH.maxTargets).toBe(3);
-    expect(SPLASH.tileRadius).toBe(1);
+    expect(SPLASH.radius).toBe(TILE);
   });
 
   it.each([0, 1] as const)(
