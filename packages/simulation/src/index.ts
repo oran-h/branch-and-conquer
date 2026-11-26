@@ -12,6 +12,10 @@ export {
 } from "./systems/production";
 export { harvestUnits, productionPrice } from "./production-price";
 export { carriedCreditValue } from "./systems/harvesting";
+export {
+  REINFORCEMENT_INTERVAL_TICKS,
+  reinforcementStatus,
+} from "./systems/reinforcement-outpost";
 export { step } from "./step";
 export { IDLE_ASSIST_RADIUS, IDLE_GUARD_LEASH } from "./systems/combat";
 export {

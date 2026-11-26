@@ -3,6 +3,7 @@ import {
   carriedCreditValue,
   constructionTotal,
   siegeStatus,
+  reinforcementStatus,
 } from "@bac/simulation";
 import { DEFINITIONS, cargoCapacity, OBSTACLE_CLEAR_TICKS } from "@bac/content";
 const SIEGE_LABELS = {
@@ -27,6 +28,16 @@ export function describeOrder(entity: Entity, state?: GameState): string {
       : DEFINITIONS[entity.kind].buildTicks;
     const done = Math.floor(((total - entity.construction) / total) * 100);
     return `Under construction · ${done}% · ${entity.kind === "tunnel-entrance" ? "protected from enemy attacks until both entrances finish" : "inactive until complete"}`;
+  }
+  if (entity.kind === "reinforcement-outpost" && state) {
+    const reinforcement = reinforcementStatus(state, entity);
+    if (reinforcement.status === "unit-cap")
+      return "Sentinel ready · unit cap reached";
+    if (reinforcement.status === "blocked-exit")
+      return "Sentinel ready · exit blocked";
+    if (reinforcement.status === "counting")
+      return `Next Sentinel in ${Math.ceil(reinforcement.remaining / TICKS_PER_SECOND)}s`;
+    return "Sentinel ready · deploying";
   }
   if (entity.repair) return "Repairing · health restores over time";
   if (entity.kind === "wall") return "Passive barrier · blocks ground units";

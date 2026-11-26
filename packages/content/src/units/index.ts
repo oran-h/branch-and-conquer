@@ -29,6 +29,7 @@ import { rpgSoldierDefinition } from "./rpg-soldier";
 import { grenadierDefinition } from "./grenadier";
 import { flakTruckDefinition } from "./flak-truck";
 import { portDefinition } from "./port";
+import { reinforcementOutpostDefinition } from "./reinforcement-outpost";
 import { gunboatDefinition } from "./gunboat";
 export const DEFINITIONS: Record<EntityKind, UnitDefinition> = {
   headquarters: headquartersDefinition,
@@ -54,6 +55,7 @@ export const DEFINITIONS: Record<EntityKind, UnitDefinition> = {
   grenadier: grenadierDefinition,
   "flak-truck": flakTruckDefinition,
   port: portDefinition,
+  "reinforcement-outpost": reinforcementOutpostDefinition,
   gunboat: gunboatDefinition,
 };
 

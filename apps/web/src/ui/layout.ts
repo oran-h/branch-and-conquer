@@ -69,6 +69,7 @@ export function mountLayout(root: HTMLElement): void {
             <div id="selection-shield" class="selection-health selection-shield" hidden><span id="shield-label">NO SHIELD</span><span id="shield-value">—</span></div>
             <div id="shield-track" class="health-track shield-track" hidden><span id="shield-fill"></span></div>
             <p id="selection-description">Select a unit on the battlefield, or return to your headquarters.</p>
+            <progress id="reinforcement-progress" aria-label="Sentinel production progress" hidden></progress>
           </div>
         </div>
         ${damageStat()}

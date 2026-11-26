@@ -4,6 +4,7 @@ import type { Entity } from "@bac/shared";
 import { DEFINITIONS, domainOf, terrainLabel } from "@bac/content";
 import {
   airstrikeAvailability,
+  REINFORCEMENT_INTERVAL_TICKS,
   entityElevation,
   hasVantageBonus,
   headquarters,
@@ -79,6 +80,17 @@ export class SelectionPanel {
             ? `${describeOrder(first, view.state)} · ${firstTerrain}`
             : describeOrder(first, view.state)
       : "Select a unit on the battlefield, or return to your headquarters.";
+    const progress = $<HTMLProgressElement>("reinforcement-progress");
+    const showProgress =
+      selected.length === 1 &&
+      first?.kind === "reinforcement-outpost" &&
+      first.construction === 0;
+    progress.hidden = !showProgress;
+    if (showProgress) {
+      progress.max = REINFORCEMENT_INTERVAL_TICKS;
+      progress.value =
+        progress.max - (first.reinforcementRemaining ?? progress.max);
+    }
     const terrainBadge = $("selection-terrain");
     if (!first) {
       terrainBadge.hidden = true;
