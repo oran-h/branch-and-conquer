@@ -1,13 +1,15 @@
 import type { Entity, GameState } from "@bac/shared";
-import { DEFINITIONS } from "@bac/content";
+import { DEFINITIONS, HEALERS } from "@bac/content";
 import { carriedCreditValue } from "./harvesting";
 import { headquarters } from "../entities";
 import { event } from "../events";
 import { startCrash } from "./crashes";
 import { survivedAllWaves } from "./survival";
+import { isUnit } from "../buildings/occupancy";
 export function resolveOutcome(state: GameState): void {
   for (const entity of state.entities.filter((e) => e.health <= 0)) {
     state.players[entity.owner].lost++;
+    creditVeterancy(state, entity);
     event(state, "destroyed", entity, entity);
     dropSalvage(state, entity);
     startCrash(state, entity);
@@ -25,6 +27,31 @@ export function resolveOutcome(state: GameState): void {
     state.outcome = "blue";
     state.commands = [];
   }
+}
+
+/**
+ * Credits the unit that landed the killing shot this tick with a veterancy
+ * kill. Only a surviving enemy unit earns it, and only for a slain unit (not a
+ * building); area damage sets no `lastAttackerId`, so it grants nothing.
+ */
+function creditVeterancy(state: GameState, victim: Entity): void {
+  if (
+    !isUnit(victim) ||
+    victim.lastAttackerId === null ||
+    victim.lastAttackedTick !== state.tick
+  )
+    return;
+  const killer = state.entities.find((e) => e.id === victim.lastAttackerId);
+  if (
+    killer &&
+    killer.health > 0 &&
+    killer.owner !== victim.owner &&
+    isUnit(killer) &&
+    // Healers (the Medic) are support units: an incidental killing shot from a
+    // heal pulse does not earn them a combat rank.
+    HEALERS[killer.kind] === undefined
+  )
+    killer.kills++;
 }
 
 /**

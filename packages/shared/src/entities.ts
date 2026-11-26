@@ -282,6 +282,8 @@ export interface Entity extends Point {
   lastAttackedTick: number;
   /** Ticks accumulated toward clearing the current obstacle tile. */
   clearProgress: number;
+  /** Enemy units this one has killed (veterancy); buildings stay 0. */
+  kills: number;
   /**
    * The tick at which this unit's bought damage upgrade takes effect; absent
    * until one is bought. Before that tick the unit is still upgrading.

@@ -3,6 +3,7 @@ import {
   DAMAGE_PERCENT,
   DEFINITIONS,
   TRENCH_COVER_PERCENT,
+  veterancyDamagePercent,
 } from "@bac/content";
 import { weaponDamage } from "./research";
 import { isAirborne } from "./targeting";
@@ -22,7 +23,12 @@ export function shotDamage(
   target: Entity,
 ): number {
   const def = DEFINITIONS[attacker.kind];
-  const full = weaponDamage(state, attacker);
+  // A veteran or elite unit hits harder (veterancy).
+  const full = Math.floor(
+    (weaponDamage(state, attacker) * veterancyDamagePercent(attacker.kills) +
+      50) /
+      100,
+  );
   // A secondary gun against flyers (the Attack Helicopter's chin gun).
   const raw =
     def.airDamagePercent !== undefined && isAirborne(target)

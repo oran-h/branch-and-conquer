@@ -52,6 +52,7 @@ export function spawnEntity(
     lastAttackerId: null,
     lastAttackedTick: -1,
     clearProgress: 0,
+    kills: 0,
   };
   if (def.munitions)
     entity.uav = {
