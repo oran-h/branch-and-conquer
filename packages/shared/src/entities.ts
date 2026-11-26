@@ -130,6 +130,14 @@ export interface UnitDefinition {
    */
   evadesAirstrikes?: boolean;
   /**
+   * Shoots drones down although its weapon class is not one that tracks
+   * them (`DRONE_INTERCEPT_WEAPONS`, rifles): set for an anti-air defense
+   * such as the Iron Dome (#474), whose cannon class only sets its damage
+   * against armor. It applies to every drone that the shared `interceptor()`
+   * checks: strike drones and recon drones (#406).
+   */
+  interceptsDrones?: boolean;
+  /**
    * A long-range weapon whose range exceeds its sight: it fires only at
    * enemies that one of its owner's units or buildings currently sees.
    */
@@ -257,6 +265,13 @@ export interface Entity extends Point {
   path: Point[];
   pathGoal: string;
   blockedTicks: number;
+  /**
+   * Re-plans around units within the crowd settling distance of the current
+   * move or attack-move order's destination that brought the unit no closer
+   * (#228), and the closest distance it had reached when the count started.
+   * Omitted until the first such re-plan, including in older snapshots.
+   */
+  crowdStall?: { replans: number; closest: number };
   nextAttack: number;
   facing: number;
   cargo: number;

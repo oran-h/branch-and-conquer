@@ -15,6 +15,11 @@ import { updateEnemyHqStatus } from "./enemy-hq-status";
 import { $ } from "./dom";
 import { formatMatchTime } from "./match-summary";
 import { ticksUntilBloom } from "@bac/simulation";
+import {
+  RAIN_SPEED_PERCENT,
+  raining,
+  ticksUntilWeatherChange,
+} from "@bac/content";
 import { showResult } from "./result-screen";
 import { updateReplayUi } from "./replay-bar";
 import { updateIdleHarvestersButton } from "./idle-harvesters-button";
@@ -55,6 +60,13 @@ export class MatchPanel {
     income.classList.toggle("income-falling", crystalIncome.falling);
     $("match-time").textContent = formatMatchTime(state.tick);
     $("bloom-time").textContent = formatMatchTime(ticksUntilBloom(state.tick));
+    const wet = raining(state.tick);
+    const change = formatMatchTime(ticksUntilWeatherChange(state.tick));
+    const weather = $("weather");
+    weather.classList.toggle("raining", wet);
+    weather.textContent = wet
+      ? `☂ Rain · −${100 - RAIN_SPEED_PERCENT}% speed · ${change}`
+      : `☀ Clear · rain in ${change}`;
     updateEnemyHqStatus(observed());
     updateSurvivalHud(state);
     // Riders still count against the limit, as production counts them.

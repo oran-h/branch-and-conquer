@@ -42,7 +42,7 @@ import { issueGroundOrder } from "./ground-order";
 import { focusedControl, isUsable, usesArrowKeys } from "./focused-control";
 import { toggleAttackMove } from "./attack-move";
 import { handlePatrolClick } from "./patrol";
-import { wheelZoomFactor } from "./wheel-zoom";
+import { applyWheel } from "../camera/wheel-zoom";
 import {
   goToHeadquarters,
   jumpToGroup,
@@ -50,8 +50,8 @@ import {
 } from "./view-return";
 import {
   KeyPressGuard,
+  battlefieldShortcut,
   selectArmyShortcutAllowed,
-  shortcutAction,
 } from "./action-shortcuts";
 import { produceFromShortcut } from "./production";
 import { useCamouflage } from "../ui/camouflage-button";
@@ -103,7 +103,12 @@ export class BattlefieldInput {
   marker: { x: number; y: number; tick: number } | null = null;
   private lastUnitClick: UnitClick | null = null;
   private pointerClient: { x: number; y: number } | undefined;
-  private middlePan: { x: number; y: number } | null = null;
+  /**
+   * A drag that pans the camera: the middle button, or Alt + the primary
+   * button for trackpads (#557). `buttons` is the held-button mask that
+   * keeps it going.
+   */
+  private middlePan: { x: number; y: number; buttons: number } | null = null;
   private readonly placementMatrix =
     new Phaser.GameObjects.Components.TransformMatrix();
   /**
@@ -159,6 +164,11 @@ export class BattlefieldInput {
     window.addEventListener("pointermove", trackPointer);
     window.addEventListener("blur", clearPointer);
     document.documentElement.addEventListener("pointerleave", clearPointer);
+    // A pan ends when the pointer leaves the battlefield (#557), so it never
+    // sticks while the button is released over the sidebar.
+    const endPan = () => this.stopMiddlePan();
+    this.scene.game.canvas.addEventListener("pointerleave", endPan);
+    this.scene.game.canvas.addEventListener("pointercancel", endPan);
     this.scene.events.once("shutdown", () => {
       this.stopMiddlePan();
       window.removeEventListener("pointerdown", interruptClick, true);
@@ -166,6 +176,8 @@ export class BattlefieldInput {
       window.removeEventListener("keydown", blockArrowScroll);
       window.removeEventListener("pointermove", trackPointer);
       window.removeEventListener("blur", clearPointer);
+      this.scene.game.canvas.removeEventListener("pointerleave", endPan);
+      this.scene.game.canvas.removeEventListener("pointercancel", endPan);
       document.documentElement.removeEventListener(
         "pointerleave",
         clearPointer,
@@ -198,11 +210,6 @@ export class BattlefieldInput {
     this.scene.input.keyboard!.on("keydown-E", (event: KeyboardEvent) => {
       if (event.repeat || !this.firstDelivery(event)) return;
       if (view.state.outcome === "playing") toggleAttackMove();
-    });
-    this.scene.input.keyboard!.on("keydown-C", (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.metaKey || event.altKey) return;
-      if (event.repeat || !this.firstDelivery(event)) return;
-      if (view.state.outcome === "playing") toggleClearObstacle();
     });
     this.scene.input.keyboard!.on("keydown-X", (event: KeyboardEvent) => {
       if (event.repeat || !this.firstDelivery(event)) return;
@@ -313,9 +320,10 @@ export class BattlefieldInput {
       const canPan =
         view.inspectingResult ||
         (view.started && !view.paused && view.state.outcome === "playing");
-      if (p.button === 1) {
+      const altDrag = p.button === 0 && (p.event as MouseEvent).altKey;
+      if (p.button === 1 || altDrag) {
         if (!canPan) return;
-        this.middlePan = { x: p.x, y: p.y };
+        this.middlePan = { x: p.x, y: p.y, buttons: altDrag ? 1 : 4 };
         this.scene.game.canvas.style.cursor = "grabbing";
         return;
       }
@@ -331,7 +339,7 @@ export class BattlefieldInput {
     });
     this.scene.input.on("pointermove", (p: Phaser.Input.Pointer) => {
       if (this.middlePan) {
-        if (!(p.buttons & 4)) {
+        if (!(p.buttons & this.middlePan.buttons)) {
           this.stopMiddlePan();
           return;
         }
@@ -339,7 +347,7 @@ export class BattlefieldInput {
           p.x - this.middlePan.x,
           p.y - this.middlePan.y,
         );
-        this.middlePan = { x: p.x, y: p.y };
+        this.middlePan = { ...this.middlePan, x: p.x, y: p.y };
         return;
       }
       const start = this.pointerStart;
@@ -358,26 +366,18 @@ export class BattlefieldInput {
       };
     });
     this.scene.input.on("pointerup", (p: Phaser.Input.Pointer) => {
-      if (p.button === 1 && this.middlePan) {
+      if (this.middlePan && (p.button === 1 || p.button === 0)) {
         this.stopMiddlePan();
         return;
       }
       this.pointerUp(p);
     });
-    this.scene.input.on(
-      "wheel",
-      (p: Phaser.Input.Pointer, _objects: unknown, _dx: number, dy: number) => {
-        if (!dy || p.event.target !== this.scene.game.canvas) return;
-        // A trackpad's small deltas zoom by part of a step (#606).
-        const event = p.event as WheelEvent;
-        const factor = wheelZoomFactor({
-          deltaY: dy,
-          deltaMode: event.deltaMode,
-          ctrlKey: event.ctrlKey,
-        });
-        if (factor !== 1) this.camera.zoomBy(factor, p);
-      },
-    );
+    this.scene.input.on("wheel", (p: Phaser.Input.Pointer) => {
+      if (p.event.target !== this.scene.game.canvas) return;
+      const event = p.event as WheelEvent;
+      // Browsers report a trackpad pinch as a wheel event with Ctrl set (#606).
+      applyWheel(this.camera, event, event.ctrlKey ? p : undefined);
+    });
   }
   /**
    * True only the first time Phaser delivers this event to a guarded handler.
@@ -388,17 +388,25 @@ export class BattlefieldInput {
   }
   /**
    * With the headquarters selected, R/T/C queue units and F/Q/Z start (or
-   * cancel) building placement; G selects combat units; V camouflages
-   * selected Sentinels. Each calls the same function as its button, once per
-   * press.
+   * cancel) building placement; with other selections C toggles a Bulldozer's
+   * Clear obstacle; G selects combat units; V camouflages selected Sentinels.
+   * The action is resolved from the selection before the press is consumed,
+   * because C has two meanings and the guard accepts each press only once
+   * (#453). Each calls the same function as its button, once per press.
    */
   private actionShortcutKey(event: KeyboardEvent): void {
-    const action = shortcutAction(event);
+    const action = battlefieldShortcut(event, {
+      state: view.state,
+      selected: view.selected,
+      clearingObstacle: targetingClearObstacle(),
+    });
     if (!action || !this.keyGuard.acceptsPress(event)) return;
     if (action.type === "produce") produceFromShortcut(action.kind);
     else if (action.type === "build") buildFromShortcut(action.kind);
     else if (action.type === "camouflage") useCamouflage();
-    else if (selectArmyShortcutAllowed(view)) {
+    else if (action.type === "clear-obstacle") {
+      if (view.state.outcome === "playing") toggleClearObstacle();
+    } else if (selectArmyShortcutAllowed(view)) {
       if (action.type === "select-idle-combat") selectIdleCombatUnits();
       else selectArmy();
     }

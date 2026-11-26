@@ -1,10 +1,16 @@
 import { describe, expect, test } from "vitest";
-import type { Entity, EntityKind } from "../../packages/shared/src/index";
+import {
+  TILE,
+  type Entity,
+  type EntityKind,
+} from "../../packages/shared/src/index";
 import { DEFINITIONS } from "../../packages/content/src/index";
-import { createGame } from "../../packages/simulation/src/index";
+import { createGame, spawnEntity } from "../../packages/simulation/src/index";
 import {
   enemyHoverRangeRing,
+  highGroundRangeRadius,
   rangeRings,
+  rangeRingsHidden,
 } from "../../apps/web/src/rendering/range-rings";
 
 const state = createGame();
@@ -24,6 +30,59 @@ function entity(
 const shown = { hidden: false };
 
 describe("range rings", () => {
+  test("the setting drives both ring decisions without changing geometry", () => {
+    const own = entity("soldier", 1000, 1000);
+    const enemy = entity("tank", 2000, 2000, { owner: 1 });
+    const visible = { hidden: rangeRingsHidden(true, false) };
+    expect(rangeRings([own], visible)).toEqual([
+      { range: DEFINITIONS.soldier.range, x: 1000, y: 1000 },
+    ]);
+    expect(enemyHoverRangeRing(enemy, visible)).toEqual({
+      range: DEFINITIONS.tank.range,
+      x: 2000,
+      y: 2000,
+    });
+    const hidden = { hidden: rangeRingsHidden(false, false) };
+    expect(rangeRings([own], hidden)).toEqual([]);
+    expect(enemyHoverRangeRing(enemy, hidden)).toBeNull();
+    expect(rangeRingsHidden(true, true)).toBe(true);
+  });
+
+  test("trench aiming hides friendly rings but keeps main's enemy hover ring", () => {
+    const own = entity("soldier", 1000, 1000);
+    const enemy = entity("tank", 2000, 2000, { owner: 1 });
+    const expectedEnemy = {
+      range: DEFINITIONS.tank.range,
+      x: 2000,
+      y: 2000,
+    };
+    // BattlefieldRenderer passes each ring kind its own mode predicate:
+    // trench aiming is part of the friendly predicate only.
+    const trenching = true;
+    const sharedModes = false; // placing, airstrike, drone and recon planning
+    expect(
+      rangeRings([own], {
+        hidden: rangeRingsHidden(true, sharedModes || trenching),
+      }),
+    ).toEqual([]);
+    expect(
+      enemyHoverRangeRing(enemy, {
+        hidden: rangeRingsHidden(true, sharedModes),
+      }),
+    ).toEqual(expectedEnemy);
+    // With the setting off, neither ring is drawn in trench mode either.
+    expect(
+      rangeRings([own], {
+        hidden: rangeRingsHidden(false, sharedModes || trenching),
+      }),
+    ).toEqual([]);
+    expect(
+      enemyHoverRangeRing(enemy, {
+        hidden: rangeRingsHidden(false, sharedModes),
+      }),
+    ).toBeNull();
+  });
+
   test("a single Sentinel shows one ring of its definition range, centered on it", () => {
     expect(rangeRings([entity("soldier", 5000, 7000)], shown)).toEqual([
       { range: DEFINITIONS.soldier.range, x: 5000, y: 7000 },
@@ -191,5 +250,19 @@ describe("enemy hover range preview", () => {
         hidden: true,
       }),
     ).toBeNull();
+  });
+});
+
+describe("high-ground attack range circle", () => {
+  test("the setting shows the boosted circle when on and hides it when off", () => {
+    const state = createGame();
+    const overlook = state.map.vantagePoints![0]!;
+    const soldier = spawnEntity(state, "soldier", 0, overlook);
+    const baseRange = DEFINITIONS.soldier.range;
+    expect(highGroundRangeRadius(state, soldier, true)).toBe(5 * TILE);
+    expect(highGroundRangeRadius(state, soldier, true)!).toBeGreaterThan(
+      baseRange,
+    );
+    expect(highGroundRangeRadius(state, soldier, false)).toBeNull();
   });
 });

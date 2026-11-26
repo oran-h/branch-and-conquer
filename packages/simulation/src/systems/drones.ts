@@ -187,10 +187,13 @@ export function interceptor(state: GameState, entity: Entity): boolean {
     entity.construction === 0 &&
     (definition.behavior === "combat" || definition.behavior === "defense") &&
     definition.weapon !== null &&
-    // The weapon class alone decides, not `targets`: a rifle tracks a small,
-    // low drone even where it cannot reach an Attack Helicopter (#328), whose
+    // The weapon class decides, not `targets`: a rifle tracks a small, low
+    // drone even where it cannot reach an Attack Helicopter (#328), whose
     // rifle-armed ground-only pieces (Sentinels, Medics) still stop a drone.
-    DRONE_INTERCEPT_WEAPONS.includes(definition.weapon) &&
+    // The one exception is an anti-air defense that says so explicitly (the
+    // Iron Dome, #474), so Tanks and Artillery keep the rifles-only rule.
+    (DRONE_INTERCEPT_WEAPONS.includes(definition.weapon) ||
+      definition.interceptsDrones === true) &&
     // Ground-attack aircraft fly above the strike drone and only aim downward.
     (definition.layer ?? "ground") === "ground" &&
     weaponDamage(state, entity) > 0 &&
@@ -243,8 +246,8 @@ function explode(
 
 /**
  * One tick for every drone in flight, in launch order: rifle-armed enemies
- * in range fire at it first (spending their shot), then it flies on and
- * explodes when it reaches its target.
+ * and anti-air defenses in range fire at it first (spending their shot),
+ * then it flies on and explodes when it reaches its target.
  */
 export function resolveDrones(
   state: GameState,

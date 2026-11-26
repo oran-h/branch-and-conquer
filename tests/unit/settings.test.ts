@@ -40,11 +40,38 @@ test("valid preferences survive saving and a fresh load, with legacy sound migra
     gameSpeed: "slow" as const,
     showControlHints: false,
     teamMarkers: true,
+    showAttackRangeRings: false,
   };
   saveSettings(value, store);
   expect(loadSettings(store)).toEqual(value);
   values.set(SETTINGS_KEY, "{broken");
   expect(loadSettings(store)).toEqual({ ...DEFAULT_SETTINGS, sound: false });
+});
+test("a missing stored range-ring value means on", () => {
+  expect(parseSettings({}).showAttackRangeRings).toBe(true);
+  const store = {
+    getItem: (key: string) =>
+      key === SETTINGS_KEY ? JSON.stringify({ volume: 35 }) : null,
+    setItem: () => {},
+  };
+  expect(loadSettings(store).showAttackRangeRings).toBe(true);
+});
+test("an explicit range-ring choice survives a fresh load", () => {
+  const values = new Map<string, string>([
+    [SETTINGS_KEY, JSON.stringify({ showAttackRangeRings: false })],
+  ]);
+  const store = {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      values.set(key, value);
+    },
+  };
+  expect(loadSettings(store).showAttackRangeRings).toBe(false);
+  updateSettings({ showAttackRangeRings: true }, store);
+  expect(loadSettings(store).showAttackRangeRings).toBe(true);
+  expect(
+    parseSettings({ showAttackRangeRings: "yes" }).showAttackRangeRings,
+  ).toBe(true);
 });
 test.each([
   [NaN, 80],

@@ -214,7 +214,8 @@ function sameLayout(state: GameState, fresh: GameState): boolean {
 /**
  * A field a crystal bloom could have grown: only from the first bloom tick,
  * with exactly the bloom's capacity and no more crystals than that, standard
- * tier, centred on an open tile of the fresh map inside the bloom band, and
+ * tier, centred on a tile that is open now (open on the fresh map, or a
+ * legally cleared obstacle) inside the bloom band, and
  * with an id the match issued (restore has checked it is below `nextId` and
  * unique). Anything else that is neither a native field nor a salvage pile is
  * an extra deposit, which no legal match has.
@@ -224,7 +225,12 @@ function legalBloom(
   fresh: GameState,
   deposit: GameState["map"]["deposits"][number],
 ): boolean {
-  const { width, height, terrain } = fresh.map;
+  const { width, height } = fresh.map;
+  // The saved terrain, not the fresh one: a bloom may grow where a Bulldozer
+  // has cleared an obstacle. `sameLayout` has already checked every saved
+  // tile against the fresh map (unchanged, or a clearable obstacle turned
+  // into open ground), so any other terrain edit is refused before this.
+  const terrain = state.map.terrain;
   const tileX = Math.floor(deposit.x / TILE),
     tileY = Math.floor(deposit.y / TILE);
   const band = bloomColumns(width);

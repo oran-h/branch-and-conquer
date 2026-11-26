@@ -20,6 +20,8 @@ export interface Settings {
   gameSpeed: GameSpeed;
   showControlHints: boolean;
   teamMarkers: boolean;
+  /** Whether the game draws attack range rings (#181). */
+  showAttackRangeRings: boolean;
 }
 
 export type VolumeSetting =
@@ -58,6 +60,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   gameSpeed: "normal",
   showControlHints: true,
   teamMarkers: false,
+  showAttackRangeRings: true,
 };
 
 export const SETTINGS_KEY = "bac-settings";
@@ -99,6 +102,10 @@ export function parseSettings(
       ? value.showControlHints
       : DEFAULT_SETTINGS.showControlHints;
   const teamMarkers = value.teamMarkers === true;
+  const showAttackRangeRings =
+    typeof value.showAttackRangeRings === "boolean"
+      ? value.showAttackRangeRings
+      : DEFAULT_SETTINGS.showAttackRangeRings;
   return {
     sound,
     volume: percent("volume"),
@@ -110,6 +117,7 @@ export function parseSettings(
     gameSpeed,
     showControlHints,
     teamMarkers,
+    showAttackRangeRings,
   };
 }
 

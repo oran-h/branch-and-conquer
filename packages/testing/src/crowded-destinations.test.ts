@@ -3,7 +3,10 @@ import { DEFINITIONS, tileCenter } from "@bac/content";
 import {
   createGame,
   distance,
+  hashState,
   move,
+  restore,
+  serialize,
   spawnEntity,
   submitCommand,
   walkable,
@@ -168,6 +171,76 @@ describe("destinations crowded by other units (#183)", () => {
       expectSettled(state, units, destinations);
     },
   );
+
+  // #228: the formation's slots are closer together than two settled units
+  // leave room to pass between, so the slots that fill first can wall in a
+  // free slot whose unit is still on its way.
+  it.each(["soldier", "tank"] as const)(
+    "settles one group of 16 %s whose free slots get walled in",
+    (kind) => {
+      const state = emptyMatch();
+      const units = spawnRows(state, kind, 16, 16);
+      const destinations = send(state, units);
+      advance(state, 1500);
+      expectSettled(state, units, destinations);
+    },
+  );
+
+  it.each([
+    ["soldier", 14],
+    ["soldier", 16],
+    ["tank", 14],
+    ["tank", 16],
+  ] as const)(
+    "settles a crowd of %s, %i + the same again (#228)",
+    (kind, size) => {
+      const { state, units, destinations } = secondWave(kind, size);
+      advance(state, 1500);
+      expectSettled(state, units, destinations);
+    },
+  );
+
+  it("continues identically from a snapshot taken while a walled-in unit re-plans", () => {
+    const state = emptyMatch();
+    const units = spawnRows(state, "soldier", 16, 16);
+    const destinations = send(state, units);
+    let ticks = 0;
+    while (!units.some((unit) => (unit.crowdStall?.replans ?? 0) > 0)) {
+      expect(++ticks).toBeLessThan(1500);
+      advance(state, 1);
+    }
+    const copy = restore(serialize(state));
+    advance(state, 1500);
+    advance(copy, 1500);
+    expect(hashState(copy)).toBe(hashState(state));
+    expectSettled(state, units, destinations);
+  });
+
+  it("restores a snapshot without crowd stalls and rejects an invalid one", () => {
+    const state = emptyMatch();
+    const [unit] = spawnRows(state, "soldier", 1, 16);
+    const legacy = restore(serialize(state));
+    expect(legacy.entities.find((e) => e.id === unit!.id)!.crowdStall).toBe(
+      undefined,
+    );
+    for (const crowdStall of [
+      { replans: -1, closest: 0 },
+      { replans: 1, closest: 0.5 },
+      { replans: "1", closest: 0 },
+      null,
+    ]) {
+      const snapshot = JSON.parse(serialize(state)) as GameState;
+      Object.assign(
+        snapshot.entities.find((e) => e.id === unit!.id)!,
+        {
+          crowdStall,
+        },
+      );
+      expect(() => restore(JSON.stringify(snapshot))).toThrow(
+        "Unsupported or invalid snapshot",
+      );
+    }
+  });
 
   it("settles a second group sent with attack-move", () => {
     const { state, units, destinations } = secondWave(

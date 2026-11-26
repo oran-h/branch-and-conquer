@@ -1,6 +1,7 @@
 import type Phaser from "phaser";
-import type { Entity, Point } from "@bac/shared";
+import type { Entity, GameState, Point } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
+import { entityElevation, maxEffectiveRange } from "@bac/simulation";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
 
 /**
@@ -17,10 +18,38 @@ export interface RangeRing {
 }
 
 export interface RangeRingOptions {
-  /** True while aiming an airstrike or placing a building. */
+  /** True when the preference is off or while aiming/placing. */
   hidden: boolean;
   /** Where each entity is drawn this frame; defaults to its tick position. */
   position?: (entity: Entity) => Point;
+}
+
+/** One decision shared by the selection and hovered-enemy rings. */
+export function rangeRingsHidden(
+  showAttackRangeRings: boolean,
+  modeHidesRings: boolean,
+): boolean {
+  return !showAttackRangeRings || modeHidesRings;
+}
+
+/**
+ * Radius of the selected unit's existing high-ground circle (#181). The
+ * circle is drawn by EntityRenderer, not by the flat-ground debug hook, so
+ * share the visibility guard and keep its boosted simulation range.
+ */
+export function highGroundRangeRadius(
+  state: GameState,
+  entity: Entity,
+  showAttackRangeRings: boolean,
+): number | null {
+  const baseRange = DEFINITIONS[entity.kind].range;
+  if (
+    baseRange <= 0 ||
+    entityElevation(state, entity) <= 0 ||
+    rangeRingsHidden(showAttackRangeRings, false)
+  )
+    return null;
+  return maxEffectiveRange(state, entity, baseRange);
 }
 
 /**

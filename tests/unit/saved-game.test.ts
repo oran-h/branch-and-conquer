@@ -1073,6 +1073,38 @@ describe("saving a match with crystal blooms (#269)", () => {
     expect(hashState(loaded)).toBe(hashState(state));
   });
 
+  it("saves and continues a bloom that grew on an obstacle a Bulldozer cleared", () => {
+    // A Bulldozer turns clearable obstacles into open ground, and a bloom may
+    // grow there. The fixture makes that legal transition (clearable to open)
+    // across the bloom band, then lets the game grow the bloom itself. With
+    // this seed the first bloom lands on a formerly blocked tile, which the
+    // test checks rather than assumes.
+    const seed = 15;
+    const state = createGame(seed);
+    const fresh = createGame(seed);
+    const { width, terrain } = state.map;
+    const band = bloomColumns(width);
+    terrain.forEach((tile, i) => {
+      const x = i % width;
+      if (x >= band.min && x <= band.max && isClearableTerrain(tile))
+        terrain[i] = 0;
+    });
+    advance(state, BLOOM_FIRST_TICK + 1);
+    expect(state.outcome).toBe("playing");
+    const cleared = state.map.deposits.filter(
+      (d) =>
+        d.bloom &&
+        fresh.map.terrain[
+          Math.floor(d.y / 1000) * width + Math.floor(d.x / 1000)
+        ] !== 0,
+    );
+    expect(cleared.length).toBeGreaterThan(0);
+    const loaded = roundTrip(state);
+    advance(state, 200);
+    advance(loaded, 200);
+    expect(hashState(loaded)).toBe(hashState(state));
+  });
+
   it("saves again after a bloom is retired and replaced, with the same issued ids", () => {
     const state = bloomed();
     const first = bloomIds(state);

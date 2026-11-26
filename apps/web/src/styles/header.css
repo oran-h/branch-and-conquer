@@ -274,3 +274,18 @@ kbd {
   color: #d4ec8c;
   font-variant-numeric: tabular-nums;
 }
+.weather {
+  flex-shrink: 0;
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  font-size: 11px;
+  white-space: nowrap;
+  color: #c9d6c2;
+  font-variant-numeric: tabular-nums;
+}
+.weather.raining {
+  border-color: #8fb8d8;
+  background: #8fb8d822;
+  color: #e3f0ff;
+}
