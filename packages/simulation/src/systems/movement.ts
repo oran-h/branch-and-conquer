@@ -1,8 +1,10 @@
 import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
 import {
   DEFINITIONS,
+  RAIN_SPEED_PERCENT,
   domainOf,
   isHarvester,
+  raining,
   terrainSpeedPercent,
   tileCenter,
 } from "@bac/content";
@@ -371,9 +373,19 @@ function navigate(
   const tileX = Math.floor(entity.x / TILE);
   const tileY = Math.floor(entity.y / TILE);
   const tile = state.map.terrain[tileY * state.map.width + tileX] ?? 0;
+  // Terrain and rain (content/src/weather.ts) both slow ground units only;
+  // ships and flyers ignore them. Both percentages apply to the speed limit
+  // (a group's shared pace through a passage, or the unit's own speed), and
+  // the product is rounded once, so the order of the modifiers never matters.
+  const rainPercent = raining(state.tick) ? RAIN_SPEED_PERCENT : 100;
   const terrainSpeed =
     domain === "ground"
-      ? Math.max(1, Math.round((speedLimit * terrainSpeedPercent(tile)) / 100))
+      ? Math.max(
+          1,
+          Math.round(
+            (speedLimit * terrainSpeedPercent(tile) * rainPercent) / 10000,
+          ),
+        )
       : speedLimit;
   const stepSpeed =
     domain === "water"

@@ -9,9 +9,11 @@ import { SkirmishOpponent } from "@bac/computer-ai";
 import {
   AIRSTRIKE_DAMAGE,
   BRIDGE_HEALTH,
+  CLEAR_TICKS,
   DEFINITIONS,
   SUPPLY_DROP,
   SUPPLY_SITES,
+  raining,
   tileCenter,
   verdantSupplyRegion,
 } from "@bac/content";
@@ -460,6 +462,117 @@ describe("bridge collapse (#594)", () => {
       1200,
     );
     expect(crossed).toBe(true);
+  });
+});
+
+describe("bridges in the rain (#594, #280)", () => {
+  /**
+   * Sends `kind` from `start` to `goal` on Verdant Divide, starting at the
+   * first tick of a rain shower or in clear weather. With `collapse`, the
+   * north bridge falls three ticks in, once the first route is planned.
+   * Returns the ticks to arrive and the game, checking that a ground unit
+   * never stands on water on the way.
+   */
+  function travel(
+    kind: "soldier" | "gunboat",
+    start: Point,
+    goal: Point,
+    options: { rain: boolean; collapse: boolean },
+  ) {
+    const state = river();
+    state.tick = options.rain ? CLEAR_TICKS : 0;
+    expect(raining(state.tick)).toBe(options.rain);
+    const span = north(state);
+    if (kind === "gunboat") damageBridge(state, span, BRIDGE_HEALTH, 0);
+    const unit = spawnEntity(state, kind, 0, start);
+    expect(
+      submitCommand(state, {
+        type: "move",
+        playerId: 0,
+        tick: state.tick,
+        entityIds: [unit.id],
+        destination: goal,
+      }).ok,
+    ).toBe(true);
+    const began = state.tick;
+    for (let t = 0; t < 3; t++) step(state);
+    const onSpan = (p: Point) => span.tiles.includes(tileIndex(state, p));
+    if (kind === "soldier") {
+      expect(unit.path.some(onSpan), "first route uses the bridge").toBe(true);
+      if (options.collapse) damageBridge(state, span, BRIDGE_HEALTH, 1);
+    }
+    stepUntil(
+      state,
+      () => {
+        if (kind === "soldier")
+          expect(state.map.terrain[tileIndex(state, unit)]).not.toBe(WATER);
+        return Math.hypot(unit.x - goal.x, unit.y - goal.y) < TILE;
+      },
+      6000,
+    );
+    return { ticks: state.tick - began, state, unit };
+  }
+
+  const west = tileCenter(23, 7),
+    east = tileCenter(31, 7);
+
+  it("slows a ground unit crossing an intact bridge in the rain", () => {
+    const clear = travel("soldier", west, east, {
+      rain: false,
+      collapse: false,
+    });
+    const wet = travel("soldier", west, east, { rain: true, collapse: false });
+    expect(wet.ticks).toBeGreaterThan(clear.ticks);
+  });
+
+  it("re-routes a ground unit when the bridge collapses mid-shower, at the rain's pace", () => {
+    const clear = travel("soldier", west, east, {
+      rain: false,
+      collapse: true,
+    });
+    const wet = travel("soldier", west, east, { rain: true, collapse: true });
+    // The detour is longer than the crossing in either weather...
+    const crossing = travel("soldier", west, east, {
+      rain: false,
+      collapse: false,
+    });
+    expect(clear.ticks).toBeGreaterThan(crossing.ticks);
+    // ...and rain slows it: both reach the far bank, the wet one later.
+    expect(wet.ticks).toBeGreaterThan(clear.ticks);
+  });
+
+  it("continues a rain detour identically after a snapshot", () => {
+    const state = river();
+    state.tick = CLEAR_TICKS;
+    const span = north(state);
+    const soldier = spawnEntity(state, "soldier", 0, west);
+    expect(
+      submitCommand(state, {
+        type: "move",
+        playerId: 0,
+        tick: state.tick,
+        entityIds: [soldier.id],
+        destination: east,
+      }).ok,
+    ).toBe(true);
+    for (let t = 0; t < 3; t++) step(state);
+    damageBridge(state, span, BRIDGE_HEALTH, 1);
+    for (let t = 0; t < 40; t++) step(state);
+    expect(raining(state.tick)).toBe(true);
+    const copy = restore(serialize(state));
+    for (let t = 0; t < 600; t++) {
+      step(state);
+      step(copy);
+    }
+    expect(hashState(copy)).toBe(hashState(state));
+  });
+
+  it("does not slow a ship sailing through the fallen bridge", () => {
+    const from = tileCenter(26, 4),
+      to = tileCenter(26, 11);
+    const clear = travel("gunboat", from, to, { rain: false, collapse: true });
+    const wet = travel("gunboat", from, to, { rain: true, collapse: true });
+    expect(wet.ticks).toBe(clear.ticks);
   });
 });
 
