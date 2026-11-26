@@ -4,6 +4,7 @@ import {
   DEFAULT_BATTLEFIELD,
   DEFINITIONS,
   UPGRADES,
+  UPGRADE_KINDS,
   tileCenter,
 } from "@bac/content";
 import {
@@ -12,6 +13,7 @@ import {
   distance,
   headquarters,
   isExplored,
+  researchComplete,
   restore,
   serialize,
   siteCheck,
@@ -20,21 +22,93 @@ import {
   submitCommand,
   tileOf,
 } from "@bac/simulation";
-import type { Difficulty, GameCommand, GameState, PlayerId } from "@bac/shared";
+import type {
+  Difficulty,
+  Entity,
+  GameCommand,
+  GameState,
+  PlayerId,
+  UpgradeKind,
+} from "@bac/shared";
 import {
   assessEnemyTurtle,
   chooseNextUnit,
   chooseRaidTarget,
   chooseTurretSite,
   DIFFICULTY_PROFILES,
+  type DifficultyProfile,
   planArtilleryOrders,
   planBuildingRepairs,
+  planHeadquartersProduction,
   planTurretBuild,
   SkirmishOpponent,
+  type TurtleAssessment,
 } from "@bac/computer-ai";
 
 function createWithDifficulty(seed: number, difficulty: Difficulty): GameState {
   return createGame(seed, DEFAULT_BATTLEFIELD, "skirmish", difficulty);
+}
+
+/**
+ * Runs the headquarters production decision for one owner with a busy HQ (a
+ * full production queue, so no unit is produced and the whole budget reaches
+ * the research step) and an established economy/army, and returns the upgrades
+ * it chose to research. `queuedResearch` adds pending research commands whose
+ * reserved cost availableCredits already subtracts, so this exercises the
+ * remaining-credit reservation deterministically.
+ */
+function hardResearchUpgrades(opts: {
+  credits: number;
+  owner?: PlayerId;
+  profile?: DifficultyProfile;
+  queuedResearch?: UpgradeKind[];
+}): UpgradeKind[] {
+  const {
+    credits,
+    owner = 1,
+    profile = DIFFICULTY_PROFILES.hard,
+    queuedResearch = [],
+  } = opts;
+  const state = createWithDifficulty(2026, "hard");
+  const hq = headquarters(state, owner)!;
+  while (hq.queue.length < profile.maxQueue)
+    hq.queue.push({
+      id: 900 + hq.queue.length,
+      kind: "soldier",
+      total: 100,
+      remaining: 100,
+      price: DEFINITIONS.soldier.cost,
+      started: false,
+    });
+  const harvesters: Entity[] = [];
+  for (let i = 0; i < 3; i++)
+    harvesters.push(
+      spawnEntity(state, "harvester", owner, tileCenter(5 + i, 10)),
+    );
+  const fighters: Entity[] = [];
+  for (let i = 0; i < 6; i++)
+    fighters.push(spawnEntity(state, "soldier", owner, tileCenter(5 + i, 12)));
+  state.players[owner].credits = credits;
+  for (const upgrade of queuedResearch)
+    state.commands.push({
+      type: "research",
+      playerId: owner,
+      tick: state.tick,
+      headquartersId: hq.id,
+      upgrade,
+    });
+  return planHeadquartersProduction(
+    state,
+    owner,
+    hq,
+    harvesters,
+    fighters,
+    [],
+    credits,
+    profile,
+  )
+    .commands.filter((c) => c.type === "research")
+    .map((c) => c.upgrade);
 }
 
 describe("opponent difficulty and snapshot persistence", () => {
@@ -83,8 +157,8 @@ describe("opponent difficulty and snapshot persistence", () => {
         1,
         tileCenter(redHome.tileX - 4, redHome.tileY + 3 + i),
       );
-    // Mark research already complete so surplus goes directly to unit + turret.
-    state.players[1].upgrades["sentinel-weapons"] = 0;
+    // Mark all research already complete so surplus goes directly to unit + turret.
+    for (const upgrade of UPGRADE_KINDS) state.players[1].upgrades[upgrade] = 0;
 
     // Credits for 1 turret + 2 Sentinels (HQ starts empty, leaving a Sentinel
     // buffer after queuing): Hard orders BOTH unit production and turret build.
@@ -507,5 +581,151 @@ describe("opponent difficulty and snapshot persistence", () => {
         "Invalid opponent difficulty in snapshot",
       );
     }
+  });
+
+  it("hard researches every available upgrade, not only Sentinel Weapons, from surplus", () => {
+    const hard = createWithDifficulty(2026, "hard");
+    const opponent = new SkirmishOpponent();
+    const cmds: GameCommand[] = [];
+    for (let i = 0; i < 3000 && hard.outcome === "playing"; i++) {
+      for (const command of opponent.commands(hard, 1)) {
+        submitCommand(hard, command);
+        cmds.push(command);
+      }
+      step(hard);
+    }
+    const researched = cmds.filter((c) => c.type === "research");
+
+    // It now researches both existing upgrades, not only Sentinel Weapons.
+    expect(researched.some((c) => c.upgrade === "sentinel-weapons")).toBe(true);
+    expect(researched.some((c) => c.upgrade === "production-efficiency")).toBe(
+      true,
+    );
+    expect(researchComplete(hard, 1, "sentinel-weapons")).toBe(true);
+    expect(researchComplete(hard, 1, "production-efficiency")).toBe(true);
+
+    // Surplus-only: production is never starved, so the opponent still fields
+    // its full economy and a combat army alongside the research spend.
+    const red = hard.entities.filter((e) => e.owner === 1 && e.health > 0);
+    expect(
+      red.filter((e) => e.kind === "harvester").length,
+    ).toBeGreaterThanOrEqual(3);
+    expect(
+      red.filter((e) => DEFINITIONS[e.kind].behavior === "combat").length,
+    ).toBeGreaterThanOrEqual(6);
+  });
+
+  describe("hard research decision controls", () => {
+    const SENTINEL = UPGRADES["sentinel-weapons"].cost;
+    const EFFICIENCY = UPGRADES["production-efficiency"].cost;
+
+    it("skips research just below the surplus threshold and buys exactly at it, for both owners", () => {
+      for (const owner of [0, 1] as const) {
+        expect(hardResearchUpgrades({ credits: SENTINEL - 1, owner })).toEqual(
+          [],
+        );
+        expect(hardResearchUpgrades({ credits: SENTINEL, owner })).toEqual([
+          "sentinel-weapons",
+        ]);
+      }
+    });
+
+    it("reserves a queued research so it never double-spends and advances to the next upgrade", () => {
+      // Sentinel Weapons already underway: with only its cost free, the reserved
+      // credits leave nothing for another upgrade.
+      expect(
+        hardResearchUpgrades({
+          credits: SENTINEL,
+          queuedResearch: ["sentinel-weapons"],
+        }),
+      ).toEqual([]);
+      // One credit short of the combined reservation still buys nothing.
+      expect(
+        hardResearchUpgrades({
+          credits: SENTINEL + EFFICIENCY - 1,
+          queuedResearch: ["sentinel-weapons"],
+        }),
+      ).toEqual([]);
+      // Enough to cover the reserved Sentinel Weapons and the next upgrade: it
+      // buys Production Efficiency and never re-buys Sentinel Weapons.
+      expect(
+        hardResearchUpgrades({
+          credits: SENTINEL + EFFICIENCY,
+          queuedResearch: ["sentinel-weapons"],
+        }),
+      ).toEqual(["production-efficiency"]);
+    });
+
+    it("never researches on Normal, even with ample credits", () => {
+      expect(
+        hardResearchUpgrades({
+          credits: 10000,
+          profile: DIFFICULTY_PROFILES.normal,
+        }),
+      ).toEqual([]);
+    });
+
+    it("starts research from Artillery savings, not only post-production surplus", () => {
+      // Hard's anti-turtle macro saves for a 2,500-credit Artillery, and the
+      // research decision shares the `kind === "artillery"` branch, so a
+      // one-time upgrade still starts while the HQ saves for it (reported by
+      // shiraboodaei1 on #491). The saved credits are a bounded cost that does
+      // not stop ordinary unit production.
+      const owner: PlayerId = 1;
+      const state = createWithDifficulty(2026, "hard");
+      const hq = headquarters(state, owner)!;
+      // Sentinel Weapons already researched, so Production Efficiency is next.
+      state.players[owner].upgrades["sentinel-weapons"] = 0;
+      const harvesters: Entity[] = [];
+      for (let i = 0; i < DIFFICULTY_PROFILES.hard.antiTurtleHarvesters; i++)
+        harvesters.push(
+          spawnEntity(state, "harvester", owner, tileCenter(5 + i, 10)),
+        );
+      const fighters: Entity[] = [];
+      for (let i = 0; i < 18; i++)
+        fighters.push(
+          spawnEntity(state, "soldier", owner, tileCenter(5 + i, 12)),
+        );
+      const turret = spawnEntity(state, "turret", owner, tileCenter(4, 8));
+      turret.construction = 0;
+      const turtle: TurtleAssessment = {
+        enemyTowers: 2,
+        enemyHomeDefenders: 5,
+        enemyTurtling: true,
+      };
+      // In the Artillery saving band: too little for the 2,500 unit, so no unit
+      // is produced and hqBusy is false; research runs only via the Artillery branch.
+      const credits = UPGRADES["production-efficiency"].cost;
+      state.players[owner].credits = credits;
+      expect(
+        chooseNextUnit(
+          hq,
+          harvesters,
+          fighters,
+          [turret],
+          DIFFICULTY_PROFILES.hard,
+          turtle,
+          false,
+          credits,
+        ),
+      ).toBe("artillery");
+      const plan = planHeadquartersProduction(
+        state,
+        owner,
+        hq,
+        harvesters,
+        fighters,
+        [turret],
+        credits,
+        DIFFICULTY_PROFILES.hard,
+        turtle,
+      );
+      expect(plan.commands.some((c) => c.type === "produce")).toBe(false);
+      expect(
+        plan.commands
+          .filter((c) => c.type === "research")
+          .map((c) => c.upgrade),
+      ).toEqual(["production-efficiency"]);
+    });
   });
 });
