@@ -29,6 +29,7 @@ export {
   targetLayerRefusal,
 } from "./targeting";
 export { airstrikeAvailability } from "./systems/airstrikes";
+export { rallied, rallyCryCheck, rallyCryRemaining } from "./systems/rally-cry";
 export {
   camouflageAvailable,
   isCamouflaged,

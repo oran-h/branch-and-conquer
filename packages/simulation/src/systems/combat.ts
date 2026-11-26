@@ -22,6 +22,7 @@ import { explode } from "./splash";
 import { effectiveAttackDamage, effectiveAttackRange } from "../topography";
 import { spotted } from "./siege";
 import { shotDamage } from "../damage";
+import { reloadTicks } from "./rally-cry";
 import { isEntrenched } from "./trenches";
 import { reveal } from "./camouflage";
 
@@ -199,7 +200,7 @@ export function fireShot(
     );
   target.lastAttackerId = attacker.id;
   target.lastAttackedTick = state.tick;
-  attacker.nextAttack = state.tick + def.cooldown;
+  attacker.nextAttack = state.tick + reloadTicks(state, attacker);
   event(state, "shot", attacker, target, {
     shooterKind: attacker.kind,
     targetId: target.id,

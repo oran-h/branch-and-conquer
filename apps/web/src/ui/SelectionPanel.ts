@@ -34,6 +34,7 @@ import { $ } from "./dom";
 import { drawPortrait } from "../art/portraits";
 import { updateControlHint } from "./control-hint";
 import { updateResearchButton } from "./research-button";
+import { updateRallyCryButton } from "./rally-cry-button";
 import { updateScanButton } from "./scan-button";
 import { updateDamageStat } from "./selection-damage";
 import { updateClassesStat } from "./selection-classes";
@@ -230,6 +231,7 @@ export class SelectionPanel {
     const targeting = targetingAirstrike();
     const placement = placingBuilding();
     updateControlHint(selected, targeting, placement);
+    updateRallyCryButton(selected);
     updateScanButton(selected);
     updateResearchButton();
     updateDamageStat(selected);

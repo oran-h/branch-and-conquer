@@ -26,6 +26,7 @@ export type EntityKind =
   | "machine-gunner"
   | "iron-dome"
   | "refinery"
+  | "commander"
   | "uav"
   | "troop-transport";
 
@@ -307,6 +308,10 @@ export interface Entity extends Point {
   nextRepairTick: number;
   /** First tick at which a healer's pulse may heal this unit again. */
   nextHealTick: number;
+  /** Rallied by a Field Commander: reloads faster before this tick. */
+  rallyUntilTick?: number;
+  /** Field Commanders only: first tick Rally Cry is available again. */
+  nextAbilityTick?: number;
   /**
    * Camouflage (#321): the unit is hidden from the enemy while the tick is
    * before this one. 0 when it has never been camouflaged or was revealed.

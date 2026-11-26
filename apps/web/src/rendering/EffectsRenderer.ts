@@ -548,7 +548,8 @@ export class EffectsRenderer {
           event.type === "produced" ||
           event.type === "strike-drone-impact" ||
           event.type === "intercept" ||
-          event.type === "airstrike-intercepted") &&
+          event.type === "airstrike-intercepted" ||
+          event.type === "rally-cry") &&
         (event.type !== "shot" ||
           shooter === undefined ||
           burstSound(
@@ -563,10 +564,12 @@ export class EffectsRenderer {
             : event.type === "intercept" ||
                 event.type === "airstrike-intercepted"
               ? "shot"
-              : event.type === "shot" &&
-                  (heavy || artillery || rocket || salvo || grenade)
-                ? "heavy-shot"
-                : event.type,
+              : event.type === "rally-cry"
+                ? "rally"
+                : event.type === "shot" &&
+                    (heavy || artillery || rocket || salvo || grenade)
+                  ? "heavy-shot"
+                  : event.type,
         );
     }
     // step() has finished every tick before state.tick when rendering begins.

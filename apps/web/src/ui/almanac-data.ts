@@ -85,6 +85,8 @@ const ROLES: Partial<Record<EntityKind, string>> = {
     "Holds a line against infantry. Once it has stood still for a moment it sets up and fires a stream of rounds that outshoots a Sentinel rush, from a little farther away. It cannot fire on the move and must set up again after every move, its rounds glance off a Tank's heavy armor, and a Tank outranges it, so catch it moving or bring vehicles.",
   medic:
     "Keeps your ground squad alive. It shoots ground enemies from behind the Sentinels, and every shot heals the most wounded troops in its circle. Between fights—or when raided from the air—it keeps treating the wounded.",
+  commander:
+    "Your field leader; only one at a time. A solid fighter, but its real value is Rally Cry: every friendly troop around it reloads much faster for a few seconds. Time it for the moment two armies meet, and keep it alive.",
   "rpg-soldier":
     "Hunts vehicles. Its rockets hit only Tanks, Flak Trucks, Artillery and Harvesters by themselves, and buildings when you order it, but it never fires at infantry, so keep Sentinels around it. It outranges a Tank yet reloads slowly: a Tank that charges it, or infantry, still wins.",
   grenadier:

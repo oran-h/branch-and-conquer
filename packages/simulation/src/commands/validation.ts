@@ -44,6 +44,8 @@ import { sameBattlefield } from "../layers";
 import { protectedTunnel } from "../tunnels/protection";
 import { validatePatrol } from "./patrol";
 import { validateReturnCargo } from "./return-cargo";
+import { rallyCryCheck } from "../systems/rally-cry";
+import { unitLimitReached } from "./unit-limit";
 import { validateRearm } from "./rearm";
 import { validateBoard, validateUnload } from "./transport";
 import { countTransportPassengers } from "../systems/passengers";
@@ -69,6 +71,7 @@ export function validateCommand(
     "enter-tunnel": ["entityIds", "entranceId"],
     produce: ["headquartersId", "kind"],
     "place-mine": ["sentinelId"],
+    "rally-cry": ["commanderId"],
     "dig-trench": ["sentinelId", "tileX", "tileY"],
     "fill-trench": ["sentinelId", "tileX", "tileY"],
     airstrike: ["headquartersId", "tileX", "tileY"],
@@ -134,6 +137,8 @@ export function validateCommand(
       return { ok: false, reason: "Choose a tile inside the battlefield." };
     return airstrikeAvailability(state, c.playerId, c.headquartersId);
   }
+  if (c.type === "rally-cry")
+    return rallyCryCheck(state, c.playerId, c.commanderId);
   if (c.type === "launch-recon") {
     if (!validRoute(state, c.route))
       return {
@@ -249,6 +254,11 @@ export function validateCommand(
     );
     if (hq.queue.length + pendingHere.length >= QUEUE_LIMIT)
       return { ok: false, reason: "Production queue is full." };
+    if (unitLimitReached(state, c.playerId, c.kind, true))
+      return {
+        ok: false,
+        reason: `You can have only one ${DEFINITIONS[c.kind].name}.`,
+      };
     // Earlier harvest orders still waiting to apply raise this one's price.
     const pendingHarvests = pending.filter(
       (cmd) => cmd.type === "produce" && isHarvester(cmd.kind),

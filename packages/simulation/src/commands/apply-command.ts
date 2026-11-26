@@ -35,6 +35,8 @@ import { orderTunnelEntry } from "../tunnels/transit";
 import { sameBattlefield } from "../layers";
 import { protectedTunnel } from "../tunnels/protection";
 import { applyReturnCargo } from "./return-cargo";
+import { rallyCry } from "../systems/rally-cry";
+import { unitLimitReached } from "./unit-limit";
 import { applyRearm } from "./rearm";
 import { applyBoard, applyUnload } from "./transport";
 import { countTransportPassengers } from "../systems/passengers";
@@ -60,6 +62,8 @@ export function applyCommand(state: GameState, command: GameCommand): void {
   if (command.type === "dig-trench") return digTrench(state, command);
   if (command.type === "fill-trench") return fillTrench(state, command);
   if (command.type === "airstrike") return scheduleAirstrike(state, command);
+  if (command.type === "rally-cry")
+    return rallyCry(state, command.playerId, command.commanderId);
   if (command.type === "launch-drone") return launchDrone(state, command);
   if (command.type === "launch-recon") return launchRecon(state, command);
   if (command.type === "research") return startResearch(state, command);
@@ -106,6 +110,7 @@ export function applyCommand(state: GameState, command: GameCommand): void {
     if (
       state.players[command.playerId].credits < price ||
       hq.queue.length >= QUEUE_LIMIT ||
+      unitLimitReached(state, command.playerId, command.kind, false) ||
       population +
         countCableCarPassengers(state, command.playerId) +
         countTransportPassengers(state, command.playerId) +

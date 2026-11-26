@@ -499,6 +499,13 @@ export function restore(snapshot: string): GameState {
     if (!trenchSiteCheck(state, trench.tileX, trench.tileY).ok)
       throw new Error("Invalid trench site");
   }
+  for (const entity of state.entities)
+    for (const field of ["rallyUntilTick", "nextAbilityTick"] as const)
+      if (
+        Object.hasOwn(entity, field) &&
+        (!Number.isSafeInteger(entity[field]) || entity[field]! < 0)
+      )
+        throw new Error("Invalid Rally Cry state");
   restoreProductionIds(state);
   restoreTunnels(state);
   restoreProductionPrices(state);

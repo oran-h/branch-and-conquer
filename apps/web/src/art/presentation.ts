@@ -15,6 +15,7 @@ import { drawWall } from "./units/wall";
 import { drawRefinery } from "./units/refinery";
 import { drawMedic } from "./units/medic";
 import { drawArtillery } from "./units/artillery";
+import { drawCommander } from "./units/commander";
 import { drawBulldozer } from "./units/bulldozer";
 import { drawRpgSoldier } from "./units/rpg-soldier";
 import { drawFlakTruck } from "./units/flak-truck";
@@ -218,6 +219,14 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     hitRadius: 500,
     symbol: "✸",
     tracer: "grenade",
+  },
+  commander: {
+    draw: drawCommander,
+    textureSize: 64,
+    displaySize: 54,
+    selectionRadius: 21,
+    hitRadius: 520,
+    symbol: "★",
   },
   "flak-truck": {
     draw: drawFlakTruck,

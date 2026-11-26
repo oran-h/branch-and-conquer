@@ -18,6 +18,7 @@ import { drawTrenchPreview, drawTrenches } from "./trenches";
 import { drawSupplyDrop } from "./supply-drop";
 import { SalvageRenderer } from "./salvage";
 import { drawAirstrikes } from "./airstrikes";
+import { drawRallyCry } from "./rally-cry";
 import { RainOverlay } from "./rain";
 import { drawBaseBlasts } from "./base-blast";
 import { DroneSprites } from "./drones";
@@ -172,6 +173,7 @@ export class BattlefieldRenderer {
         );
       }
     }
+    drawRallyCry(this.groundMarks, state);
     drawTrenches(this.groundMarks, state.trenches);
     drawMines(g, state.mines);
     drawTunnels(g, state, view.selected);
