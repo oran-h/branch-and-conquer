@@ -83,6 +83,7 @@ export type BattleEvent = {
         | "wreck-impact"
         | "heal"
         | "heal-pulse"
+        | "crystal-bloom"
         | "airstrike-intercepted"
         | "base-blast"
         | "clear-unreachable"

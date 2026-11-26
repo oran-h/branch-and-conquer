@@ -47,10 +47,22 @@ export function createCopperSpring(): Battlefield {
     height,
     terrain,
     deposits: [
-      { id: 1, ...tileCenter(7, 9), amount: 9000 },
-      { id: 2, ...tileCenter(32, 18), amount: 9000 },
-      { id: 3, ...tileCenter(24, 9), amount: 7000, tier: "rich" },
-      { id: 4, ...tileCenter(15, 18), amount: 7000, tier: "rich" },
+      { id: 1, ...tileCenter(7, 9), amount: 9000, capacity: 9000 },
+      { id: 2, ...tileCenter(32, 18), amount: 9000, capacity: 9000 },
+      {
+        id: 3,
+        ...tileCenter(24, 9),
+        amount: 7000,
+        capacity: 7000,
+        tier: "rich",
+      },
+      {
+        id: 4,
+        ...tileCenter(15, 18),
+        amount: 7000,
+        capacity: 7000,
+        tier: "rich",
+      },
     ],
   };
 }

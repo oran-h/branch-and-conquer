@@ -103,6 +103,7 @@ describe("salvage piles from destroyed Harvesters (#136)", () => {
           x: Math.round(wreck.x),
           y: Math.round(wreck.y),
           amount: 35,
+          capacity: 35,
           salvage: true,
         },
       ]);

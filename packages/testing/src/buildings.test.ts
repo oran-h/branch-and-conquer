@@ -84,7 +84,12 @@ describe("building placement", () => {
   it("rejects illegal sites with a reason and spends nothing", () => {
     const s = createGame();
     s.map.terrain[37 * s.map.width + 14] = 1;
-    s.map.deposits.push({ id: 99, ...tileCenter(13, 35), amount: 5000 });
+    s.map.deposits.push({
+      id: 99,
+      ...tileCenter(13, 35),
+      amount: 5000,
+      capacity: 5000,
+    });
     spawnEntity(s, "soldier", 0, tileCenter(13, 39));
     const cases: [number, number, string][] = [
       [17, 37, "Build on your territory, connected to your headquarters."],

@@ -1,7 +1,7 @@
 import type Phaser from "phaser";
 import { DEFAULT_BATTLEFIELD } from "@bac/content";
 import { alpineScenery } from "./alpine-scenery";
-import type { Battlefield, GameState } from "@bac/shared";
+import type { Battlefield, GameState, ResourceDeposit } from "@bac/shared";
 import { vantageOwner } from "@bac/simulation";
 import { CRYSTAL_SHEET, GRANITE_SHEET, PINE_SHEET } from "../art/units3d";
 import { bridgeDeckPatches, drawBridgeDecks } from "../art/battlefield-surface";
@@ -16,7 +16,9 @@ const DEPOSIT_SPREAD = { x: 34, y: 22 };
  * Draws rocks, 3D conifer forest clusters, and crystals as depth-sorted sprites
  * standing on the ground. Each one is depth-sorted by its base like a unit, so
  * a unit behind a rock or tree is covered by it.
- * Crystal sprites follow the observer’s known deposits.
+ * Crystal sprites follow the observer’s known deposits: a field shows as
+ * many crystals as its share of capacity, and a field first known mid-match
+ * (a bloom) is planted and sprouts.
  */
 export class TerrainRenderer {
   private rocks = new Map<number, Phaser.GameObjects.Image[]>();
@@ -27,11 +29,10 @@ export class TerrainRenderer {
     number,
     { image: Phaser.GameObjects.Image; frame: number }[]
   >();
-  private depleted = new Map<number, boolean>();
   private vantageGraphics?: Phaser.GameObjects.Graphics;
   private vantageStateKey = "";
-  /** Deposits whose crystals are currently shown. */
-  private shown = new Set<number>();
+  /** Crystals shown per field: -2 hidden, -1 spent, else the count. */
+  private shown = new Map<number, number>();
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -50,12 +51,6 @@ export class TerrainRenderer {
     };
     const pick = (frames: readonly number[]) =>
       frames[Math.floor(random() * frames.length)]!;
-    const placeCrystal = (x: number, y: number, frame: number, size: number) =>
-      this.scene.add
-        .image(x, y, CRYSTAL_SHEET.texture, frame)
-        .setOrigin(CRYSTAL_SHEET.origin.x, CRYSTAL_SHEET.origin.y)
-        .setDisplaySize(size, size)
-        .setDepth(y);
     if (map.id === "alpine-spring")
       this.alpine = alpineScenery(this.scene, map, random);
     else {
@@ -255,38 +250,77 @@ export class TerrainRenderer {
     for (const deposit of map.deposits) {
       // A salvage pile (from a restored snapshot) is drawn by SalvageRenderer.
       if (deposit.salvage) continue;
-      const rich = deposit.tier === "rich";
-      const crystals: { image: Phaser.GameObjects.Image; frame: number }[] = [];
-      for (let i = 0; i < CRYSTALS_PER_DEPOSIT; i++) {
-        const isCenter = i === 0;
-        const frame = pick(CRYSTAL_SHEET.active);
-        const angle =
-          (i / Math.max(1, CRYSTALS_PER_DEPOSIT - 1)) * Math.PI * 2 +
-          random() * 0.5;
-        const ox = isCenter
-          ? 0
-          : Math.cos(angle) * DEPOSIT_SPREAD.x * (0.65 + random() * 0.4);
-        const oy = isCenter
-          ? 0
-          : Math.sin(angle) * DEPOSIT_SPREAD.y * (0.65 + random() * 0.4);
-        const cSize = isCenter
-          ? CRYSTAL_SHEET.displaySize * 1.15
-          : CRYSTAL_SHEET.displaySize * (0.82 + random() * 0.18);
-        const image = placeCrystal(
-          deposit.x * scale + ox,
-          deposit.y * scale + oy,
-          frame,
-          cSize,
-        )
-          .setFlipX(random() < 0.5)
-          .setVisible(false);
-        if (rich && deposit.amount > 0) image.setTint(0xc084fc);
-        crystals.push({ frame, image });
-      }
-      this.crystals.set(deposit.id, crystals);
+      this.crystals.set(deposit.id, this.plant(deposit, random));
     }
     this.vantageGraphics = this.scene.add.graphics().setDepth(2);
     this.vantageStateKey = "";
+  }
+
+  /**
+   * Crystal images for one field, scattered by `random` and hidden until
+   * `render` shows them. Fields present at the start share the map's stream,
+   * so their look is unchanged; fields that bloom later get a stream of their
+   * own, seeded by the match and their id.
+   */
+  private plant(
+    deposit: ResourceDeposit,
+    random: () => number,
+  ): { image: Phaser.GameObjects.Image; frame: number }[] {
+    const rich = deposit.tier === "rich";
+    const crystals: { image: Phaser.GameObjects.Image; frame: number }[] = [];
+    for (let i = 0; i < CRYSTALS_PER_DEPOSIT; i++) {
+      const isCenter = i === 0;
+      const frame =
+        CRYSTAL_SHEET.active[
+          Math.floor(random() * CRYSTAL_SHEET.active.length)
+        ]!;
+      const angle =
+        (i / Math.max(1, CRYSTALS_PER_DEPOSIT - 1)) * Math.PI * 2 +
+        random() * 0.5;
+      const ox = isCenter
+        ? 0
+        : Math.cos(angle) * DEPOSIT_SPREAD.x * (0.65 + random() * 0.4);
+      const oy = isCenter
+        ? 0
+        : Math.sin(angle) * DEPOSIT_SPREAD.y * (0.65 + random() * 0.4);
+      const size = isCenter
+        ? CRYSTAL_SHEET.displaySize * 1.15
+        : CRYSTAL_SHEET.displaySize * (0.82 + random() * 0.18);
+      const y = deposit.y * scale + oy;
+      const image = this.scene.add
+        .image(deposit.x * scale + ox, y, CRYSTAL_SHEET.texture, frame)
+        .setOrigin(CRYSTAL_SHEET.origin.x, CRYSTAL_SHEET.origin.y)
+        .setDisplaySize(size, size)
+        .setDepth(y)
+        .setFlipX(random() < 0.5)
+        .setVisible(false);
+      if (rich && deposit.amount > 0) image.setTint(0xc084fc);
+      crystals.push({ frame, image });
+    }
+    return crystals;
+  }
+
+  /** A bloom's crystals sprout from the ground over half a second. */
+  private sprout(
+    crystals: readonly { image: Phaser.GameObjects.Image }[],
+  ): void {
+    const reduced = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    if (reduced) return;
+    crystals.forEach(({ image }, index) => {
+      const scaleX = image.scaleX,
+        scaleY = image.scaleY;
+      image.setScale(0);
+      this.scene.tweens.add({
+        targets: image,
+        scaleX,
+        scaleY,
+        duration: 450,
+        delay: index * 60,
+        ease: "Back.Out",
+      });
+    });
   }
 
   /**
@@ -359,8 +393,12 @@ export class TerrainRenderer {
   }
 
   /**
-   * Shows the crystals of exactly the deposits in `state`, with exhausted
-   * crystals on those that have run out, and removes sprites of cleared rocks.
+   * Keeps the crystals in step with the living fields as this view knows
+   * them: fields absent from `state` (unseen under fog of war, or spent
+   * blooms) are hidden, a field shows as many crystals as its share of
+   * capacity, spent fields show exhausted crystals, and a field first known
+   * mid-match (a bloom) is planted and sprouts. Also removes sprites of
+   * cleared rocks.
    */
   render(state: GameState): void {
     for (const [index, images] of this.rocks) {
@@ -374,24 +412,44 @@ export class TerrainRenderer {
       for (const item of scenery) item.destroy();
       this.alpine?.cliffs.delete(index);
     }
-    const seen = new Set(state.map.deposits.map((d) => d.id));
-    for (const [id, crystals] of this.crystals) {
-      if (seen.has(id) === this.shown.has(id)) continue;
-      if (seen.has(id)) this.shown.add(id);
-      else this.shown.delete(id);
-      for (const { image } of crystals) image.setVisible(seen.has(id));
-    }
     for (const deposit of state.map.deposits) {
-      if (deposit.salvage) continue;
-      const depleted = deposit.amount <= 0;
-      if (this.depleted.get(deposit.id) === depleted) continue;
-      this.depleted.set(deposit.id, depleted);
-      const rich = deposit.tier === "rich";
-      for (const { image, frame } of this.crystals.get(deposit.id) ?? []) {
+      // Salvage piles are drawn by SalvageRenderer.
+      if (deposit.salvage || this.crystals.has(deposit.id)) continue;
+      let value = (state.seed ^ Math.imul(deposit.id, 0x9e3779b1)) >>> 0;
+      const random = () => {
+        value = (Math.imul(value, 1664525) + 1013904223) >>> 0;
+        return value / 4294967296;
+      };
+      const crystals = this.plant(deposit, random);
+      this.crystals.set(deposit.id, crystals);
+      if (deposit.bloom) this.sprout(crystals);
+    }
+    const known = new Map(state.map.deposits.map((d) => [d.id, d]));
+    for (const [id, crystals] of this.crystals) {
+      const deposit = known.get(id);
+      const depleted = !!deposit && deposit.amount <= 0;
+      const count = !deposit
+        ? 0
+        : depleted
+          ? crystals.length
+          : Math.max(
+              1,
+              Math.ceil(
+                (crystals.length * deposit.amount) /
+                  Math.max(1, deposit.capacity),
+              ),
+            );
+      // -2 hidden, -1 spent, otherwise the number of crystals shown.
+      const key = !deposit ? -2 : depleted ? -1 : count;
+      if (this.shown.get(id) === key) continue;
+      this.shown.set(id, key);
+      const rich = deposit?.tier === "rich";
+      crystals.forEach(({ image, frame }, index) => {
         image.setFrame(depleted ? frame + CRYSTAL_SHEET.depletedOffset : frame);
         if (rich && !depleted) image.setTint(0xc084fc);
         else image.clearTint();
-      }
+        image.setVisible(index < count);
+      });
     }
     const vps = state.map.vantagePoints ?? [];
     if (this.vantageGraphics && vps.length > 0) {
@@ -444,7 +502,6 @@ export class TerrainRenderer {
     this.rocks.clear();
     this.bridges = [];
     this.crystals.clear();
-    this.depleted.clear();
     this.shown.clear();
     this.build(map, seed);
   }

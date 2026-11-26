@@ -398,8 +398,16 @@ describe("supply drop schedule", () => {
       const announced: number[] = [];
       while (state.tick <= ANNOUNCE + 2 * SUPPLY_DROP.intervalTicks + 5) {
         const before = state.supplyDrop;
+        const random = state.randomState;
         step(state);
-        expect(state.randomState).toBe(initial);
+        // Only a crystal bloom (#269) draws on the random state; a supply
+        // drop never does.
+        if (state.randomState !== random)
+          expect(
+            state.events.some(
+              (e) => e.type === "crystal-bloom" && e.tick === state.tick - 1,
+            ),
+          ).toBe(true);
         if (!before && state.supplyDrop) announced.push(state.tick - 1);
       }
       expect(announced).toHaveLength(3);

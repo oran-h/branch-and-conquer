@@ -322,6 +322,31 @@ export function restore(snapshot: string): GameState {
   )
     throw new Error("Invalid vantage points");
   restoreSalvagePiles(state);
+  // Snapshots made before living crystal fields have no capacity: such a
+  // field (or salvage pile) keeps its current amount as its most, so it
+  // cannot regrow past it. Salvage piles are checked above first.
+  if (!state.map || !Array.isArray(state.map.deposits))
+    throw new Error("Unsupported or invalid snapshot");
+  for (const deposit of state.map.deposits) {
+    if (!deposit || typeof deposit !== "object")
+      throw new Error("Invalid crystal field");
+    if (!Object.hasOwn(deposit, "capacity")) deposit.capacity = deposit.amount;
+    if (
+      !Number.isSafeInteger(deposit.id) ||
+      !Number.isSafeInteger(deposit.amount) ||
+      !Number.isSafeInteger(deposit.capacity) ||
+      deposit.amount < 0 ||
+      deposit.amount > deposit.capacity ||
+      (Object.hasOwn(deposit, "bloom") &&
+        // A bloom's id comes from the match's id counter, so it is below it
+        // and unique; otherwise a later bloom could reuse it.
+        (deposit.bloom !== true ||
+          deposit.id <= 0 ||
+          deposit.id >= state.nextId ||
+          state.map.deposits.filter((d) => d.id === deposit.id).length !== 1))
+    )
+      throw new Error("Invalid crystal field");
+  }
   // Older saves allowed hidden mines inside this public construction zone.
   state.mines = state.mines.filter(
     (mine) => !inVantageBuildRadius(state, mine.tileX, mine.tileY),

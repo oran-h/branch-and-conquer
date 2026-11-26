@@ -29,6 +29,7 @@ export {
   targetLayerRefusal,
 } from "./targeting";
 export { airstrikeAvailability } from "./systems/airstrikes";
+export { bloomSites, ticksUntilBloom } from "./systems/crystals";
 export {
   camouflageAvailable,
   isCamouflaged,

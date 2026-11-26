@@ -739,8 +739,20 @@ function generateAttempt(seed: number, attempt: number): Battlefield {
     placedTiles.push({ x: tx, y: ty }, { x: mx, y: my });
     const tierField = tier ? { tier } : {};
     deposits.push(
-      { id: nextDepId++, ...tileCenter(tx, ty), amount, ...tierField },
-      { id: nextDepId++, ...tileCenter(mx, my), amount, ...tierField },
+      {
+        id: nextDepId++,
+        ...tileCenter(tx, ty),
+        amount,
+        capacity: amount,
+        ...tierField,
+      },
+      {
+        id: nextDepId++,
+        ...tileCenter(mx, my),
+        amount,
+        capacity: amount,
+        ...tierField,
+      },
     );
     // Keep 1-tile apron around each deposit clear of rock/forest (preserve water/bridges)
     for (const [cx, cy] of [

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  bloomSites,
   createGame,
   hashState,
   serialize,
@@ -9,7 +10,10 @@ import {
 } from "../../packages/simulation/src";
 import {
   BATTLEFIELDS,
+  BLOOM_FIRST_TICK,
+  BLOOM_INTERVAL_TICKS,
   NAVAL_BATTLEFIELD,
+  bloomColumns,
   RECON_COST,
   isClearableTerrain,
   tileCenter,
@@ -1036,5 +1040,167 @@ describe("saved recon drone orders (#370)", () => {
       const result = parseSavedGame(text);
       expect(result.ok, name).toBe(false);
     }
+  });
+});
+
+describe("saving a match with crystal blooms (#269)", () => {
+  /** A current-ruleset match just past its first bloom (no opponent strategy). */
+  function bloomed(): GameState {
+    const state = createGame(3);
+    advance(state, BLOOM_FIRST_TICK + 1);
+    expect(state.outcome).toBe("playing");
+    expect(state.map.deposits.filter((d) => d.bloom)).toHaveLength(2);
+    return state;
+  }
+  const bloomIds = (state: GameState) =>
+    state.map.deposits.filter((d) => d.bloom).map((d) => d.id);
+
+  /** Saves, loads, and checks both copies continue identically. */
+  function roundTrip(state: GameState): GameState {
+    const store = memoryStore();
+    expect(saveGame(state, store)).toBe(true);
+    const loaded = loadSavedGame(store);
+    if (!loaded.ok) throw new Error(loaded.reason);
+    expect(serialize(loaded.state)).toBe(serialize(state));
+    return loaded.state;
+  }
+
+  it("saves and continues a match with a live bloom", () => {
+    const state = bloomed();
+    const loaded = roundTrip(state);
+    advance(state, 200);
+    advance(loaded, 200);
+    expect(hashState(loaded)).toBe(hashState(state));
+  });
+
+  it("saves and continues a bloom that grew on an obstacle a Bulldozer cleared", () => {
+    // A Bulldozer turns clearable obstacles into open ground, and a bloom may
+    // grow there. The fixture makes that legal transition (clearable to open)
+    // across the bloom band, then lets the game grow the bloom itself. With
+    // this seed the first bloom lands on a formerly blocked tile, which the
+    // test checks rather than assumes.
+    const seed = 15;
+    const state = createGame(seed);
+    const fresh = createGame(seed);
+    const { width, terrain } = state.map;
+    const band = bloomColumns(width);
+    terrain.forEach((tile, i) => {
+      const x = i % width;
+      if (x >= band.min && x <= band.max && isClearableTerrain(tile))
+        terrain[i] = 0;
+    });
+    advance(state, BLOOM_FIRST_TICK + 1);
+    expect(state.outcome).toBe("playing");
+    const cleared = state.map.deposits.filter(
+      (d) =>
+        d.bloom &&
+        fresh.map.terrain[
+          Math.floor(d.y / 1000) * width + Math.floor(d.x / 1000)
+        ] !== 0,
+    );
+    expect(cleared.length).toBeGreaterThan(0);
+    const loaded = roundTrip(state);
+    advance(state, 200);
+    advance(loaded, 200);
+    expect(hashState(loaded)).toBe(hashState(state));
+  });
+
+  it("saves again after a bloom is retired and replaced, with the same issued ids", () => {
+    const state = bloomed();
+    const first = bloomIds(state);
+    for (const field of state.map.deposits) if (field.bloom) field.amount = 0;
+    step(state);
+    advance(state, BLOOM_FIRST_TICK + BLOOM_INTERVAL_TICKS + 1 - state.tick);
+    const next = bloomIds(state);
+    expect(next).toHaveLength(2);
+    expect(next.some((id) => first.includes(id))).toBe(false);
+    const loaded = roundTrip(state);
+    expect(bloomIds(loaded)).toEqual(next);
+    // Both copies issue the same ids to the bloom after that.
+    for (const copy of [state, loaded])
+      advance(
+        copy,
+        BLOOM_FIRST_TICK + 2 * BLOOM_INTERVAL_TICKS + 1 - copy.tick,
+      );
+    expect(bloomIds(loaded)).toEqual(bloomIds(state));
+    expect(hashState(loaded)).toBe(hashState(state));
+  });
+
+  type Field = {
+    id: number;
+    x: number;
+    y: number;
+    amount: number;
+    capacity: number;
+    bloom?: boolean;
+  };
+  const fields = (snapshot: Draft) =>
+    snapshot.map.deposits as unknown as Field[];
+  /** An id issued the way the match issues one, so restore accepts it. */
+  const unusedId = (snapshot: Draft) => snapshot.nextId++;
+
+  it.each([
+    [
+      "an extra ordinary field at a bloom site",
+      (snapshot: Draft) => {
+        const bloom = fields(snapshot).find((d) => d.bloom)!;
+        fields(snapshot).push({
+          id: unusedId(snapshot),
+          x: bloom.x,
+          y: bloom.y + 2000,
+          amount: 100,
+          capacity: 100,
+        });
+      },
+    ],
+    [
+      "a bloom with more capacity than a bloom grows",
+      (snapshot: Draft) => {
+        const bloom = fields(snapshot).find((d) => d.bloom)!;
+        bloom.capacity = 1_000_000;
+      },
+    ],
+    [
+      "a bloom on open ground just outside the middle band",
+      (snapshot: Draft) => {
+        const bloom = fields(snapshot).find((d) => d.bloom)!;
+        const { width, terrain } = snapshot.map;
+        const min = bloomColumns(width).min;
+        // The nearest open tile left of the band, on any row.
+        let tile: { x: number; y: number } | undefined;
+        for (let x = min - 1; x >= 0 && !tile; x--)
+          for (let y = 1; y < terrain.length / width - 1 && !tile; y++)
+            if (terrain[y * width + x] === 0) tile = { x, y };
+        expect(tile).toBeDefined();
+        Object.assign(bloom, tileCenter(tile!.x, tile!.y));
+      },
+    ],
+    [
+      "a third pair of bloom fields, each on a legal bloom site",
+      (snapshot: Draft) => {
+        const template = fields(snapshot).find((d) => d.bloom)!;
+        // Four more legal sites: with the live pair that is three pairs.
+        const sites = bloomSites(bloomed()).slice(0, 4);
+        expect(sites).toHaveLength(4);
+        for (const site of sites)
+          fields(snapshot).push({
+            ...template,
+            ...tileCenter(site.tileX, site.tileY),
+            id: unusedId(snapshot),
+          });
+      },
+    ],
+    [
+      "a native field whose capacity was raised",
+      (snapshot: Draft) => {
+        fields(snapshot)[0]!.capacity = 1_000_000;
+      },
+    ],
+  ])("refuses %s", (_, edit) => {
+    expect(parseSavedGame(tampered(bloomed(), edit)).ok).toBe(false);
+  });
+
+  it("accepts the untouched bloomed slot (control)", () => {
+    expect(parseSavedGame(tampered(bloomed(), () => {})).ok).toBe(true);
   });
 });

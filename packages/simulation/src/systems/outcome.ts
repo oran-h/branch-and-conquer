@@ -62,6 +62,8 @@ function dropSalvage(state: GameState, entity: Entity): void {
     x: Math.round(entity.x),
     y: Math.round(entity.y),
     amount: entity.cargo,
+    // A pile never regrows: its most is what it was dropped with.
+    capacity: entity.cargo,
     salvage: true,
     ...(value > entity.cargo ? { creditValue: value } : {}),
   });

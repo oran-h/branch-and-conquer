@@ -47,6 +47,10 @@ export const DEPOSIT_TIERS: readonly DepositTier[] = ["standard", "rich"];
 export interface ResourceDeposit extends Point {
   id: number;
   amount: number;
+  /** The most crystals the field holds; it regrows toward this over time. */
+  capacity: number;
+  /** A field that bloomed during the match: it does not regrow and vanishes when spent. */
+  bloom?: true;
   /** Explicit yield tier (#300); omitted in legacy snapshots defaults to `"standard"`. */
   tier?: DepositTier;
   /**

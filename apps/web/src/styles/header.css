@@ -256,6 +256,24 @@ kbd {
   color: #bcc7b7;
   letter-spacing: 0.6px;
 }
+.bloom-clock {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+  white-space: nowrap;
+}
+.bloom-clock > span:first-child {
+  font-size: 9px;
+  letter-spacing: 1.4px;
+  color: #a5b5a2;
+}
+#bloom-time {
+  min-width: 5ch;
+  font-size: 14px;
+  color: #d4ec8c;
+  font-variant-numeric: tabular-nums;
+}
 .weather {
   flex-shrink: 0;
   padding: 3px 8px;

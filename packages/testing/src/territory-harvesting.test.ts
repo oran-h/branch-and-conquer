@@ -84,11 +84,16 @@ describe("harvesting and territory", () => {
     let guard = 0;
     while (harvester.cargo === 0 && guard++ < 2000) advance(state, 1);
     expect(harvester.cargo).toBeGreaterThan(0);
-    const minedSoFar = target.amount;
     setDepositOwner(state, target.id, 1);
-    advance(state, 1200);
+    // Nobody mines the flipped field any more: its amount never drops. It
+    // may rise, because a field that still holds crystals regrows (#269).
+    let previous = target.amount;
+    for (let i = 0; i < 1200; i++) {
+      advance(state, 1);
+      expect(target.amount).toBeGreaterThanOrEqual(previous);
+      previous = target.amount;
+    }
     expect(state.players[0].gathered).toBeGreaterThan(0);
-    expect(target.amount).toBe(minedSoFar);
     const order = harvester.order;
     if (order.type === "harvest") expect(order.depositId).not.toBe(target.id);
   });

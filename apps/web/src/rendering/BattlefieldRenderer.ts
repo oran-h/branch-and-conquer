@@ -140,10 +140,9 @@ export class BattlefieldRenderer {
       g.fillStyle(0x18251b, 0.8);
       g.fillRect(x - 23, y + 35, 46, 3);
       g.fillStyle(deposit.amount > 0 ? (rich ? 0xc084fc : 0xc3d78e) : 0x74846c);
-      const ratio = Math.min(
-        1,
-        deposit.amount / (deposit.id < 3 ? 9000 : 10000),
-      );
+      // The bar shows the field's share of its capacity, so a field that
+      // regrows refills it and a bloom starts full.
+      const ratio = Math.min(1, deposit.amount / Math.max(1, deposit.capacity));
       g.fillRect(x - 23, y + 35, 46 * ratio, 3);
       if (rich) {
         // Distinct violet diamond emblem beside the reserve bar (non-color cue, #300).

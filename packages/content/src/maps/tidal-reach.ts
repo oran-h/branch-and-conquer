@@ -36,10 +36,10 @@ export function createTidalReach(): Battlefield {
     height,
     terrain,
     deposits: [
-      { id: 1, ...tileCenter(10, 22), amount: 9000 },
-      { id: 2, ...tileCenter(61, 25), amount: 9000 },
-      { id: 3, ...tileCenter(10, 28), amount: 9000 },
-      { id: 4, ...tileCenter(61, 19), amount: 9000 },
+      { id: 1, ...tileCenter(10, 22), amount: 9000, capacity: 9000 },
+      { id: 2, ...tileCenter(61, 25), amount: 9000, capacity: 9000 },
+      { id: 3, ...tileCenter(10, 28), amount: 9000, capacity: 9000 },
+      { id: 4, ...tileCenter(61, 19), amount: 9000, capacity: 9000 },
     ],
   };
 }

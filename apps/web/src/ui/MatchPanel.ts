@@ -14,6 +14,7 @@ import { observed, view } from "../game/session";
 import { updateEnemyHqStatus } from "./enemy-hq-status";
 import { $ } from "./dom";
 import { formatMatchTime } from "./match-summary";
+import { ticksUntilBloom } from "@bac/simulation";
 import {
   RAIN_SPEED_PERCENT,
   raining,
@@ -60,6 +61,7 @@ export class MatchPanel {
     if (income.textContent !== rate) income.textContent = rate;
     income.classList.toggle("income-falling", crystalIncome.falling);
     $("match-time").textContent = formatMatchTime(state.tick);
+    $("bloom-time").textContent = formatMatchTime(ticksUntilBloom(state.tick));
     const wet = raining(state.tick);
     const change = formatMatchTime(ticksUntilWeatherChange(state.tick));
     const weather = $("weather");

@@ -38,6 +38,8 @@ const SHOT_LIFETIME = 8;
 const RIFLE_TRACER_TICKS = 6;
 const IMPACT_LIFETIME = 12;
 const DESTRUCTION_LIFETIME = 24;
+/** Ticks a crystal bloom's sparkle stays on screen. */
+const BLOOM_LIFETIME = 40;
 /** Ticks the interceptor's trail lingers and the downed plane's fireball lasts. */
 const INTERCEPT_TRAIL = 8;
 const INTERCEPT_EXPLOSION = 26;
@@ -95,6 +97,23 @@ export class EffectsRenderer {
         shooter !== undefined && PRESENTATION[shooter]?.tracer === "artillery";
       const heavy =
         shooter !== undefined && PRESENTATION[shooter]?.tracer === "heavy";
+      if (event.type === "crystal-bloom" && age < BLOOM_LIFETIME) {
+        // Every bloom is announced; the sparkle only marks a field this view
+        // knows (an unscouted bloom arrives without its id, see observe).
+        if (event.entityId !== HIDDEN_SOURCE) {
+          const t = age / BLOOM_LIFETIME;
+          g.lineStyle(2, 0xd4ec8c, 1 - t);
+          g.strokeCircle(x, y, reduced ? 30 : 12 + t * 46);
+          if (!reduced) {
+            g.lineStyle(1.5, 0xf4ffd0, (1 - t) * 0.8);
+            g.strokeCircle(x, y, 6 + t * 26);
+          }
+        }
+        if (event.tick >= this.nextSoundTick && view.started && !view.paused) {
+          view.message = "Crystal bloom! New fields have grown mid-map.";
+          sound("bloom");
+        }
+      }
       if (event.type === "splash-hit") {
         // A victim's blast goes off when the rockets arrive, not on the
         // damage tick, so it matches the drawn impact.

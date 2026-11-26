@@ -14,6 +14,7 @@ import { separateFlyers } from "./systems/flight";
 import { resolveDrones } from "./systems/drones";
 import { resolveRecons } from "./systems/recon";
 import { resolveRepairs } from "./buildings/repair";
+import { resolveCrystals } from "./systems/crystals";
 import { maintainTunnels, updateTunnelUnit } from "./tunnels/transit";
 import { resolveSupplyDrops } from "./systems/supply-drops";
 import { revealVision } from "./systems/vision";
@@ -67,6 +68,7 @@ export function step(
   // After every unit has moved: helicopters keep their distance (#328).
   separateFlyers(state);
   resolveRepairs(state);
+  resolveCrystals(state);
   resolveMines(state, observer);
   resolveAirstrikes(state, observer);
   resolveWrecks(state, observer);
