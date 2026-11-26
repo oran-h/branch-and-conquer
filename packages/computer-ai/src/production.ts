@@ -6,7 +6,11 @@ import type {
   UnitKind,
 } from "@bac/shared";
 import { DEFINITIONS, UPGRADES, UPGRADE_KINDS } from "@bac/content";
-import { productionPrice, researchCheck } from "@bac/simulation";
+import {
+  availableCredits,
+  productionPrice,
+  researchCheck,
+} from "@bac/simulation";
 import { MAX_AI_ARTILLERY, type DifficultyProfile } from "./profiles";
 import type { TurtleAssessment } from "./siege";
 
@@ -116,7 +120,12 @@ export function planHeadquartersProduction(
 ): ProductionPlan {
   const commands: GameCommand[] = [];
   const base = { playerId, tick: state.tick };
-  let remaining = creditsLeft;
+  // Reserve pending command costs up front: a new unit and a new research this
+  // decision both spend from one coherent remainder, so their combined cost
+  // never exceeds the bank (which would silently drop the later command at
+  // submission). creditsLeft is the caller's view of the bank; availableCredits
+  // subtracts what earlier pending commands already reserve.
+  let remaining = Math.min(creditsLeft, availableCredits(state, playerId));
 
   const kind = chooseNextUnit(
     hq,

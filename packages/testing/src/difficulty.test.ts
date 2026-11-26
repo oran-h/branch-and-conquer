@@ -656,6 +656,94 @@ describe("opponent difficulty and snapshot persistence", () => {
       ).toEqual(["production-efficiency"]);
     });
 
+    it("fits a new unit and a queued research into one reservation, for both owners", () => {
+      // The regression #491 missed: with an EMPTY HQ queue a unit IS produced,
+      // and a pending Sentinel Weapons research is already reserved. A new unit
+      // and a second research must share one coherent remainder, or their
+      // combined cost overflows the bank and the later command is silently
+      // dropped at submission. UNIT is the Medic this economy/army builds next.
+      const UNIT = DEFINITIONS.medic.cost;
+      const COMBINED = SENTINEL + UNIT + EFFICIENCY;
+
+      const planAt = (credits: number, owner: PlayerId) => {
+        const state = createWithDifficulty(2026, "hard");
+        const hq = headquarters(state, owner)!;
+        const harvesters: Entity[] = [];
+        for (let i = 0; i < 3; i++)
+          harvesters.push(
+            spawnEntity(state, "harvester", owner, tileCenter(5 + i, 10)),
+          );
+        const fighters: Entity[] = [];
+        for (let i = 0; i < 6; i++)
+          fighters.push(
+            spawnEntity(state, "soldier", owner, tileCenter(5 + i, 12)),
+          );
+        state.players[owner].credits = credits;
+        // Sentinel Weapons already underway — a pre-existing reservation.
+        state.commands.push({
+          type: "research",
+          playerId: owner,
+          tick: state.tick,
+          headquartersId: hq.id,
+          upgrade: "sentinel-weapons",
+        });
+        return {
+          state,
+          commands: planHeadquartersProduction(
+            state,
+            owner,
+            hq,
+            harvesters,
+            fighters,
+            [],
+            credits,
+            DIFFICULTY_PROFILES.hard,
+          ).commands,
+        };
+      };
+
+      for (const owner of [0, 1] as const) {
+        // At the combined boundary the unit and the next research both fit, and
+        // the whole plan is accepted in order (nothing silently dropped).
+        const atBoundary = planAt(COMBINED, owner);
+        expect(
+          atBoundary.commands.some(
+            (c) => c.type === "produce" && c.kind === "medic",
+          ),
+        ).toBe(true);
+        expect(
+          atBoundary.commands.some(
+            (c) =>
+              c.type === "research" && c.upgrade === "production-efficiency",
+          ),
+        ).toBe(true);
+        let reserved = SENTINEL; // the pre-existing pending research
+        for (const command of atBoundary.commands) {
+          expect(submitCommand(atBoundary.state, command)).toEqual({
+            ok: true,
+          });
+          reserved +=
+            command.type === "produce"
+              ? DEFINITIONS[command.kind].cost
+              : command.type === "research"
+                ? UPGRADES[command.upgrade].cost
+                : 0;
+        }
+        expect(reserved).toBeLessThanOrEqual(COMBINED);
+
+        // One credit short of the combined reservation: the unit is still
+        // produced, but the second research is NOT added (it would overflow),
+        // and every returned command is still accepted.
+        const justBelow = planAt(COMBINED - 1, owner);
+        expect(justBelow.commands.some((c) => c.type === "produce")).toBe(true);
+        expect(justBelow.commands.some((c) => c.type === "research")).toBe(
+          false,
+        );
+        for (const command of justBelow.commands)
+          expect(submitCommand(justBelow.state, command)).toEqual({ ok: true });
+      }
+    });
+
     it("never researches on Normal, even with ample credits", () => {
       expect(
         hardResearchUpgrades({
