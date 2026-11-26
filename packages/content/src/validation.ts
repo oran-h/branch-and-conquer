@@ -207,6 +207,15 @@ export function validateDefinitions(
         `Invalid ${kind}.vision: must see any unit its weapon can reach`,
       );
     validateCargo(kind, definition);
+    if (
+      definition.setupTicks !== undefined &&
+      (!Number.isSafeInteger(definition.setupTicks) ||
+        definition.setupTicks < 1 ||
+        definition.damage <= 0)
+    )
+      throw new Error(
+        `Invalid ${kind}.setupTicks: expected a positive integer on a weapon`,
+      );
     validateClasses(kind, definition);
   }
 }

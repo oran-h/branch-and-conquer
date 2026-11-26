@@ -20,6 +20,7 @@ import { wallDefinition } from "./wall";
 import { refineryDefinition } from "./refinery";
 import { medicDefinition } from "./medic";
 import { commanderDefinition } from "./commander";
+import { machineGunnerDefinition } from "./machine-gunner";
 import { tunnelEntranceDefinition } from "./tunnel-entrance";
 import { bulldozerDefinition } from "./bulldozer";
 import { antiTankDroneDefinition } from "./anti-tank-drone";
@@ -45,6 +46,7 @@ export const DEFINITIONS: Record<EntityKind, UnitDefinition> = {
   "sniper-tower": sniperTowerDefinition,
   wall: wallDefinition,
   medic: medicDefinition,
+  "machine-gunner": machineGunnerDefinition,
   "iron-dome": ironDomeDefinition,
   uav: uavDefinition,
   "troop-transport": troopTransportDefinition,

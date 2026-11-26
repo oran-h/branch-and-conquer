@@ -103,11 +103,23 @@ async function bakeGrid({
   sheet.width = frameSize * columns;
   sheet.height = frameSize * rows;
   const sc = sheet.getContext("2d");
+  // Where a model's "Muzzle" marker lands in each heading of the first row,
+  // as 0..1 fractions of the frame, so shots start at the drawn barrel.
+  const muzzles = [];
 
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < columns; c++) {
       const obj = buildCell(c, r);
       scene.add(obj);
+      const tip = r === 0 ? obj.getObjectByName("Muzzle") : undefined;
+      if (tip) {
+        obj.updateMatrixWorld(true);
+        const at = tip.getWorldPosition(new THREE.Vector3()).project(camera);
+        muzzles.push([
+          Math.round(((at.x + 1) / 2) * 1000) / 1000,
+          Math.round(((1 - at.y) / 2) * 1000) / 1000,
+        ]);
+      }
       renderer.render(scene, camera);
       sc.drawImage(renderer.domElement, c * frameSize, r * frameSize);
       scene.remove(obj);
@@ -121,6 +133,7 @@ async function bakeGrid({
     frameSize,
     columns,
     rows,
+    ...(muzzles.length ? { muzzles } : {}),
   };
 }
 
@@ -184,6 +197,15 @@ async function run() {
       frustum: 1.24,
       lookY: 0.74,
       columns: 16,
+    },
+    // Held low at the hip, the rotary gun reaches past the others' rifles.
+    {
+      key: "machine-gunner",
+      frameSize: 96,
+      frustum: 1.36,
+      lookY: 0.7,
+      columns: 16,
+      poses: [{ clip: "Walk_Shoot", time: 0.25 }],
     },
   ];
 

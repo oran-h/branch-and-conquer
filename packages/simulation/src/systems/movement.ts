@@ -517,6 +517,7 @@ function navigate(
     entity.facing = Math.atan2(chosen.y - entity.y, chosen.x - entity.x);
     entity.x = chosen.x;
     entity.y = chosen.y;
+    if (DEFINITIONS[entity.kind].setupTicks) entity.movedAt = state.tick;
   }
   if (accepts(entity)) {
     entity.path = [];

@@ -72,6 +72,17 @@ interface EntityPresentation {
   /** Below one third of its health it is drawn scorched, burning and smoking. */
   damageMarks?: boolean;
   /**
+   * A rapid-fire weapon plays its shot sound on only one shot in this many
+   * (see `rendering/burst-sound.ts`), so a burst does not become a drone.
+   */
+  soundEvery?: number;
+  /**
+   * A rapid-fire rifle draws each shot as a short tracer dash that runs to
+   * the target over the shot's first ticks, instead of a line that lingers,
+   * so consecutive shots read as a stream of rounds rather than one beam.
+   */
+  rapidFire?: boolean;
+  /**
    * Screen pixels at zoom 1 that the drawn body is lifted above the
    * simulation position, which stays on the ground under it (and under its
    * shadow). Clicks, box selection and shots use the lifted body.
@@ -177,6 +188,17 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     damageMarks: true,
     wreckSmoke: true,
     sideView: true,
+  },
+  // Drawn from its baked sheet; the Sentinel drawing is the fallback.
+  "machine-gunner": {
+    draw: drawSoldier,
+    textureSize: 64,
+    displaySize: 48,
+    selectionRadius: 23,
+    hitRadius: 600,
+    symbol: "≡",
+    soundEvery: 3,
+    rapidFire: true,
   },
   "rpg-soldier": {
     draw: drawRpgSoldier,

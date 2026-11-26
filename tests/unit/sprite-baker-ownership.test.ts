@@ -24,6 +24,7 @@ describe("sprite-baker PBR/legacy output ownership", () => {
       "medic",
       "rpg-soldier",
       "grenadier",
+      "machine-gunner",
       "shielded-sentinel",
       "heavy-harvester",
       "bulldozer",
