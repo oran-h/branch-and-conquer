@@ -39,6 +39,7 @@ import { findHomeThreat, planHardCombatOrders } from "./raids";
 import { assessEnemyTurtle } from "./siege";
 import { planBuildingRepairs, planTurretBuild } from "./turrets";
 import { planMines } from "./mines";
+import { planTrenches } from "./trenches";
 import { tunnelAssault } from "./tunnel-routes";
 
 export { droneTarget, FIRST_DRONE_TICK } from "./drone-target";
@@ -83,6 +84,7 @@ export {
   HARVESTER_GUARD_RADIUS,
   MAX_AI_ARTILLERY,
   MAX_AI_MINES,
+  MAX_AI_TRENCHES,
   MAX_AI_TURRETS,
   RAID_SQUAD_SIZE,
   type DifficultyProfile,
@@ -113,6 +115,13 @@ export {
   planMines,
   type MinePlan,
 } from "./mines";
+export {
+  TRENCH_RING_TILES,
+  TRENCH_SPACING_TILES,
+  trenchSites,
+  planTrenches,
+  type TrenchPlan,
+} from "./trenches";
 import { desiredHelicopterCount, enemyFlyers, helicopterCommands } from "./air";
 
 const FIRST_PRESSURE = 1000;
@@ -598,6 +607,21 @@ export class SkirmishOpponent implements OpponentStrategy {
     result.push(...minePlan.commands);
     // Anything that spends after the mines sees what they left.
     surplus = minePlan.creditsLeft;
+
+    const trenchPlan = planTrenches(
+      seen,
+      playerId,
+      hq,
+      enemy,
+      fighters,
+      busy,
+      profile,
+      surplus,
+      Boolean(threat),
+    );
+    result.push(...trenchPlan.commands);
+    // Anything that spends after the trenches sees what they left.
+    surplus = trenchPlan.creditsLeft;
 
     const spreadHarvesters =
       profile.targetHarvesters > 2 || profile.antiTurtleHarvesters > 2;
