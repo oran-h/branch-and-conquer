@@ -229,6 +229,14 @@ export interface TerritoryState {
   progress: number[];
 }
 
+/** A timed Demolition Charge waiting to detonate on its tile (its owner's ability). */
+export interface DemolitionCharge {
+  owner: PlayerId;
+  tileX: number;
+  tileY: number;
+  startTick: number;
+}
+
 export interface GameState {
   tunnels: TunnelConnection[];
   cableCar?: CableCarState;
@@ -239,6 +247,7 @@ export interface GameState {
   recons: ReconFlight[];
   mines: CrystalMine[];
   trenches: Trench[];
+  charges: DemolitionCharge[];
   /**
    * Each player's explored tiles, row-major like `map.terrain`: 1 once any of
    * the player's entities has seen the tile. Exploration is permanent.

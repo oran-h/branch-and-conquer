@@ -24,6 +24,7 @@ import { productionPrice } from "../production-price";
 import { validateMine } from "../systems/mines";
 import { validateTrench, validateFillTrench } from "../systems/trenches";
 import { airstrikeAvailability, validStrikeTile } from "../systems/airstrikes";
+import { demolitionAvailability } from "../systems/demolition";
 import { baseBlastAvailability } from "../systems/base-blast";
 import { droneAvailability, droneTargetExplored } from "../systems/drones";
 import { reconAvailability, validRoute } from "../systems/recon";
@@ -72,6 +73,7 @@ export function validateCommand(
     "dig-trench": ["sentinelId", "tileX", "tileY"],
     "fill-trench": ["sentinelId", "tileX", "tileY"],
     airstrike: ["headquartersId", "tileX", "tileY"],
+    "launch-charge": ["headquartersId", "tileX", "tileY"],
     "launch-drone": ["headquartersId", "tileX", "tileY"],
     "launch-recon": ["headquartersId", "route"],
     research: ["headquartersId", "upgrade"],
@@ -133,6 +135,20 @@ export function validateCommand(
     if (!validStrikeTile(state, c.tileX, c.tileY))
       return { ok: false, reason: "Choose a tile inside the battlefield." };
     return airstrikeAvailability(state, c.playerId, c.headquartersId);
+  }
+  if (c.type === "launch-charge") {
+    if (!validStrikeTile(state, c.tileX, c.tileY))
+      return { ok: false, reason: "Choose a tile inside the battlefield." };
+    if (
+      !droneTargetExplored(
+        state,
+        c.playerId,
+        c.tileX as number,
+        c.tileY as number,
+      )
+    )
+      return { ok: false, reason: "Choose ground you have explored." };
+    return demolitionAvailability(state, c.playerId, c.headquartersId);
   }
   if (c.type === "launch-recon") {
     if (!validRoute(state, c.route))

@@ -55,6 +55,7 @@ const COMMAND_SHAPES: {
   "dig-trench": { sentinelId: "id", tileX: "tileX", tileY: "tileY" },
   "fill-trench": { sentinelId: "id", tileX: "tileX", tileY: "tileY" },
   airstrike: { headquartersId: "id", tileX: "tileX", tileY: "tileY" },
+  "launch-charge": { headquartersId: "id", tileX: "tileX", tileY: "tileY" },
   "launch-drone": { headquartersId: "id", tileX: "tileX", tileY: "tileY" },
   "launch-recon": { headquartersId: "id", route: "route" },
   scan: { headquartersId: "id" },

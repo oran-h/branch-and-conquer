@@ -37,6 +37,7 @@ import { restoreUnitUpgrades } from "./commands/unit-upgrade";
 import { restoreCableCar } from "./systems/cable-car";
 import { restoreTransports } from "./systems/passengers";
 import { restoreBaseBlasts } from "./systems/base-blast";
+import { restoreDemolitions } from "./systems/demolition";
 import { restoreDrones } from "./systems/drones";
 import { restoreScan } from "./scan";
 import { restoreNaval } from "./naval";
@@ -506,6 +507,7 @@ export function restore(snapshot: string): GameState {
   restoreResearch(state);
   restoreUnitUpgrades(state);
   restoreBaseBlasts(state);
+  restoreDemolitions(state);
   restoreDrones(state);
   restoreRecons(state);
   restoreSurvival(state);

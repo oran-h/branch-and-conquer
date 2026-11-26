@@ -70,6 +70,7 @@ export { harvestPrice } from "./harvester-price";
 export * from "./airstrikes";
 export * from "./scan";
 export * from "./base-blast";
+export * from "./demolition";
 export * from "./drones";
 export * from "./recon";
 export * from "./buildings";
