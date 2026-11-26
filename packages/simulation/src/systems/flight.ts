@@ -57,6 +57,8 @@ export function separateFlyers(state: GameState): void {
       (e) =>
         e.health > 0 &&
         DEFINITIONS[e.kind].layer === "air" &&
+        // A UAV (#589) flies far above the helicopters.
+        !DEFINITIONS[e.kind].highAltitude &&
         DEFINITIONS[e.kind].behavior === "combat",
     )
     .sort((a, b) => a.id - b.id);

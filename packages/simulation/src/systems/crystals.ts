@@ -114,8 +114,10 @@ function freshDepositId(state: GameState): number {
 
 /**
  * Grows a mirrored bloom pair when one is due and there is room for it: at
- * most `BLOOM_MAX_PAIRS` pairs' worth of bloom fields hold crystals, counting
- * the incoming pair, so a pair with one member left still counts as a pair.
+ * most `BLOOM_MAX_PAIRS` pairs' worth of live bloom fields (four), counting
+ * the incoming pair. Pairs are not tracked as pairs: three live fields block
+ * the next pair, while two live fields (even one left from each of two pairs)
+ * still admit it.
  */
 function bloom(state: GameState): void {
   if (!bloomDue(state.tick)) return;

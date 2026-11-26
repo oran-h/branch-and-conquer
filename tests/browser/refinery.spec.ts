@@ -1,5 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
-import { DEFINITIONS, SURVIVAL_WAVES } from "../../packages/content/src";
+import {
+  DEFINITIONS,
+  SURVIVAL_WAVES,
+  TERRITORY,
+} from "../../packages/content/src";
 import { TICKS_PER_SECOND } from "../../packages/shared/src";
 
 type Point = { x: number; y: number };
@@ -27,7 +31,7 @@ async function screenPoint(page: Page, world: Point): Promise<Point> {
   }, world);
 }
 
-test("explores, builds and delivers 100 credits to a central Refinery", async ({
+test("explores, builds and delivers mixed standard+rich credits (145) to a central Refinery", async ({
   page,
 }, testInfo) => {
   const errors: string[] = [];
@@ -92,6 +96,12 @@ test("explores, builds and delivers 100 credits to a central Refinery", async ({
   await selectWorker();
   const scoutPoint = await screenPoint(page, SCOUT_POINT);
   await page.mouse.click(scoutPoint.x, scoutPoint.y, { button: "right" });
+  // Territory (#365): workers explore but do not capture. Send an escort
+  // through the same native command boundary to connect the outpost site.
+  const escort = await page.evaluate(() => window.__BAC__!.screenPoint(3)!);
+  await page.mouse.click(escort.x, escort.y);
+  const escortPoint = await screenPoint(page, { x: 30500, y: 23500 });
+  await page.mouse.click(escortPoint.x, escortPoint.y, { button: "right" });
   // Drive the actual ticks between native inputs so frame rate cannot turn
   // scouting or construction into a wall-clock timeout on slow runners.
   const scout = await page.evaluate(
@@ -116,6 +126,10 @@ test("explores, builds and delivers 100 credits to a central Refinery", async ({
     { workerId, target: SCOUT_POINT, limit: 32 * TICKS_PER_SECOND },
   );
   expect(scout).toMatchObject({ arrived: true });
+  await page.evaluate(
+    (ticks) => window.__BAC__!.advance(ticks),
+    2 * TERRITORY.updateIntervalTicks,
+  );
 
   await page.mouse.click(home.x, home.y);
   await build.click();
@@ -220,12 +234,13 @@ test("explores, builds and delivers 100 credits to a central Refinery", async ({
       waveTick: SURVIVAL_WAVES[0]!.tick,
     },
   );
+  // Worker mined 10 standard crystals (10 cr) before redirecting to the rich central deposit (90 * 1.5 = 135 cr).
   expect(delivery).toMatchObject({
     assignedOrder: { type: "harvest", depositId: CENTRAL_DEPOSIT_ID },
-    event: { amount: 100, to: SITE },
+    event: { amount: 145, to: SITE },
     cargo: 0,
-    creditGain: 100,
-    gatheredGain: 100,
+    creditGain: 145,
+    gatheredGain: 145,
   });
   expect(delivery.workerHealth).toBeGreaterThan(0);
   await page.mouse.click(site.x, site.y);

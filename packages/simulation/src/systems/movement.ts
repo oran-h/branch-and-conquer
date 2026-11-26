@@ -4,9 +4,10 @@ import {
   domainOf,
   isHarvester,
   terrainSpeedPercent,
+  tileCenter,
 } from "@bac/content";
 import { distance } from "../geometry";
-import { canStand, findPath, findPathTo } from "../pathfinding";
+import { canStand, findPath, findPathTo, mirroredFor } from "../pathfinding";
 import { isGroundUnit, isUnit } from "../buildings/occupancy";
 import { canTraverseElevation, elevationAdjustedSpeed } from "../topography";
 import { isAirborne } from "../targeting";
@@ -74,6 +75,88 @@ export function occupiedTiles(state: GameState, entity: Entity): Set<number> {
   );
 }
 
+/** The eight neighbouring tiles in row-major order. */
+const NEIGHBOURS = [
+  [-1, -1],
+  [0, -1],
+  [1, -1],
+  [-1, 0],
+  [1, 0],
+  [-1, 1],
+  [0, 1],
+  [1, 1],
+] as const;
+
+/**
+ * When `entity` stands on a tile another unit occupies, the centre of the
+ * free neighbouring tile nearest its position, to plan a replan around units
+ * from (#409); otherwise, or when no neighbour is free, null. A neighbour is
+ * free when the unit could stand on it and step to it without climbing a
+ * cliff, no unit occupies it, and, for a diagonal one, neither tile beside
+ * the step is occupied or closed (the path search's corner rule). Equally
+ * near tiles are decided in row-major order, or in the reverse order for the
+ * second player, so its half-turn mirrored unit picks the mirrored tile.
+ */
+function crowdExit(
+  state: GameState,
+  entity: Entity,
+  occupied: ReadonlySet<number>,
+): Point | null {
+  const { width } = state.map;
+  const x = Math.floor(entity.x / TILE);
+  const y = Math.floor(entity.y / TILE);
+  if (!occupied.has(y * width + x)) return null;
+  const domain = domainOf(entity.kind);
+  const open = (tx: number, ty: number): boolean =>
+    canStand(state, domain, tx, ty, entity) &&
+    !occupied.has(ty * width + tx) &&
+    (domain !== "ground" || canTraverseElevation(state, x, y, tx, ty));
+  const order = mirroredFor(entity) ? [...NEIGHBOURS].reverse() : NEIGHBOURS;
+  let best: Point | null = null;
+  let bestDistance = Infinity;
+  for (const [dx, dy] of order) {
+    if (!open(x + dx, y + dy)) continue;
+    if (dx !== 0 && dy !== 0 && (!open(x + dx, y) || !open(x, y + dy)))
+      continue;
+    const center = tileCenter(x + dx, y + dy);
+    const d = distance(entity, center);
+    if (d < bestDistance) {
+      best = center;
+      bestDistance = d;
+    }
+  }
+  return best;
+}
+
+/**
+ * Whether `entity`'s next step toward `target`, at its base speed, would
+ * run into a unit, by the same rule `navigate` applies to the step itself:
+ * a unit of its domain whose body it would overlap, that it may not pass
+ * through, and that it is not already stepping away from.
+ */
+function stepBlocked(state: GameState, entity: Entity, target: Point): boolean {
+  const length = distance(entity, target);
+  if (length === 0) return false;
+  const speed = Math.min(DEFINITIONS[entity.kind].speed, length);
+  const x = entity.x + Math.round(((target.x - entity.x) / length) * speed);
+  const y = entity.y + Math.round(((target.y - entity.y) / length) * speed);
+  const domain = domainOf(entity.kind);
+  const radius = DEFINITIONS[entity.kind].radius;
+  return state.entities.some((e) => {
+    if (
+      e.id === entity.id ||
+      !isGroundUnit(e) ||
+      domainOf(e.kind) !== domain ||
+      passesThrough(entity, e)
+    )
+      return false;
+    const reach = DEFINITIONS[e.kind].radius + radius;
+    const after = Math.hypot(e.x - x, e.y - y);
+    const now = Math.hypot(e.x - entity.x, e.y - entity.y);
+    return after < reach && !(now < reach && after > now);
+  });
+}
+
 export type MovementResult = "arrived" | "moving" | "blocked" | "unreachable";
 
 export interface MoveOptions {
@@ -85,10 +168,21 @@ export interface MoveOptions {
    */
   settleInCrowd?: boolean;
   speedLimit?: number;
+  /**
+   * The id of an enemy the unit could not reach and is walking past (#467).
+   * It is kept in the path goal, so combat can skip that enemy until the
+   * next replan tick instead of searching for a way to it every tick.
+   */
+  passing?: number;
 }
 
 type MovementGoal =
-  | { kind: "point"; destination: Point; settleInCrowd: boolean }
+  | {
+      kind: "point";
+      destination: Point;
+      settleInCrowd: boolean;
+      passing?: number;
+    }
   | {
       kind: "area";
       key: string;
@@ -97,6 +191,8 @@ type MovementGoal =
     };
 
 const REPLAN_TICKS = 20;
+
+const passingTag = (targetId: number) => `|past:${targetId}`;
 
 export function move(
   state: GameState,
@@ -111,8 +207,25 @@ export function move(
       kind: "point",
       destination,
       settleInCrowd: options.settleInCrowd ?? false,
+      passing: options.passing,
     },
     options.speedLimit,
+  );
+}
+
+/**
+ * Whether the unit is walking past `targetId` as unreachable (a `move` with
+ * `passing`) and this is not its replan tick, so it should not try to reach
+ * that target again yet.
+ */
+export function walkingPast(
+  state: Readonly<GameState>,
+  entity: Entity,
+  targetId: number,
+): boolean {
+  return (
+    entity.pathGoal.endsWith(passingTag(targetId)) &&
+    (state.tick + entity.id) % REPLAN_TICKS !== 0
   );
 }
 
@@ -163,7 +276,8 @@ function navigate(
   const key =
     goal.kind === "area"
       ? goal.key
-      : `${Math.floor(goal.destination.x / TILE)},${Math.floor(goal.destination.y / TILE)}`;
+      : `${Math.floor(goal.destination.x / TILE)},${Math.floor(goal.destination.y / TILE)}` +
+        (goal.passing === undefined ? "" : passingTag(goal.passing));
   const last = entity.path.at(-1);
   // Keep pursuing moving goals, but stagger retries for disconnected areas.
   if (
@@ -187,16 +301,42 @@ function navigate(
       crowded || (goal.kind === "area" && !point)
         ? occupiedTiles(state, entity)
         : undefined;
-    let path = point ? findPath(state, entity, point, occupied, entity) : [];
-    if (point && occupied && !path.length)
-      path = findPath(state, entity, point, undefined, entity);
-    if (goal.kind === "area") {
-      const end = path.at(-1);
-      if (!end || !goal.accepts(end)) {
-        const traffic = occupied ?? occupiedTiles(state, entity);
-        path = findPathTo(state, entity, goal.accepts, traffic, entity);
-        if (!path.length)
-          path = findPathTo(state, entity, goal.accepts, undefined, entity);
+    const plan = (from: Point): Point[] => {
+      let path = point ? findPath(state, from, point, occupied, entity) : [];
+      if (point && occupied && !path.length)
+        path = findPath(state, from, point, undefined, entity);
+      if (goal.kind === "area") {
+        const end = path.at(-1);
+        if (!end || !goal.accepts(end)) {
+          const traffic = occupied ?? occupiedTiles(state, entity);
+          path = findPathTo(state, from, goal.accepts, traffic, entity);
+          if (!path.length)
+            path = findPathTo(state, from, goal.accepts, undefined, entity);
+        }
+      }
+      return path;
+    };
+    let path = plan(entity);
+    // A unit pushed back into a row of units stands on a tile the row also
+    // occupies. Searching from that tile, the cheapest way around units can
+    // be one step straight through the row, where the bodies that blocked it
+    // still stand, so every replan would send it back into them (#409). Only
+    // then, when the new path's first step is blocked at once, plan from the
+    // free tile beside it instead and step onto that tile first.
+    const exit =
+      crowded && occupied && path[0] && stepBlocked(state, entity, path[0])
+        ? crowdExit(state, entity, occupied)
+        : null;
+    if (exit) {
+      // The owner keeps the search's mirrored tie-breaking for Red (#343).
+      const start = { ...exit, owner: entity.owner };
+      const around = plan(start);
+      if (around.length) {
+        // The search leaves its own start tile out of the path (or returns
+        // that tile alone, when it already reaches the goal).
+        if (around[0]!.x !== exit.x || around[0]!.y !== exit.y)
+          around.unshift(exit);
+        path = around;
       }
     }
     entity.path = path;

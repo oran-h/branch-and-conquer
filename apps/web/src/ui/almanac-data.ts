@@ -10,7 +10,6 @@ import {
   ARMOR_LABELS,
   BASE_PRICE_HARVESTERS,
   DRONE_INFANTRY_IMPACT,
-  buildRadius,
   DAMAGE_PERCENT,
   DEFINITIONS,
   FOOTPRINT,
@@ -23,6 +22,8 @@ import {
   REFINERY_RADIUS_TILES,
   isBuildingKind,
   isConstructibleKind,
+  SCAN_COST,
+  SCAN_TICKS,
   TUNNEL_TILE_COST,
   TUNNEL_BUILD_TICKS_PER_TILE,
   isHarvester,
@@ -65,20 +66,25 @@ export interface AlmanacEntry {
  */
 const ROLES: Partial<Record<EntityKind, string>> = {
   soldier:
-    "Your core fighter. Cheap and quick to build: mass them to attack, hold ground or escort Harvesters.",
-  tank: "Your heavy hitter. Costs over three times as much as a Sentinel and takes three times as long to build, but takes much more damage and lands far heavier shots: lead an assault with it, or break a turret.",
+    "Your core ground fighter. Cheap and quick to build: mass them to attack, hold ground or escort Harvesters, and pair them with Flak Trucks against air raids.",
+  tank: "Your heavy ground hitter. Costs over three times as much as a Sentinel and takes three times as long to build, but takes much more damage and lands far heavier shots: lead an assault with it or break a turret, and bring anti-air escort against flyers.",
   "anti-tank-drone":
-    "Flies over terrain. Right-click an enemy Tank for a single-target hit, or an enemy Sentinel, Shielded Sentinel or Medic to hit a cluster of infantry. The drone is consumed on contact.",
+    "Flies over terrain. Right-click an enemy Tank for a single-target hit, or an enemy Sentinel, Shielded Sentinel or Medic to hit a cluster of infantry. Flak Trucks and Turrets can shoot it down; the drone is consumed on contact.",
   "shielded-sentinel":
-    "A durable Sentinel variant. Its 100-point shield never recharges and overflow damages health, making it ideal for absorbing the opening volley.",
+    "A durable ground Sentinel variant. Its 100-point shield never recharges and overflow damages health, making it ideal for absorbing the opening volley.",
   aircraft:
-    "A heavy gunship that flies over rocks, buildings and ground units and fires rocket salvos that also hit the enemies next to its target. It hunts Tanks well, and fights other flyers with a weaker chin gun. Infantry rifles cannot reach it: only Tanks, Turrets and other helicopters can shoot it down (each card's Targets row shows this), and mines and airstrikes miss it. When it is shot down it spins to the ground, and the falling wreck damages everything beneath it, yours included.",
+    "A heavy gunship that flies over rocks, buildings and ground units and fires rocket salvos that also hit the enemies next to its target. It hunts unescorted Tanks and Harvesters well, and fights other flyers with a weaker chin gun. General ground units cannot shoot it down: only pieces whose Targets row reads Air only or Ground and air (Flak Trucks, Turrets and other helicopters) can answer it, and mines and airstrikes miss it. When it is shot down it spins to the ground, and the falling wreck damages everything beneath it, yours included.",
+  "flak-truck":
+    "Your mobile anti-air escort. Fast enough to travel with ground armies and long-ranged enough to shut down Attack Helicopters, Anti-Tank Drones and Strike Drones. It hits air targets only and has light armor, so ground units and RPG Soldiers can eliminate it to open your force to air raids.",
+  uav: "A high-flying watcher with a strike: send it to an area and it circles there, revealing what it overflies. It never fires by itself: right-click a ground target and it spends one of its 15 munitions per shot. When they run out it flies home, rearms at your headquarters and returns to its circle; Return to rearm sends it early. Only Attack Helicopters and Iron Domes can reach it.",
+  "troop-transport":
+    "A fast, fragile, unarmed jeep that carries up to four Sentinels across the map. Right-click it with Sentinels selected and they walk aboard; select it and press Unload to put them down on free tiles around it. It never fights, and if it is destroyed its Sentinels come out with half their health, or are lost if there is no room.",
   artillery:
     "A mobile siege gun that can hit the enemy base from friendly territory. Right-click an enemy to prioritize it during the long reload cycle.",
   medic:
-    "Keeps your squad alive. It shoots from behind the Sentinels, and every shot heals the most wounded troops in its circle. Between fights it keeps treating the wounded, so your army is back to full strength before the next battle.",
+    "Keeps your ground squad alive. It shoots ground enemies from behind the Sentinels, and every shot heals the most wounded troops in its circle. Between fights—or when raided from the air—it keeps treating the wounded.",
   "rpg-soldier":
-    "Hunts vehicles. Its rockets hit only Tanks, Artillery and Harvesters by themselves, and buildings when you order it, but it never fires at infantry, so keep Sentinels around it. It outranges a Tank yet reloads slowly: a Tank that charges it, or infantry, still wins.",
+    "Hunts vehicles. Its rockets hit only Tanks, Flak Trucks, Artillery and Harvesters by themselves, and buildings when you order it, but it never fires at infantry, so keep Sentinels around it. It outranges a Tank yet reloads slowly: a Tank that charges it, or infantry, still wins.",
   grenadier:
     "Breaks up crowds. Each grenade bursts on its target and hurts every enemy in the blast, units and buildings alike, but never your own troops. It throws as far as a Sentinel shoots, while Tanks, Medics, Turrets, Sniper Towers and Artillery outrange it, and it reloads slowly, so send it at clustered infantry and keep it away from Tanks and defenses.",
   harvester:
@@ -92,11 +98,12 @@ const ROLES: Partial<Record<EntityKind, string>> = {
   refinery:
     "A forward drop-off for your Harvesters. Build near crystals to shorten their trips and escort them if the expansion is exposed.",
   turret:
-    "A fixed gun that guards your base on its own. Place it where attacks arrive; it outranges a Sentinel but cannot move, so a large enough group still overwhelms it.",
+    "A fixed gun that guards your base against both ground and air. Place it where attacks arrive; it provides baseline base anti-air, though Flak Trucks outrange and out-damage it against flyers, and a large enough ground group still overwhelms it.",
   "iron-dome":
     "The answer to the air. One shot destroys an Attack Helicopter, and it shoots down an enemy airstrike's plane, so the plane drops no more missiles (any already falling still land). The plane arrives from the enemy's side, so place it toward that approach: it protects what lies behind it. It cannot hit anything on the ground, so pair it with a Turret or Sentinels.",
   "sniper-tower":
     "A lookout that covers far more ground than a Turret. It picks off lone raiders before they get close, which suits guarding Harvesters, but its long reload leaves an opening: a group that rushes it between shots destroys it.",
+  wall: "A passive, destructible barrier occupying one tile. Adjacent segments can redirect ground units while leaving a route open. Aircraft can fly over them.",
 };
 
 const seconds = (ticks: number) => {
@@ -144,8 +151,15 @@ export function armorNote(
 }
 
 const ALL_KINDS = Object.keys(DEFINITIONS) as EntityKind[];
-/** One flying and one ground kind, used to ask `canTarget` about each layer. */
-const AIR_KIND = ALL_KINDS.find((kind) => DEFINITIONS[kind].layer === "air");
+/**
+ * One flying, one high-flying (the UAV, #589) and one ground kind, used to
+ * ask `canTarget` about each.
+ */
+const AIR_KIND = ALL_KINDS.find(
+  (kind) =>
+    DEFINITIONS[kind].layer === "air" && !DEFINITIONS[kind].highAltitude,
+);
+const HIGH_KIND = ALL_KINDS.find((kind) => DEFINITIONS[kind].highAltitude);
 const GROUND_KIND = ALL_KINDS.find(
   (kind) => (DEFINITIONS[kind].layer ?? "ground") === "ground",
 );
@@ -160,9 +174,12 @@ export function targetsLabel(kind: EntityKind): string | undefined {
   if (!AIR_KIND || !GROUND_KIND) return undefined;
   const ground = canTarget({ kind }, { kind: GROUND_KIND });
   const air = canTarget({ kind }, { kind: AIR_KIND });
-  if (ground && air) return "Ground and air";
+  // Only a few weapons reach the high-flying UAV, so the row names it.
+  const high =
+    HIGH_KIND !== undefined && canTarget({ kind }, { kind: HIGH_KIND });
+  if (ground && air) return high ? "Ground, air and UAV" : "Ground and air";
   if (ground) return "Ground only";
-  if (air) return "Air only";
+  if (air) return high ? "Air and UAV" : "Air only";
   return undefined;
 }
 
@@ -238,6 +255,8 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
   }
 
   details.push({ label: "Armor", value: ARMOR_LABELS[def.armor] });
+  if (kind === "headquarters")
+    note = `Map scan costs ◆ ${SCAN_COST} and reveals the whole battlefield, including enemy units, for ${seconds(SCAN_TICKS)} without permanently exploring ground or giving Artillery a spotter.`;
   if (isUnit) {
     details.push({
       label: "Speed",
@@ -272,14 +291,17 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
       value: `${REFINERY_RADIUS_TILES} tiles`,
     });
     note =
-      "Build on explored ground near explored, active crystals. A completed Refinery accepts crystals after the deposit runs dry. It can be repaired or sold at its outpost.";
-  } else if (isConstructibleKind(kind)) {
-    const radius = buildRadius(kind);
-    details.push({ label: "Build radius", value: `${radius} tiles` });
+      "Build on explored ground in your territory connected to your headquarters near explored, active crystals. A completed Refinery accepts crystals after the deposit runs dry. It can be repaired at its outpost or sold while on your territory.";
+  }
+  if (isConstructibleKind(kind)) {
+    // Territory (#365): buildings go on the player's own connected ground.
+    details.push({ label: "Build on", value: "Your connected territory" });
     note =
-      kind === "port"
-        ? `Build it on open ground that touches water, a river bank within ${radius} tiles of your headquarters and on ground you have explored. It trains ships, which sail only on water and under bridges, and only on the water joined to the Port: a ship cannot leave its lake or canal, and the placement hint says how many water tiles its ships can reach.`
-        : `Build it on open ground within ${radius} tiles of your headquarters, keeping ${HEADQUARTERS_CLEARANCE_TILES} tiles clear around the headquarters so units can leave it.`;
+      kind === "refinery"
+        ? note
+        : kind === "port"
+          ? "Build it on open ground that touches water, a river bank in your territory connected to your headquarters and on ground you have explored. It trains ships, which sail only on water and under bridges, and only on the water joined to the Port: a ship cannot leave its lake or canal, and the placement hint says how many water tiles its ships can reach."
+          : `Build it on open ground in your territory connected to your headquarters, keeping ${HEADQUARTERS_CLEARANCE_TILES} tiles clear around the headquarters so units can leave it.`;
   }
 
   // Counter information sits with the class rows it explains: damage per shot

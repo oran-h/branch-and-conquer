@@ -58,6 +58,13 @@ export function verifiedIntegration(state, revision, tree, result) {
       requirementsDigest: result.requirementsDigest,
       imageId: result.imageId,
       verifiedAt: result.completedAt,
+      ...(state.current?.revision === revision &&
+      state.current.candidateEvidence
+        ? { candidateEvidence: state.current.candidateEvidence }
+        : {}),
+      ...(result.evidenceOrigin
+        ? { evidenceOrigin: result.evidenceOrigin }
+        : {}),
     },
   };
 }
@@ -78,18 +85,30 @@ export function failedIntegration(state, revision, reason) {
   };
 }
 
-export function pendingIntegration(state, revision, tree) {
+export function pendingIntegration(state, revision, tree, candidateEvidence) {
   if (!revisionPattern.test(revision) || !revisionPattern.test(tree))
     throw new Error("Invalid integrated commit");
   return {
     ...state,
     unavailable: null,
-    current: { revision, tree, status: "pending" },
+    current: {
+      revision,
+      tree,
+      status: "pending",
+      ...(candidateEvidence ? { candidateEvidence } : {}),
+    },
   };
 }
 
 export function unavailableIntegration(state, revision, tree, reason) {
-  const pending = pendingIntegration(state, revision, tree);
+  const pending = pendingIntegration(
+    state,
+    revision,
+    tree,
+    state.current?.revision === revision
+      ? state.current.candidateEvidence
+      : undefined,
+  );
   if (!reason?.trim())
     throw new Error("Unavailable verification needs a reason");
   return {

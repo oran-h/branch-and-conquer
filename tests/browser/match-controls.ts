@@ -1,4 +1,18 @@
-import { errors, type Locator, type Page } from "@playwright/test";
+import { errors, expect, type Locator, type Page } from "@playwright/test";
+
+/**
+ * Resumes a paused match with the Resume button and waits until a native
+ * click can reach the battlefield. `view.paused` changes at once, but the
+ * pause banner is only hidden by the next panel update; until then it covers
+ * part of the canvas (at 1366×768 the middle of it) and swallows a click made
+ * straight away (#564, #309, #454, #459). The wait is for the banner's real
+ * hidden state and a drawn camera transform, not a fixed delay.
+ */
+export async function resumeMatch(page: Page): Promise<void> {
+  await page.getByRole("button", { name: /^Resume/ }).click();
+  await expect(page.locator("#paused-banner")).toBeHidden();
+  await page.waitForFunction(() => window.__BAC__!.viewDrawn());
+}
 
 /**
  * Restarts a paused match from the pause banner. Restart skirmish only arms

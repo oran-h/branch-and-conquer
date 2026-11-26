@@ -39,7 +39,7 @@ async function look(page: Page, point: { x: number; y: number }) {
   await drawn(page);
 }
 
-test("produces a Grenadier, orders a native attack and shows the blast on the tick its damage lands", async ({
+test("produces a Grenadier, orders a native attack, lands damage on the throw tick and keeps the target on screen for the capture", async ({
   page,
 }, testInfo) => {
   test.setTimeout(120000);

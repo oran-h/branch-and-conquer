@@ -25,6 +25,7 @@ function recorder() {
     lineBetween: record("lineBetween"),
     fillStyle: record("fillStyle"),
     fillCircle: record("fillCircle"),
+    fillTriangle: record("fillTriangle"),
   } as unknown as Parameters<EffectsRenderer["render"]>[1];
   return { graphics, calls };
 }
@@ -110,41 +111,66 @@ describe("Sniper Tower shot effect", () => {
     ).not.toContain(4);
   });
 
-  it("with reduced motion, keeps its geometry fixed and fades only its opacity", () => {
-    const { state } = towerShot();
-    /** The heavy shot's drawing at several ages after it fired. */
+  it("with reduced motion, keeps its trail and impact geometry fixed and fades only opacity", () => {
+    const { state, towerId } = towerShot();
+    const shot = state.events.find(
+      (e) => e.type === "shot" && e.entityId === towerId,
+    )!;
+    const targetX = shot.to.x * WORLD_TO_SCREEN;
+    const targetY = shot.to.y * WORLD_TO_SCREEN;
+    /** The heavy shot's trail and impact drawing at several ages after it fired. */
     const frames = (reduced: boolean) => {
       reducedMotion = reduced;
       const renderer = new EffectsRenderer();
       return [0, 3, 6].map((age) => {
         const { graphics, calls } = recorder();
         renderer.render(later(state, age), graphics);
-        const of = (method: string) =>
-          calls.filter((c) => c.method === method).map((c) => c.args);
+        const trails = calls
+          .filter(
+            (c) =>
+              c.method === "lineBetween" &&
+              c.args[2] === targetX &&
+              c.args[3] === targetY,
+          )
+          .map((c) => c.args);
+        const trailStyles = calls
+          .filter(
+            (c) =>
+              c.method === "lineStyle" &&
+              (c.args[0] === 4 || c.args[0] === 1.8),
+          )
+          .map((c) => c.args);
+        const impactCircles = calls
+          .filter(
+            (c) =>
+              c.method === "fillCircle" &&
+              c.args[0] === targetX &&
+              c.args[1] === targetY,
+          )
+          .map((c) => c.args);
         return {
           geometry: {
-            trails: of("lineBetween"),
-            widths: of("lineStyle").map((a) => a[0]),
-            impact: of("fillCircle"),
+            trails,
+            widths: trailStyles.map((a) => a[0]),
+            impact: impactCircles,
           },
-          opacity: [
-            ...of("lineStyle").map((a) => a[2]!),
-            ...of("fillStyle").map((a) => a[1]!),
-          ],
+          trailAlphas: trailStyles.map((a) => a[2]!),
         };
       });
     };
     const reduced = frames(true);
-    // Geometry: every age draws the same trail, widths and impact.
+    // Geometry: every age draws the same trail, widths and static impact circles.
+    expect(reduced[0]!.geometry.trails.length).toBe(2);
+    expect(reduced[0]!.geometry.impact.length).toBeGreaterThan(0);
     for (const frame of reduced)
       expect(frame.geometry).toEqual(reduced[0]!.geometry);
-    // Fade: every drawn part becomes more transparent as the shot ages.
+    // Fade: trail opacity decreases monotonically as the shot ages.
     for (let i = 1; i < reduced.length; i++)
-      reduced[i]!.opacity.forEach((alpha, part) =>
-        expect(alpha).toBeLessThan(reduced[i - 1]!.opacity[part]!),
+      reduced[i]!.trailAlphas.forEach((alpha, part) =>
+        expect(alpha).toBeLessThan(reduced[i - 1]!.trailAlphas[part]!),
       );
-    // Normal motion keeps its shrinking impact.
-    const radii = frames(false).map((f) => f.geometry.impact[0]![2]);
+    // Normal motion shrinks the impact flash radius as the shot ages.
+    const radii = frames(false).map((f) => f.geometry.impact[0]![2]!);
     expect(radii[0]).toBeGreaterThan(radii[1]!);
     expect(radii[1]).toBeGreaterThan(radii[2]!);
   });

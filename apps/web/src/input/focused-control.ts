@@ -41,6 +41,46 @@ export function isUsable(control: HTMLElement): boolean {
 }
 
 /**
+ * Releases focus from a button or summary inside `root` after a pointer click
+ * on it, so the next Space reaches the pause shortcut instead of activating it
+ * again (#483). A click that the keyboard or assistive technology dispatched
+ * (Enter or Space on a focused control) has `detail` 0 and keeps focus, so
+ * Tab + Space/Enter works as before (#74). Focus that the control's own
+ * handler moved elsewhere on purpose is left alone.
+ */
+export function releasePointerFocus(root: HTMLElement): void {
+  root.addEventListener("click", (event) => {
+    if (event.detail === 0) return;
+    const control = focusedControl(event.target);
+    if (control && control === root.ownerDocument.activeElement) control.blur();
+  });
+}
+
+let pointerActivated: HTMLElement | null = null;
+
+/**
+ * Records the control that each pointer click activates, before any of its
+ * own handlers run, so a dialog it opens can tell whether its opener was
+ * clicked with the mouse (#563). A keyboard-dispatched click (`detail` 0)
+ * clears the record: Tab + Space/Enter keeps focus on the opener (#74).
+ */
+export function trackPointerActivation(doc: Document): void {
+  doc.addEventListener(
+    "click",
+    (event) => {
+      pointerActivated =
+        event.detail === 0 ? null : focusedControl(event.target);
+    },
+    true,
+  );
+}
+
+/** Whether the most recent click on `control` came from a pointer. */
+export function activatedByPointer(control: Element | null): boolean {
+  return control !== null && control === pointerActivated;
+}
+
+/**
  * Drops Enter on a stale focused control and moves focus to the page. Runs in
  * the capture phase, before any other handler or the native activation.
  * Space is handled by the battlefield's Space shortcut instead, so that the

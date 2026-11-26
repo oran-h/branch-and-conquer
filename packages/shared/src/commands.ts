@@ -1,5 +1,5 @@
 import type { PlayerId, Point } from "./world";
-import type { ConstructibleKind, UnitKind } from "./entities";
+import type { ConstructibleKind, UnitKind, UnitUpgradeKind } from "./entities";
 import type { TunnelTile } from "./tunnels";
 import type { CableCarStation, UpgradeKind } from "./state";
 
@@ -24,10 +24,21 @@ export type GameCommand =
       tileY: number;
     })
   | (CommandBase & {
+      type: "fill-trench";
+      sentinelId: number;
+      tileX: number;
+      tileY: number;
+    })
+  | (CommandBase & {
       type: "airstrike";
       headquartersId: number;
       tileX: number;
       tileY: number;
+    })
+  | (CommandBase & {
+      type: "launch-recon";
+      headquartersId: number;
+      route: { tileX: number; tileY: number }[];
     })
   | (CommandBase & {
       type: "launch-drone";
@@ -52,13 +63,29 @@ export type GameCommand =
       tileY: number;
     })
   | (CommandBase & { type: "return-cargo"; harvesterId: number })
+  /** Sends Sentinels to board a Troop Transport (#392). */
+  | (CommandBase & {
+      type: "board";
+      entityIds: number[];
+      transportId: number;
+    })
+  /** Puts every Sentinel aboard a Troop Transport back on the field (#392). */
+  | (CommandBase & { type: "unload"; entityIds: number[] })
+  /** Sends UAVs home to rearm before their munitions run out (#589). */
+  | (CommandBase & { type: "rearm"; entityIds: number[] })
   | (CommandBase & { type: "stop"; entityIds: number[] })
+  | (CommandBase & { type: "camouflage"; entityIds: number[] })
   | (CommandBase & {
       type: "board-cable-car";
       station: CableCarStation;
       entityIds: number[];
     })
   | (CommandBase & { type: "sell"; entityIds: number[] })
+  | (CommandBase & {
+      type: "upgrade-unit";
+      upgrade: UnitUpgradeKind;
+      entityIds: number[];
+    })
   | (CommandBase & { type: "produce"; headquartersId: number; kind: UnitKind })
   | (CommandBase & {
       type: "cancel";
@@ -77,6 +104,10 @@ export type GameCommand =
       type: "research";
       headquartersId: number;
       upgrade: UpgradeKind;
+    })
+  | (CommandBase & {
+      type: "scan";
+      headquartersId: number;
     })
   | (CommandBase & {
       type: "set-rally";

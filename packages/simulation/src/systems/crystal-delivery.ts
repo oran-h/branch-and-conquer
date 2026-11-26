@@ -9,6 +9,7 @@ import { FOOTPRINT, tileCenter } from "@bac/content";
 import { event } from "../events";
 import { findPathTo, walkable } from "../pathfinding";
 import { move, occupiedTiles } from "./movement";
+import { carriedCreditValue } from "./harvesting";
 
 type HarvestOrder = Extract<Order, { type: "harvest" | "return-cargo" }>;
 type Depot = Entity & { kind: "headquarters" | "refinery" };
@@ -107,10 +108,11 @@ export function deliverCargo(
     return false;
   }
 
-  const amount = entity.cargo;
+  const amount = carriedCreditValue(entity);
   state.players[entity.owner].credits += amount;
-  state.players[entity.owner].gathered += entity.cargo;
+  state.players[entity.owner].gathered += amount;
   entity.cargo = 0;
+  entity.cargoValue = 0;
   entity.path = [];
   entity.pathGoal = "";
   entity.blockedTicks = 0;

@@ -1,50 +1,81 @@
 @media (min-height: 900px) {
-  .portrait-wrap {
-    height: 70px;
-    margin-top: 8px;
+  .command-layout {
+    grid-template-columns: minmax(0, 1fr) 336px;
   }
-  .portrait-wrap canvas {
-    width: 64px;
-    height: 64px;
+  .sidebar {
+    padding: 0 14px;
+  }
+  .sidebar-header::before {
+    left: -14px;
+    right: -14px;
   }
   .selection-panel {
-    padding-top: 12px;
+    margin-top: 8px;
+    padding: 10px;
+  }
+  .selection-hero {
+    grid-template-columns: 84px minmax(0, 1fr);
+    gap: 12px;
+  }
+  .portrait-wrap {
+    width: 84px;
+    height: 84px;
+  }
+  .portrait-wrap canvas {
+    width: 78px;
+    height: 78px;
   }
   .selection-title h1 {
-    font-size: 22px;
+    font-size: 23px;
   }
   .order-actions {
-    margin: 9px 0 14px;
+    margin: 8px 0 0;
   }
   .order-actions button {
     padding: 7px 10px;
   }
   .production-panel {
+    margin-top: 10px;
     padding-top: 10px;
   }
   .production-panel .section-heading {
     margin-bottom: 8px;
   }
+  .production-group-toggle {
+    height: 36px;
+  }
+  .production-group-grid {
+    max-height: 224px;
+  }
+  .production-button {
+    height: 102px;
+  }
   .queue-heading {
-    margin-top: 9px;
+    margin-top: 10px;
   }
   .queue {
-    margin-top: 5px;
+    flex: 1 0 88px;
+    min-height: 88px;
+    margin-top: 6px;
   }
-  .sidebar {
-    padding: 0 24px;
-  }
-  .command-layout {
-    grid-template-columns: minmax(0, 1fr) 320px;
-  }
-  .selection-panel #selection-description {
-    min-height: 22px;
-    margin: 6px 0;
-    line-height: 1.35;
+  .minimap {
+    max-height: 170px;
   }
 }
-@media (max-width: 1520px) {
-  .operation {
+/* Below the 1366 px desktop size the wordmark gives its room to the control
+   hint, which otherwise shrinks to a sliver (#465). The B mark stays, and the
+   link keeps its accessible name. */
+@media (max-width: 1365px) {
+  .brand > span:not(.brand-mark) {
+    display: none;
+  }
+}
+/* Narrower than any supported layout, the hint has no room left: hide it
+   rather than squeeze it, and its Hide/Show toggle with it, so the toggle
+   never reports an expanded hint nobody can see (review of #466). */
+@media (max-width: 1023px) {
+  .topbar-hint,
+  #toggle-control-hint {
     display: none;
   }
 }
@@ -68,16 +99,21 @@
 }
 @media (max-height: 730px) {
   .selection-panel {
-    padding-top: 6px;
+    padding-top: 12px;
+  }
+  .selection-panel #selection-description {
+    min-height: 28px;
+    margin: 8px 0;
   }
   .objective {
-    padding: 5px 0;
+    padding-top: 12px;
+    margin-bottom: 10px;
   }
   .topbar {
-    height: 56px;
+    height: 48px;
   }
   .screen-overlay {
-    inset: 56px 0 35px;
+    inset: 48px 0 35px;
   }
   .start-card {
     padding: 25px 32px;
@@ -100,55 +136,59 @@
 .paused-banner {
   pointer-events: auto;
 }
-@media (min-height: 731px) and (max-height: 899px) {
-  .selection-panel {
-    padding-top: 13px;
-  }
-  .selection-title h1 {
-    font-size: 22px;
-  }
-  .portrait-wrap {
-    margin-top: 8px;
-  }
-  .selection-panel #selection-description {
-    min-height: 30px;
-    margin: 8px 0;
-  }
-}
-
 /* Keep the command queue in reach when the roster spans three rows. */
 @media (max-height: 899px) {
-  .selection-panel {
-    padding-top: 5px;
-  }
-  .selection-panel #selection-description {
-    min-height: 16px;
-    margin: 3px 0;
-    line-height: 1.2;
-  }
-  .health-track {
-    margin-top: 4px;
-  }
-  .order-actions {
-    margin: 4px 0 5px;
-    gap: 3px;
-  }
-  .order-actions button {
-    padding: 3px 7px;
-    font-size: 11px;
+  .sidebar {
+    padding: 0 10px;
   }
   .sidebar-header {
-    height: 20px;
+    height: 24px;
+  }
+  .sidebar-header::before {
+    left: -10px;
+    right: -10px;
+  }
+  .selection-panel {
+    margin-top: 3px;
+    padding: 5px 6px;
+  }
+  .selection-hero {
+    grid-template-columns: 56px minmax(0, 1fr);
+    gap: 7px;
   }
   .portrait-wrap {
-    height: 30px;
-    margin-top: 3px;
+    width: 56px;
+    height: 56px;
+    margin-top: 0;
   }
   .portrait-wrap canvas {
-    width: 28px;
-    height: 28px;
+    width: 50px;
+    height: 50px;
+  }
+  .selection-title h1 {
+    font-size: 16.5px;
+  }
+  .selection-panel #selection-description {
+    min-height: 1.3em;
+    margin: 1px 0 0;
+    font-size: 9px;
+    line-height: 1.15;
+  }
+  .health-track {
+    height: 6px;
+    margin-top: 1px;
+  }
+  .order-actions {
+    margin: 3px 0 0;
+    gap: 3px;
+    max-height: 74px;
+  }
+  .order-actions button {
+    padding: 2px 6px;
+    font-size: 10px;
   }
   .production-panel {
+    margin-top: 4px;
     padding-top: 4px;
   }
   .production-panel .section-heading {
@@ -158,77 +198,102 @@
     gap: 3px;
   }
   .production-group-toggle {
-    padding: 3px 7px;
+    height: 25px;
+    padding: 2px 4px;
+    font-size: 9.5px;
   }
   .production-group-grid {
+    max-height: 160px;
     gap: 3px;
     padding: 3px;
   }
   .production-button {
-    gap: 1px;
-    padding: 2px;
+    height: 74px;
+    gap: 0;
+    padding: 0;
   }
   .production-button strong {
-    font-size: 13px;
-    min-height: 1.9em;
+    font-size: 11px;
+    min-height: 2.25em;
+    padding: 6px 2px 1px;
   }
   .unit-symbol {
-    width: 18px;
-    height: 18px;
+    inset: 1px 1px 15px 1px;
+    width: auto;
+    height: auto;
   }
   .production-button strong kbd {
     margin-left: 3px;
   }
   .production-detail {
     margin-top: 3px;
-    min-height: 5.1em;
-    font-size: 10.5px;
-    line-height: 1.25;
+    padding: 2px 5px;
+    min-height: 2.4em;
+    font-size: 9px;
+    line-height: 1.15;
   }
   .queue-heading {
     margin-top: 3px;
   }
   .queue {
+    flex: 1 0 54px;
+    min-height: 54px;
     margin-top: 2px;
-    min-height: 24px;
   }
   .queue-item {
-    padding-block: 3px;
+    grid-template-columns: auto 18px minmax(0, 1fr) 48px auto 18px;
+    padding: 2px 4px;
+    margin-bottom: 2px;
+    font-size: 10px;
   }
-  .objective {
-    padding-top: 3px;
-    margin-bottom: 3px;
-    gap: 6px;
+  .queue-thumb {
+    width: 18px;
+    height: 18px;
   }
-  .objective-icon {
-    font-size: 16px;
-    line-height: 16px;
-  }
-  .objective h2 {
-    font-size: 10.5px;
-    margin: 0;
-  }
-  .objective p {
-    font-size: 8.5px;
-    line-height: 1.15;
+  .queue-cancel {
+    width: 18px;
+    height: 18px;
+    min-height: 18px;
   }
   .army-button {
+    margin-top: 1px;
     margin-bottom: 3px;
-    padding: 3px 8px;
+    padding: 3px 7px;
   }
   .minimap-panel {
-    padding: 3px 0 4px;
+    margin-bottom: 3px;
+    padding: 4px 5px 5px;
     gap: 2px;
   }
   .minimap {
-    width: 147px;
+    max-height: 112px;
+  }
+  .camera-guide {
+    display: none;
   }
   .camera-controls {
-    padding: 3px;
+    flex: 0 0 30px;
+    width: 30px;
+    min-width: 30px;
+    padding: 2px;
     gap: 2px;
   }
   .camera-controls button,
   .camera-controls .fit-map {
-    height: 19px;
+    width: 24px;
+    height: 22px;
+  }
+  .camera-controls output {
+    font-size: 7.5px;
+  }
+  #start-screen .start-card.start-card-wide {
+    padding: 20px 26px 16px;
+  }
+  #start-screen .start-card-wide h2 {
+    font-size: 40px;
+  }
+  #start-screen .start-columns {
+    margin-top: 14px;
+    gap: 20px;
   }
 }

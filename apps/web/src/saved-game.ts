@@ -1,13 +1,23 @@
 import { createGame, restore, serialize, step } from "@bac/simulation";
 import {
   BATTLEFIELDS,
+  BLOOM_AMOUNT,
+  BLOOM_FIRST_TICK,
+  BLOOM_MAX_PAIRS,
   DAMAGE_PERCENT,
   DEFINITIONS,
+  TERRAIN_OPEN,
+  bloomColumns,
+  crystalCreditValue,
+  depositTierOf,
   isClearableTerrain,
 } from "@bac/content";
 import {
+  DEFAULT_DIFFICULTY,
   TILE,
+  isDifficulty,
   type BattlefieldId,
+  type Difficulty,
   type GameMode,
   type GameState,
 } from "@bac/shared";
@@ -149,12 +159,14 @@ const fail = (reason: string): LoadResult => ({ ok: false, reason });
 
 /**
  * The saved battlefield is the real one: same size, terrain, elevation,
- * vantage points, supply-site catalogue and deposit positions. Three things
+ * vantage points, supply-site catalogue and deposit positions. Four things
  * legitimately change during play. What a deposit still holds is only
- * bounded by what it started with, a Bulldozer turns a clearable obstacle
+ * bounded by what it started with (its capacity stays the authored one, so a
+ * native field never regrows past it), a Bulldozer turns a clearable obstacle
  * tile into open ground (`systems/clearing.ts`), so a tile may differ from
- * the fresh map only in that one way, and a destroyed loaded Harvester adds a
- * salvage pile (`systems/outcome.ts`).
+ * the fresh map only in that one way, a destroyed loaded Harvester adds a
+ * salvage pile (`systems/outcome.ts`), and a crystal bloom adds a field
+ * (`systems/crystals.ts`, checked by `legalBloom`).
  */
 function sameLayout(state: GameState, fresh: GameState): boolean {
   const a = state.map,
@@ -163,7 +175,8 @@ function sameLayout(state: GameState, fresh: GameState): boolean {
   // Salvage piles (#136) are added during play where a loaded Harvester is
   // destroyed; restore has already checked each one (`restoreSalvagePiles`).
   // The map's own crystal fields keep their order and positions.
-  const fields = a.deposits.filter((d) => !d.salvage);
+  const fields = a.deposits.filter((d) => !d.salvage && !d.bloom);
+  const blooms = a.deposits.filter((d) => d.bloom);
   return (
     a.width === b.width &&
     a.height === b.height &&
@@ -183,10 +196,56 @@ function sameLayout(state: GameState, fresh: GameState): boolean {
         deposit.id === start.id &&
         deposit.x === start.x &&
         deposit.y === start.y &&
+        depositTierOf(deposit) === depositTierOf(start) &&
         isInt(deposit.amount) &&
-        deposit.amount <= start.amount
+        deposit.amount <= start.amount &&
+        deposit.capacity === start.capacity &&
+        (deposit.creditValue === undefined ||
+          (isInt(deposit.creditValue) &&
+            deposit.creditValue >= deposit.amount &&
+            deposit.creditValue <= crystalCreditValue(deposit.amount, "rich")))
       );
-    })
+    }) &&
+    blooms.length <= 2 * BLOOM_MAX_PAIRS &&
+    blooms.every((deposit) => legalBloom(state, fresh, deposit))
+  );
+}
+
+/**
+ * A field a crystal bloom could have grown: only from the first bloom tick,
+ * with exactly the bloom's capacity and no more crystals than that, standard
+ * tier, centred on an open tile of the fresh map inside the bloom band, and
+ * with an id the match issued (restore has checked it is below `nextId` and
+ * unique). Anything else that is neither a native field nor a salvage pile is
+ * an extra deposit, which no legal match has.
+ */
+function legalBloom(
+  state: GameState,
+  fresh: GameState,
+  deposit: GameState["map"]["deposits"][number],
+): boolean {
+  const { width, height, terrain } = fresh.map;
+  const tileX = Math.floor(deposit.x / TILE),
+    tileY = Math.floor(deposit.y / TILE);
+  const band = bloomColumns(width);
+  return (
+    deposit.bloom === true &&
+    !deposit.salvage &&
+    state.tick >= BLOOM_FIRST_TICK &&
+    deposit.capacity === BLOOM_AMOUNT &&
+    isInt(deposit.amount) &&
+    deposit.amount <= deposit.capacity &&
+    depositTierOf(deposit) === "standard" &&
+    deposit.creditValue === undefined &&
+    isInt(deposit.id, 1) &&
+    !fresh.map.deposits.some((d) => d.id === deposit.id) &&
+    tileX >= band.min &&
+    tileX <= band.max &&
+    tileY >= 1 &&
+    tileY < height - 1 &&
+    deposit.x === (tileX + 0.5) * TILE &&
+    deposit.y === (tileY + 0.5) * TILE &&
+    terrain[tileY * width + tileX] === TERRAIN_OPEN
   );
 }
 
@@ -232,7 +291,12 @@ function checkBounds(state: GameState): string | null {
     // A rally point only has to be a point. A new entity gets a fixed default
     // (`createEntity`, built for the 72x48 map) that lies outside the smaller
     // battlefields, and the engine checks the ones a player sets.
-    if (!inside(entity) || !isPoint(entity.rally)) return "entity position";
+    if (
+      !inside(entity) ||
+      !isPoint(entity.rally) ||
+      (entity.guardPost !== undefined && !inside(entity.guardPost))
+    )
+      return "entity position";
     if (
       !Array.isArray(entity.path) ||
       entity.path.length > state.map.width * state.map.height ||
@@ -241,6 +305,10 @@ function checkBounds(state: GameState): string | null {
       return "entity path";
     if (
       !isInt(entity.cargo) ||
+      (entity.cargoValue !== undefined &&
+        (!isInt(entity.cargoValue) ||
+          entity.cargoValue < entity.cargo ||
+          entity.cargoValue > crystalCreditValue(entity.cargo, "rich"))) ||
       !isInt(entity.harvestProgress) ||
       !isInt(entity.nextAttack) ||
       !isInt(entity.blockedTicks) ||
@@ -340,13 +408,36 @@ export function loadSavedGame(
 }
 
 /**
- * What the main menu shows for the slot: the envelope only, without
- * restoring the snapshot. Null when the slot is empty, unreadable or not a
- * saved-game envelope; the full checks run when the player continues.
+ * The saved match's opponent difficulty, for the menu. It lives inside the
+ * snapshot rather than on the slot (#572). A snapshot from before difficulty
+ * existed means Normal, as `restore` reads it; anything unreadable is left
+ * out rather than guessed.
+ */
+function snapshotDifficulty(snapshot: unknown): Difficulty | undefined {
+  if (typeof snapshot !== "string") return undefined;
+  try {
+    const state = JSON.parse(snapshot) as Record<string, unknown> | null;
+    if (!state || typeof state !== "object") return undefined;
+    if (!Object.hasOwn(state, "difficulty")) return DEFAULT_DIFFICULTY;
+    return isDifficulty(state.difficulty) ? state.difficulty : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * What the main menu shows for the slot: the envelope and the snapshot's
+ * difficulty, without restoring the snapshot. Null when the slot is empty,
+ * unreadable or not a saved-game envelope; the full checks run when the
+ * player continues.
  */
 export function peekSavedGame(
   store: SaveStore | undefined = browserSaveStore(),
-): Pick<SavedGame, "battlefield" | "mode" | "tick" | "savedAt"> | null {
+):
+  | (Pick<SavedGame, "battlefield" | "mode" | "tick" | "savedAt"> & {
+      difficulty?: Difficulty;
+    })
+  | null {
   try {
     const text = store?.getItem(SAVE_KEY) ?? null;
     if (text === null || text.length > MAX_SAVE_CHARS) return null;
@@ -370,6 +461,7 @@ export function peekSavedGame(
       mode: value.mode,
       tick: value.tick,
       savedAt: value.savedAt,
+      difficulty: snapshotDifficulty(value.snapshot),
     };
   } catch {
     return null;

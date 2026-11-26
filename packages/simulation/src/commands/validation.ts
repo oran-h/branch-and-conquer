@@ -22,25 +22,33 @@ import { isProducer, queuedUnits } from "./producers";
 import { availableCredits } from "./available-credits";
 import { productionPrice } from "../production-price";
 import { validateMine } from "../systems/mines";
-import { validateTrench } from "../systems/trenches";
+import { validateTrench, validateFillTrench } from "../systems/trenches";
 import { airstrikeAvailability, validStrikeTile } from "../systems/airstrikes";
 import { baseBlastAvailability } from "../systems/base-blast";
 import { droneAvailability, droneTargetExplored } from "../systems/drones";
+import { reconAvailability, validRoute } from "../systems/recon";
 import { escortTarget } from "../entities";
 import { placementCheck } from "../buildings/placement";
 import { validateCancelBuild } from "../buildings/construction";
 import { isUnit } from "../buildings/occupancy";
-import { canTarget } from "../targeting";
+import { canTarget, targetLayerRefusal } from "../targeting";
 import { repairCheck } from "../buildings/repair";
 import { canObserve, pointExplored } from "../observation";
 import { researchCheck } from "../research";
+import { scanCheck } from "../scan";
 import { validateSell } from "./sell";
+import { validateUnitUpgrade } from "./unit-upgrade";
 import { tunnelQuote } from "../tunnels/construction";
 import { validateTunnelEntry } from "../tunnels/transit";
 import { sameBattlefield } from "../layers";
 import { protectedTunnel } from "../tunnels/protection";
 import { validatePatrol } from "./patrol";
 import { validateReturnCargo } from "./return-cargo";
+import { validateRearm } from "./rearm";
+import { validateBoard, validateUnload } from "./transport";
+import { countTransportPassengers } from "../systems/passengers";
+import { validateCamouflage } from "../systems/camouflage";
+import { depositKnownOpenTo } from "../systems/territory";
 import {
   countCableCarPassengers,
   validateCableCarBoarding,
@@ -62,9 +70,12 @@ export function validateCommand(
     produce: ["headquartersId", "kind"],
     "place-mine": ["sentinelId"],
     "dig-trench": ["sentinelId", "tileX", "tileY"],
+    "fill-trench": ["sentinelId", "tileX", "tileY"],
     airstrike: ["headquartersId", "tileX", "tileY"],
     "launch-drone": ["headquartersId", "tileX", "tileY"],
+    "launch-recon": ["headquartersId", "route"],
     research: ["headquartersId", "upgrade"],
+    scan: ["headquartersId"],
     "base-blast": ["headquartersId"],
     cancel: ["headquartersId", "productionId"],
     build: ["buildingKind", "tileX", "tileY"],
@@ -79,8 +90,13 @@ export function validateCommand(
     harvest: ["entityIds", "depositId"],
     "clear-obstacle": ["entityIds", "tileX", "tileY"],
     "return-cargo": ["harvesterId"],
+    board: ["entityIds", "transportId"],
+    unload: ["entityIds"],
+    rearm: ["entityIds"],
     stop: ["entityIds"],
     sell: ["entityIds"],
+    "upgrade-unit": ["upgrade", "entityIds"],
+    camouflage: ["entityIds"],
     "board-cable-car": ["entityIds", "station"],
   };
   const requiredFields: Record<string, string[]> = {
@@ -118,6 +134,14 @@ export function validateCommand(
       return { ok: false, reason: "Choose a tile inside the battlefield." };
     return airstrikeAvailability(state, c.playerId, c.headquartersId);
   }
+  if (c.type === "launch-recon") {
+    if (!validRoute(state, c.route))
+      return {
+        ok: false,
+        reason: "Choose two to four waypoints inside the battlefield.",
+      };
+    return reconAvailability(state, c.playerId, c.headquartersId);
+  }
   if (c.type === "launch-drone") {
     if (!validStrikeTile(state, c.tileX, c.tileY))
       return { ok: false, reason: "Choose a tile inside the battlefield." };
@@ -135,6 +159,7 @@ export function validateCommand(
   }
   if (c.type === "research")
     return researchCheck(state, c.playerId, c.headquartersId, c.upgrade);
+  if (c.type === "scan") return scanCheck(state, c.playerId, c.headquartersId);
   if (c.type === "base-blast")
     return baseBlastAvailability(state, c.playerId, c.headquartersId);
   if (c.type === "set-rally") return validateRally(state, c);
@@ -147,9 +172,29 @@ export function validateCommand(
     return validateMine(state, c.playerId, c.sentinelId);
   if (c.type === "dig-trench")
     return validateTrench(state, c.playerId, c.sentinelId, c.tileX, c.tileY);
+  if (c.type === "fill-trench")
+    return validateFillTrench(
+      state,
+      c.playerId,
+      c.sentinelId,
+      c.tileX,
+      c.tileY,
+    );
   if (c.type === "sell") return validateSell(state, c.playerId, c.entityIds);
+  if (c.type === "upgrade-unit")
+    return validateUnitUpgrade(state, c.playerId, c.upgrade, c.entityIds);
+  if (c.type === "camouflage")
+    return validateCamouflage(state, c.playerId, c.entityIds);
   if (c.type === "board-cable-car")
     return validateCableCarBoarding(state, c.playerId, c.station, c.entityIds);
+  if (c.type === "unload")
+    return validateUnload(state, c.playerId, c.entityIds);
+  if (c.type === "board")
+    return validateBoard(state, c.playerId, c.entityIds, c.transportId);
+  if (c.type === "rearm") {
+    const result = validateRearm(state, c.playerId, c.entityIds);
+    return result.ok ? { ok: true } : { ok: false, reason: result.reason };
+  }
   if (c.type === "return-cargo") {
     const result = validateReturnCargo(state, c.playerId, c.harvesterId);
     return result.ok ? { ok: true } : result;
@@ -216,6 +261,7 @@ export function validateCommand(
     if (
       state.entities.filter((e) => e.owner === c.playerId && isUnit(e)).length +
         countCableCarPassengers(state, c.playerId) +
+        countTransportPassengers(state, c.playerId) +
         queuedUnits(state, c.playerId) +
         pending.length >=
       POPULATION_LIMIT
@@ -308,7 +354,13 @@ export function validateCommand(
         reason: "Select an enemy Tank or infantry unit for the drone.",
       };
     if (units.some((e) => !canTarget(e!, target)))
-      return { ok: false, reason: "Selected units cannot hit that target." };
+      return {
+        ok: false,
+        reason: targetLayerRefusal(
+          units.filter((e): e is NonNullable<typeof e> => Boolean(e)),
+          target,
+        ),
+      };
     // Restricted weapons (TARGET_RULES) refuse illegal targets with a reason.
     for (const unit of units) {
       const check = orderTargetCheck(unit!.kind, target.kind);
@@ -343,6 +395,14 @@ export function validateCommand(
         ok: false,
         reason: "Choose a harvester and an active resource deposit.",
       };
+    if (
+      !depositKnownOpenTo(
+        state,
+        player,
+        state.map.deposits.find((d) => d.id === c.depositId)!,
+      )
+    )
+      return { ok: false, reason: "That deposit is in enemy territory." };
   }
   return { ok: true };
 }

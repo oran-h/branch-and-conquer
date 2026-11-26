@@ -10,6 +10,7 @@ import { showProductionPortraits } from "./ui/production-portraits";
 import { mountLayout } from "./ui/layout";
 import { bindControls } from "./ui/controls";
 import { CommandPanel } from "./ui/CommandPanel";
+import { TacticalMarkerControls } from "./ui/tactical-marker-controls";
 import { TutorialCard } from "./ui/tutorial-card";
 import { returnToMenu } from "./ui/main-menu";
 import { installObservations } from "./debug/observations";
@@ -36,9 +37,11 @@ if (game) {
   $("game").querySelector("canvas")?.setAttribute("aria-label", "Battlefield");
   bindControls(battle);
   const panel = new CommandPanel(battle, () => battle.camera);
+  const markerControls = new TacticalMarkerControls();
   const tutorialCard = new TutorialCard(battle, () => returnToMenu(battle));
   const uiTimer = window.setInterval(() => {
     panel.update();
+    markerControls.update();
     tutorialCard.update();
   }, 100);
   const minimap = new Minimap(

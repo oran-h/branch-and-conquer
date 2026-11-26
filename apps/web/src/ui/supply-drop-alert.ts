@@ -1,5 +1,6 @@
 import { TICKS_PER_SECOND, type GameState } from "@bac/shared";
 import { SUPPLY_DROP } from "@bac/content";
+import { supplyDropKind } from "@bac/simulation";
 import {
   supplyDropOutcomes,
   supplyOutcomeText,
@@ -42,26 +43,30 @@ export class SupplyDropAlert {
       return;
     }
     const display = supplyDropDisplay(state);
+    // A healing crate (#421) is named as such from its announcement on.
+    const healing =
+      !!state.supplyDrop && supplyDropKind(state.supplyDrop) === "healing";
+    const crate = healing ? "Healing crate" : "Supply crate";
     switch (display.kind) {
       case "announced":
         this.show(
           "announced",
           "announced",
-          `Supply drop in ${clock(display.ticksRemaining)}`,
+          `${healing ? "Healing" : "Supply"} drop in ${clock(display.ticksRemaining)}`,
         );
         return;
       case "neutral":
         this.show(
           "neutral",
           "landed",
-          `Supply crate open · expires ${clock(display.ticksRemaining)}`,
+          `${crate} open · expires ${clock(display.ticksRemaining)}`,
         );
         return;
       case "contested":
         this.show(
           "contested",
           "landed",
-          `Supply crate contested · expires ${clock(display.ticksRemaining)}`,
+          `${crate} contested · expires ${clock(display.ticksRemaining)}`,
         );
         return;
       case "held": {
@@ -71,7 +76,7 @@ export class SupplyDropAlert {
         this.show(
           TEAM_STATES[display.holder],
           "landed",
-          `${TEAM_NAMES[display.holder]} holding the crate · ${seconds} s`,
+          `${TEAM_NAMES[display.holder]} holding the ${healing ? "healing " : ""}crate · ${seconds} s`,
         );
         return;
       }

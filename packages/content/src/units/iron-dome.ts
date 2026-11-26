@@ -26,6 +26,8 @@ export const ironDomeDefinition: UnitDefinition = {
   shield: 0,
   // An anti-air battery cannot aim at the ground.
   targets: ["air"],
+  // Its battery also reaches the high-flying UAV (#589).
+  reachesHighAltitude: true,
   // A concrete battery like the other defenses. One heavy shot, so a cannon:
   // full damage to the light armor of every flyer so far.
   armor: "structure",

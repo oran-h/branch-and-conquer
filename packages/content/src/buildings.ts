@@ -45,6 +45,7 @@ export const FOOTPRINT: Record<BuildingKind, number> = {
   headquarters: 1,
   turret: 0,
   "sniper-tower": 0,
+  wall: 0,
   "iron-dome": 0,
   refinery: 0,
   "tunnel-entrance": 0,

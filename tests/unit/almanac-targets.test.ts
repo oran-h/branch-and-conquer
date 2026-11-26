@@ -12,7 +12,12 @@ import {
 
 const kinds = Object.keys(DEFINITIONS) as EntityKind[];
 const layerOf = (kind: EntityKind) => DEFINITIONS[kind].layer ?? "ground";
-const airKinds = kinds.filter((kind) => layerOf(kind) === "air");
+const airKinds = kinds.filter(
+  (kind) => layerOf(kind) === "air" && !DEFINITIONS[kind].highAltitude,
+);
+// The high-flying UAV (#589) is reachable only by a few weapons; the row
+// names it for exactly those.
+const highKinds = kinds.filter((kind) => DEFINITIONS[kind].highAltitude);
 const groundKinds = kinds.filter((kind) => layerOf(kind) === "ground");
 const targetsRow = (kind: EntityKind) =>
   almanacEntry(kind).headline.find((stat) => stat.label === "Targets")?.value;
@@ -27,12 +32,19 @@ describe("Almanac Targets row", () => {
       const hitsAir = airKinds.every((target) =>
         canTarget({ kind }, { kind: target }),
       );
+      const hitsHigh =
+        highKinds.length > 0 &&
+        highKinds.every((target) => canTarget({ kind }, { kind: target }));
       expect(targetsRow(kind)).toBe(
         hitsGround && hitsAir
-          ? "Ground and air"
+          ? hitsHigh
+            ? "Ground, air and UAV"
+            : "Ground and air"
           : hitsGround
             ? "Ground only"
-            : "Air only",
+            : hitsHigh
+              ? "Air and UAV"
+              : "Air only",
       );
     },
   );

@@ -62,6 +62,9 @@ test("counts down to a crystal bloom, announces it and draws the new fields", as
 const crystalsAt = (page: Page, point: { x: number; y: number }) =>
   page.evaluate(
     async ({ point, scale }) => {
+      // The crystal art in use, from the module the game itself draws with.
+      const art = "/src/art/units3d/index.ts";
+      const { CRYSTAL_SHEET: sheet } = await import(/* @vite-ignore */ art);
       const renderer = "/src/game/create-renderer.ts";
       const { battle }: { battle: BattleScene } = await import(
         /* @vite-ignore */ renderer
@@ -72,8 +75,8 @@ const crystalsAt = (page: Page, point: { x: number; y: number }) =>
       return (battle.children.list as Phaser.GameObjects.Image[]).filter(
         (o) =>
           o.visible &&
-          o.texture?.key === "terrain-3d" &&
-          Math.abs(o.originY - 0.619) < 0.01 &&
+          o.texture?.key === sheet.texture &&
+          Math.abs(o.originY - sheet.origin.y) < 0.01 &&
           Math.abs(o.x - point.x * scale) <= 40 &&
           Math.abs(o.y - point.y * scale) <= 28,
       ).length;

@@ -33,7 +33,7 @@ function heal(state: GameState, healer: Entity): number {
   for (const unit of healed) {
     unit.health = Math.min(unit.maxHealth, unit.health + profile.amount);
     unit.nextHealTick = state.tick + profile.lockoutTicks;
-    event(state, "heal", healer, unit);
+    event(state, "heal", healer, unit, undefined, unit.id);
   }
   return healed.length;
 }

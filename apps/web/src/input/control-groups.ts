@@ -1,6 +1,11 @@
-import type { Entity } from "@bac/shared";
+import type { Entity, Point } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
 import { view } from "../game/session";
+import {
+  groupFocus,
+  isDoublePress,
+  type GroupPress,
+} from "./control-group-focus";
 
 /** Number keys 1–9 each hold one control group. */
 export const CONTROL_GROUP_SLOTS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
@@ -10,6 +15,35 @@ export const CONTROL_GROUP_SLOTS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
  * `view.selected`: they hold entity IDs only and never affect the simulation.
  */
 const groups = new Map<number, number[]>();
+
+/** The last recall, so a second press of the same group can be recognised. */
+let lastPress: GroupPress | undefined;
+
+/**
+ * Any key other than a plain group recall (Shift+N, another action, a
+ * different group) starts a double press over.
+ */
+export function forgetGroupPress(): void {
+  lastPress = undefined;
+}
+
+/** The keys that activate a focused button. */
+const ACTIVATION_KEYS = new Set(["Enter", " "]);
+
+/**
+ * Whether a key that is not a group key starts a double press over. Enter or
+ * Space on a focused group button is not something else between two recalls:
+ * it activates that button, whose click recalls the group, so the pair must
+ * survive it for the button's "twice to centre on it" to work from the
+ * keyboard too.
+ */
+export function keyResetsGroupPress(
+  event: Pick<KeyboardEvent, "key" | "target">,
+): boolean {
+  if (!ACTIVATION_KEYS.has(event.key)) return true;
+  const target = event.target as Element | null;
+  return !target?.closest?.("#control-groups [data-slot]");
+}
 
 export interface ControlGroupSummary {
   slot: number;
@@ -62,6 +96,7 @@ export const controlGroupsActive = (): boolean =>
 /** Saves the current selection in a slot, or clears it when nothing is selected. */
 export function assignControlGroup(slot: number): void {
   if (!controlGroupsActive()) return;
+  forgetGroupPress();
   const members = ownedEntities(view.selected);
   if (!members.length) {
     view.message = groups.delete(slot)
@@ -76,21 +111,34 @@ export function assignControlGroup(slot: number): void {
   view.message = `Group ${slot} set: ${plural(members.length, "unit")}.`;
 }
 
-/** Selects a group's surviving members; an empty group leaves the selection alone. */
-export function recallControlGroup(slot: number): void {
-  if (!controlGroupsActive()) return;
+/**
+ * Selects a group's surviving members; an empty group leaves the selection
+ * alone. On the second press of a double press (#438) it also returns where
+ * the camera should centre; the caller moves the camera. A third quick press
+ * starts a new pair. `at` is the press's event time, so the window measures
+ * the player's presses rather than when a frame handled them.
+ */
+export function recallControlGroup(
+  slot: number,
+  at = performance.now(),
+): Point | undefined {
+  if (!controlGroupsActive()) return undefined;
+  const double = isDoublePress(lastPress, slot, at);
+  lastPress = double ? undefined : { slot, at };
   const members = controlGroupMembers(slot);
   if (!members.length) {
     view.message = `Group ${slot} is empty. Select units and press Shift+${slot} to set it.`;
-    return;
+    return undefined;
   }
   view.selected = members.map((e) => e.id);
   view.message = `Group ${slot} selected: ${plural(members.length, "unit")}.`;
+  return double ? groupFocus(members) : undefined;
 }
 
 /** Removes every group, for example when a new match starts. */
 export function clearControlGroups(): void {
   groups.clear();
+  forgetGroupPress();
 }
 
 /** Current non-empty groups for the interface, in slot order. */

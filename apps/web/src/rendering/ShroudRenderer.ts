@@ -3,7 +3,7 @@ import type { GameState } from "@bac/shared";
 import { TILE_PIXELS } from "./metrics";
 
 /** Unexplored ground on the minimap: the clouds' darkest shade. */
-export const SHROUD_COLOR = "#3e4652";
+export const SHROUD_COLOR = "#242c34";
 /**
  * Above every terrain and entity sprite (their depth is their screen y), and
  * below the overlays that carry selection, orders and placement feedback.
@@ -19,14 +19,15 @@ export const CLOUD_PIXELS_PER_TILE = 10;
  * fade follows a rounded distance rather than the tiles' square outline.
  * Explored tiles are never clouded.
  */
-const EDGE = 1.3;
+const EDGE = 1.55;
 const EDGE_REACH = 2;
 /**
- * Cloud shades, dark to light: a light blue-grey, never green. Opaque, so
- * the shroud still blocks the view; light, so it reads as cloud, not night.
+ * Cloud shades, dark to light: atmospheric tactical blue-slate mist, never green.
+ * Opaque, so the shroud still blocks the view; deep enough to harmonize with
+ * the unified PBR battlefield lighting.
  */
-export const CLOUD_DARK = [62, 70, 82] as const,
-  CLOUD_LIGHT = [150, 160, 176] as const;
+export const CLOUD_DARK = [36, 44, 52] as const,
+  CLOUD_LIGHT = [104, 114, 128] as const;
 
 /** A fixed hash of a lattice point to [0, 1): the same clouds every match. */
 function lattice(x: number, y: number): number {

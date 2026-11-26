@@ -1,20 +1,23 @@
 import type Phaser from "phaser";
-import type { GameState } from "@bac/shared";
-import { entityTexture } from "../art";
+import type { GameState, PlayerId } from "@bac/shared";
+import { AIR_DEPTH, isReconContact, spriteDepth } from "./recon-contacts";
 import { DEFINITIONS, OBSTACLE_CLEAR_TICKS, domainOf } from "@bac/content";
 import { altitudeOf, PRESENTATION } from "../art/presentation";
 import { droneFlightPose, drawDroneShadow } from "./drone-flight";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
-import { entitySheet, sheetFrame, sheetTexture } from "../art/units3d";
+import { entitySheet, sheetFrame } from "../art/units3d";
+import { spriteTexture } from "./sprite-texture";
 import {
   entityElevation,
   isBuilding,
+  isCamouflaged,
   isEntrenched,
   maxEffectiveRange,
   constructionTotal,
   protectedTunnel,
 } from "@bac/simulation";
 import { drawBarrel, drawConstruction, drawRepair } from "./buildings";
+import { drawLoiterCircle, drawMunitionPips } from "./uav-overlay";
 import { DamageEffects } from "./damage";
 import { activeRifleHits, drawRifleHit, recoil } from "./rifle-hit";
 import { activeHitFlashes, hitFlashTint } from "./hit-flash";
@@ -27,15 +30,14 @@ import { orient } from "./orientation";
 import { drawIronDomeEffects } from "./iron-dome";
 import { drawRotorWash, FallingWrecks, HelicopterRotors } from "./helicopter";
 import { drawPortPier } from "./port";
+import {
+  drawUpgradeLook,
+  upgradeLook,
+  UPGRADED_TINT,
+  visualUpgradeFor,
+} from "./upgrade-look";
 
 const SHIELD_BREAK_TICKS = 10;
-/** Flyers sort above the overlay layer (depth 10000), so nothing hides them. */
-const AIR_DEPTH = 20000;
-/**
- * Ships sail just below the bridge decks (depth 0, see TerrainRenderer) and
- * above the ground texture, so a ship under a bridge is hidden by its deck.
- */
-const SHIP_DEPTH = -0.25;
 /** `Phaser.TintModes` values; this module imports Phaser for types only. */
 const TINT_MULTIPLY = 0;
 const TINT_ADD = 2;
@@ -67,6 +69,7 @@ function drawShieldOctagon(
 
 export class EntityRenderer {
   private sprites = new Map<number, Phaser.GameObjects.Image>();
+  private spriteOwners = new Map<number, PlayerId>();
   private previousShields = new Map<number, number>();
   private shieldBreakTick = new Map<number, number>();
   private readonly damage: DamageEffects;
@@ -120,6 +123,7 @@ export class EntityRenderer {
         sprite.destroy();
         this.cargo.remove(id);
         this.sprites.delete(id);
+        this.spriteOwners.delete(id);
         this.previousShields.delete(id);
         this.shieldBreakTick.delete(id);
       }
@@ -130,17 +134,25 @@ export class EntityRenderer {
       }
       // Pre-rendered 3D sprites use one frame per direction instead of rotating.
       const sheet = entitySheet(entity.kind);
+      const upgraded =
+        visualUpgradeFor(state, entity.kind, entity.owner) !== null;
+      const desiredTexture = spriteTexture(entity.kind, entity.owner, upgraded);
       let sprite = this.sprites.get(entity.id);
       if (!sprite) {
-        sprite = this.scene.add.image(
-          0,
-          0,
-          sheet
-            ? sheetTexture(entity.kind, entity.owner)
-            : entityTexture(entity.kind, entity.owner),
-        );
+        sprite = this.scene.add.image(0, 0, desiredTexture);
         if (sheet) sprite.setOrigin(sheet.origin.x, sheet.origin.y);
         this.sprites.set(entity.id, sprite);
+        this.spriteOwners.set(entity.id, entity.owner);
+      } else if (
+        this.spriteOwners.get(entity.id) !== entity.owner ||
+        (sheet &&
+          sprite.texture?.key !== desiredTexture &&
+          typeof sprite.setTexture === "function" &&
+          (!this.scene.textures || this.scene.textures.exists(desiredTexture)))
+      ) {
+        // Live seamless swap for upgrades and captured buildings, preserving facing/stride frame.
+        sprite.setTexture(desiredTexture, sprite.frame?.name);
+        this.spriteOwners.set(entity.id, entity.owner);
       }
       const previous = previousPositions.get(entity.id) ?? entity;
       sprite.setVisible(true);
@@ -156,11 +168,11 @@ export class EntityRenderer {
         .setPosition(x, renderY - lift)
         .setDisplaySize(size, size)
         .setDepth(
-          lift > 0
-            ? AIR_DEPTH + y
-            : domainOf(entity.kind) === "water"
-              ? SHIP_DEPTH + y * 1e-6
-              : y,
+          spriteDepth(y, {
+            lift,
+            water: domainOf(entity.kind) === "water",
+            contact: isReconContact(state, entity),
+          }),
         );
       const hit = hits.get(entity.id);
       if (hit) {
@@ -208,13 +220,30 @@ export class EntityRenderer {
           sprite.setCrop();
         }
       }
-      // Sites under construction are drawn faded until they become active.
-      sprite.setAlpha(entity.construction > 0 ? 0.55 : 1);
+      // Sites under construction are drawn faded until they become active,
+      // and so are the player's own camouflaged units (#321); the enemy's
+      // are not in the observation at all.
+      sprite.setAlpha(
+        entity.construction > 0 ? 0.55 : isCamouflaged(state, entity) ? 0.4 : 1,
+      );
       if (entity.kind === "aircraft")
         this.rotors.draw(entity, sprite, time, reduced);
       if (entity.kind === "port") drawPortPier(ground, state, entity, x, y);
       drawHealAura(ground, state, entity, x, y, interpolation);
       drawHealerBadge(g, entity, x, renderY - (sheet ? sheet.height : 20));
+      // A bought damage upgrade: a progress bar while it installs, then a
+      // ring and badge. Its gold body tint is set after the damage marks.
+      const look = upgradeLook(state, entity);
+      drawUpgradeLook(
+        g,
+        look,
+        state.tick,
+        x,
+        renderY,
+        renderY - (sheet ? sheet.height : 20),
+        PRESENTATION[entity.kind].selectionRadius,
+        reduced,
+      );
       drawBarrel(g, entity, x, renderY, state.tick);
       drawIronDomeEffects(g, entity, x, renderY, state.tick);
       drawConstruction(
@@ -252,6 +281,10 @@ export class EntityRenderer {
         sprite.setTintMode(TINT_MULTIPLY);
       // A flyer burns on its lifted body, not on its ground shadow.
       this.damage.draw(sprite, entity, x, y - lift, state.tick + interpolation);
+      // That clears an undamaged unit's tint every frame, so the upgrade's
+      // gold goes on afterwards; scorching keeps priority over it.
+      if (look.phase === "upgraded" && !sprite.isTinted)
+        sprite.setTint(UPGRADED_TINT);
       // A direct hit lights the target up for a moment (#493), so it is clear
       // who is being hurt.
       const flash = flashes.get(entity.id);
@@ -325,6 +358,8 @@ export class EntityRenderer {
           g.lineStyle(1, 0xbad787, 0.5);
           g.lineBetween(x, ringY, x, y - lift);
         }
+        // A UAV of yours shows the area it circles (#589).
+        if (entity.uav && entity.owner === 0) drawLoiterCircle(ground, entity);
         const baseRange = DEFINITIONS[entity.kind].range;
         if (baseRange > 0 && entityElevation(state, entity) > 0) {
           ground.lineStyle(1, 0xd8ec9c, 0.34);
@@ -400,6 +435,14 @@ export class EntityRenderer {
           width * Math.max(0, entity.health / entity.maxHealth),
           3,
         );
+        // A selected UAV of yours shows its munitions under the bar (#589).
+        if (entity.uav && entity.owner === 0 && selected)
+          drawMunitionPips(
+            g,
+            entity,
+            x,
+            barY + (entity.maxShield > 0 ? 8 : 5) + 1,
+          );
         if (entity.maxShield > 0) {
           g.fillStyle(0x1d3540, 0.95);
           g.fillRect(x - width / 2, barY + 4, width, 2);
@@ -436,6 +479,7 @@ export class EntityRenderer {
       this.cargo.remove(id);
     }
     this.sprites.clear();
+    this.spriteOwners.clear();
     this.rotors.reset();
     this.wrecks.reset();
     this.previousShields.clear();

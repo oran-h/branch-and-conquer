@@ -74,6 +74,7 @@ export function validateDefinitions(
         "defense",
         "clear",
         "intercept",
+        "transport",
       ].includes(definition.behavior)
     )
       throw new Error(`Invalid ${kind} definition`);
@@ -145,6 +146,45 @@ export function validateDefinitions(
         !(definition.targets ?? layers).includes("air"))
     )
       throw new Error(`Invalid ${kind}.prioritizesAirThreats`);
+    // The UAV's rules (#589): only a flyer flies high, only an air-capable
+    // weapon reaches it, and a munitions load is a positive whole count.
+    if (
+      definition.highAltitude !== undefined &&
+      (typeof definition.highAltitude !== "boolean" ||
+        definition.layer !== "air")
+    )
+      throw new Error(`Invalid ${kind}.highAltitude`);
+    if (
+      definition.reachesHighAltitude !== undefined &&
+      (typeof definition.reachesHighAltitude !== "boolean" ||
+        definition.damage <= 0 ||
+        !(definition.targets ?? layers).includes("air"))
+    )
+      throw new Error(`Invalid ${kind}.reachesHighAltitude`);
+    // The Troop Transport's rules (#392): only a transport carries, and its
+    // capacity is a positive whole count. It never fights.
+    if (
+      (definition.behavior === "transport") !==
+      (definition.transport !== undefined)
+    )
+      throw new Error(`Invalid ${kind}.transport`);
+    if (
+      definition.transport !== undefined &&
+      (definition.category !== "unit" ||
+        definition.damage > 0 ||
+        definition.layer === "air" ||
+        !positive(definition.transport.capacity))
+    )
+      throw new Error(`Invalid ${kind}.transport`);
+    const load = definition.munitions;
+    if (
+      load !== undefined &&
+      (definition.category !== "unit" ||
+        definition.damage <= 0 ||
+        !positive(load.load) ||
+        !positive(load.rearmTicks))
+    )
+      throw new Error(`Invalid ${kind}.munitions`);
     if (
       definition.evadesAirstrikes !== undefined &&
       typeof definition.evadesAirstrikes !== "boolean"

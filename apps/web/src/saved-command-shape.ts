@@ -1,4 +1,11 @@
-import { isConstructibleKind, isUnitKind, isUpgradeKind } from "@bac/content";
+import {
+  RECON_MAX_WAYPOINTS,
+  RECON_MIN_WAYPOINTS,
+  isConstructibleKind,
+  isUnitKind,
+  isUnitUpgradeKind,
+  isUpgradeKind,
+} from "@bac/content";
 import { TILE, type GameCommand, type GameState } from "@bac/shared";
 
 /**
@@ -19,10 +26,12 @@ type FieldRule =
   | "tileX"
   | "tileY"
   | "tunnelTile"
+  | "route"
   | "station"
   | "unitKind"
   | "constructibleKind"
-  | "upgrade";
+  | "upgrade"
+  | "unitUpgrade";
 
 type CommandType = GameCommand["type"];
 /** The fields of one command variant besides the common ones. */
@@ -44,8 +53,11 @@ const COMMAND_SHAPES: {
   "place-mine": { sentinelId: "id" },
   "base-blast": { headquartersId: "id" },
   "dig-trench": { sentinelId: "id", tileX: "tileX", tileY: "tileY" },
+  "fill-trench": { sentinelId: "id", tileX: "tileX", tileY: "tileY" },
   airstrike: { headquartersId: "id", tileX: "tileX", tileY: "tileY" },
   "launch-drone": { headquartersId: "id", tileX: "tileX", tileY: "tileY" },
+  "launch-recon": { headquartersId: "id", route: "route" },
+  scan: { headquartersId: "id" },
   move: { entityIds: "ids", destination: "point", queued: "optionalBoolean" },
   "attack-move": {
     entityIds: "ids",
@@ -58,9 +70,14 @@ const COMMAND_SHAPES: {
   harvest: { entityIds: "ids", depositId: "id" },
   "clear-obstacle": { entityIds: "ids", tileX: "tileX", tileY: "tileY" },
   "return-cargo": { harvesterId: "id" },
+  board: { entityIds: "ids", transportId: "id" },
+  unload: { entityIds: "ids" },
+  rearm: { entityIds: "ids" },
   stop: { entityIds: "ids" },
+  camouflage: { entityIds: "ids" },
   "board-cable-car": { station: "station", entityIds: "ids" },
   sell: { entityIds: "ids" },
+  "upgrade-unit": { upgrade: "unitUpgrade", entityIds: "ids" },
   produce: { headquartersId: "id", kind: "unitKind" },
   cancel: { headquartersId: "id", productionId: "optionalId" },
   build: { buildingKind: "constructibleKind", tileX: "tileX", tileY: "tileY" },
@@ -112,6 +129,26 @@ function fieldOk(rule: FieldRule, value: unknown, state: GameState): boolean {
         int(record.tileY) &&
         record.tileY < height
       );
+    case "route":
+      // A recon drone's waypoints (#370): 2 to 4 tiles on the battlefield,
+      // each exactly { tileX, tileY }, as validateCommand requires.
+      return (
+        Array.isArray(value) &&
+        value.length >= RECON_MIN_WAYPOINTS &&
+        value.length <= RECON_MAX_WAYPOINTS &&
+        value.every((tile: unknown) => {
+          if (!tile || typeof tile !== "object" || Array.isArray(tile))
+            return false;
+          const t = tile as Record<string, unknown>;
+          return (
+            Object.keys(t).length === 2 &&
+            int(t.tileX) &&
+            t.tileX < width &&
+            int(t.tileY) &&
+            t.tileY < height
+          );
+        })
+      );
     case "station":
       return value === 0 || value === 1;
     case "unitKind":
@@ -120,6 +157,8 @@ function fieldOk(rule: FieldRule, value: unknown, state: GameState): boolean {
       return isConstructibleKind(value);
     case "upgrade":
       return isUpgradeKind(value);
+    case "unitUpgrade":
+      return isUnitUpgradeKind(value);
   }
 }
 

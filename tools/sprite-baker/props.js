@@ -130,4 +130,107 @@ export function bandana(teamMaterial = "Character_Main") {
   return group;
 }
 
-export const PROPS = { rpg7, bandana };
+/**
+ * A heavy ballistic riot shield with a glowing energy visor trim for the
+ * Shielded Sentinel portrait so the shield reads unmistakably at card size.
+ */
+export function riotShield(teamMaterial = "Character_Main") {
+  const plate = new THREE.MeshStandardMaterial({
+    color: "#2b6eb0",
+    roughness: 0.35,
+    metalness: 0.35,
+  });
+  plate.name = teamMaterial;
+  const frameMat = new THREE.MeshStandardMaterial({
+    color: "#1b232a",
+    roughness: 0.45,
+    metalness: 0.6,
+  });
+  const energyTrim = new THREE.MeshStandardMaterial({
+    color: "#6be8ff",
+    emissive: "#22b8e6",
+    emissiveIntensity: 1.15,
+    roughness: 0.15,
+    metalness: 0.3,
+  });
+  const glass = new THREE.MeshStandardMaterial({
+    color: "#0f2230",
+    roughness: 0.08,
+    metalness: 0.7,
+  });
+  const group = new THREE.Group();
+  const body = new THREE.Mesh(
+    new THREE.BoxGeometry(0.56, 0.78, 0.07),
+    frameMat,
+  );
+  group.add(body);
+  const rim = new THREE.Mesh(
+    new THREE.BoxGeometry(0.59, 0.81, 0.03),
+    energyTrim,
+  );
+  rim.position.z = 0.015;
+  group.add(rim);
+  const front = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.66, 0.04), plate);
+  front.position.z = 0.032;
+  group.add(front);
+  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.11, 0.045), glass);
+  visor.position.set(0, 0.2, 0.04);
+  group.add(visor);
+  const bar = new THREE.Mesh(
+    new THREE.BoxGeometry(0.32, 0.045, 0.045),
+    energyTrim,
+  );
+  bar.position.set(0, 0.04, 0.044);
+  group.add(bar);
+  return group;
+}
+
+/**
+ * Heavy chest bandolier with three olive/amber grenades so the Grenadier
+ * reads distinctly from the standard Sentinel.
+ */
+export function grenadierGear() {
+  const strapMat = new THREE.MeshStandardMaterial({
+    color: "#262b22",
+    roughness: 0.75,
+    metalness: 0.15,
+  });
+  const grenadeMat = new THREE.MeshStandardMaterial({
+    color: "#5b6e2d",
+    roughness: 0.45,
+    metalness: 0.3,
+  });
+  const bandMat = new THREE.MeshStandardMaterial({
+    color: "#f2b824",
+    emissive: "#c47d0e",
+    emissiveIntensity: 0.35,
+    roughness: 0.35,
+    metalness: 0.2,
+  });
+  const group = new THREE.Group();
+  const strap = new THREE.Mesh(
+    new THREE.BoxGeometry(0.52, 0.08, 0.32),
+    strapMat,
+  );
+  strap.rotation.z = -0.58;
+  group.add(strap);
+  for (const offset of [-0.14, 0, 0.14]) {
+    const pod = new THREE.Group();
+    const shell = new THREE.Mesh(
+      new THREE.SphereGeometry(0.068, 14, 10),
+      grenadeMat,
+    );
+    shell.scale.set(0.88, 1.18, 0.88);
+    pod.add(shell);
+    const stripe = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.064, 0.064, 0.026, 14),
+      bandMat,
+    );
+    pod.add(stripe);
+    pod.position.set(offset, -offset * 0.65, 0.18);
+    group.add(pod);
+  }
+  return group;
+}
+
+export const PROPS = { rpg7, bandana, riotShield, grenadierGear };

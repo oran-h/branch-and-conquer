@@ -148,7 +148,9 @@ test("the Enemy HQ row sits in the sidebar header, visible and adding no height,
     view.state.players[0].credits = 5000;
   });
   await page.locator("#home").click();
+  await page.locator("#production-group-toggle-buildings").click();
   await expect(page.locator("#build-sniper-tower")).toBeVisible();
+  await page.locator("#production-group-toggle-infantry").click();
   for (let i = 0; i < 3; i++) await page.locator("#produce-soldier").click();
   await expect(page.locator("#queue-count")).not.toHaveText("0 / 5");
   await page.getByRole("button", { name: /^Pause/ }).click();

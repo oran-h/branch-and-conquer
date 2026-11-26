@@ -75,7 +75,15 @@ export function rallyPosition(
   const exits = productionExits(hq);
   const radius = DEFINITIONS[unit.kind].radius;
   for (const slot of formationSlots(state, hq, unit)) {
-    if (!walkable(state, Math.floor(slot.x / TILE), Math.floor(slot.y / TILE)))
+    // Passing the unit lets infantry take slots in their own trenches (#506).
+    if (
+      !walkable(
+        state,
+        Math.floor(slot.x / TILE),
+        Math.floor(slot.y / TILE),
+        unit,
+      )
+    )
       continue;
     // Leave space for the next recruit even if this one stops short of its slot.
     if (

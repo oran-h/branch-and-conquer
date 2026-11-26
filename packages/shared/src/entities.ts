@@ -14,21 +14,26 @@ export type EntityKind =
   | "heavy-harvester"
   | "turret"
   | "sniper-tower"
+  | "wall"
   | "tunnel-entrance"
   | "medic"
   | "bulldozer"
   | "rpg-soldier"
   | "grenadier"
+  | "flak-truck"
   | "port"
   | "gunboat"
   | "iron-dome"
-  | "refinery";
+  | "refinery"
+  | "uav"
+  | "troop-transport";
 
 /** Stationary kinds that occupy tiles and block movement. */
 export type BuildingKind =
   | "headquarters"
   | "turret"
   | "sniper-tower"
+  | "wall"
   | "port"
   | "iron-dome"
   | "tunnel-entrance"
@@ -45,6 +50,9 @@ export type ConstructibleKind = Exclude<
 
 /** The layer an entity occupies. Ground is the default. */
 export type Layer = "ground" | "air";
+
+/** A damage upgrade bought for individual units (see `UNIT_UPGRADES`). */
+export type UnitUpgradeKind = "tank-cannon" | "siege-shells";
 
 /**
  * Where a mobile unit can move. Ground units walk on open and bridge tiles;
@@ -67,7 +75,13 @@ export interface UnitDefinition {
   category: "unit" | "building";
   /** `defense` fires at enemies in range and never moves. */
   behavior:
-    "combat" | "harvest" | "stationary" | "defense" | "clear" | "intercept";
+    | "combat"
+    | "harvest"
+    | "stationary"
+    | "defense"
+    | "clear"
+    | "intercept"
+    | "transport";
   health: number;
   cost: number;
   buildTicks: number;
@@ -91,6 +105,24 @@ export interface UnitDefinition {
   producer?: ProducerKind;
   /** Layers this entity's weapon can hit. Defaults to both. */
   targets?: readonly Layer[];
+  /**
+   * Flies above the reach of ordinary anti-air (#589): only a weapon whose
+   * definition sets `reachesHighAltitude` can target it. Air units only.
+   */
+  highAltitude?: boolean;
+  /** Its weapon can reach a `highAltitude` flyer. Needs `air` in `targets`. */
+  reachesHighAltitude?: boolean;
+  /**
+   * Carries other units (#392): up to `capacity` Sentinels aboard, loaded and
+   * unloaded by explicit commands. Only a unit with the transport behavior
+   * may set it.
+   */
+  transport?: { capacity: number };
+  /**
+   * A limited load (#589): `load` shots, then the unit flies home to its
+   * headquarters and rearms there for `rearmTicks` before it can fire again.
+   */
+  munitions?: { load: number; rearmTicks: number };
   /**
    * Airstrike missiles pass it by. An airstrike hits every entity on a tile
    * except the headquarters, so this is set only where that is the intended
@@ -149,6 +181,7 @@ export interface QueuedOrder {
 export type Order =
   | { type: "idle" }
   | { type: "enter-tunnel"; entranceId: number }
+  | { type: "board-transport"; transportId: number }
   | { type: "move" | "attack-move"; destination: Point }
   | { type: "patrol"; origin: Point; destination: Point; returning: boolean }
   | { type: "attack"; targetId: number }
@@ -177,6 +210,23 @@ export interface Production {
   price: number;
   /** Duration is fixed on first production tick. Absent in older snapshots. */
   started?: boolean;
+}
+
+/**
+ * A UAV's flight state (#589). It circles `loiter` (or holds where it is
+ * while that is null), fires only at ordered targets while it has
+ * `munitions`, and flies home to rearm when they run out or it is sent.
+ */
+export interface UavState {
+  munitions: number;
+  /** The point it circles; set when a move order arrives. */
+  loiter: Point | null;
+  /** Which point of its circle it is flying to. */
+  loiterStep: number;
+  /** Flying home to its headquarters to rearm. */
+  returning: boolean;
+  /** While it waits at its headquarters, the tick its rearm completes. */
+  rearmUntil: number | null;
 }
 
 export interface PassageMove {
@@ -210,6 +260,12 @@ export interface Entity extends Point {
   nextAttack: number;
   facing: number;
   cargo: number;
+  /**
+   * Credit value of currently carried crystals (#300), accumulated at harvest
+   * time so switching fields mid-load never reprices earlier crystals.
+   * Omitted in legacy snapshots, which default to `cargo` (1 credit/crystal).
+   */
+  cargoValue?: number;
   harvestProgress: number;
   queue: Production[];
   rally: Point;
@@ -225,6 +281,22 @@ export interface Entity extends Point {
   /** First tick at which a healer's pulse may heal this unit again. */
   nextHealTick: number;
   /**
+   * Camouflage (#321): the unit is hidden from the enemy while the tick is
+   * before this one. 0 when it has never been camouflaged or was revealed.
+   */
+  /** Present only on a UAV (#589). */
+  uav?: UavState;
+  /**
+   * The Sentinels aboard a Troop Transport (#392), in boarding order. They
+   * are not in `state.entities` while aboard: they keep their stable id,
+   * owner and health, and cannot be ordered or targeted until unloaded.
+   * Present only on a transport, once it has carried someone.
+   */
+  passengers?: Entity[];
+  camouflagedUntil: number;
+  /** Ticks this Sentinel has stood idle beside a forest, gathering camouflage. */
+  camouflageProgress: number;
+  /**
    * The enemy whose weapon shot last damaged this entity, and the tick of
    * that shot (`null` and -1 before the first hit). Idle and attack-moving
    * combat units use it to answer attackers beyond their own weapon range.
@@ -233,4 +305,15 @@ export interface Entity extends Point {
   lastAttackedTick: number;
   /** Ticks accumulated toward clearing the current obstacle tile. */
   clearProgress: number;
+  /**
+   * The tick at which this unit's bought damage upgrade takes effect; absent
+   * until one is bought. Before that tick the unit is still upgrading.
+   */
+  upgradeReadyTick?: number;
+  /**
+   * Original idle position recorded when an idle combat unit steps forward
+   * to engage a nearby enemy within its guard radius (#509). Cleared once it
+   * returns to post or receives any new order. Absent in older snapshots.
+   */
+  guardPost?: Point;
 }

@@ -17,4 +17,6 @@ export const tankDefinition: UnitDefinition = {
   shield: 0,
   armor: "heavy",
   weapon: "cannon",
+  // Ground-only heavy armor (#429); vulnerable to air raids if unescorted.
+  targets: ["ground"],
 };

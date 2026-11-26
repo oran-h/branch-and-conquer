@@ -107,7 +107,7 @@
 }
 
 #settings-dialog {
-  width: 420px;
+  width: min(760px, calc(100vw - 32px));
 }
 .settings-note {
   margin: 4px 0 18px;
@@ -120,7 +120,7 @@
   border: 0;
   border-top: 1px solid #ffffff12;
   margin: 0;
-  padding: 14px 0;
+  padding: 10px 0;
   font-size: 13px;
   color: #d0dfb8;
 }
@@ -134,7 +134,7 @@
   accent-color: #bdd68c;
 }
 .setting-volume input[type="range"] {
-  width: 180px;
+  width: 100%;
   accent-color: #bdd68c;
 }
 .setting-volume input:disabled {
@@ -163,9 +163,9 @@
   cursor: pointer;
 }
 .setting-choice input:checked + span {
-  background: #bdd68c;
-  border-color: #c9dfaa;
-  color: #192616;
+  background: linear-gradient(180deg, #325e23, #1a3512);
+  border-color: #6cf536;
+  color: #ffffff;
   font-weight: 600;
 }
 .setting-choice input:focus-visible + span {
@@ -238,6 +238,60 @@
   outline-offset: 1px;
 }
 
+/* Keep audio and gameplay preferences visible together at desktop sizes. */
+.settings-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+}
+.settings-group {
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid #3c4738;
+  border-radius: 3px;
+  background: #0e120e80;
+}
+.settings-group h3 {
+  margin: 0 0 8px;
+  color: #a5b69a;
+  font:
+    600 13px "Barlow Condensed",
+    Arial,
+    sans-serif;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+}
+.settings-group .setting-volume,
+.settings-group .setting-pan {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.settings-group .setting-row legend {
+  float: none;
+  padding-top: 10px;
+}
+.settings-group .setting-choices {
+  flex-wrap: wrap;
+}
+.settings-group .settings-note {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.4;
+}
+.setting-volume > span {
+  display: flex;
+  justify-content: space-between;
+}
+.setting-row input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+@media (max-width: 620px) {
+  .settings-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 /* Short laptop screens (#404): compact the main menu so every control fits
    without scrolling. Scoped to #start-screen so the result screen and the
    shared .start-card rules keep their look; nothing changes at >= 900px. */
@@ -300,6 +354,121 @@
   }
 }
 
+.skirmish-openings {
+  border: 0;
+  border-top: 1px solid #ffffff22;
+  margin: 0;
+  padding: 10px 0 0;
+  min-width: 0;
+}
+.skirmish-openings legend {
+  color: #d5e3c4;
+  font-size: 12px;
+  font-weight: 600;
+}
+.skirmish-openings legend span {
+  color: #a8b69e;
+  font-weight: 400;
+  margin-left: 8px;
+}
+.opening-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.opening-card {
+  position: relative;
+  cursor: pointer;
+}
+.opening-card input {
+  position: absolute;
+  opacity: 0;
+}
+.opening-details {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  height: 100%;
+  padding: 9px;
+  border: 1px solid #a7bc8155;
+  border-radius: 3px;
+  background: #1f2b23;
+  color: #c4cebb;
+  font-size: 11px;
+  line-height: 1.4;
+}
+.opening-details strong {
+  color: #e0eacb;
+  font-size: 12px;
+}
+.opening-details b {
+  color: #d1e9a3;
+  font-weight: 600;
+}
+.opening-description {
+  color: #a8b69e;
+}
+.opening-card input:checked + .opening-details {
+  border-color: #c9dfaa;
+  background: #33452a;
+  box-shadow: inset 0 3px #c9dfaa;
+}
+.opening-card input:focus-visible + .opening-details {
+  outline: 2px solid #e0eacb;
+  outline-offset: 2px;
+}
+.skirmish-openings p {
+  font-size: 10px;
+  line-height: 1.4;
+  color: #a8b69e;
+  margin: 7px 0 0;
+}
+@media (max-height: 899px) {
+  #start-screen .start-card[aria-labelledby="start-title"] .briefing {
+    display: none;
+  }
+  .opening-description {
+    display: none;
+  }
+}
+@media (max-width: 460px) {
+  .opening-cards {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Room for the roster cards while keeping short-screen actions in view. */
+#start-screen .start-card[aria-labelledby="start-title"] {
+  width: min(820px, calc(100vw - 48px));
+}
+@media (max-height: 740px) {
+  .opening-details {
+    padding: 6px 8px;
+    gap: 3px;
+  }
+}
+
+/* Returning players get Continue and the opening choices in the same viewport. */
+#start-screen
+  .start-card[aria-labelledby="start-title"]:has(#continue-game:not([hidden]))
+  .briefing {
+  display: none;
+}
+@media (max-height: 899px) {
+  #start-screen
+    .start-card[aria-labelledby="start-title"]:has(#continue-game:not([hidden]))
+    .start-intro {
+    display: none;
+  }
+}
+@media (max-height: 740px) {
+  #start-screen
+    .start-card[aria-labelledby="start-title"]:has(
+      #continue-game:not([hidden])
+    ) {
+    padding-block: 9px;
+  }
+}
 /* A separate mode entry keeps its fixed island map distinct from map selection. */
 .naval-entry {
   display: flex;
@@ -322,86 +491,4 @@
 .naval-entry > span:last-child {
   color: #82cddd;
   font-size: 25px;
-}
-
-#start-screen .start-card[aria-labelledby="start-title"] {
-  width: min(820px, calc(100vw - 48px));
-  max-height: 100%;
-  overflow-y: auto;
-  display: grid;
-  grid-template-columns: 1fr 1.12fr;
-  gap: 32px;
-}
-.menu-overview {
-  align-self: center;
-}
-.menu-controls {
-  min-width: 0;
-}
-.menu-controls .menu-difficulty {
-  border-top: 0;
-  padding-top: 0;
-}
-.naval-chart {
-  height: 128px;
-  margin-top: 30px;
-  position: relative;
-  overflow: hidden;
-  border: 1px solid #518da544;
-  border-radius: 4px;
-  background:
-    repeating-linear-gradient(0deg, transparent 0 23px, #9ccbd409 23px 24px),
-    repeating-linear-gradient(90deg, #102b38 0 23px, #9ccbd409 23px 24px);
-}
-.chart-island {
-  position: absolute;
-  z-index: 1;
-  top: 30px;
-  width: 52px;
-  height: 54px;
-  border: 1px solid #70957b;
-  border-radius: 35% 20% 40% 24%;
-  background: #435f4d;
-  box-shadow: 0 0 0 5px #70957b18;
-}
-.chart-home {
-  left: 22px;
-  border-right: 3px solid #7bd3ee;
-}
-.chart-enemy {
-  right: 22px;
-  border-left: 3px solid #e98d7b;
-  transform: rotate(180deg);
-}
-.chart-centre {
-  width: 26px;
-  height: 28px;
-  left: calc(50% - 13px);
-  top: 43px;
-}
-.chart-route {
-  position: absolute;
-  left: 57px;
-  right: 57px;
-  top: 21px;
-  height: 73px;
-  border: 1px dashed #a5cbd47a;
-  border-radius: 40%;
-}
-.naval-chart small {
-  position: absolute;
-  bottom: 8px;
-  left: 12px;
-  color: #9cbcc7;
-  font-size: 9px;
-  letter-spacing: 1px;
-}
-@media (max-width: 900px) {
-  #start-screen .start-card[aria-labelledby="start-title"] {
-    display: block;
-    width: 430px;
-  }
-  .naval-chart {
-    display: none;
-  }
 }

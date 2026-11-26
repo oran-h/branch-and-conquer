@@ -1,3 +1,4 @@
+import { OPENINGS } from "@bac/content";
 import type { GameState } from "@bac/shared";
 import { survivalResult } from "./survival";
 import { view } from "../game/session";
@@ -97,5 +98,9 @@ export function showResult(state: GameState): void {
     $(`result-you-${row.key}`).textContent = row.you.toLocaleString();
     $(`result-red-${row.key}`).textContent = row.red.toLocaleString();
   }
+  $("result-bests-title").textContent =
+    state.opening && state.opening !== "standard"
+      ? `Personal bests · ${OPENINGS[state.opening].name}`
+      : "Personal bests";
   showPersonalBests(state);
 }

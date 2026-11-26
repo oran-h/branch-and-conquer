@@ -69,6 +69,7 @@ export function handleClearClick(
   const bulldozers = selectedBulldozers();
   if (!bulldozers.length) {
     cancelClearObstacle();
+    view.message = "Clear obstacle cancelled.";
     return true;
   }
   const tileX = Math.floor(destination.x / TILE);

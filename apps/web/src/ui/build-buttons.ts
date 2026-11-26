@@ -16,6 +16,7 @@ import {
 import {
   buildCooldownRemaining,
   buildReadiness,
+  headquarters,
   isBuilding,
   repairCheck,
   repairCooldownRemaining,
@@ -23,7 +24,11 @@ import {
   tunnelRefund,
 } from "@bac/simulation";
 import { issue, view } from "../game/session";
-import { placingBuilding, togglePlacement } from "../input/building";
+import {
+  cancelPlacement,
+  placingBuilding,
+  togglePlacement,
+} from "../input/building";
 import { BUILD_SHORTCUTS } from "../input/action-shortcuts";
 import { $ } from "./dom";
 
@@ -50,19 +55,25 @@ function markPortHintSeen(): void {
   }
 }
 
-/** The key hint shown after a Build button's label, if it has a shortcut. */
+/** The same corner key badge used by production cards. */
 function shortcutHint(kind: ConstructibleKind): string {
   const key = BUILD_SHORTCUTS[kind];
-  return key ? ` <kbd title="Headquarters selected">${key}</kbd>` : "";
+  return key
+    ? `<kbd class="unit-hotkey" title="Headquarters selected">${key}</kbd>`
+    : "";
 }
 
-/** One Build button per constructible kind, plus Cancel construction. */
-export function buildButtons(): string {
+/** Construction cards shown inside the Buildings command tab. */
+export function buildConstructionButtons(): string {
+  return CONSTRUCTIBLE_KINDS.map(
+    (kind) =>
+      `<button id="build-${kind}" class="production-button build-button" aria-pressed="false" hidden><span class="unit-symbol" aria-hidden="true"><canvas id="build-portrait-${kind}"></canvas></span>${shortcutHint(kind)}<strong>Build ${DEFINITIONS[kind].name}</strong><span class="unit-meta"><span id="build-${kind}-cost" class="unit-cost">◆ ${DEFINITIONS[kind].cost}</span><span class="unit-time">${DEFINITIONS[kind].buildTicks / TICKS_PER_SECOND} sec</span></span></button>`,
+  ).join("");
+}
+
+/** Per-selected-building actions shown in the Selection panel. */
+export function buildingSelectionButtons(): string {
   return (
-    CONSTRUCTIBLE_KINDS.map(
-      (kind) =>
-        `<button id="build-${kind}" class="build-button" aria-pressed="false" hidden><span>Build ${DEFINITIONS[kind].name}${shortcutHint(kind)}</span><span id="build-${kind}-cost">◆ ${DEFINITIONS[kind].cost}</span></button>`,
-    ).join("") +
     `<button id="cancel-build" hidden><span>Cancel construction</span><span id="cancel-build-refund"></span></button>` +
     `<button id="repair" hidden><span>Repair</span><span id="repair-cost"></span></button>`
   );
@@ -109,19 +120,28 @@ export function bindBuildButtons(): void {
   });
 }
 
-export function updateBuildButtons(selected: Entity[]): void {
-  const first = selected[0];
-  const hqSelected =
-    selected.length === 1 &&
-    first?.kind === "headquarters" &&
-    first.owner === 0;
+export function updateBuildButtons(): void {
+  const hasHq = Boolean(headquarters(view.state, 0));
   const active =
     view.started && !view.paused && view.state.outcome === "playing";
-  const placing = placingBuilding();
+  let placing = placingBuilding();
+  // #558: choosing a site belongs to its Build button. Once that button is
+  // hidden (headquarters lost, Buildings tab hidden, or the building is not
+  // available in this mode), placement ends as Escape would.
+  const buildingsTabHidden =
+    document.getElementById("production-group-body-buildings")?.hidden ?? false;
+  if (
+    placing &&
+    (!hasHq || buildingsTabHidden || !availableInMode(placing, view.state.mode))
+  ) {
+    cancelPlacement();
+    view.message = "Construction cancelled.";
+    placing = undefined;
+  }
   const cooldown = buildCooldownRemaining(view.state, 0);
   for (const kind of CONSTRUCTIBLE_KINDS) {
     const button = $<HTMLButtonElement>(`build-${kind}`);
-    button.hidden = !hqSelected || !availableInMode(kind, view.state.mode);
+    button.hidden = !hasHq || !availableInMode(kind, view.state.mode);
     if (button.hidden) continue;
     const ready = buildReadiness(view.state, 0, kind);
     const pressed = placing === kind;

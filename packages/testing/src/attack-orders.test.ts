@@ -34,34 +34,51 @@ describe("a click on an enemy", () => {
 
   it("sends only the units that can hit an enemy aircraft, so a mixed selection still attacks", () => {
     const s = battlefield();
-    const tank = unit(s, "tank", 0, 8, 12);
-    const sentinel = unit(s, "soldier", 0, 8, 14);
+    const flak = unit(s, "flak-truck", 0, 8, 12);
+    const tank = unit(s, "tank", 0, 8, 14);
+    const sentinel = unit(s, "soldier", 0, 8, 11);
     const plane = unit(s, "aircraft", 0, 8, 13);
     const enemyPlane = unit(s, "aircraft", 1, 20, 12);
-    // A Sentinel's rifle cannot hit a flyer (#328); a Tank and a helicopter
-    // (its chin gun, #328 phase 2) can.
-    expect(planEnemyClick([tank, sentinel, plane], enemyPlane, 0)).toEqual({
+    // General ground units (Tank, Sentinel) cannot hit a flyer (#429);
+    // a Flak Truck and an Attack Helicopter (chin gun, #328 phase 2) can.
+    expect(
+      planEnemyClick([flak, tank, sentinel, plane], enemyPlane, 0),
+    ).toEqual({
       type: "attack",
-      attackers: [tank, plane],
+      attackers: [flak, plane],
       followers: [],
     });
   });
 
-  it("is refused, not turned into a move, when armed units are selected but none can hit it", () => {
+  it("is refused with a clear layer reason, not turned into a move, when armed units cannot hit it", () => {
     const s = battlefield();
     const enemyPlane = unit(s, "aircraft", 1, 30, 12);
-    // An Artillery (ground-only) and a Sentinel (rifle, #328) would otherwise
-    // be driven toward the enemy flyer.
+    const enemyTank = unit(s, "tank", 1, 30, 14);
+    // Ground-only units (Artillery, Sentinel, Tank) cannot hit an enemy flyer.
     const artillery = unit(s, "artillery", 0, 6, 12);
-    const sentinel = unit(s, "soldier", 0, 8, 13);
+    const sentinel = unit(s, "soldier", 0, 7, 12);
+    const tank = unit(s, "tank", 0, 8, 13);
+    const flak = unit(s, "flak-truck", 0, 9, 12);
     expect(planEnemyClick([artillery], enemyPlane, 0)).toEqual({
       type: "refuse",
+      reason: "Selected units cannot attack air targets.",
     });
     expect(planEnemyClick([sentinel], enemyPlane, 0)).toEqual({
       type: "refuse",
+      reason: "Selected units cannot attack air targets.",
     });
-    expect(planEnemyClick([artillery, sentinel], enemyPlane, 0)).toEqual({
+    expect(planEnemyClick([tank], enemyPlane, 0)).toEqual({
       type: "refuse",
+      reason: "Selected units cannot attack air targets.",
+    });
+    expect(planEnemyClick([artillery, sentinel, tank], enemyPlane, 0)).toEqual({
+      type: "refuse",
+      reason: "Selected units cannot attack air targets.",
+    });
+    // Air-only Flak Trucks refuse ground targets with a clear reason.
+    expect(planEnemyClick([flak], enemyTank, 0)).toEqual({
+      type: "refuse",
+      reason: "Selected units can only attack air targets.",
     });
   });
 
@@ -98,20 +115,19 @@ describe("a click on an enemy", () => {
 
   it("composes the layer rule first: an RPG soldier never attacks or follows toward a flyer", () => {
     const s = battlefield();
-    const sentinel = unit(s, "soldier", 0, 8, 12);
+    const flak = unit(s, "flak-truck", 0, 8, 12);
+    const sentinel = unit(s, "soldier", 0, 8, 11);
     const rpg = unit(s, "rpg-soldier", 0, 8, 13);
-    // A Sentinel's rifle cannot hit a helicopter (#328), so the Tank is the
-    // attacker that proves the RPG soldier is filtered out, not sent along.
-    const ownTank = unit(s, "tank", 0, 8, 14);
     for (const kind of ["aircraft", "anti-tank-drone"] as const) {
       const flyer = unit(s, kind, 1, 20, 12);
-      expect(planEnemyClick([ownTank, rpg], flyer, 0), kind).toEqual({
+      expect(planEnemyClick([flak, rpg], flyer, 0), kind).toEqual({
         type: "attack",
-        attackers: [ownTank],
+        attackers: [flak],
         followers: [],
       });
       expect(planEnemyClick([rpg], flyer, 0), kind).toEqual({
         type: "refuse",
+        reason: "Selected units cannot attack air targets.",
       });
     }
     const tank = unit(s, "tank", 1, 22, 12);

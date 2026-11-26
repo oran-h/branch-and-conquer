@@ -5,6 +5,7 @@ import { view } from "../game/session";
 import { targetingClearObstacle } from "../input/clearing";
 import { settings, updateSettings } from "../settings";
 import { targetingDrone } from "../input/drone";
+import { planningRecon, reconWaypoints } from "../input/recon";
 import { $ } from "./dom";
 import { placingTunnel } from "../input/tunnels";
 
@@ -13,6 +14,23 @@ export function bindControlHint(): void {
   toggle.addEventListener("click", () =>
     updateSettings({ showControlHints: !settings().showControlHints }),
   );
+  // The hint's width follows the window and the top bar's contents, so
+  // check again whether it is cut off whenever its size changes.
+  const hint = $("control-hint");
+  new ResizeObserver(() => markClamped(hint)).observe(hint);
+}
+
+/**
+ * A hint cut off at two lines (#465) can be focused, and hovering, tapping
+ * or focusing it from the keyboard shows the full instruction (#466). A hint
+ * that fits keeps out of the tab order.
+ */
+function markClamped(hint: HTMLElement): void {
+  const text = hint.querySelector<HTMLElement>(".topbar-hint-text")!;
+  const clamped = !hint.hidden && text.scrollHeight > text.clientHeight + 1;
+  hint.classList.toggle("clamped", clamped);
+  if (clamped) hint.tabIndex = 0;
+  else hint.removeAttribute("tabindex");
 }
 
 function nextAction(
@@ -29,6 +47,10 @@ function nextAction(
   if (airstrike) return "Click the center of the airstrike. Esc cancels.";
   if (targetingDrone())
     return "Click explored ground to target the strike drone. Esc cancels.";
+  if (planningRecon())
+    return reconWaypoints().length < 2
+      ? "Click 2–4 waypoints for the recon drone. Esc cancels."
+      : "Click another waypoint or press Enter to launch. Esc cancels.";
   if (placement === "port")
     return "Click open ground on a river bank to build the Port. Esc cancels.";
   if (placement)
@@ -60,7 +82,7 @@ function nextAction(
     return "Right-click crystals to harvest or ground to move.";
   if (selected.some((e) => e.kind === "bulldozer"))
     return "Right-click a rock obstacle to clear it, or press C to target.";
-  return "Click a unit to select it. Shift-click to add units or drag to select a group.";
+  return "Click a unit to select it. Shift-click to add or remove individual units; drag to select a group.";
 }
 
 export function updateControlHint(
@@ -80,5 +102,10 @@ export function updateControlHint(
   toggle.setAttribute("aria-expanded", String(expanded));
   if (hint.hidden) return;
   const message = nextAction(selected, airstrike, placement);
-  if (hint.textContent !== message) hint.textContent = message;
+  const text = hint.querySelector<HTMLElement>(".topbar-hint-text")!;
+  if (text.textContent !== message) {
+    text.textContent = message;
+    hint.querySelector<HTMLElement>(".topbar-hint-full")!.textContent = message;
+    markClamped(hint);
+  }
 }
