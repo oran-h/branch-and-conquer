@@ -40,6 +40,7 @@ import { findHomeThreat, planHardCombatOrders } from "./raids";
 import { assessEnemyTurtle } from "./siege";
 import { planBuildingRepairs, planTurretBuild } from "./turrets";
 import { planMines } from "./mines";
+import { planBulldozer } from "./bulldozer";
 import { tunnelAssault } from "./tunnel-routes";
 
 export { droneTarget, FIRST_DRONE_TICK } from "./drone-target";
@@ -83,6 +84,7 @@ export {
   FIGHTERS_PER_TANK,
   HARVESTER_GUARD_RADIUS,
   MAX_AI_ARTILLERY,
+  MAX_AI_BULLDOZERS,
   MAX_AI_MINES,
   MAX_AI_TURRETS,
   RAID_SQUAD_SIZE,
@@ -120,6 +122,13 @@ export {
   planMines,
   type MinePlan,
 } from "./mines";
+export {
+  BULLDOZER_IMPROVEMENT_TILES,
+  BULLDOZER_CORRIDOR_TILES,
+  clearTarget,
+  planBulldozer,
+  type BulldozerPlan,
+} from "./bulldozer";
 import { desiredHelicopterCount, enemyFlyers, helicopterCommands } from "./air";
 
 /**
@@ -610,6 +619,20 @@ export class SkirmishOpponent implements OpponentStrategy {
     result.push(...minePlan.commands);
     // Anything that spends after the mines sees what they left.
     surplus = minePlan.creditsLeft;
+
+    const bulldozerPlan = planBulldozer(
+      seen,
+      playerId,
+      hq,
+      enemy,
+      fighters,
+      profile,
+      surplus,
+      Boolean(threat),
+    );
+    result.push(...bulldozerPlan.commands);
+    // Anything that spends after the Bulldozer sees what it left.
+    surplus = bulldozerPlan.creditsLeft;
 
     const spreadHarvesters =
       profile.targetHarvesters > 2 || profile.antiTurtleHarvesters > 2;

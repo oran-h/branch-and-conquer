@@ -21,6 +21,9 @@ export const MAX_AI_TURRETS = 2;
 /** Maximum mines Hard keeps on the enemy's route to its headquarters (of the four allowed). */
 export const MAX_AI_MINES = 2;
 
+/** Bulldozers Hard builds to clear a rock blocking its approach (one is enough). */
+export const MAX_AI_BULLDOZERS = 1;
+
 /** Maximum cross-map Artillery units Hard builds to break a turtling opponent. */
 export const MAX_AI_ARTILLERY = 2;
 
@@ -72,6 +75,8 @@ export interface DifficultyProfile {
    * difficulty.test.ts within its 8,000-tick limit (see #443).
    */
   minFightersForMines: number;
+  /** Bulldozers built to clear a rock blocking the approach (0 disables). */
+  maxBulldozers: number;
 }
 
 export const DIFFICULTY_PROFILES: Readonly<
@@ -99,6 +104,7 @@ export const DIFFICULTY_PROFILES: Readonly<
     raidSquadSize: 0,
     maxMines: 0,
     minFightersForMines: 0,
+    maxBulldozers: 0,
   },
   hard: {
     decisionInterval: 10,
@@ -122,5 +128,6 @@ export const DIFFICULTY_PROFILES: Readonly<
     raidSquadSize: RAID_SQUAD_SIZE,
     maxMines: MAX_AI_MINES,
     minFightersForMines: 10,
+    maxBulldozers: MAX_AI_BULLDOZERS,
   },
 };
