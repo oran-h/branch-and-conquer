@@ -608,6 +608,14 @@ export class SkirmishOpponent implements OpponentStrategy {
     // Anything that spends after the mines sees what they left.
     surplus = minePlan.creditsLeft;
 
+    // A Sentinel the mine plan just set to lay or sent to a site is reserved,
+    // so the trench plan does not pick the same unit and issue a second order.
+    for (const command of minePlan.commands) {
+      if (command.type === "place-mine") busy.add(command.sentinelId);
+      else if (command.type === "move")
+        for (const id of command.entityIds) busy.add(id);
+    }
+
     const trenchPlan = planTrenches(
       seen,
       playerId,

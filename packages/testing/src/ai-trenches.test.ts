@@ -4,8 +4,10 @@ import {
   createGame,
   headquarters,
   hashState,
+  isEntrenched,
   restore,
   serialize,
+  shotDamage,
   spawnEntity,
   step,
   submitCommand,
@@ -329,6 +331,60 @@ describe("Hard defensive-trench planner (planTrenches)", () => {
     const twinPlan = planTrenches(...args(twin));
     expect(twinPlan.commands).toEqual(plan.commands);
     expect(twinPlan.creditsLeft).toBe(plan.creditsLeft);
+  });
+
+  it("gives a defender real cover on the trench the AI digs (the stated benefit)", () => {
+    const state = field();
+    const hq = headquarters(state, RED)!;
+    const enemy = headquarters(state, 0)!;
+    const site = trenchSites(state, RED, hq, enemy)[0]!;
+    const digger = spawnEntity(
+      state,
+      "soldier",
+      RED,
+      tileCenter(site.tileX, site.tileY),
+    );
+    const squad = homeSquad(state, 5); // reach the threshold; squad[0] is a control
+
+    // Plan the dig, then actually apply it through the engine.
+    const dig = planTrenches(
+      state,
+      RED,
+      hq,
+      enemy,
+      redFighters(state),
+      new Set<number>(),
+      HARD,
+      state.players[RED].credits,
+      false,
+    ).commands[0]!;
+    expect(dig.type).toBe("dig-trench");
+    expect(submitCommand(state, dig)).toEqual({ ok: true });
+    step(state);
+    expect(
+      state.trenches.some(
+        (t) =>
+          t.owner === RED && t.tileX === site.tileX && t.tileY === site.tileY,
+      ),
+    ).toBe(true);
+
+    // The Sentinel standing on it is entrenched; a squad-mate off the trench is not.
+    const defender = state.entities.find((e) => e.id === digger.id)!;
+    const control = state.entities.find((e) => e.id === squad[0]!.id)!;
+    expect(isEntrenched(state, defender)).toBe(true);
+    expect(isEntrenched(state, control)).toBe(false);
+
+    // The same enemy shot deals less to the entrenched defender than to the
+    // control, so the cover is real and not just a legal dig.
+    const attacker = spawnEntity(
+      state,
+      "tank",
+      0,
+      tileCenter(site.tileX + 4, site.tileY),
+    );
+    expect(shotDamage(state, attacker, defender)).toBeLessThan(
+      shotDamage(state, attacker, control),
+    );
   });
 });
 
