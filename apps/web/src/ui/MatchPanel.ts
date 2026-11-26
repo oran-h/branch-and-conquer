@@ -22,8 +22,12 @@ import { selectArmyShortcutAllowed } from "../input/action-shortcuts";
 import { disarmRestart } from "./restart-confirmation";
 import { updateSurvivalHud } from "./survival";
 import { settleSavedGame } from "./saved-game-ui";
+import { PauseAnnouncer, setStatus } from "./pause-announcement";
 export class MatchPanel {
   private map: Battlefield | null = null;
+  private readonly pause = new PauseAnnouncer();
+  /** `view.message` as the previous frame left it. */
+  private lastMessage = "";
   update(state: GameState, units: Entity[]): void {
     if (this.map !== state.map) {
       this.map = state.map;
@@ -70,14 +74,25 @@ export class MatchPanel {
       !paused || !view.started || state.outcome !== "playing" || !!view.replay;
     $("paused-banner").hidden = bannerHidden;
     if (bannerHidden) disarmRestart();
+    const live = view.started && state.outcome === "playing" && !view.replay;
+    const announcement = this.pause.next(state, !bannerHidden, live);
+    // A message written since the last frame (such as "Resume the match to
+    // build." for a key pressed right after Space) is more specific than the
+    // announcement and already reports the pause, so it is kept.
+    if (announcement && view.message === this.lastMessage)
+      view.message = announcement;
+    this.lastMessage = view.message;
     // The tutorial's director lives outside the saved state (#147).
     $("pause-save").hidden = view.practice;
     $("pause").innerHTML = `${paused ? "Resume" : "Pause"} <kbd>SPACE</kbd>`;
-    $("message").textContent = view.patrolMode
-      ? "Click the far end of the patrol route. Esc cancels."
-      : view.attackMode
-        ? "Attack move: click a destination on the battlefield."
-        : view.message;
+    setStatus(
+      $("message"),
+      view.patrolMode
+        ? "Click the far end of the patrol route. Esc cancels."
+        : view.attackMode
+          ? "Attack move: click a destination on the battlefield."
+          : view.message,
+    );
     // A replay ends in the same state as the match; it must not show the
     // result card again or count the match a second time.
     if (state.outcome !== "playing" && !view.replay) {
