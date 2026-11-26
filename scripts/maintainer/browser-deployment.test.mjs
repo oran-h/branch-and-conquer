@@ -3,9 +3,11 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import {
   browserAssetFailure,
+  hostedCapture,
   bootstrapVerdict,
   waitForBrowserDeployment,
 } from "./browser-deployment.mjs";
+import { addCapture } from "../game-history.mjs";
 const body = Buffer.from("verified code"),
   base = "https://game.example/";
 const manifest = [
@@ -156,4 +158,17 @@ test("invalid retry options and contradictory observations cannot pass", async (
     ),
     /Invalid browser/,
   );
+});
+
+test("combined-session capture metadata satisfies the real production-gallery contract", () => {
+  const image = Buffer.from([0xff, 0xd8, 0x00]);
+  const capture = hostedCapture({
+    revision: "a".repeat(40),
+    version: "0.1.0",
+    baseUrl: "https://branch-and-conquer.david-kalmanson.workers.dev",
+    viewport: { width: 1920, height: 1080 },
+    image,
+  });
+  assert.equal(addCapture([], capture, image).length, 1);
+  assert.equal(capture.source, "verified-hosted-journey");
 });

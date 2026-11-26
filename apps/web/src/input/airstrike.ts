@@ -1,25 +1,29 @@
-import { TILE, type Point, type Entity } from "@bac/shared";
-import { airstrikeAvailability } from "@bac/simulation";
+import { TILE, type Point } from "@bac/shared";
+import { airstrikeAvailability, headquarters } from "@bac/simulation";
 import { issue, view } from "../game/session";
 import { enterTargeting, registerTargeting } from "./targeting";
 import { airstrikeFootprint, type AimedTile } from "./airstrike-footprint";
 
 let targetingHQ: number | undefined;
 
-function selectedHQ(): Entity | undefined {
-  if (view.selected.length !== 1) return undefined;
-  return view.state.entities.find(
-    (e) =>
-      e.id === view.selected[0] && e.owner === 0 && e.kind === "headquarters",
-  );
+function ownHQ() {
+  return headquarters(view.state, 0);
 }
+
+const AIRSTRIKE_PROMPT =
+  "Click the center of the run. Escape or right click cancels.";
+const AIRSTRIKE_CANCELLED = "Airstrike cancelled.";
 
 export function targetingAirstrike(): boolean {
   if (
     targetingHQ !== undefined &&
-    (selectedHQ()?.id !== targetingHQ || view.state.outcome !== "playing")
-  )
+    (ownHQ()?.id !== targetingHQ || view.state.outcome !== "playing")
+  ) {
     targetingHQ = undefined;
+    // The headquarters is no longer selected (#507): stop asking for a
+    // target, but keep any newer message, such as the match result.
+    if (view.message === AIRSTRIKE_PROMPT) view.message = AIRSTRIKE_CANCELLED;
+  }
   return targetingHQ !== undefined;
 }
 export function cancelAirstrike(): void {
@@ -47,10 +51,10 @@ export function airstrikeAim(world: Point | undefined): AimedTile[] {
 export function toggleAirstrike(): void {
   if (targetingAirstrike()) {
     cancelAirstrike();
-    view.message = "Airstrike cancelled.";
+    view.message = AIRSTRIKE_CANCELLED;
     return;
   }
-  const hq = selectedHQ();
+  const hq = ownHQ();
   if (!hq || !view.started || view.paused || view.state.outcome !== "playing")
     return;
   const result = airstrikeAvailability(view.state, 0, hq.id);
@@ -60,7 +64,7 @@ export function toggleAirstrike(): void {
   }
   enterTargeting("airstrike");
   targetingHQ = hq.id;
-  view.message = "Click the center of the run. Escape or right click cancels.";
+  view.message = AIRSTRIKE_PROMPT;
 }
 
 export function handleAirstrikeClick(
@@ -71,7 +75,7 @@ export function handleAirstrikeClick(
   if (!targetingAirstrike() || targetingHQ === undefined) return false;
   if (button === 2) {
     cancelAirstrike();
-    view.message = "Airstrike cancelled.";
+    view.message = AIRSTRIKE_CANCELLED;
   } else if (button === 0 && !dragged) {
     if (
       issue({

@@ -165,19 +165,31 @@ describe("Harvesters and their own side's units (#221, #222)", () => {
     const state = openField();
     const harvester = spawnEntity(state, "harvester", 0, tileCenter(5, 10));
     harvester.order = { type: "move", destination: tileCenter(12, 10) };
-    for (const y of [9, 10, 11])
-      spawnEntity(
+    const units = [9, 10, 11].map((y) => {
+      const unit = spawnEntity(
         state,
         wall === "own sentinels" ? "soldier" : "harvester",
         wall === "enemy harvesters" ? 1 : 0,
         tileCenter(8, y),
-      ).order = { type: "idle" };
+      );
+      unit.order = { type: "idle" };
+      return unit;
+    });
     let blocked = 0;
+    // How deep it ever went into a wall unit's body (0 when only touching).
+    let deepest = 0;
     for (let t = 0; t < 400 && harvester.order.type === "move"; t++) {
       step(state);
       if (harvester.blockedTicks > 0) blocked++;
+      for (const unit of units)
+        deepest = Math.max(
+          deepest,
+          DEFINITIONS[unit.kind].radius +
+            DEFINITIONS.harvester.radius -
+            Math.hypot(harvester.x - unit.x, harvester.y - unit.y),
+        );
     }
-    return { harvester, blocked };
+    return { harvester, blocked, deepest };
   }
 
   it("passes only its own units: never buildings, enemies, or as a combat unit", () => {
@@ -402,12 +414,15 @@ describe("Harvesters and their own side's units (#221, #222)", () => {
     expect(tile(harvester)).toEqual([12, 10]);
   });
 
-  it("is still blocked by the other side's units", () => {
-    // (Walking head-on into a solid wall of units can wedge a unit in a
-    // notch, as before #221; that is outside this change.)
-    const { harvester, blocked } = walk("enemy harvesters");
+  it("is still blocked by the other side's units, and walks around them", () => {
+    // It never slips through the enemy Harvesters: blocked, and never deeper
+    // than touching. Until #409 it then stayed wedged in the wall, since each
+    // replan led back into it; now it steps out and goes around the wall's end.
+    const { harvester, blocked, deepest } = walk("enemy harvesters");
     expect(blocked).toBeGreaterThan(0);
-    expect(tile(harvester)[0]).toBeLessThan(9);
+    expect(deepest).toBeLessThanOrEqual(0);
+    expect(harvester.order.type).toBe("idle");
+    expect(tile(harvester)).toEqual([12, 10]);
   });
 
   it("keeps delivering past Sentinels gathering at its rally point", () => {

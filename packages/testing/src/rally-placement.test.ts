@@ -98,12 +98,12 @@ describe("building near the rally point", () => {
   it("only protects the owner's own flag", () => {
     const s = createGame();
     const blue = rallyTile(s, 0);
-    // Red's flag sits far outside blue's build radius, so the rule never has
+    // Red's flag sits far outside blue's territory, so the rule never has
     // to judge another player's flag; blue's own flag is the only one inside.
     expect(siteCheck(s, 0, "turret", blue.x, blue.y).ok).toBe(false);
     expect(siteCheck(s, 1, "turret", blue.x, blue.y)).toEqual({
       ok: false,
-      reason: "Too far from your headquarters.",
+      reason: "Build on your territory, connected to your headquarters.",
     });
   });
 

@@ -37,7 +37,7 @@ const cheapest = <K extends keyof typeof DEFINITIONS>(kinds: readonly K[]) =>
 /**
  * What the tutorial teaches with, read from content so the steps and their
  * text follow when units, buildings or prices change: the unit kind that
- * gathers, the cheapest armed unit to train, and the cheapest building.
+ * gathers, the cheapest armed unit to train, and the cheapest armed defense.
  */
 export const TUTORIAL_KINDS = {
   harvester: UNIT_KINDS.find((k) => DEFINITIONS[k].behavior === "harvest")!,
@@ -47,7 +47,11 @@ export const TUTORIAL_KINDS = {
         DEFINITIONS[k].behavior === "combat" && DEFINITIONS[k].weapon !== null,
     ),
   ),
-  building: cheapest(CONSTRUCTIBLE_KINDS),
+  building: cheapest(
+    CONSTRUCTIBLE_KINDS.filter(
+      (kind) => DEFINITIONS[kind].behavior === "defense",
+    ),
+  ),
 };
 
 /**

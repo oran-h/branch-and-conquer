@@ -28,5 +28,31 @@ export function canTarget(
   if (attacker.tunnel?.id !== target.tunnel?.id) return false;
   const def = DEFINITIONS[attacker.kind];
   if (def.behavior === "intercept" && !isDroneTarget(target.kind)) return false;
+  // A high-flying UAV (#589) is out of reach of every weapon that does not
+  // declare `reachesHighAltitude`: only the Attack Helicopter and Iron Dome.
+  if (DEFINITIONS[target.kind].highAltitude && !def.reachesHighAltitude)
+    return false;
   return (def.targets ?? ALL_LAYERS).includes(layerOf(target.kind));
+}
+
+/**
+ * Player-facing explanation when a layer rule refuses an explicit attack order.
+ * Shared by command validation and browser click feedback so both always agree.
+ */
+export function targetLayerRefusal(
+  attackers: readonly Pick<Entity, "kind" | "tunnel">[],
+  target: Pick<Entity, "kind" | "tunnel">,
+): string {
+  if (attackers.some((unit) => unit.tunnel?.id !== target.tunnel?.id))
+    return "Selected units cannot hit that target.";
+  // A high flyer (#589) is refused to anti-air weapons too, so the reason
+  // names the altitude and the only counters, rather than "air targets".
+  if (
+    DEFINITIONS[target.kind].highAltitude &&
+    attackers.some((unit) => !DEFINITIONS[unit.kind].reachesHighAltitude)
+  )
+    return `The ${DEFINITIONS[target.kind].name} flies too high: only Attack Helicopters and Iron Domes can reach it.`;
+  return isAirborne(target)
+    ? "Selected units cannot attack air targets."
+    : "Selected units can only attack air targets.";
 }

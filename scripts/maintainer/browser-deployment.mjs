@@ -98,3 +98,17 @@ export async function waitForBrowserDeployment(
   error.observations = observations;
   throw error;
 }
+
+// Shared handoff between the combined browser session and the existing gallery.
+export function hostedCapture({ revision, version, baseUrl, viewport, image }) {
+  return {
+    revision,
+    version,
+    capturedAt: new Date().toISOString(),
+    productionUrl: new URL(baseUrl).href,
+    viewport,
+    imageSha256: createHash("sha256").update(image).digest("hex"),
+    workflowUrl: null,
+    source: "verified-hosted-journey",
+  };
+}

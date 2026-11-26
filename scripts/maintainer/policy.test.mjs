@@ -145,18 +145,18 @@ test("complete-match helper changes retain control review and a real match even 
 });
 
 test("the combined required browser budget fails closed on absent, duplicate, invalid or excessive timings", () => {
-  const checks = [
-    "pnpm test:browser",
-    "pnpm test:production",
-    "pnpm test:match",
-  ].map((command) => ({ command, exitCode: 0, seconds: 200 }));
+  const checks = ["pnpm test:production", "pnpm test:match"].map((command) => ({
+    command,
+    exitCode: 0,
+    seconds: 300,
+  }));
   assert.equal(browserTiming(checks, true).seconds, 600);
   assert.throws(
     () =>
-      browserTiming([{ ...checks[0], seconds: 201 }, ...checks.slice(1)], true),
+      browserTiming([{ ...checks[0], seconds: 301 }, ...checks.slice(1)], true),
     /budget/,
   );
-  assert.throws(() => browserTiming(checks.slice(0, 2), true), /Missing/);
+  assert.throws(() => browserTiming(checks.slice(0, 1), true), /Missing/);
   assert.throws(() => browserTiming([...checks, checks[0]], true), /Missing/);
   for (const seconds of [NaN, Infinity, -1, undefined])
     assert.throws(

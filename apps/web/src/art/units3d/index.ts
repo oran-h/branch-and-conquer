@@ -11,11 +11,17 @@ import headquarters0 from "./headquarters-0.png";
 import headquarters1 from "./headquarters-1.png";
 import soldier0 from "./soldier-0.png";
 import soldier1 from "./soldier-1.png";
+import soldierUpgraded0 from "./soldier-upgraded-0.png";
+import soldierUpgraded1 from "./soldier-upgraded-1.png";
 import drone0 from "./anti-tank-drone-0.png";
 import drone1 from "./anti-tank-drone-1.png";
 import tank0 from "./tank-0.png";
 import helicopter0 from "./attack-helicopter-0.png";
 import helicopter1 from "./attack-helicopter-1.png";
+import uav0 from "./uav-0.png";
+import uav1 from "./uav-1.png";
+import troopTransport0 from "./troop-transport-0.png";
+import troopTransport1 from "./troop-transport-1.png";
 import tank1 from "./tank-1.png";
 import medic0 from "./medic-0.png";
 import medic1 from "./medic-1.png";
@@ -27,18 +33,37 @@ import gunboat0 from "./gunboat-0.png";
 import gunboat1 from "./gunboat-1.png";
 import port0 from "./port-0.png";
 import port1 from "./port-1.png";
-import terrain from "./terrain.png";
-import mossRocks from "./moss-rocks.png";
-import strikeDrone0 from "./drone-0.png";
-import strikeDrone1 from "./drone-1.png";
-import bulldozer0 from "./bulldozer-0.png";
-import bulldozer1 from "./bulldozer-1.png";
 import shieldedSentinel0 from "./shielded-sentinel-0.png";
 import shieldedSentinel1 from "./shielded-sentinel-1.png";
+import shieldedSentinelUpgraded0 from "./shielded-sentinel-upgraded-0.png";
+import shieldedSentinelUpgraded1 from "./shielded-sentinel-upgraded-1.png";
+import artillery0 from "./artillery-0.png";
+import artillery1 from "./artillery-1.png";
+import bulldozer0 from "./bulldozer-0.png";
+import bulldozer1 from "./bulldozer-1.png";
 import turret0 from "./turret-0.png";
 import turret1 from "./turret-1.png";
 import sniperTower0 from "./sniper-tower-0.png";
 import sniperTower1 from "./sniper-tower-1.png";
+import tunnelEntrance0 from "./tunnel-entrance-0.png";
+import tunnelEntrance1 from "./tunnel-entrance-1.png";
+import ironDome0 from "./iron-dome-0.png";
+import ironDome1 from "./iron-dome-1.png";
+import refinery0 from "./refinery-0.png";
+import refinery1 from "./refinery-1.png";
+import terrain from "./terrain.png";
+import mossRocks from "./moss-rocks.png";
+import graniteRocks from "./granite-rocks.png";
+import pines from "./pines.png";
+import crystals from "./crystals.png";
+import strikeDrone0 from "./drone-0.png";
+import strikeDrone1 from "./drone-1.png";
+import portraits0 from "./portraits-0.png";
+import portraits1 from "./portraits-1.png";
+import portraitsUpgraded0 from "./portraits-upgraded-0.png";
+import portraitsUpgraded1 from "./portraits-upgraded-1.png";
+import recon0 from "./recon-0.png";
+import recon1 from "./recon-1.png";
 
 /**
  * Pre-rendered 3D sprites. Sheets are baked offline by tools/sprite-baker from
@@ -75,12 +100,12 @@ interface EntitySheet {
 const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
   "anti-tank-drone": {
     urls: { 0: drone0, 1: drone1 },
-    frame: 64,
+    frame: 96,
     directional: true,
     standing: false,
-    displaySize: 60,
-    origin: { x: 0.5, y: 0.5 },
-    height: 19,
+    displaySize: 84,
+    origin: { x: 0.5, y: 0.602 },
+    height: 24,
     silhouette: true,
   },
   soldier: {
@@ -88,31 +113,27 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
     frame: 96,
     directional: true,
     standing: true,
-    displaySize: 80,
-    origin: { x: 0.5, y: 0.699 },
-    height: 37,
+    displaySize: 84,
+    origin: { x: 0.5, y: 0.733 },
+    height: 44,
   },
-  tank: {
-    urls: { 0: tank0, 1: tank1 },
+  grenadier: {
+    urls: { 0: grenadier0, 1: grenadier1 },
+    frame: 96,
+    directional: true,
+    standing: true,
+    displaySize: 88,
+    origin: { x: 0.5, y: 0.725 },
+    height: 44,
+  },
+  // The Troop Transport (#392): a ground jeep, drawn like the other vehicles.
+  "troop-transport": {
+    urls: { 0: troopTransport0, 1: troopTransport1 },
     frame: 96,
     directional: true,
     standing: false,
     displaySize: 84,
-    origin: { x: 0.5, y: 0.619 },
-    height: 32,
-    // The hull and turret rise about 35 pixels above the position at zoom 1,
-    // beyond the 700-unit hit radius, so clicks on them use the sprite.
-    silhouette: true,
-  },
-  // The Attack Helicopter (#328), sized like the Tank. The game lifts it to
-  // its flying height and draws its main rotor and shadow (rendering/helicopter.ts).
-  aircraft: {
-    urls: { 0: helicopter0, 1: helicopter1 },
-    frame: 96,
-    directional: true,
-    standing: false,
-    displaySize: 84,
-    origin: { x: 0.5, y: 0.619 },
+    origin: { x: 0.5, y: 0.557 },
     height: 22,
     silhouette: true,
   },
@@ -121,42 +142,61 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
     frame: 96,
     directional: true,
     standing: true,
-    displaySize: 80,
-    origin: { x: 0.5, y: 0.699 },
-    height: 37,
+    displaySize: 91,
+    origin: { x: 0.5, y: 0.722 },
+    height: 46,
   },
-  turret: {
-    urls: { 0: turret0, 1: turret1 },
-    frame: 112,
+  tank: {
+    urls: { 0: tank0, 1: tank1 },
+    frame: 160,
     directional: true,
     standing: false,
-    displaySize: 92,
-    origin: { x: 0.5, y: 0.619 },
-    height: 30,
-    // The baked gun reaches past the hit radius, so clicks on it use the
-    // sprite's visible pixels (the drawn barrel's picker is off for it).
+    displaySize: 152,
+    origin: { x: 0.5, y: 0.571 },
+    height: 44,
     silhouette: true,
   },
-  "sniper-tower": {
-    urls: { 0: sniperTower0, 1: sniperTower1 },
+  artillery: {
+    urls: { 0: artillery0, 1: artillery1 },
     frame: 160,
-    directional: false,
+    directional: true,
     standing: false,
-    displaySize: 120,
-    origin: { x: 0.5, y: 0.726 },
-    height: 84,
-    // The tower rises far above the hit radius, so clicks on it use the sprite.
+    displaySize: 164,
+    origin: { x: 0.5, y: 0.587 },
+    height: 48,
     silhouette: true,
   },
-  // A tracked dozer with a front blade, built in code (#412).
   bulldozer: {
     urls: { 0: bulldozer0, 1: bulldozer1 },
+    frame: 144,
+    directional: true,
+    standing: false,
+    displaySize: 138,
+    origin: { x: 0.5, y: 0.588 },
+    height: 40,
+    silhouette: true,
+  },
+  // The Attack Helicopter (#328). The game lifts it to its flying height and
+  // draws its main rotor and shadow (rendering/helicopter.ts).
+  aircraft: {
+    urls: { 0: helicopter0, 1: helicopter1 },
+    frame: 144,
+    directional: true,
+    standing: false,
+    displaySize: 146,
+    origin: { x: 0.5, y: 0.569 },
+    height: 30,
+    silhouette: true,
+  },
+  // The UAV (#589), drawn high above its ground shadow like every flyer.
+  uav: {
+    urls: { 0: uav0, 1: uav1 },
     frame: 96,
     directional: true,
     standing: false,
-    displaySize: 84,
-    origin: { x: 0.5, y: 0.6 },
-    height: 30,
+    displaySize: 76,
+    origin: { x: 0.5, y: 0.552 },
+    height: 18,
     silhouette: true,
   },
   medic: {
@@ -164,86 +204,118 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
     frame: 96,
     directional: true,
     standing: true,
-    displaySize: 80,
-    origin: { x: 0.5, y: 0.699 },
-    height: 37,
+    displaySize: 86,
+    origin: { x: 0.5, y: 0.733 },
+    height: 44,
   },
-  // The Sentinel's model carrying the rocket launcher; same camera and pose.
   "rpg-soldier": {
     urls: { 0: rpgSoldier0, 1: rpgSoldier1 },
     frame: 96,
     directional: true,
     standing: true,
-    displaySize: 80,
-    origin: { x: 0.5, y: 0.699 },
-    height: 37,
-  },
-  // The Sentinel's model as a broader Grenadier holding a grenade launcher in
-  // both hands (#192): a larger frame at the Sentinel's pixel density, so the
-  // launcher fits in every direction.
-  grenadier: {
-    urls: { 0: grenadier0, 1: grenadier1 },
-    frame: 136,
-    directional: true,
-    standing: true,
-    displaySize: 113,
-    origin: { x: 0.5, y: 0.641 },
-    height: 37,
+    displaySize: 92,
+    origin: { x: 0.5, y: 0.718 },
+    height: 45,
   },
   harvester: {
     urls: { 0: harvester0, 1: harvester1 },
-    frame: 80,
+    frame: 144,
     directional: true,
     standing: false,
-    displaySize: 84,
-    origin: { x: 0.5, y: 0.619 },
-    height: 30,
+    displaySize: 132,
+    origin: { x: 0.5, y: 0.588 },
+    height: 38,
+    silhouette: true,
   },
   // A ship is drawn from 16 headings and sits on the water at its position.
   gunboat: {
     urls: { 0: gunboat0, 1: gunboat1 },
-    frame: 96,
+    frame: 144,
     directional: true,
     standing: false,
-    displaySize: 104,
-    origin: { x: 0.5, y: 0.592 },
-    height: 30,
+    displaySize: 144,
+    origin: { x: 0.5, y: 0.58 },
+    height: 38,
+    silhouette: true,
   },
   port: {
     urls: { 0: port0, 1: port1 },
-    frame: 256,
+    frame: 288,
     directional: false,
     standing: false,
-    displaySize: 176,
-    origin: { x: 0.5, y: 0.659 },
-    height: 80,
-    // The crane rises well above the position, so clicks on it use the sprite.
+    displaySize: 196,
+    origin: { x: 0.5, y: 0.628 },
+    height: 86,
+    silhouette: true,
+  },
+  turret: {
+    urls: { 0: turret0, 1: turret1 },
+    frame: 112,
+    directional: true,
+    standing: false,
+    displaySize: 96,
+    origin: { x: 0.5, y: 0.591 },
+    height: 44,
+    silhouette: true,
+  },
+  "sniper-tower": {
+    urls: { 0: sniperTower0, 1: sniperTower1 },
+    frame: 192,
+    directional: false,
+    standing: false,
+    displaySize: 138,
+    origin: { x: 0.5, y: 0.714 },
+    height: 82,
+    silhouette: true,
+  },
+  "tunnel-entrance": {
+    urls: { 0: tunnelEntrance0, 1: tunnelEntrance1 },
+    frame: 160,
+    directional: false,
+    standing: false,
+    displaySize: 126,
+    origin: { x: 0.5, y: 0.617 },
+    height: 52,
+    silhouette: true,
+  },
+  "iron-dome": {
+    urls: { 0: ironDome0, 1: ironDome1 },
+    frame: 160,
+    directional: false,
+    standing: false,
+    displaySize: 124,
+    origin: { x: 0.5, y: 0.614 },
+    height: 56,
+    silhouette: true,
+  },
+  refinery: {
+    urls: { 0: refinery0, 1: refinery1 },
+    frame: 160,
+    directional: false,
+    standing: false,
+    displaySize: 124,
+    origin: { x: 0.5, y: 0.606 },
+    height: 52,
     silhouette: true,
   },
   "heavy-harvester": {
     urls: { 0: heavyHarvester0, 1: heavyHarvester1 },
-    frame: 96,
+    frame: 160,
     directional: true,
     standing: false,
-    displaySize: 100,
-    origin: { x: 0.5, y: 0.619 },
-    height: 36,
+    displaySize: 158,
+    origin: { x: 0.5, y: 0.587 },
+    height: 46,
+    silhouette: true,
   },
   headquarters: {
     urls: { 0: headquarters0, 1: headquarters1 },
     frame: 368,
     directional: false,
     standing: false,
-    // The army compound (#316) is drawn larger than the 3×3 footprint: its
-    // sandbag ring and outbuildings stand on the army yard around it.
-    displaySize: 339,
-    // A little above the baker's origin (0.593), so the bunker sits on the
-    // footprint's centre.
-    origin: { x: 0.5, y: 0.599 },
-    // The bar sits above the bunker's radar, about 95 pixels above the position
-    // at zoom 1.
-    height: 95,
-    // Clicks anywhere on the drawn compound are tested against the sprite.
+    displaySize: 218,
+    origin: { x: 0.5, y: 0.642 },
+    height: 94,
     silhouette: true,
   },
 };
@@ -252,8 +324,24 @@ export function entitySheet(kind: EntityKind): EntitySheet | undefined {
   return SHEETS[kind];
 }
 
-export const sheetTexture = (kind: EntityKind, owner: PlayerId): string =>
-  `${kind}-3d-${owner}`;
+export const UPGRADED_SHEETS: Partial<
+  Record<EntityKind, Record<PlayerId, string>>
+> = {
+  soldier: { 0: soldierUpgraded0, 1: soldierUpgraded1 },
+  "shielded-sentinel": {
+    0: shieldedSentinelUpgraded0,
+    1: shieldedSentinelUpgraded1,
+  },
+};
+
+export const sheetTexture = (
+  kind: EntityKind,
+  owner: PlayerId,
+  upgraded = false,
+): string =>
+  upgraded && UPGRADED_SHEETS[kind]
+    ? `${kind}-3d-upgraded-${owner}`
+    : `${kind}-3d-${owner}`;
 
 /** Frame of an entity's sheet that shows it facing a simulation angle. */
 export function sheetFrame(kind: EntityKind, facing: number): number {
@@ -265,6 +353,33 @@ export const ROCK_SHEET = {
   frame: 256,
   origin: { x: 0.5, y: 0.619 },
   frames: [0, 1, 2, 3, 4, 5],
+} as const;
+
+export const GRANITE_SHEET = {
+  texture: "granite-rocks",
+  frame: 256,
+  origin: { x: 0.5, y: 0.554 },
+  frames: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+  hero: [0, 1, 2, 3],
+  medium: [4, 5, 6, 7],
+  boulder: [8, 9, 10, 11],
+} as const;
+
+export const PINE_SHEET = {
+  texture: "verdant-pines",
+  frame: 256,
+  origin: { x: 0.5, y: 0.714 },
+  trees: [0, 1, 2, 3, 4, 5],
+  scrubs: [6, 7],
+} as const;
+
+export const CRYSTAL_SHEET = {
+  texture: "pbr-crystals",
+  frame: 160,
+  displaySize: 108,
+  origin: { x: 0.5, y: 0.635 },
+  active: [0, 1, 2, 3],
+  depletedOffset: 4,
 } as const;
 
 /**
@@ -294,13 +409,74 @@ export const TERRAIN_SHEET = {
 export const DRONE_SHEET = {
   urls: { 0: strikeDrone0, 1: strikeDrone1 } as Record<PlayerId, string>,
   texture: (owner: PlayerId) => `drone-3d-${owner}`,
-  frame: 64,
-  displaySize: 58,
+  frame: 96,
+  displaySize: 86,
+  origin: { x: 0.5, y: 0.599 },
+} as const;
+
+/**
+ * Dedicated 128x128 24° 3/4 hero-angle PBR portraits for all units and
+ * buildings (exact PR #444 PORTRAIT_KINDS order + tunnel-entrance).
+ */
+export const PORTRAIT_KINDS: readonly EntityKind[] = [
+  "headquarters",
+  "soldier",
+  "artillery",
+  "tank",
+  "anti-tank-drone",
+  "shielded-sentinel",
+  "aircraft",
+  "harvester",
+  "heavy-harvester",
+  "turret",
+  "sniper-tower",
+  "medic",
+  "bulldozer",
+  "rpg-soldier",
+  "grenadier",
+  "port",
+  "gunboat",
+  "tunnel-entrance",
+  "iron-dome",
+  "refinery",
+];
+
+export const PORTRAIT_SHEET = {
+  urls: { 0: portraits0, 1: portraits1 } as Record<PlayerId, string>,
+  texture: (owner: PlayerId) => `portraits-3d-${owner}`,
+  frame: 128,
+} as const;
+
+export const UPGRADED_PORTRAIT_KINDS: readonly EntityKind[] = [
+  "soldier",
+  "shielded-sentinel",
+];
+
+export const UPGRADED_PORTRAIT_SHEET = {
+  urls: { 0: portraitsUpgraded0, 1: portraitsUpgraded1 } as Record<
+    PlayerId,
+    string
+  >,
+  texture: (owner: PlayerId) => `portraits-3d-upgraded-${owner}`,
+  frame: 128,
+} as const;
+
+/** The recon quadcopter (#370): 16 headings per team, like the strike drone. */
+export const RECON_SHEET = {
+  urls: { 0: recon0, 1: recon1 } as Record<PlayerId, string>,
+  texture: (owner: PlayerId) => `recon-3d-${owner}`,
+  frame: 72,
+  displaySize: 78,
   origin: { x: 0.5, y: 0.569 },
 } as const;
 
 export function preloadSheets(scene: Phaser.Scene): void {
-  for (const owner of [0, 1] as const)
+  for (const owner of [0, 1] as const) {
+    scene.load.spritesheet(
+      RECON_SHEET.texture(owner),
+      RECON_SHEET.urls[owner],
+      { frameWidth: RECON_SHEET.frame, frameHeight: RECON_SHEET.frame },
+    );
     scene.load.spritesheet(
       DRONE_SHEET.texture(owner),
       DRONE_SHEET.urls[owner],
@@ -309,16 +485,54 @@ export function preloadSheets(scene: Phaser.Scene): void {
         frameHeight: DRONE_SHEET.frame,
       },
     );
+    scene.load.spritesheet(
+      PORTRAIT_SHEET.texture(owner),
+      PORTRAIT_SHEET.urls[owner],
+      {
+        frameWidth: PORTRAIT_SHEET.frame,
+        frameHeight: PORTRAIT_SHEET.frame,
+      },
+    );
+    scene.load.spritesheet(
+      UPGRADED_PORTRAIT_SHEET.texture(owner),
+      UPGRADED_PORTRAIT_SHEET.urls[owner],
+      {
+        frameWidth: UPGRADED_PORTRAIT_SHEET.frame,
+        frameHeight: UPGRADED_PORTRAIT_SHEET.frame,
+      },
+    );
+  }
   for (const [kind, sheet] of Object.entries(SHEETS))
-    for (const owner of [0, 1] as const)
+    for (const owner of [0, 1] as const) {
       scene.load.spritesheet(
         sheetTexture(kind as EntityKind, owner),
         sheet.urls[owner],
         { frameWidth: sheet.frame, frameHeight: sheet.frame },
       );
+      const upgradedUrls = UPGRADED_SHEETS[kind as EntityKind];
+      if (upgradedUrls) {
+        scene.load.spritesheet(
+          sheetTexture(kind as EntityKind, owner, true),
+          upgradedUrls[owner],
+          { frameWidth: sheet.frame, frameHeight: sheet.frame },
+        );
+      }
+    }
   scene.load.spritesheet(ROCK_SHEET.texture, mossRocks, {
     frameWidth: ROCK_SHEET.frame,
     frameHeight: ROCK_SHEET.frame,
+  });
+  scene.load.spritesheet(GRANITE_SHEET.texture, graniteRocks, {
+    frameWidth: GRANITE_SHEET.frame,
+    frameHeight: GRANITE_SHEET.frame,
+  });
+  scene.load.spritesheet(PINE_SHEET.texture, pines, {
+    frameWidth: PINE_SHEET.frame,
+    frameHeight: PINE_SHEET.frame,
+  });
+  scene.load.spritesheet(CRYSTAL_SHEET.texture, crystals, {
+    frameWidth: CRYSTAL_SHEET.frame,
+    frameHeight: CRYSTAL_SHEET.frame,
   });
   scene.load.spritesheet(TERRAIN_SHEET.texture, terrain, {
     frameWidth: TERRAIN_SHEET.frame,
@@ -386,15 +600,47 @@ export interface PortraitRegion {
 }
 
 /**
- * The frame of `kind`'s baked sheet that faces the viewer, if it has one:
- * frame 4 of a directional sheet (facing down the screen), or the single
- * frame of a building's sheet, at that sheet's own frame size.
+ * Dedicated 128x128 hero-angle portrait frame for `kind` if loaded; falls back
+ * to frame 4 of the unit's battlefield sheet (exact PR #444 contract).
  */
 export function portraitFrame(
   scene: Phaser.Scene,
   kind: EntityKind,
   owner: PlayerId,
+  upgraded = false,
 ): PortraitRegion | undefined {
+  if (upgraded) {
+    const upIndex = UPGRADED_PORTRAIT_KINDS.indexOf(kind);
+    const upKey = UPGRADED_PORTRAIT_SHEET.texture(owner);
+    if (upIndex >= 0 && scene.textures?.exists(upKey)) {
+      const image = scene.textures
+        .get(upKey)
+        .getSourceImage() as HTMLImageElement;
+      const size = UPGRADED_PORTRAIT_SHEET.frame;
+      return {
+        image,
+        x: upIndex * size,
+        y: 0,
+        width: size,
+        height: size,
+      };
+    }
+  }
+  const index = PORTRAIT_KINDS.indexOf(kind);
+  const portraitKey = PORTRAIT_SHEET.texture(owner);
+  if (index >= 0 && scene.textures?.exists(portraitKey)) {
+    const image = scene.textures
+      .get(portraitKey)
+      .getSourceImage() as HTMLImageElement;
+    const size = PORTRAIT_SHEET.frame;
+    return {
+      image,
+      x: index * size,
+      y: 0,
+      width: size,
+      height: size,
+    };
+  }
   const sheet = SHEETS[kind],
     key = sheetTexture(kind, owner);
   if (!sheet || !scene.textures?.exists(key)) return undefined;

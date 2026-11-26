@@ -1,5 +1,6 @@
 import type { DamageObserver } from "./entities";
 import type { GameState } from "@bac/shared";
+import { TERRITORY, type TerritoryRules } from "@bac/content";
 import { applyCommand } from "./commands/apply-command";
 import { isProducer } from "./commands/producers";
 import { production } from "./systems/production";
@@ -11,10 +12,13 @@ import { resolveBaseBlasts } from "./systems/base-blast";
 import { resolveWrecks } from "./systems/crashes";
 import { separateFlyers } from "./systems/flight";
 import { resolveDrones } from "./systems/drones";
+import { resolveRecons } from "./systems/recon";
 import { resolveRepairs } from "./buildings/repair";
 import { maintainTunnels, updateTunnelUnit } from "./tunnels/transit";
 import { resolveSupplyDrops } from "./systems/supply-drops";
 import { revealVision } from "./systems/vision";
+import { updateCamouflage } from "./systems/camouflage";
+import { updateTerritory } from "./systems/territory";
 import { passageActions, updatePassageMove } from "./systems/passage-move";
 import { resolveCableCar } from "./systems/cable-car";
 import {
@@ -23,7 +27,15 @@ import {
   recordSurvivalUnits,
 } from "./systems/survival";
 
-export function step(state: GameState, observer?: DamageObserver): void {
+/**
+ * Advances the match by one tick. `territory` overrides the territory rules,
+ * so experiments can compare rule variants (#365); play uses the default.
+ */
+export function step(
+  state: GameState,
+  observer?: DamageObserver,
+  territory: TerritoryRules = TERRITORY,
+): void {
   if (state.outcome !== "playing") return;
   creditSurvivalWaves(state);
   const ready = state.commands.filter((c) => c.tick <= state.tick);
@@ -35,6 +47,8 @@ export function step(state: GameState, observer?: DamageObserver): void {
   // Drones fly before units act: a rifle that fires at a drone this tick has
   // spent its shot on it.
   resolveDrones(state, observer);
+  // Recon drones fly before units act too, for the same reason.
+  resolveRecons(state);
   const passages = passageActions(state);
   for (const entity of state.entities)
     if (
@@ -47,7 +61,7 @@ export function step(state: GameState, observer?: DamageObserver): void {
       else {
         const action = passages?.get(entity.id);
         if (action) updatePassageMove(state, entity, action);
-        else updateUnit(state, entity, observer);
+        else updateUnit(state, entity, observer, territory);
       }
     }
   // After every unit has moved: helicopters keep their distance (#328).
@@ -59,8 +73,11 @@ export function step(state: GameState, observer?: DamageObserver): void {
   if (state.tunnels.length) maintainTunnels(state);
   resolveCableCar(state);
   resolveSupplyDrops(state);
+  updateCamouflage(state);
   revealVision(state);
   resolveBaseBlasts(state, observer);
+  if (state.tick % territory.updateIntervalTicks === 0)
+    updateTerritory(state, territory);
   recordSurvivalUnits(state);
   protectSurvivalHeadquarters(state);
   resolveOutcome(state);

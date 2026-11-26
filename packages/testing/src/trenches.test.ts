@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { TILE } from "@bac/shared";
-import { TRENCH_COST, TRENCH_LIMIT, tileCenter } from "@bac/content";
+import { MINE_COST, TRENCH_COST, TRENCH_LIMIT, tileCenter } from "@bac/content";
 import {
   createGame,
   observe,
+  validateCommand,
   validateTrench,
   findPath,
   hasTrench,
@@ -105,6 +106,79 @@ describe("trench digging", () => {
           "Invalid trench list",
         );
       }
+    },
+  );
+
+  // Tiles near each side's own base, outside vantage and enemy build areas.
+  const mineSites = { 0: [12, 36, 2], 1: [59, 11, -2] } as const;
+
+  it.each([0, 1] as const)(
+    "refuses a mine in player %i's own trench without spending credits or a slot",
+    (owner) => {
+      const [x, y, dx] = mineSites[owner];
+      const state = createGame(2026);
+      state.entities = state.entities.filter((e) => e.kind === "headquarters");
+      state.players[owner].credits = 1000;
+      const digger = spawnEntity(state, "soldier", owner, tileCenter(x, y));
+      const control = spawnEntity(
+        state,
+        "soldier",
+        owner,
+        tileCenter(x + dx, y),
+      );
+      const mine = (sentinelId: number) =>
+        ({
+          type: "place-mine",
+          playerId: owner,
+          tick: state.tick,
+          sentinelId,
+        }) as const;
+      const denied = {
+        ok: false,
+        reason: "Mines cannot go in your own trench.",
+      };
+
+      // Same tick: a queued trench on the Sentinel's tile already refuses the mine.
+      expect(
+        submitCommand(state, {
+          type: "dig-trench",
+          playerId: owner,
+          tick: state.tick,
+          sentinelId: digger.id,
+          tileX: x,
+          tileY: y,
+        }),
+      ).toEqual({ ok: true });
+      expect(submitCommand(state, mine(digger.id))).toEqual({
+        ok: false,
+        reason: "A trench is queued on this tile.",
+      });
+      step(state);
+      expect(state.trenches).toEqual([{ owner, tileX: x, tileY: y }]);
+
+      // Trench first, then mine: refused by validation for the player's own view too.
+      expect(validateCommand(state, mine(digger.id))).toEqual(denied);
+      expect(validateCommand(observe(state, owner), mine(digger.id))).toEqual(
+        denied,
+      );
+      // Execution repeats the check, so a command that skipped validation does nothing.
+      const credits = state.players[owner].credits;
+      state.commands.push(mine(digger.id));
+      step(state);
+      expect(state.players[owner].credits).toBe(credits);
+      expect(state.mines).toEqual([]);
+
+      // Open ground beside the trench still accepts a mine.
+      expect(submitCommand(state, mine(control.id))).toEqual({ ok: true });
+      step(state);
+      expect(state.players[owner].credits).toBe(credits - MINE_COST);
+      expect(state.mines).toEqual([{ owner, tileX: x + dx, tileY: y }]);
+
+      // Mine first, then trench: digging on the friendly mine is still refused.
+      expect(validateTrench(state, owner, control.id, x + dx, y)).toEqual({
+        ok: false,
+        reason: "Mine occupies this tile.",
+      });
     },
   );
 

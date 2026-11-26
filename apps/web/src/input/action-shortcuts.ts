@@ -27,10 +27,15 @@ export const BUILD_SHORTCUTS: Partial<Record<ConstructibleKind, string>> = {
 /** Letter for the Select combat units button. */
 export const SELECT_ARMY_SHORTCUT = "G";
 
+/** Letter for the Camouflage button: V for "vanish" (#321). */
+export const CAMOUFLAGE_SHORTCUT = "V";
+
 export type ShortcutAction =
   | { type: "produce"; kind: UnitKind }
   | { type: "build"; kind: ConstructibleKind }
-  | { type: "select-army" };
+  | { type: "select-army" }
+  | { type: "select-idle-combat" }
+  | { type: "camouflage" };
 
 const ACTIONS = new Map<string, ShortcutAction>([
   ...Object.entries(PRODUCTION_SHORTCUTS).map(
@@ -46,6 +51,7 @@ const ACTIONS = new Map<string, ShortcutAction>([
     ],
   ),
   [`Key${SELECT_ARMY_SHORTCUT}`, { type: "select-army" }],
+  [`Key${CAMOUFLAGE_SHORTCUT}`, { type: "camouflage" }],
 ]);
 
 /** Where typing belongs to the page rather than to battlefield shortcuts. */
@@ -59,7 +65,7 @@ export function isTextEntryTarget(target: EventTarget | null): boolean {
 
 export type ShortcutKeyEvent = Pick<
   KeyboardEvent,
-  "code" | "ctrlKey" | "metaKey" | "altKey" | "target"
+  "code" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey" | "target"
 >;
 
 /**
@@ -71,6 +77,8 @@ export function shortcutAction(event: ShortcutKeyEvent): ShortcutAction | null {
   const action = ACTIONS.get(event.code);
   if (!action || event.ctrlKey || event.metaKey || event.altKey) return null;
   if (isTextEntryTarget(event.target)) return null;
+  if (action.type === "select-army" && event.shiftKey)
+    return { type: "select-idle-combat" };
   return action;
 }
 

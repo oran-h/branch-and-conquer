@@ -1,8 +1,9 @@
 import type { UnitDefinition } from "@bac/shared";
 /**
  * A harbor on a river bank. It trains ships (see `producer` on the Gunboat),
- * does not fight, and is built like a defense: placed on a shore tile within
- * `PORT_RADIUS_TILES` of the headquarters. First balance guess, to be tuned
+ * does not fight, and is built like a defense: placed on a shore tile of the
+ * builder's territory connected to its headquarters (#365). First balance
+ * guess, to be tuned
  * by playing (#312).
  */
 export const portDefinition: UnitDefinition = {

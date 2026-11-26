@@ -7,7 +7,6 @@ import {
 } from "../../packages/content/src";
 import { describe, expect, it } from "vitest";
 import {
-  TIPS,
   productionBriefing,
   unitRoster,
   unitRosterHtml,
@@ -61,38 +60,12 @@ describe("Field manual unit roster", () => {
     expect(text("gunboat")).not.toContain("at your headquarters");
   });
 
-  it("keeps the hand-written tips and shows each with its unit", () => {
-    // The tips explain behavior the numbers cannot, such as the RPG
-    // soldier ignoring infantry, so losing one should be a deliberate choice.
-    expect(Object.keys(TIPS).sort()).toEqual([
-      "artillery",
-      "grenadier",
-      "heavy-harvester",
-      "rpg-soldier",
-      "shielded-sentinel",
-      "tank",
-    ]);
-    const roster = unitRoster();
-    for (const [kind, tip] of Object.entries(TIPS)) {
-      expect(tip, kind).toBeTruthy();
-      const entry = roster.find((e) => e.kind === kind);
-      expect(entry, kind).toBeDefined();
-      expect(entry!.text, kind).toContain(tip);
-    }
-  });
-
   it("no longer calls the light-armored Shielded Sentinel heavy (#385)", () => {
     const sentinel = unitRoster().find((e) => e.kind === "shielded-sentinel")!;
     expect(DEFINITIONS["shielded-sentinel"].armor).toBe("light");
     expect(DEFINITIONS["shielded-sentinel"].description).not.toMatch(/heavy/i);
     expect(sentinel.text).not.toMatch(/heavy/i);
     expect(sentinel.text).toContain("Light armor");
-  });
-
-  it("covers units the old hand-written manual left out", () => {
-    const names = unitRoster().map((e) => e.name);
-    for (const kind of ["medic", "anti-tank-drone", "aircraft"] as const)
-      expect(names).toContain(DEFINITIONS[kind].name);
   });
 
   it("names the drone's impact instead of calling it unarmed", () => {

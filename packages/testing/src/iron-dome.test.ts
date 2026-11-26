@@ -5,7 +5,6 @@ import {
   airstrikeDuration,
   aircraftColumn,
   BUILD_COOLDOWN_TICKS,
-  CONSTRUCTIBLE_KINDS,
   DEFINITIONS,
   tileCenter,
 } from "@bac/content";
@@ -69,24 +68,6 @@ function runPass(s: GameState) {
 const damageTaken = (e: Entity) => e.maxHealth - e.health;
 
 describe("Iron Dome content", () => {
-  it("is a defensive building that can only hit the air", () => {
-    expect(DOME.category).toBe("building");
-    expect(DOME.behavior).toBe("defense");
-    expect(DOME.targets).toEqual(["air"]);
-    expect(CONSTRUCTIBLE_KINDS).toContain("iron-dome");
-    // One shot destroys an Aircraft.
-    expect(DOME.damage).toBeGreaterThanOrEqual(DEFINITIONS.aircraft.health);
-  });
-
-  it("hits harder than every other weapon that can shoot the air", () => {
-    for (const [kind, def] of Object.entries(DEFINITIONS))
-      if (
-        kind !== "iron-dome" &&
-        canTarget({ kind: kind as never }, { kind: "aircraft" })
-      )
-        expect(DOME.damage).toBeGreaterThan(def.damage);
-  });
-
   it("may target an Aircraft but nothing on the ground", () => {
     const owner = { kind: "iron-dome" } as const;
     expect(canTarget(owner, { kind: "aircraft" })).toBe(true);

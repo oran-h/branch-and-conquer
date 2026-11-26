@@ -87,7 +87,7 @@ describe("building placement", () => {
     s.map.deposits.push({ id: 99, ...tileCenter(13, 35), amount: 5000 });
     spawnEntity(s, "soldier", 0, tileCenter(13, 39));
     const cases: [number, number, string][] = [
-      [17, 37, "Too far from your headquarters."],
+      [17, 37, "Build on your territory, connected to your headquarters."],
       [14, 37, "Terrain blocks construction there."],
       [10, 37, "Keep the headquarters exits clear."],
       [13, 35, "Crystals are in the way."],
@@ -112,7 +112,7 @@ describe("building placement", () => {
     // Red cannot build in range of the blue headquarters.
     expect(build(s, 13, 37, 1)).toEqual({
       ok: false,
-      reason: "Too far from your headquarters.",
+      reason: "Build on your territory, connected to your headquarters.",
     });
     expect(s.commands).toEqual([]);
   });

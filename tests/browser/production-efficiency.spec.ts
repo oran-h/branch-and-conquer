@@ -36,6 +36,7 @@ test("researches headquarters efficiency and displays shorter production at both
   await expect(status).toHaveText("◆ 300");
   await expect(soldier.locator(".unit-time")).toHaveText("5 sec");
   const spent = await spending();
+  await page.locator("#production-group-toggle-upgrades").click();
   await upgrade.click();
   await expect.poll(spending).toBe(spent + 300);
   await pause.click();
@@ -70,6 +71,7 @@ test("researches headquarters efficiency and displays shorter production at both
   await page.screenshot({ path: info.outputPath("efficiency-researched.png") });
 
   await resume.click();
+  await page.locator("#production-group-toggle-infantry").click();
   await soldier.click();
   await soldier.click();
   await pause.click();
@@ -94,7 +96,10 @@ test("researches headquarters efficiency and displays shorter production at both
   await expect(rows.nth(1).locator("small")).toHaveText(
     `${Math.ceil((queue[0]!.remaining + 80) / 20)}s`,
   );
-  await expect(rows.nth(1).locator("button")).toContainText("Refund 90");
+  await expect(rows.nth(1).locator("button")).toHaveAttribute(
+    "aria-label",
+    "Cancel Sentinel · Refund 90 credits",
+  );
   await rows.nth(1).scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath("efficiency-queue.png") });
   await page.evaluate(() => window.__BAC__!.advance(200));

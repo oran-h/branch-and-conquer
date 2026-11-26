@@ -1,3 +1,4 @@
+import type { OpeningKind } from "./openings";
 import type { PlayerId, Point, Battlefield } from "./world";
 import type { Entity, EntityKind } from "./entities";
 import type { GameCommand } from "./commands";
@@ -16,15 +17,22 @@ export interface PlayerState {
   produced: number;
   /** First tick at which this player may place another building. */
   nextBuildTick: number;
+  /** Camouflage gathered and not yet spent (#321), at most the stock limit. */
+  camouflage: number;
+  /** Strike drones ready to launch (#159). */
+  drones: number;
+  /** Tick at which the next drone is earned while below the maximum. */
+  nextDroneTick: number;
   /**
    * Research bought by this player: the tick at which each upgrade takes
    * effect. A missing key means the upgrade has not been bought.
    */
   upgrades: Partial<Record<UpgradeKind, number>>;
-  /** Strike drones ready to launch (#159). */
-  drones: number;
-  /** Tick at which the next drone is earned while below the maximum. */
-  nextDroneTick: number;
+  /**
+   * The map scan lasts while `state.tick < scanUntil`. Optional so snapshots
+   * made before scans existed restore as if no scan was ever bought.
+   */
+  scanUntil?: number;
 }
 
 export type BattleEvent = {
@@ -39,6 +47,13 @@ export type BattleEvent = {
     shield: "none" | "absorbed" | "broken";
   };
   entityId: number;
+  /**
+   * For a heal: the unit healed (#321), so a heal on a camouflaged unit stays
+   * hidden from the enemy wherever that unit has moved since. The other
+   * side sees it only while it can observe that unit. Older snapshots' heals
+   * have none.
+   */
+  healedId?: number;
   from: Point;
   to: Point;
   owner: PlayerId;
@@ -57,6 +72,8 @@ export type BattleEvent = {
         | "crystal-pickup"
         | "airstrike-impact"
         | "drone-launch"
+        | "recon-launch"
+        | "recon-down"
         | "strike-drone-impact"
         | "drone-down"
         | "intercept"
@@ -177,6 +194,42 @@ export interface SupplyDrop {
   progress: number;
 }
 
+/** A waypoint of a recon drone's route. */
+export interface RouteTile {
+  tileX: number;
+  tileY: number;
+}
+
+/**
+ * A recon drone (#370) flying one pass along its route. `leg` is the index of
+ * the waypoint it is flying to; it is removed at the last waypoint or at
+ * `endTick`, whichever comes first.
+ */
+export interface ReconFlight {
+  /** Unique within the match, taken from the entity id sequence. */
+  id: number;
+  owner: PlayerId;
+  headquartersId: number;
+  /** Current position, in world units. */
+  x: number;
+  y: number;
+  route: RouteTile[];
+  leg: number;
+  health: number;
+  launchTick: number;
+  endTick: number;
+}
+
+/**
+ * The territory border (#365), row-major like `explored`. `owner` is -1 for
+ * a neutral tile, otherwise the owning player. `progress` is the capture in
+ * progress: positive toward player 0, negative toward player 1.
+ */
+export interface TerritoryState {
+  owner: number[];
+  progress: number[];
+}
+
 export interface GameState {
   tunnels: TunnelConnection[];
   cableCar?: CableCarState;
@@ -184,6 +237,7 @@ export interface GameState {
   wrecks: FallingWreck[];
   baseBlasts: BaseBlast[];
   drones: DroneFlight[];
+  recons: ReconFlight[];
   mines: CrystalMine[];
   trenches: Trench[];
   /**
@@ -192,6 +246,8 @@ export interface GameState {
    */
   explored: [number[], number[]];
   supplyDrop: SupplyDrop | null;
+  /** Absent only in snapshots made before territory; `restore` fills it. */
+  territory?: TerritoryState;
   version: 1;
   seed: number;
   difficulty: Difficulty;
@@ -210,6 +266,8 @@ export interface GameState {
    * before modes existed are unchanged.
    */
   mode?: "survival" | "naval";
+  /** Skirmish start; absent in legacy/Standard snapshots and other modes. */
+  opening?: OpeningKind;
   /** Survival progress (issue #230); present exactly when `mode` is `"survival"`. */
   survival?: SurvivalState;
 }

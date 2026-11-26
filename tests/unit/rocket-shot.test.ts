@@ -34,7 +34,7 @@ describe("RPG missile", () => {
   it("flies from the launcher to the target over its flight, then bursts", () => {
     const positions: number[] = [0.5, 1.5, 2.5].map((time) => {
       const { g, graphics } = drawing();
-      drawRocketShot(graphics, from, to, time, false);
+      drawRocketShot(graphics, from, to, time, false, 0);
       expect(g.strokeCircle).not.toHaveBeenCalled();
       return body(g)!;
     });
@@ -47,7 +47,7 @@ describe("RPG missile", () => {
 
     // On arrival the missile is gone and the burst is at the target.
     const { g, graphics } = drawing();
-    drawRocketShot(graphics, from, to, ROCKET_FLIGHT, false);
+    drawRocketShot(graphics, from, to, ROCKET_FLIGHT, false, 0);
     expect(body(g)).toBeNull();
     expect(g.strokeCircle.mock.calls[0]!.slice(0, 2)).toEqual([to.x, to.y]);
   });
@@ -60,7 +60,7 @@ describe("RPG missile", () => {
   it("draws nothing before the shot or after its lifetime", () => {
     for (const time of [-0.5, ROCKET_LIFETIME]) {
       const { g, graphics } = drawing();
-      drawRocketShot(graphics, from, to, time, false);
+      drawRocketShot(graphics, from, to, time, false, 0);
       expect(g.fillCircle).not.toHaveBeenCalled();
       expect(g.lineBetween).not.toHaveBeenCalled();
     }
@@ -68,7 +68,7 @@ describe("RPG missile", () => {
 
   it("does not move with reduced motion: a static trail and burst at once", () => {
     const { g, graphics } = drawing();
-    drawRocketShot(graphics, from, to, 0.5, true);
+    drawRocketShot(graphics, from, to, 0.5, true, 0);
     expect(body(g)).toBeNull();
     expect(g.lineBetween.mock.calls).toEqual([[0, 0, 100, 0]]);
     expect(g.fillCircle.mock.calls).toEqual([[100, 0, 9]]);

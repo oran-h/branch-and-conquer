@@ -14,6 +14,7 @@ import type { BattleScene } from "../game/BattleScene";
 import { view } from "../game/session";
 import { $ } from "./dom";
 import { openPausingDialog } from "./settings-dialog";
+import { TutorialCommandCue } from "./tutorial-command-cue";
 
 interface StepText {
   /** Short name in the checklist. */
@@ -113,6 +114,7 @@ export function tutorialCard(): string {
 
 /** Keeps the tutorial card in step with the guided match. */
 export class TutorialCard {
+  private readonly commandCue = new TutorialCommandCue();
   // Per-run presentation state, reset whenever a new tutorial run starts.
   private run: Tutorial | null = null;
   private dismissed = false;
@@ -134,6 +136,7 @@ export class TutorialCard {
       );
     });
     $("tutorial-continue").addEventListener("click", () => {
+      this.battle.continueTutorial();
       this.dismissed = true;
       this.update();
     });
@@ -149,6 +152,7 @@ export class TutorialCard {
     // A restart replaces the director: the new run starts with a fresh card,
     // so a completion card dismissed in an earlier run shows again.
     if (tutorial !== this.run) {
+      this.commandCue.update(null, false);
       this.run = tutorial;
       this.dismissed = false;
       this.shown = null;
@@ -159,9 +163,13 @@ export class TutorialCard {
       !view.started ||
       view.state.outcome !== "playing" ||
       (tutorial.step === null && this.dismissed);
-    if (!tutorial || card.hidden) return;
+    if (!tutorial || card.hidden) {
+      this.commandCue.update(null, false);
+      return;
+    }
 
     const step = tutorial.step;
+    this.commandCue.update(step, step !== null && this.battle.holding);
     $("tutorial-step-view").hidden = step === null;
     $("tutorial-done-view").hidden = step !== null;
     $("tutorial-end").hidden = step === null;

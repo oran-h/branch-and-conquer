@@ -3,18 +3,22 @@ import { drawTunnelEntrance } from "./units/tunnel-entrance";
 import { drawShieldedSentinel } from "./units/shielded-sentinel";
 import { drawSoldier } from "./units/soldier";
 import { drawAircraft } from "./units/aircraft";
+import { drawUav } from "./units/uav";
+import { drawTroopTransport } from "./units/troop-transport";
 import { drawHarvester } from "./units/harvester";
 import { drawAntiTankDrone } from "./units/anti-tank-drone";
 import { drawTank } from "./units/tank";
 import { drawHeadquarters } from "./units/headquarters";
 import { drawTurret } from "./units/turret";
 import { drawSniperTower } from "./units/sniper-tower";
+import { drawWall } from "./units/wall";
 import { drawRefinery } from "./units/refinery";
 import { drawMedic } from "./units/medic";
 import { drawArtillery } from "./units/artillery";
 import { drawCommander } from "./units/commander";
 import { drawBulldozer } from "./units/bulldozer";
 import { drawRpgSoldier } from "./units/rpg-soldier";
+import { drawFlakTruck } from "./units/flak-truck";
 import {
   drawIronDome,
   IRON_DOME_MUZZLE,
@@ -142,6 +146,26 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     tracer: "salvo",
     damageMarks: true,
   },
+  // High above the helicopter layer (#589).
+  uav: {
+    draw: drawUav,
+    textureSize: 96,
+    displaySize: 72,
+    selectionRadius: 24,
+    hitRadius: 600,
+    symbol: "✈",
+    altitude: 64,
+    tracer: "rocket",
+    damageMarks: true,
+  },
+  "troop-transport": {
+    draw: drawTroopTransport,
+    textureSize: 96,
+    displaySize: 64,
+    selectionRadius: 24,
+    hitRadius: 550,
+    symbol: "▣",
+  },
   artillery: {
     draw: drawArtillery,
     textureSize: 96,
@@ -181,6 +205,17 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     selectionRadius: 21,
     hitRadius: 520,
     symbol: "★",
+  },
+  "flak-truck": {
+    draw: drawFlakTruck,
+    textureSize: 96,
+    displaySize: 52,
+    selectionRadius: 24,
+    hitRadius: 650,
+    symbol: "◬",
+    tracer: "light",
+    damageMarks: true,
+    wreckSmoke: true,
   },
   medic: {
     draw: drawMedic,
@@ -244,8 +279,8 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     selectionRadius: 24,
     hitRadius: 600,
     symbol: "◈",
-    // Muzzle height of the baked turret's gun.
-    barrel: { pivotY: 16, length: 24, width: 6, baked: true },
+    // Muzzle height of the baked 16-direction 3D PBR turret's twin gun.
+    barrel: { pivotY: 22, length: 24, width: 6, baked: true },
     damageMarks: true,
     wreckSmoke: true,
   },
@@ -256,12 +291,20 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     selectionRadius: 24,
     hitRadius: 650,
     symbol: "⌾",
-    // The rifle rests on the baked tower's platform, under the roof.
-    barrel: { pivotY: 40, length: 30, width: 4 },
+    barrel: { pivotY: 56, length: 32, width: 4 },
     reloadRing: true,
     tracer: "heavy",
     damageMarks: true,
     wreckSmoke: true,
+  },
+  wall: {
+    draw: drawWall,
+    textureSize: 64,
+    displaySize: 44,
+    selectionRadius: 20,
+    hitRadius: 500,
+    symbol: "▰",
+    damageMarks: true,
   },
   "iron-dome": {
     draw: drawIronDome,
@@ -284,6 +327,7 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     selectionRadius: 44,
     hitRadius: 1200,
     symbol: "⚓",
+    damageMarks: true,
     wreckSmoke: true,
   },
   gunboat: {
@@ -294,6 +338,7 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     hitRadius: 900,
     symbol: "≋",
     tracer: "heavy",
+    damageMarks: true,
     wreckSmoke: true,
     sideView: true,
   },

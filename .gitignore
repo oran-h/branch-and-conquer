@@ -9,3 +9,4 @@ output/
 .DS_Store
 .wrangler/
 .playwright-cli/
+tools/render-studio/assets/

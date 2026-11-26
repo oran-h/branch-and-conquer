@@ -1,9 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 import { DEFINITIONS, UNIT_KINDS } from "../../packages/content/src/index";
-import { groupProductionUnits } from "../../apps/web/src/ui/production-groups";
+import {
+  groupProductionUnits,
+  productionGroupOf,
+  type ProductionGroupId,
+} from "../../apps/web/src/ui/production-groups";
 
-// The production menu groups unit tiles into collapsible categories with one
-// detail line under them. Only the Sentinel category starts expanded.
+// The production menu groups unit tiles into horizontal category tabs with one
+// detail line under them. Only the Sentinel category starts active.
 
 const PROMPT = "Point or tab to a unit for details.";
 const START_CREDITS = 360;
@@ -26,16 +30,17 @@ function idleText(credits: number): string {
   return `${PROMPT}${blocked.map(name).join(", ")}: Not enough credits.`;
 }
 
+const escapeRegExp = (text: string) =>
+  text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 /** Enabled tiles in displayed group order. */
 const affordable = (credits: number) =>
   HQ_KINDS.filter((k) => DEFINITIONS[k].cost <= credits);
 
-async function expandAllGroups(page: Page) {
-  for (const group of GROUPS) {
-    const toggle = page.locator(`#production-group-toggle-${group.id}`);
-    if ((await toggle.getAttribute("aria-expanded")) !== "true") {
-      await toggle.click();
-    }
+async function selectGroupTab(page: Page, groupId: ProductionGroupId) {
+  const toggle = page.locator(`#production-group-toggle-${groupId}`);
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") {
+    await toggle.click();
   }
 }
 
@@ -90,7 +95,7 @@ test("production categories start with only Infantry expanded, fit without scrol
 
   // One tile per unit across the ordered categories.
   const ids = await page
-    .locator("#production-grid .production-button")
+    .locator('#production-grid .production-button[id^="produce-"]')
     .evaluateAll((tiles) => tiles.map((t) => t.id));
   expect(ids).toEqual(ORDERED_KINDS.map((k) => `produce-${k}`));
 
@@ -113,6 +118,15 @@ test("production categories start with only Infantry expanded, fit without scrol
     }
   }
 
+  // The RPG Soldier is a foot soldier: its tile is in the Infantry body, not
+  // in Vehicles & Siege, although its rockets are a cannon weapon (#556).
+  await expect(
+    page.locator("#production-group-body-infantry #produce-rpg-soldier"),
+  ).toBeVisible();
+  await expect(
+    page.locator("#production-group-body-vehicles #produce-rpg-soldier"),
+  ).toHaveCount(0);
+
   // Opening state (Sentinel group + collapsed headers + queue heading) fits without scrolling.
   const queue = (await page.locator(".queue-heading").boundingBox())!;
   const infantryBoxes = [];
@@ -126,34 +140,53 @@ test("production categories start with only Infantry expanded, fit without scrol
     expect(box.y + box.height).toBeLessThanOrEqual(frame.y + frame.height);
   }
 
-  // Keyboard Enter expands a collapsed category, and clicking collapses it back.
+  await expect(
+    page.locator("#production-group-body-infantry #produce-rpg-soldier"),
+  ).toBeVisible();
+  await page.screenshot({
+    path: test.info().outputPath("infantry-roster.png"),
+  });
+
+  // Keyboard Enter and ArrowRight/ArrowLeft switch the active category tab in place.
   const vehiclesToggle = page.locator("#production-group-toggle-vehicles");
   await vehiclesToggle.focus();
   await page.keyboard.press("Enter");
   await expect(vehiclesToggle).toHaveAttribute("aria-expanded", "true");
+  await expect(
+    page.locator("#production-group-toggle-infantry"),
+  ).toHaveAttribute("aria-expanded", "false");
   await expect(page.locator("#produce-tank")).toBeVisible();
-
-  await expandAllGroups(page);
-  const first = (await page.locator(`#produce-${HQ_KINDS[0]}`).boundingBox())!;
-  for (const kind of HQ_KINDS) {
-    const tile = page.locator(`#produce-${kind}`);
-    await expect(tile).toBeVisible();
-    const box = (await tile.boundingBox())!;
-    expect(box.width).toBeCloseTo(first.width, 0);
-    expect(box.height).toBeCloseTo(first.height, 0);
-    const definition = DEFINITIONS[kind];
-    await expect(tile).toContainText(definition.name);
-    await expect(tile).toContainText(`◆ ${definition.cost}`);
-    await expect(tile).toContainText(`${definition.buildTicks / 20} sec`);
-    await expect(tile).not.toContainText(definition.description);
-  }
-
-  // Collapsing Infantry hides its tiles without affecting other categories.
-  const infantryToggle = page.locator("#production-group-toggle-infantry");
-  await infantryToggle.click();
-  await expect(infantryToggle).toHaveAttribute("aria-expanded", "false");
   await expect(page.locator("#produce-soldier")).toBeHidden();
-  await expect(page.locator("#produce-tank")).toBeVisible();
+
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator("#production-group-toggle-support")).toBeFocused();
+  await expect(
+    page.locator("#production-group-toggle-support"),
+  ).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator("#produce-harvester")).toBeVisible();
+  await expect(page.locator("#produce-tank")).toBeHidden();
+
+  // Every category tab keeps uniform tile sizes and fits without scrolling the sidebar.
+  let referenceBox: { width: number; height: number } | null = null;
+  for (const group of HQ_GROUPS) {
+    await selectGroupTab(page, group.id);
+    expect(
+      await sidebar.evaluate((e) => e.scrollHeight <= e.clientHeight),
+    ).toBe(true);
+    for (const kind of group.kinds) {
+      const tile = page.locator(`#produce-${kind}`);
+      await expect(tile).toBeVisible();
+      const box = (await tile.boundingBox())!;
+      if (!referenceBox) referenceBox = box;
+      expect(box.width).toBeCloseTo(referenceBox.width, 0);
+      expect(box.height).toBeCloseTo(referenceBox.height, 0);
+      const definition = DEFINITIONS[kind];
+      await expect(tile).toContainText(definition.name);
+      await expect(tile).toContainText(`◆ ${definition.cost}`);
+      await expect(tile).toContainText(`${definition.buildTicks / 20} sec`);
+      await expect(tile).not.toContainText(definition.description);
+    }
+  }
 });
 
 test("the first queued unit and its cancel button fit below the full roster", async ({
@@ -183,12 +216,13 @@ test("the detail line follows the pointer and explains blocked units", async ({
   page,
 }) => {
   await start(page);
-  await expandAllGroups(page);
   const detail = page.locator("#production-detail");
   // At the opening, units the starting credits cannot buy are listed.
   await expect(detail).toHaveText(idleText(START_CREDITS));
+  await selectGroupTab(page, "vehicles");
   await page.locator("#produce-tank").hover();
   await expect(detail).toHaveText(describe("tank"));
+  await selectGroupTab(page, "support");
   await page.locator("#produce-harvester").hover();
   await expect(detail).toHaveText(describe("harvester"));
 
@@ -198,12 +232,23 @@ test("the detail line follows the pointer and explains blocked units", async ({
     START_CREDITS - DEFINITIONS.harvester.cost - DEFINITIONS.soldier.cost;
   expect(affordable(left)).toEqual([]);
   await page.locator("#produce-harvester").click();
+  await selectGroupTab(page, "infantry");
   await page.locator("#produce-soldier").click();
   await expect(page.locator("#produce-soldier")).toBeDisabled();
   // A disabled tile still shows its details, with the reason, and the
   // reason stays on the tile for assistive technology.
   await page.locator("#produce-soldier").hover({ force: true });
-  await expect(detail).toHaveText(`${describe("soldier")}Not enough credits.`);
+  // The line also says how many credits are missing (#604); a wait estimate
+  // follows only once crystals have been delivered.
+  const missing = DEFINITIONS.soldier.cost - left;
+  await expect(detail).toHaveText(
+    new RegExp(
+      `^${escapeRegExp(describe("soldier"))}Not enough credits\\.${missing} more credits? needed`,
+    ),
+  );
+  await expect(page.locator("#production-detail .credit-shortfall")).toHaveText(
+    new RegExp(`^${missing} more credits? needed`),
+  );
   await expect(page.locator("#production-detail em")).toHaveText(
     "Not enough credits.",
   );
@@ -234,7 +279,6 @@ test("keyboard focus takes over from a parked pointer, and Enter queues", async 
   page,
 }) => {
   await start(page);
-  await expandAllGroups(page);
   const detail = page.locator("#production-detail");
   const order = affordable(START_CREDITS);
   const [first, second, third] = order;
@@ -304,20 +348,23 @@ test("with the headquarters selected and a full queue, the grid stays whole and 
   page,
 }) => {
   await start(page);
-  await expandAllGroups(page);
   const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
   await page.mouse.click(hq.x, hq.y);
+  await page.locator("#production-group-toggle-abilities").click();
   await expect(page.locator("#airstrike")).toBeVisible();
   const queued = UNIT_KINDS.slice(0, 5);
   await setCredits(
     page,
     queued.reduce((sum, k) => sum + DEFINITIONS[k].cost, 0) + 100,
   );
+  await selectGroupTab(page, productionGroupOf(queued[0]!));
   await page.locator(`#produce-${queued[0]}`).click();
   await expect(page.locator("#queue-count")).toHaveText("1 / 5");
   await holdFrontOfQueue(page, 1);
-  for (const kind of queued.slice(1))
+  for (const kind of queued.slice(1)) {
+    await selectGroupTab(page, productionGroupOf(kind));
     await page.locator(`#produce-${kind}`).click();
+  }
   await expect(page.locator("#queue-count")).toHaveText("5 / 5");
   await expect(page.locator("#queue .queue-item")).toHaveCount(5);
   // A full queue blocks every tile with the same reason, said once. The
@@ -329,13 +376,15 @@ test("with the headquarters selected and a full queue, the grid stays whole and 
   await expect(page.locator("#production-detail")).toHaveText(
     `${PROMPT}Production queue is full.`,
   );
-  // Every tile keeps its size; the queue and Cancel are reached by
-  // scrolling the sidebar, and Cancel removes the last unit.
-  // Ships are listed only at a port, so the headquarters shows the rest.
+  // Every visible tile in the active tab keeps its size; the queue and Cancel
+  // are reached by scrolling the sidebar, and Cancel removes the last unit.
+  const activeGroup = GROUPS.find(
+    (g) => g.id === productionGroupOf(queued[4]!),
+  )!;
   const tiles = page.locator(".production-button:visible");
-  await expect(tiles).toHaveCount(HQ_KINDS.length);
+  await expect(tiles).toHaveCount(activeGroup.kinds.length);
   const first = (await tiles.nth(0).boundingBox())!;
-  for (let i = 1; i < HQ_KINDS.length; i++) {
+  for (let i = 1; i < activeGroup.kinds.length; i++) {
     const box = (await tiles.nth(i).boundingBox())!;
     expect(box.height).toBeCloseTo(first.height, 0);
     expect(box.width).toBeCloseTo(first.width, 0);

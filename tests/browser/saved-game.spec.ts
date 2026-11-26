@@ -71,6 +71,39 @@ test("Save and leave, then Continue, returns to the same paused match", async ({
   await expect(continueButton).toBeVisible();
   await expect(continueButton).toContainText("Verdant Divide");
   expect(await slot(page)).not.toBeNull();
+  // Continue adds a row to the compact command-panel menu. Check its real
+  // saved-match summary as well as the empty-slot menu on short screens.
+  const originalViewport = page.viewportSize()!;
+  const viewports =
+    info.project.name === "desktop"
+      ? [
+          originalViewport,
+          { width: 1440, height: 700 },
+          { width: 1280, height: 732 },
+        ]
+      : [originalViewport];
+  for (const viewport of viewports) {
+    await page.setViewportSize(viewport);
+    await expect(continueButton).toBeInViewport();
+    const overlay = page.locator("#start-screen");
+    expect(
+      await overlay.evaluate((el) => el.scrollHeight <= el.clientHeight),
+    ).toBe(true);
+    const bounds = (await overlay.boundingBox())!;
+    for (const control of await overlay
+      .locator("button:visible, select:visible")
+      .all()) {
+      const box = (await control.boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(bounds.y);
+      expect(box.y + box.height).toBeLessThanOrEqual(bounds.y + bounds.height);
+    }
+    await page.screenshot({
+      path: info.outputPath(
+        `continue-${viewport.width}x${viewport.height}.png`,
+      ),
+    });
+  }
+  await page.setViewportSize(originalViewport);
 
   await continueButton.click();
   await expect(page.locator("#start-screen")).toBeHidden();

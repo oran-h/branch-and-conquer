@@ -16,6 +16,7 @@ Follow [CONTRIBUTING](../CONTRIBUTING.md) for reporting findings, recording clai
 | Entity, command, world, and state contracts            | Separate files in `packages/shared/src/`                                                                                       |
 | Opponent decisions                                     | `packages/computer-ai/src/`                                                                                                    |
 | Browser match lifecycle and simulation loop            | `apps/web/src/game/`                                                                                                           |
+| Match replay (recording, rebuilding, viewer)           | `apps/web/src/replay/`, `apps/web/src/ui/replay-bar.ts`                                                                        |
 | Selection, orders, keyboard, and pointer input         | `apps/web/src/input/`                                                                                                          |
 | Camera behavior                                        | `apps/web/src/camera/`                                                                                                         |
 | Entity drawing, feedback, and combat effects           | `apps/web/src/rendering/`                                                                                                      |

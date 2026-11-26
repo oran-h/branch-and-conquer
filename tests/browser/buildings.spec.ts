@@ -39,8 +39,7 @@ async function placementHover(page: Page) {
 test("placement preview and native click agree during a held camera pan", async ({
   page,
 }) => {
-  const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
-  await page.mouse.click(hq.x, hq.y);
+  await page.locator("#production-group-toggle-buildings").click();
   await page.getByRole("button", { name: /Build Turret/ }).click();
   const site = await tilePoint(page, 13, 37);
   await page.mouse.move(site.x, site.y);
@@ -141,8 +140,7 @@ test.beforeEach(async ({ page }) => {
 test("zoom refreshes the placement preview and leaving the field clears it", async ({
   page,
 }) => {
-  const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
-  await page.mouse.click(hq.x, hq.y);
+  await page.locator("#production-group-toggle-buildings").click();
   const build = page.getByRole("button", { name: /Build Turret/ });
   await build.click();
   const center = await tilePoint(page, 15, 37);
@@ -210,7 +208,7 @@ test("minimap camera movement clears placement hover and pause cancels it", asyn
   page,
 }) => {
   const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
-  await page.mouse.click(hq.x, hq.y);
+  await page.locator("#production-group-toggle-buildings").click();
   const build = page.getByRole("button", { name: /Build Turret/ });
   await build.click();
   const site = await tilePoint(page, 13, 37);
@@ -261,8 +259,7 @@ test("builds a turret from the headquarters with preview, cancel and cooldown", 
   page.on("pageerror", (e) => errors.push(e.message));
   const build = page.getByRole("button", { name: /Build Turret/ });
   await expect(build).toBeHidden();
-  const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
-  await page.mouse.click(hq.x, hq.y);
+  await page.locator("#production-group-toggle-buildings").click();
   await expect(build).toBeEnabled();
 
   // Escape and right click both leave placement without spending.
@@ -283,7 +280,7 @@ test("builds a turret from the headquarters with preview, cancel and cooldown", 
   const far = await tilePoint(page, 18, 37);
   await page.mouse.move(far.x, far.y);
   await expect(page.locator("#message")).toHaveText(
-    "Too far from your headquarters.",
+    "Build on your territory, connected to your headquarters.",
   );
   await page.mouse.move(site.x, site.y);
   await expect(page.locator("#message")).toHaveText(
@@ -339,8 +336,7 @@ test("the rally flag's tile is refused with a reason, and a click there builds n
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const build = page.getByRole("button", { name: /Build Turret/ });
-  const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
-  await page.mouse.click(hq.x, hq.y);
+  await page.locator("#production-group-toggle-buildings").click();
   await build.click();
   await expect(build).toHaveAttribute("aria-pressed", "true");
 
@@ -388,8 +384,7 @@ test("a tile with a mine is refused with a reason, and a click there builds noth
   const site = await tilePoint(page, 13, 37);
 
   // Control: the same tile is a legal Turret site until a mine is on it.
-  const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
-  await page.mouse.click(hq.x, hq.y);
+  await page.locator("#production-group-toggle-buildings").click();
   await build.click();
   await page.mouse.move(site.x, site.y);
   await expect(page.locator("#message")).toHaveText(
@@ -415,7 +410,7 @@ test("a tile with a mine is refused with a reason, and a click there builds noth
     .toEqual([{ owner: 0, tileX: 13, tileY: 37 }]);
 
   // The preview now refuses the tile with the mine's reason.
-  await page.mouse.click(hq.x, hq.y);
+  await page.locator("#production-group-toggle-buildings").click();
   await build.click();
   await expect(build).toHaveAttribute("aria-pressed", "true");
   await page.mouse.move(site.x, site.y);
@@ -439,8 +434,7 @@ test("a tile with a mine is refused with a reason, and a click there builds noth
 
 /** Builds a turret at (13,37) through the UI and finishes its construction. */
 async function finishedTurret(page: Page) {
-  const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
-  await page.mouse.click(hq.x, hq.y);
+  await page.locator("#production-group-toggle-buildings").click();
   await page.getByRole("button", { name: /Build Turret/ }).click();
   const site = await tilePoint(page, 13, 37);
   await page.mouse.move(site.x, site.y);
@@ -505,8 +499,8 @@ test("restart clears a finished turret and the build cooldown", async ({
 test("Build and Airstrike targeting cancel each other; the last choice decides the click", async ({
   page,
 }) => {
-  const build = page.getByRole("button", { name: /Build Turret/ });
-  const airstrike = page.getByRole("button", { name: /Airstrike/ });
+  const build = page.locator("#build-turret");
+  const airstrike = page.locator("#airstrike");
   const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
   await page.mouse.click(hq.x, hq.y);
   const site = await tilePoint(page, 13, 37);
@@ -516,7 +510,9 @@ test("Build and Airstrike targeting cancel each other; the last choice decides t
   };
 
   // Build → Airstrike: only Airstrike stays armed, and the click buys a flight.
+  await page.locator("#production-group-toggle-buildings").click();
   await build.click();
+  await page.locator("#production-group-toggle-abilities").click();
   await airstrike.click();
   await expect(build).toHaveAttribute("aria-pressed", "false");
   await expect(airstrike).toHaveAttribute("aria-pressed", "true");
@@ -535,8 +531,8 @@ test("Build and Airstrike targeting cancel each other; the last choice decides t
 test("Airstrike → Build switches to placement, and cancelling leaves no hidden mode", async ({
   page,
 }) => {
-  const build = page.getByRole("button", { name: /Build Turret/ });
-  const airstrike = page.getByRole("button", { name: /Airstrike/ });
+  const build = page.locator("#build-turret");
+  const airstrike = page.locator("#airstrike");
   const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
   await page.mouse.click(hq.x, hq.y);
   const site = await tilePoint(page, 13, 37);
@@ -547,27 +543,32 @@ test("Airstrike → Build switches to placement, and cancelling leaves no hidden
   };
 
   // Escape after each mode: the next click buys nothing.
-  for (const mode of [build, airstrike]) {
-    await page.mouse.click(hq.x, hq.y);
-    await mode.click();
+  const modes = [
+    { tab: "#production-group-toggle-buildings", button: build },
+    { tab: "#production-group-toggle-abilities", button: airstrike },
+  ];
+  for (const mode of modes) {
+    await page.locator(mode.tab).click();
+    await mode.button.click();
     await page.keyboard.press("Escape");
-    await expect(mode).toHaveAttribute("aria-pressed", "false");
+    await expect(mode.button).toHaveAttribute("aria-pressed", "false");
     await page.mouse.click(site.x, site.y);
   }
   // Right click after each mode: the next click buys nothing.
-  for (const mode of [build, airstrike]) {
-    await page.mouse.click(hq.x, hq.y);
-    await mode.click();
+  for (const mode of modes) {
+    await page.locator(mode.tab).click();
+    await mode.button.click();
     await page.mouse.click(empty.x, empty.y, { button: "right" });
-    await expect(mode).toHaveAttribute("aria-pressed", "false");
+    await expect(mode.button).toHaveAttribute("aria-pressed", "false");
     await page.mouse.click(site.x, site.y);
   }
   await page.waitForTimeout(300);
   expect(await spent()).toBe(0);
 
   // Airstrike → Build: only placement stays armed, and the click builds.
-  await page.mouse.click(hq.x, hq.y);
+  await page.locator("#production-group-toggle-abilities").click();
   await airstrike.click();
+  await page.locator("#production-group-toggle-buildings").click();
   await build.click();
   await expect(airstrike).toHaveAttribute("aria-pressed", "false");
   await expect(build).toHaveAttribute("aria-pressed", "true");
@@ -583,9 +584,8 @@ test("Attack move after Build issues the attack move instead of buying a turret"
 }) => {
   const build = page.getByRole("button", { name: /Build Turret/ });
   const attackMove = page.getByRole("button", { name: /Attack move/ });
-  const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
   const site = await tilePoint(page, 13, 37);
-  await page.mouse.click(hq.x, hq.y);
+  await page.locator("#production-group-toggle-buildings").click();
   await build.click();
   await expect(build).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: /Select combat units/ }).click();
@@ -618,13 +618,14 @@ test("Attack move after Build issues the attack move instead of buying a turret"
 test("Build after Attack move switches to placement, and the click builds", async ({
   page,
 }) => {
-  const build = page.getByRole("button", { name: /Build Turret/ });
-  const attackMove = page.getByRole("button", { name: /Attack move/ });
+  const build = page.locator("#build-turret");
+  const attackMove = page.locator("#attack-move");
   const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
   const site = await tilePoint(page, 13, 37);
   // While attack move is armed a battlefield click is its destination, so
   // select the headquarters first and arm attack move with its E shortcut.
   await page.mouse.click(hq.x, hq.y);
+  await page.locator("#production-group-toggle-buildings").click();
   await expect(build).toBeEnabled();
   await page.keyboard.press("e");
   await expect(page.locator("#message")).toHaveText(

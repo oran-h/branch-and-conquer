@@ -20,9 +20,20 @@ import {
 } from "./rockets";
 import { drawRocketShot, ROCKET_LAUNCH_HEIGHT } from "./rocket-shot";
 import { drawGrenadeShot } from "./grenade-shot";
+import { visualUpgradeFor } from "./upgrade-look";
+import {
+  drawDestructionFireball,
+  drawImpactSparks,
+  drawMuzzleCone,
+  isHiddenOrigin,
+  isHiddenTarget,
+} from "./combat-vfx";
+import { TEAM_SHOT } from "./team-shot";
 import { SPLASH } from "@bac/content";
 
 const SHOT_LIFETIME = 8;
+/** Ticks a rifle tracer stays on screen (#493): long enough to follow. */
+const RIFLE_TRACER_TICKS = 6;
 const IMPACT_LIFETIME = 12;
 const DESTRUCTION_LIFETIME = 24;
 /** Ticks the interceptor's trail lingers and the downed plane's fireball lasts. */
@@ -129,7 +140,10 @@ export class EffectsRenderer {
         g.fillStyle(0xffe5aa, fade);
         g.fillCircle(x, y - 26, 2.5);
       }
-      if (event.type === "drone-down" && age < 14) {
+      if (
+        (event.type === "drone-down" || event.type === "recon-down") &&
+        age < 14
+      ) {
         // Shot down: a small dark puff where it fell.
         g.fillStyle(0x4b4f4c, (14 - age) / 18);
         g.fillCircle(x, y - 26, reduced ? 9 : 5 + age * 0.6);
@@ -218,9 +232,49 @@ export class EffectsRenderer {
           y: event.from.y * scale - shooterLift,
         };
         const fromX = start.x,
-          fromY = start.y;
-        if (artillery) {
-          drawArtilleryShot(g, { x: fromX, y: fromY }, { x, y }, age, reduced);
+          fromY = start.y,
+          hiddenOrigin = isHiddenOrigin(event),
+          hiddenTarget = isHiddenTarget(event),
+          shotAngle = Math.atan2(y - fromY, x - fromX);
+        if (hiddenOrigin) {
+          // Shot from unexplored shroud: show impact sparks at `to` only (never reveal shooter).
+          if (age < SHOT_LIFETIME) {
+            const fade = (SHOT_LIFETIME - age) / SHOT_LIFETIME;
+            drawImpactSparks(
+              g,
+              x,
+              y,
+              event.tick + event.to.x,
+              7,
+              fade,
+              4,
+              reduced,
+            );
+          }
+        } else if (hiddenTarget) {
+          // Target in unexplored shroud: show brief muzzle flash at `from` only (no false impact).
+          if (age < 4) {
+            const fade = (4 - age) / 4;
+            drawMuzzleCone(
+              g,
+              fromX,
+              fromY,
+              0,
+              heavy ? 12 : 8,
+              heavy ? 4.5 : 3,
+              fade,
+              reduced,
+            );
+          }
+        } else if (artillery) {
+          drawArtilleryShot(
+            g,
+            { x: fromX, y: fromY },
+            { x, y },
+            age,
+            reduced,
+            event.owner,
+          );
         } else if (rocket) {
           // The missile leaves the launcher on the soldier's shoulder. A shot
           // is first drawn one tick after it fires, so the flight starts there.
@@ -230,9 +284,17 @@ export class EffectsRenderer {
             { x, y },
             age - 1 + interpolation,
             reduced,
+            event.owner,
           );
         } else if (salvo) {
-          drawSalvoShot(g, { x: fromX, y: fromY }, { x, y }, age, reduced);
+          drawSalvoShot(
+            g,
+            { x: fromX, y: fromY },
+            { x, y },
+            age,
+            reduced,
+            event.owner,
+          );
           drawBlast(
             g,
             x,
@@ -254,29 +316,90 @@ export class EffectsRenderer {
             reduced,
           );
         } else if (heavy && age < SHOT_LIFETIME) {
-          // A slow, heavy shot: a thick team-tinted trail with a bright core
-          // that lingers, and a larger hit, so it reads apart from rifle fire.
-          // The trail leaves from the end of the drawn barrel, when there is one.
+          // A slow, heavy shot: directional muzzle cone, thick team-tinted trail
+          // with a bright core, and a crisp impact spark burst.
           const fade = (SHOT_LIFETIME - age) / SHOT_LIFETIME;
-          g.lineStyle(4, event.owner === 0 ? 0x9fdcf7 : 0xf7a48f, 0.5 * fade);
+          if (age < 4) {
+            drawMuzzleCone(
+              g,
+              fromX,
+              fromY,
+              shotAngle,
+              14,
+              5,
+              (4 - age) / 4,
+              reduced,
+            );
+          }
+          g.lineStyle(4, TEAM_SHOT[event.owner], 0.6 * fade);
           g.lineBetween(fromX, fromY, x, y);
-          g.lineStyle(1.5, 0xfffbe8, fade);
+          g.lineStyle(1.8, 0xfffbe8, fade);
           g.lineBetween(fromX, fromY, x, y);
-          g.fillStyle(0xffe5aa, fade);
-          g.fillCircle(x, y, reduced ? 5 : 3 + (SHOT_LIFETIME - age) * 0.6);
+          drawImpactSparks(
+            g,
+            x,
+            y,
+            event.entityId + event.tick,
+            reduced ? 5 : 4 + (SHOT_LIFETIME - age) * 0.65,
+            fade,
+            5,
+            reduced,
+          );
         } else if (!heavy && age < SHOT_LIFETIME) {
           const progress = clamp(age / SHOT_LIFETIME, 0, 1),
             alpha = 1 - progress,
-            beamColor = event.owner === 0 ? 0xe3f6cf : 0xffc89e;
+            beamColor = TEAM_SHOT[event.owner];
           if (rifle) {
-            // Hitscan rifles reach the target on the damage tick. The fading trail is a follow-through.
-            if (age < 3) {
-              const fade = 1 - age / 3;
-              g.lineStyle(1.6, beamColor, fade);
+            // Hitscan rifles reach the target on the damage tick. The fading
+            // trail is a follow-through (#493): a dark edge so it shows on any
+            // ground, the side's colour, and a bright core, paired with a
+            // directional muzzle cone and crisp impact sparks. Check upgrade
+            // status at `event.tick` so shots fired before completion do not
+            // change retroactively.
+            const shooterKind = shooter ?? event.hit?.shooterKind;
+            const upgradedShot =
+              shooterKind !== undefined &&
+              visualUpgradeFor(state, shooterKind, event.owner, event.tick) !==
+                null;
+            if (age < RIFLE_TRACER_TICKS) {
+              const fade = 1 - age / RIFLE_TRACER_TICKS;
+              g.lineStyle(4.5, 0x18251b, 0.4 * fade);
               g.lineBetween(fromX, fromY, x, y - 10);
-              if (!reduced) {
-                g.fillStyle(0xffe5aa, fade);
-                g.fillCircle(fromX, fromY, 4);
+              const outerColor = upgradedShot
+                ? event.owner === 0
+                  ? 0x7ce8ff
+                  : 0xffaa6b
+                : beamColor;
+              g.lineStyle(upgradedShot ? 3.0 : 2.5, outerColor, fade);
+              g.lineBetween(fromX, fromY, x, y - 10);
+              g.lineStyle(
+                upgradedShot ? 1.5 : 1,
+                upgradedShot ? 0xfff0a3 : 0xfffbe8,
+                fade,
+              );
+              g.lineBetween(fromX, fromY, x, y - 10);
+              if (age < 3) {
+                const flash = 1 - age / 3;
+                drawMuzzleCone(
+                  g,
+                  fromX,
+                  fromY,
+                  Math.atan2(y - 10 - fromY, x - fromX),
+                  9,
+                  3.2,
+                  flash,
+                  reduced,
+                );
+                drawImpactSparks(
+                  g,
+                  x,
+                  y - 10,
+                  event.entityId + event.tick,
+                  4.5,
+                  flash * 0.85,
+                  3,
+                  reduced,
+                );
               }
             }
           } else if (reduced) {
@@ -297,12 +420,22 @@ export class EffectsRenderer {
             g.fillStyle(0xfff3c4, alpha);
             g.fillCircle(headX, headY, 3.5);
             if (age < 3) {
-              g.fillStyle(0xffe5aa, (3 - age) / 4);
-              g.fillCircle(fromX, fromY, 4 + (2 - age) * 2);
+              drawMuzzleCone(
+                g,
+                fromX,
+                fromY,
+                shotAngle,
+                11,
+                4,
+                (3 - age) / 3,
+                reduced,
+              );
             }
           }
         }
         if (
+          !hiddenOrigin &&
+          !hiddenTarget &&
           !artillery &&
           !rocket &&
           !grenade &&
@@ -362,25 +495,14 @@ export class EffectsRenderer {
         }
       }
       if (event.type === "destroyed" && age < DESTRUCTION_LIFETIME) {
-        const progress = age / DESTRUCTION_LIFETIME,
-          alpha = 1 - progress;
-        g.fillStyle(0xffd095, alpha * 0.85);
-        g.fillCircle(x, y, reduced ? 14 : 7 + progress * 18);
-        if (!reduced) {
-          g.fillStyle(0x27352d, alpha * 0.7);
-          g.fillCircle(x, y, 4 + progress * 10);
-          for (let shard = 0; shard < 8; shard++) {
-            const angle =
-                (event.entityId * 0.9 + shard * Math.PI * 0.25) % (Math.PI * 2),
-              distance = 6 + progress * 24,
-              size = Math.max(1, 3 - progress * 2);
-            g.fillCircle(
-              x + Math.cos(angle) * distance,
-              y + Math.sin(angle) * distance,
-              size,
-            );
-          }
-        }
+        drawDestructionFireball(
+          g,
+          x,
+          y,
+          event.entityId,
+          age / DESTRUCTION_LIFETIME,
+          reduced,
+        );
       }
       if (
         event.tick >= this.nextSoundTick &&
