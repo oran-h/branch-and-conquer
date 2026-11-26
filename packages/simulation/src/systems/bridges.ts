@@ -25,7 +25,9 @@ import { setOrder } from "../orders";
 import { weaponDamage } from "../research";
 import { moveIntoArea } from "./movement";
 import { reveal } from "./camouflage";
+import { bridgeSpotted } from "./siege";
 import { event } from "../events";
+import { isAirborne } from "../targeting";
 
 /**
  * Destructible bridges (#594). A bridge span is not an entity: it belongs to
@@ -36,11 +38,17 @@ import { event } from "../events";
  * units whose route crosses it plan a new one, and ships sail through.
  */
 
-/** Whether `kind` may be ordered to attack a bridge. */
+/**
+ * Whether `kind` may be ordered to attack a bridge. Only units whose update
+ * runs through `updateCombatUnit` carry the order out, so a kind with its own
+ * update path is left out: a UAV (`munitions`, #589) flies and fires under
+ * `updateUav`, which knows only move and attack orders.
+ */
 export function canDemolish(kind: Entity["kind"]): boolean {
   const def = DEFINITIONS[kind];
   return (
     def.behavior === "combat" &&
+    def.munitions === undefined &&
     canAttack(kind) &&
     def.weapon !== null &&
     (def.targets ?? ["ground"]).includes("ground") &&
@@ -175,8 +183,10 @@ export function bridgeShotDamage(
 
 /**
  * Carries out an `attack-bridge` order: close in until the weapon reaches
- * the span, then fire on cooldown. The order ends when the span is gone or
- * no route brings the unit into range.
+ * the span, then fire on cooldown. A weapon that needs a spotter holds fire,
+ * keeping the order, until its side currently sees a tile of the span, as it
+ * would at any other target. The order ends when the span is gone or no
+ * route brings the unit into range.
  */
 export function updateBridgeAttack(state: GameState, entity: Entity): void {
   if (entity.order.type !== "attack-bridge") return;
@@ -193,6 +203,7 @@ export function updateBridgeAttack(state: GameState, entity: Entity): void {
     entity.blockedTicks = 0;
     const aim = nearestBridgePoint(entity, span, width);
     entity.facing = Math.atan2(aim.y - entity.y, aim.x - entity.x);
+    if (def.needsSpotter && !bridgeSpotted(state, entity.owner, span)) return;
     if (entity.nextAttack > state.tick) return;
     // Firing gives a camouflaged unit away, as at any other target (#321).
     reveal(entity);
@@ -201,8 +212,15 @@ export function updateBridgeAttack(state: GameState, entity: Entity): void {
     damageBridge(state, span, bridgeShotDamage(state, entity), entity.owner);
     return;
   }
-  const result = moveIntoArea(state, entity, `bridge:${span.id}`, (point) =>
-    inBridgeRange(point, span, width, def.range),
+  // A flyer has no route to an area: it heads straight for the nearest
+  // point of the span until that is within its weapon range. Ground units
+  // and ships keep planning their own route into range.
+  const result = moveIntoArea(
+    state,
+    entity,
+    `bridge:${span.id}`,
+    (point) => inBridgeRange(point, span, width, def.range),
+    isAirborne(entity) ? nearestBridgePoint(entity, span, width) : undefined,
   );
   if (result === "unreachable") setOrder(entity, { type: "idle" });
 }

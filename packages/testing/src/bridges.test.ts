@@ -24,12 +24,14 @@ import {
 } from "@bac/shared";
 import {
   bridgeAt,
+  canDemolish,
   createGame,
   hashState,
   headquarters,
   navigable,
   restore,
   serialize,
+  siegeStatus,
   spawnEntity,
   step,
   submitCommand,
@@ -155,6 +157,42 @@ describe("attack-bridge orders (#594)", () => {
     expect(rpg.order).toEqual({ type: "attack-bridge", bridgeId: id });
   });
 
+  it("refuses a UAV: its own flight rules never carry out a bridge order", () => {
+    const state = river();
+    const id = north(state).id;
+    const tank = spawnEntity(state, "tank", 0, tileCenter(22, 7));
+    const uav = spawnEntity(state, "uav", 0, tileCenter(22, 9));
+    expect(canDemolish("uav")).toBe(false);
+    for (const units of [[uav], [tank, uav]])
+      expect(attackBridge(state, units, id)).toEqual({
+        ok: false,
+        reason: "Selected units cannot attack a bridge.",
+      });
+    step(state);
+    expect(uav.order.type).not.toBe("attack-bridge");
+    expect(tank.order.type).not.toBe("attack-bridge");
+  });
+
+  // Every kind the order accepts must really carry it out: close in from
+  // beyond its weapon range and damage the span (a flyer goes straight
+  // there, a ship sails up on the water). Artillery reaches the whole map
+  // and needs a spotter, so it has its own test below.
+  const demolishers = (Object.keys(DEFINITIONS) as Entity["kind"][]).filter(
+    (kind) => canDemolish(kind) && kind !== "artillery",
+  );
+  it.each(demolishers)("lets a %s close in and damage the bridge", (kind) => {
+    const state = river();
+    const span = north(state);
+    const at = kind === "gunboat" ? tileCenter(26, 2) : tileCenter(20, 7);
+    const unit = spawnEntity(state, kind, 0, at);
+    expect(Math.hypot(unit.x - span.x, unit.y - span.y)).toBeGreaterThan(
+      DEFINITIONS[kind].range + TILE,
+    );
+    expect(attackBridge(state, [unit], span.id).ok).toBe(true);
+    stepUntil(state, () => span.health < BRIDGE_HEALTH, 1500);
+    expect(unit.order).toEqual({ type: "attack-bridge", bridgeId: span.id });
+  });
+
   it("refuses a bridge the player has not explored, or one already destroyed", () => {
     const state = createGame(1);
     const tank = spawnEntity(state, "tank", 0, tileCenter(10, 24));
@@ -232,6 +270,76 @@ describe("bridge damage (#594)", () => {
     stepUntil(state, () => state.airstrikes.length > 0, 5);
     stepUntil(state, () => state.airstrikes.length === 0, 2000);
     expect(span.health).toBe(BRIDGE_HEALTH - 2 * AIRSTRIKE_DAMAGE);
+  });
+});
+
+describe("Artillery against a bridge (#594)", () => {
+  it("fires only while a friendly unit currently sees the span", () => {
+    // `river()` explores every tile, so the span is known but nobody of
+    // blue's sees it: explored ground is not a spotter.
+    const state = river();
+    const span = north(state);
+    const artillery = spawnEntity(state, "artillery", 0, tileCenter(10, 7));
+    const scout = spawnEntity(state, "soldier", 0, tileCenter(20, 7));
+    // Shots fired by the Artillery, counted tick by tick: events are not
+    // kept for the whole match.
+    let shots = 0;
+    const tick = () => {
+      step(state);
+      shots += state.events.filter(
+        (e) =>
+          e.tick === state.tick - 1 &&
+          e.type === "shot" &&
+          e.entityId === artillery.id,
+      ).length;
+    };
+    const run = (ticks: number, until: () => boolean = () => false) => {
+      for (let t = 0; t < ticks && !until(); t++) tick();
+      return until();
+    };
+    const moveScout = (tileX: number) =>
+      expect(
+        submitCommand(state, {
+          type: "move",
+          playerId: 0,
+          tick: state.tick,
+          entityIds: [scout.id],
+          destination: tileCenter(tileX, 7),
+        }).ok,
+      ).toBe(true);
+    expect(attackBridge(state, [artillery], span.id).ok).toBe(true);
+
+    // In range from the start, but withholding fire with no spotter.
+    run(400);
+    expect(span.health).toBe(BRIDGE_HEALTH);
+    expect(shots).toBe(0);
+    expect(artillery.order).toEqual({
+      type: "attack-bridge",
+      bridgeId: span.id,
+    });
+    expect(siegeStatus(state, artillery)).toBe("needs-spotter");
+
+    // The scout walks up until the bridge is in its sight: Artillery fires.
+    moveScout(23);
+    expect(run(600, () => span.health < BRIDGE_HEALTH)).toBe(true);
+    expect(shots).toBe(1);
+    expect(siegeStatus(state, artillery)).toBe("firing");
+
+    // The scout falls back out of sight: fire stops again, order kept.
+    moveScout(20);
+    expect(
+      run(600, () => siegeStatus(state, artillery) === "needs-spotter"),
+    ).toBe(true);
+    const health = span.health,
+      fired = shots;
+    run(400);
+    expect(span.health).toBe(health);
+    expect(shots).toBe(fired);
+    expect(span.health).toBeGreaterThan(0);
+    expect(artillery.order).toEqual({
+      type: "attack-bridge",
+      bridgeId: span.id,
+    });
   });
 });
 
