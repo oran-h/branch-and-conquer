@@ -8,6 +8,18 @@ import { acceptedCommands } from "./keyboard-match";
 
 const TILE = 1000;
 
+/**
+ * Tick budgets for `stepUntil`: about five times the ticks each staged scene
+ * needed when written (damage ~90, collapse ~175, detour ~50, ship to the
+ * span ~42, ship on past it ~47), as simulation ticks rather than a
+ * wall-clock deadline.
+ */
+const DAMAGE_TICKS = 500,
+  COLLAPSE_TICKS = 1000,
+  DETOUR_TICKS = 300,
+  SHIP_TO_SPAN_TICKS = 300,
+  SHIP_THROUGH_TICKS = 250;
+
 /** Screen position of a world point, scaled from the two headquarters. */
 async function screenOf(page: Page, point: Point): Promise<Point> {
   return page.evaluate(({ x, y }) => {
@@ -25,6 +37,75 @@ async function screenOf(page: Page, point: Point): Promise<Point> {
 async function drawn(page: Page): Promise<void> {
   await page.evaluate(() => window.__BAC__!.advance(1));
   await page.waitForFunction(() => window.__BAC__?.viewDrawn());
+}
+
+/** What `stepUntil` checks after each tick, read in the page. */
+type Probe =
+  /** A unit stands on a tile within the rectangle (inclusive). */
+  | {
+      kind: "on-tiles";
+      id: number;
+      from: { tileX: number; tileY: number };
+      to: { tileX: number; tileY: number };
+    }
+  /** The bridge at `index` in `state.bridges` has at most `health` left. */
+  | { kind: "bridge-health"; index: number; health: number }
+  /**
+   * A ground unit has moved at least `distance` along y from `startY`
+   * without ever standing on water (the run fails at once if it does).
+   */
+  | { kind: "detour"; id: number; startY: number; distance: number }
+  /** A unit is further south than `y` (its y is greater). */
+  | { kind: "south-of"; id: number; y: number };
+
+/**
+ * Advances the match one tick at a time, checking `probe` before the first
+ * tick and after each one, for at most `maxTicks`. The loop runs inside one
+ * `page.evaluate`, so no animation frame advances the match in between: the
+ * result depends only on simulation ticks, never on how fast the browser
+ * renders. Fails with the probe and tick count if it is never met.
+ */
+async function stepUntil(page: Page, probe: Probe, maxTicks: number) {
+  const result = await page.evaluate(
+    ({ probe, maxTicks }) => {
+      const game = window.__BAC__!;
+      const check = (): string | boolean => {
+        const { state } = game.snapshot();
+        if (probe.kind === "bridge-health")
+          return state.bridges[probe.index]!.health <= probe.health;
+        const unit = state.entities.find((e) => e.id === probe.id);
+        if (!unit) return `unit ${probe.id} is gone`;
+        if (probe.kind === "south-of") return unit.y > probe.y;
+        const tileX = Math.floor(unit.x / 1000),
+          tileY = Math.floor(unit.y / 1000);
+        if (probe.kind === "on-tiles")
+          return (
+            tileX >= probe.from.tileX &&
+            tileX <= probe.to.tileX &&
+            tileY >= probe.from.tileY &&
+            tileY <= probe.to.tileY
+          );
+        if (state.map.terrain[tileY * state.map.width + tileX] === 2)
+          return `unit ${probe.id} drove onto water at (${tileX}, ${tileY})`;
+        return Math.abs(unit.y - probe.startY) >= probe.distance;
+      };
+      for (let ticks = 0; ; ticks++) {
+        const met = check();
+        if (met === true) return { met: true, ticks };
+        if (met !== false) return { met: false, ticks, reason: met };
+        if (ticks >= maxTicks)
+          return { met: false, ticks, reason: "tick limit reached" };
+        if (game.advance(1).advanced !== 1)
+          return { met: false, ticks, reason: "the match stopped advancing" };
+      }
+    },
+    { probe, maxTicks },
+  );
+  expect(
+    result,
+    `${JSON.stringify(probe)} within ${maxTicks} ticks`,
+  ).toMatchObject({ met: true });
+  return result.ticks;
 }
 
 /** A screenshot of the area around `centre`, attached to the report. */
@@ -147,23 +228,22 @@ for (const { battlefield, url } of [
       }, staged.tile);
 
     // A few Tank shots in: damaged, still standing.
-    await expect
-      .poll(async () => {
-        await page.evaluate(() => window.__BAC__!.advance(30));
-        return (await bridge()).health;
-      })
-      .toBeLessThan(250);
+    await stepUntil(
+      page,
+      { kind: "bridge-health", index: 0, health: 249 },
+      DAMAGE_TICKS,
+    );
     expect((await bridge()).health).toBeGreaterThan(0);
     await drawn(page);
     await capture(page, centre, "damaged");
 
     // Collapse.
-    await expect
-      .poll(async () => {
-        await page.evaluate(() => window.__BAC__!.advance(30));
-        return (await bridge()).health;
-      })
-      .toBe(0);
+    await stepUntil(
+      page,
+      { kind: "bridge-health", index: 0, health: 0 },
+      COLLAPSE_TICKS,
+    );
+    expect((await bridge()).health).toBe(0);
     expect((await bridge()).terrain).toBe(2);
     await drawn(page);
     await expect
@@ -324,19 +404,11 @@ test("a ground unit's route over a bridge is cut when it collapses, and it detou
   await capture(page, bridge, "route-cut");
 
   // It turns away along the west bank instead of driving into the river.
-  let farthest = 0;
-  await expect
-    .poll(
-      async () => {
-        await page.evaluate(() => window.__BAC__!.advance(20));
-        const at = await positionOf(page, tank);
-        expect(at.terrain).not.toBe(2);
-        farthest = Math.max(farthest, Math.abs(at.y - start.y));
-        return farthest;
-      },
-      { timeout: 60_000 },
-    )
-    .toBeGreaterThan(3 * TILE);
+  await stepUntil(
+    page,
+    { kind: "detour", id: tank, startY: start.y, distance: 3 * TILE + 1 },
+    DETOUR_TICKS,
+  );
   const detour = await positionOf(page, tank);
   expect(detour.x).toBeLessThan(26 * TILE);
   await centreOn(page, detour);
@@ -373,28 +445,25 @@ test("a ship sails through where a collapsed bridge stood", async ({
     .toBe("move");
 
   // On the former bridge tiles...
-  const onSpan = async () => {
-    const at = await positionOf(page, ship);
-    const tileX = Math.floor(at.x / TILE),
-      tileY = Math.floor(at.y / TILE);
-    return tileX >= 26 && tileX <= 27 && tileY >= 7 && tileY <= 8;
-  };
-  await expect
-    .poll(async () => {
-      await page.evaluate(() => window.__BAC__!.advance(2));
-      return onSpan();
-    })
-    .toBe(true);
+  await stepUntil(
+    page,
+    {
+      kind: "on-tiles",
+      id: ship,
+      from: { tileX: 26, tileY: 7 },
+      to: { tileX: 27, tileY: 8 },
+    },
+    SHIP_TO_SPAN_TICKS,
+  );
   await drawn(page);
   await capture(page, bridge, "ship-crossing");
 
   // ...and out the other side.
-  await expect
-    .poll(async () => {
-      await page.evaluate(() => window.__BAC__!.advance(10));
-      return (await positionOf(page, ship)).y;
-    })
-    .toBeGreaterThan(10 * TILE);
+  await stepUntil(
+    page,
+    { kind: "south-of", id: ship, y: 10 * TILE },
+    SHIP_THROUGH_TICKS,
+  );
   await drawn(page);
   await capture(page, bridge, "ship-through");
   expect(errors).toEqual([]);
