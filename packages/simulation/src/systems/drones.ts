@@ -28,6 +28,7 @@ import { validStrikeTile } from "./airstrikes";
 import { isExplored } from "./vision";
 import { reveal } from "./camouflage";
 import { protectedTunnel } from "../tunnels/protection";
+import { isSetUp } from "./combat";
 
 /**
  * Strike drones (#159). Each player holds a small stock that renews over
@@ -197,7 +198,9 @@ export function interceptor(state: GameState, entity: Entity): boolean {
     // Ground-attack aircraft fly above the strike drone and only aim downward.
     (definition.layer ?? "ground") === "ground" &&
     weaponDamage(state, entity) > 0 &&
-    entity.nextAttack <= state.tick
+    entity.nextAttack <= state.tick &&
+    // A weapon that needs setting up holds fire at drones too (#253).
+    isSetUp(state, entity)
   );
 }
 

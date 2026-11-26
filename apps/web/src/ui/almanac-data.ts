@@ -81,6 +81,8 @@ const ROLES: Partial<Record<EntityKind, string>> = {
     "A fast, fragile, unarmed jeep that carries up to four Sentinels across the map. Right-click it with Sentinels selected and they walk aboard; select it and press Unload to put them down on free tiles around it. It never fights, and if it is destroyed its Sentinels come out with half their health, or are lost if there is no room.",
   artillery:
     "A mobile siege gun that can hit the enemy base from friendly territory. Right-click an enemy to prioritize it during the long reload cycle.",
+  "machine-gunner":
+    "Holds a line against infantry. Once it has stood still for a moment it sets up and fires a stream of rounds that outshoots a Sentinel rush, from a little farther away. It cannot fire on the move and must set up again after every move, its rounds glance off a Tank's heavy armor, and a Tank outranges it, so catch it moving or bring vehicles.",
   medic:
     "Keeps your ground squad alive. It shoots ground enemies from behind the Sentinels, and every shot heals the most wounded troops in its circle. Between fights—or when raided from the air—it keeps treating the wounded.",
   "rpg-soldier":

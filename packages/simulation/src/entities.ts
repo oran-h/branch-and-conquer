@@ -53,6 +53,8 @@ export function spawnEntity(
     lastAttackedTick: -1,
     clearProgress: 0,
   };
+  // A unit whose weapon needs setting up starts unset: it has just arrived.
+  if (def.setupTicks) entity.movedAt = state.tick;
   if (def.munitions)
     entity.uav = {
       munitions: def.munitions.load,

@@ -172,4 +172,5 @@ export {
   move,
   passesThrough,
 } from "./systems/movement";
+export { isSetUp } from "./systems/combat";
 export { FLYER_SPACING } from "./systems/flight";

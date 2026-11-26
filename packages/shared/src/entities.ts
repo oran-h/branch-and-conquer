@@ -23,6 +23,7 @@ export type EntityKind =
   | "flak-truck"
   | "port"
   | "gunboat"
+  | "machine-gunner"
   | "iron-dome"
   | "refinery"
   | "uav"
@@ -175,6 +176,12 @@ export interface UnitDefinition {
    * behavior may set it; others carry nothing. Defaults to HARVEST_CAPACITY.
    */
   cargoCapacity?: number;
+  /**
+   * A weapon that fires only while set up: the unit must have stood still for
+   * this many ticks since it last moved (`Entity.movedAt`). Absent means it
+   * fires on the move like any other weapon.
+   */
+  setupTicks?: number;
   /** Armor class that scales incoming shots. */
   armor: ArmorClass;
   /** Weapon class of each shot. Pieces without a conventional shot use null. */
@@ -273,6 +280,11 @@ export interface Entity extends Point {
    */
   crowdStall?: { replans: number; closest: number };
   nextAttack: number;
+  /**
+   * The tick the unit last moved, kept only for kinds with `setupTicks`: its
+   * weapon fires once `setupTicks` have passed since then.
+   */
+  movedAt?: number;
   facing: number;
   cargo: number;
   /**

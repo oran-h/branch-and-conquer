@@ -25,6 +25,8 @@ import troopTransport1 from "./troop-transport-1.png";
 import tank1 from "./tank-1.png";
 import medic0 from "./medic-0.png";
 import medic1 from "./medic-1.png";
+import machineGunner0 from "./machine-gunner-0.png";
+import machineGunner1 from "./machine-gunner-1.png";
 import rpgSoldier0 from "./rpg-soldier-0.png";
 import rpgSoldier1 from "./rpg-soldier-1.png";
 import grenadier0 from "./grenadier-0.png";
@@ -89,6 +91,12 @@ interface EntitySheet {
   origin: { x: number; y: number };
   /** Height on screen above the position, for the health bar. */
   height: number;
+  /**
+   * Where the drawn gun's muzzle is in each direction's frame, as 0..1
+   * fractions like `origin` (from the baker's output), so a shot leaves the
+   * end of the barrel. Without it a shot leaves the position.
+   */
+  muzzles?: readonly (readonly [number, number])[];
   /**
    * True when a click anywhere on the sprite's visible pixels selects or
    * targets the entity, in addition to its hit radius around the position.
@@ -155,6 +163,36 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
     origin: { x: 0.5, y: 0.571 },
     height: 44,
     silhouette: true,
+  },
+  // Baked by the render studio like the other infantry (#253), with a wider
+  // view for the rotary gun held at the hip; `muzzles` is where its barrel
+  // ends in each direction, so shots start there.
+  "machine-gunner": {
+    urls: { 0: machineGunner0, 1: machineGunner1 },
+    frame: 96,
+    directional: true,
+    standing: true,
+    displaySize: 99,
+    origin: { x: 0.5, y: 0.691 },
+    height: 46,
+    muzzles: [
+      [0.947, 0.547],
+      [0.892, 0.671],
+      [0.776, 0.755],
+      [0.63, 0.81],
+      [0.456, 0.821],
+      [0.293, 0.788],
+      [0.144, 0.707],
+      [0.065, 0.594],
+      [0.063, 0.514],
+      [0.108, 0.408],
+      [0.206, 0.33],
+      [0.349, 0.23],
+      [0.525, 0.21],
+      [0.695, 0.236],
+      [0.875, 0.332],
+      [0.939, 0.435],
+    ],
   },
   artillery: {
     urls: { 0: artillery0, 1: artillery1 },
@@ -348,6 +386,23 @@ export function sheetFrame(kind: EntityKind, facing: number): number {
   return SHEETS[kind]?.directional ? directionFrame(facing) : 0;
 }
 
+/**
+ * Screen offset at zoom 1 from an entity's position to the muzzle drawn in the
+ * frame that faces `angle`; null when its sheet records no muzzle.
+ */
+export function sheetMuzzle(
+  kind: EntityKind,
+  angle: number,
+): { x: number; y: number } | null {
+  const sheet = SHEETS[kind];
+  const tip = sheet?.muzzles?.[directionFrame(angle)];
+  if (!sheet || !tip) return null;
+  return {
+    x: (tip[0] - sheet.origin.x) * sheet.displaySize,
+    y: (tip[1] - sheet.origin.y) * sheet.displaySize,
+  };
+}
+
 export const ROCK_SHEET = {
   texture: "moss-rocks",
   frame: 256,
@@ -439,6 +494,7 @@ export const PORTRAIT_KINDS: readonly EntityKind[] = [
   "tunnel-entrance",
   "iron-dome",
   "refinery",
+  "machine-gunner",
 ];
 
 export const PORTRAIT_SHEET = {
