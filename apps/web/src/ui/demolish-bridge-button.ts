@@ -1,6 +1,6 @@
 import type { Entity } from "@bac/shared";
 import { canDemolish } from "@bac/simulation";
-import { view } from "../game/session";
+import { observed, view } from "../game/session";
 import {
   DEMOLISH_BRIDGE_KEY,
   cancelDemolishBridge,
@@ -22,8 +22,9 @@ export function updateDemolishBridgeButton(selected: Entity[]): void {
   const able = selected.some(
     (e) => e.owner === 0 && !e.tunnel && canDemolish(e.kind),
   );
-  // Only on battlefields that have a bridge still standing.
-  const shown = able && view.state.bridges.some((span) => span.health > 0);
+  // Only on battlefields with a bridge still standing, as far as the player
+  // knows: a collapse on unexplored ground must not hide the button.
+  const shown = able && observed().bridges.some((span) => span.health > 0);
   if (!shown && targetingDemolishBridge()) {
     cancelDemolishBridge();
     view.message = "Demolish bridge cancelled.";

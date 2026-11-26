@@ -1,3 +1,4 @@
+import type { GameState } from "@bac/shared";
 import { ownSelection } from "../input/own-selection";
 import type Phaser from "phaser";
 import type { BattlefieldInput } from "../input/BattlefieldInput";
@@ -72,7 +73,7 @@ export class BattlefieldRenderer {
   constructor(private readonly scene: Phaser.Scene) {
     createEntityTextures(scene);
     this.ground = createGround(scene, view.state.map, view.state.seed);
-    this.terrain = new TerrainRenderer(scene, view.state.map, view.state.seed);
+    this.terrain = new TerrainRenderer(scene, seenMap(), view.state.seed);
     this.bridges = new BridgeRenderer(scene);
     this.alpine = new AlpineTransit(scene, view.state.map);
     this.shroud = new ShroudRenderer(scene);
@@ -300,7 +301,7 @@ export class BattlefieldRenderer {
     this.ground.destroy();
     this.scene.textures.remove("battlefield");
     this.ground = createGround(this.scene, view.state.map, view.state.seed);
-    this.terrain.reset(view.state.map, view.state.seed);
+    this.terrain.reset(seenMap(), view.state.seed);
     this.terrain.render(observed());
   }
 
@@ -322,4 +323,13 @@ export class BattlefieldRenderer {
     this.rebuildTerrain();
     this.alpine.reset(view.state.map);
   }
+}
+
+/**
+ * The full map with the terrain as the player knows it, for the bridge decks
+ * (#594): a span that collapsed out of sight is still drawn. Crystal sprites
+ * still need every deposit, so only the terrain comes from `observed`.
+ */
+function seenMap(): GameState["map"] {
+  return { ...view.state.map, terrain: observed().map.terrain };
 }

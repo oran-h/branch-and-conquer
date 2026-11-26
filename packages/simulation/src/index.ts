@@ -87,6 +87,7 @@ export {
   HIDDEN_SOURCE,
   observe,
   pointExplored,
+  seesBridge,
 } from "./observation";
 export {
   researchCheck,
