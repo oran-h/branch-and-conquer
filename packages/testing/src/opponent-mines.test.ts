@@ -406,7 +406,10 @@ describe("the Hard opponent's mines (#91)", () => {
   });
 
   it("decides only from what it has seen: hidden enemy units change none of its commands", () => {
-    const state = createGame(2026, "verdant-divide", "skirmish", "hard");
+    // Seed 2 keeps owner 1's seeded first-pressure offset at 0, so this
+    // visibility check still observes the mine-laying window it was written
+    // for instead of Hard's earlier 1620 attack (issue #344).
+    const state = createGame(2, "verdant-divide", "skirmish", "hard");
     play(state, 1200);
     const ai = new SkirmishOpponent();
     let compared = 0;
