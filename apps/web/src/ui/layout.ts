@@ -39,7 +39,8 @@ export function mountLayout(root: HTMLElement): void {
       <div class="resources"><span class="credit-icon" aria-hidden="true">◆</span><strong id="credits">360</strong><span class="credit-label">CREDITS</span><span id="crystal-income" title="Crystal credits delivered in the last 60 seconds of game time">+0/min</span></div>
       <div class="population-status" aria-label="Unit population"><span class="population-label">UNITS</span><span id="population">4 / 60</span></div>
       <div class="match-clock"><span>TIME</span><span id="match-time" aria-label="Elapsed match time">00:00</span>${gameSpeedBadge()}</div>${survivalHud()}
-      <div id="weather" class="weather" role="status" title="Rain slows every ground unit. Showers follow a fixed cycle, the same for both sides."></div>
+      <div id="weather" class="weather" title="Rain slows every ground unit. Showers follow a fixed cycle, the same for both sides."></div>
+      <span id="weather-announcement" class="weather-announcement" role="status" aria-atomic="true"></span>
       <div class="bloom-clock" title="Crystal fields regrow while some crystals remain. Every two minutes from 3:00, a pair of new fields blooms mid-map."><span>BLOOM</span><span id="bloom-time" aria-label="Time until the next crystal bloom">03:00</span></div>
     </div>
     <div class="top-actions">${idleHarvestersButton()}<button id="help" class="icon-button" title="How to play" aria-label="How to play">?</button><button id="audio" class="icon-button" aria-pressed="true" aria-label="Toggle sound" title="Toggle sound">♪</button><button id="pause" class="small-button">Pause <kbd>SPACE</kbd></button></div>

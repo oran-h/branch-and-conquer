@@ -132,3 +132,52 @@ for (const motion of ["no-preference", "reduce"] as const)
       expect(tint).toBeGreaterThan(COVERED);
     expect(errors).toEqual([]);
   });
+
+test("announces weather changes without announcing the countdown", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  const weather = page.locator("#weather");
+  const status = page.locator("#weather-announcement");
+  await expect(weather).not.toHaveAttribute("role", "status");
+  await expect(status).toHaveAttribute("role", "status");
+  await expect(status).toBeEmpty();
+
+  const goTo = (tick: number) =>
+    page.evaluate(async (tick) => {
+      const path = "/src/game/session.ts";
+      const { view } = await import(/* @vite-ignore */ path);
+      view.state.tick = tick;
+    }, tick);
+
+  await goTo(3000);
+  await expect(status).toHaveText(
+    "Rain started. Ground units move 25% slower.",
+  );
+  await expect(weather).toHaveText("☂ Rain · −25% speed · 00:45");
+  await status.evaluate((element) => {
+    element.dataset.changed = "false";
+    new MutationObserver(() => {
+      element.dataset.changed = "true";
+    }).observe(element, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+  });
+  await goTo(3020);
+  await expect(weather).toHaveText("☂ Rain · −25% speed · 00:44");
+  await expect(status).toHaveAttribute("data-changed", "false");
+
+  await goTo(3900);
+  await expect(status).toHaveText("Rain ended.");
+  await expect(weather).toHaveText("☀ Clear · rain in 02:30");
+  await status.evaluate((element) => {
+    element.dataset.changed = "false";
+  });
+  await goTo(3920);
+  await expect(weather).toHaveText("☀ Clear · rain in 02:29");
+  await expect(status).toHaveAttribute("data-changed", "false");
+});

@@ -97,6 +97,21 @@ real-time soak, diagnostic corpus or generic screenshot tour enters the gate.
 
 The required production and selected accelerated complete-match browser commands together have a 600-second wall-time budget **per verified revision**, including browser/server startup. A slow run fails visibly with all evidence preserved; the budget does not make skipped or truncated checks pass. Actual-main build/equivalence and hosted release observations remain additional work; equivalent actual-main builds inherit the exact candidate tests explicitly. Detailed case timing is available with `--reporter=json`; the maintainer records command timings in its exact-revision result.
 
+To rank browser cases by cumulative time across their attempts, save a
+Playwright JSON report and pass it to the local timing summary:
+
+```sh
+PLAYWRIGHT_JSON_OUTPUT_NAME=output/browser-timing.json pnpm test:browser --reporter=json
+node scripts/browser-fixture-timing.mjs output/browser-timing.json
+```
+
+Each row identifies the case and project and shows retries and attempt outcomes.
+The total measures test attempts, including their hooks and fixtures. It does
+not measure browser-server startup or wall time across parallel workers. Read
+the original report for failure details. A successful summary means the report
+was read successfully. The test outcomes and report-level error count remain
+visible in the output.
+
 Use `pnpm test:browser:feature tests/browser/sniper-tower.spec.ts` (or another explicit file) for focused rendering/input diagnosis. These remaining feature scenarios are no longer all run on every PR. Add fast unit/simulation tests for rules and boundary cases, and use browser coverage for native input, pixels, integration and accessibility. A new feature still needs relevant play/render evidence at both sizes; a small smoke run alone does not establish feature correctness.
 
 ### Camera readiness before native clicks
