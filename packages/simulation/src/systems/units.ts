@@ -1,6 +1,6 @@
 import type { DamageObserver } from "../entities";
 import type { Entity, GameState } from "@bac/shared";
-import { DEFINITIONS } from "@bac/content";
+import { DEFINITIONS, type TerritoryRules } from "@bac/content";
 import { advanceMoveOrder } from "../orders";
 import { harvesting } from "./harvesting";
 import { move } from "./movement";
@@ -10,9 +10,17 @@ import { updateDefense } from "./defense";
 import { updateRobotDog } from "./robot-dog";
 import { approachCableCar } from "./cable-car";
 import { updateBulldozer } from "./clearing";
-function updateHarvester(state: GameState, entity: Entity): void {
+import { updateUav } from "./uav";
+import { updateTransport } from "./transport";
+import { approachTransport } from "./passengers";
+function updateHarvester(
+  state: GameState,
+  entity: Entity,
+  _observer?: DamageObserver,
+  territory?: TerritoryRules,
+): void {
   if (entity.order.type === "harvest" || entity.order.type === "return-cargo")
-    harvesting(state, entity);
+    harvesting(state, entity, territory);
   else if (
     entity.order.type === "move" ||
     entity.order.type === "attack-move"
@@ -34,6 +42,7 @@ type UnitSystem = (
   state: GameState,
   entity: Entity,
   observer?: DamageObserver,
+  territory?: TerritoryRules,
 ) => void;
 const behaviors: Record<
   (typeof DEFINITIONS)[keyof typeof DEFINITIONS]["behavior"],
@@ -46,13 +55,26 @@ const behaviors: Record<
   disarm: updateRobotDog,
   clear: updateBulldozer,
   intercept: updateInterceptor,
+  transport: updateTransport,
 };
 export function updateUnit(
   state: GameState,
   entity: Entity,
   observer?: DamageObserver,
+  territory?: TerritoryRules,
 ): void {
   if (entity.order.type === "board-cable-car")
     return approachCableCar(state, entity);
-  behaviors[DEFINITIONS[entity.kind].behavior](state, entity, observer);
+  // A Sentinel walking to a Troop Transport (#392) boards it on arrival.
+  if (entity.order.type === "board-transport")
+    return approachTransport(state, entity);
+  // A UAV (#589) has its own flight, loiter and munitions rules.
+  if (entity.uav) return updateUav(state, entity, observer);
+  // Only the harvester behaviour reads the territory rules (#365).
+  behaviors[DEFINITIONS[entity.kind].behavior](
+    state,
+    entity,
+    observer,
+    territory,
+  );
 }

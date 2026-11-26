@@ -9,8 +9,8 @@ Choose checks that demonstrate the behavior you changed, then record the command
 | `pnpm check`           | Type checking, ESLint, formatting checks, simulation tests, and production build |
 | `pnpm test`            | Run headless scenarios once                                                      |
 | `pnpm test:watch`      | Rerun scenarios while developing                                                 |
-| `pnpm test:production` | Check the built game, issue links, version, and diagnostics                      |
-| `pnpm test:browser`    | Run the small native journey at both sizes                                       |
+| `pnpm test:production` | Check built-game native controls and disabled-WebGL recovery                     |
+| `pnpm test:browser`    | Optional development native journey at both sizes                                |
 | `pnpm test:match`      | Run the accelerated complete-match browser check                                 |
 | `pnpm benchmark`       | Measure a fixed simulation workload                                              |
 | `pnpm build`           | Build the static game into `apps/web/dist`                                       |
@@ -69,16 +69,17 @@ Install Chromium once before the first browser run:
 
 ```sh
 pnpm exec playwright install chromium
-pnpm test:browser
+pnpm build
+pnpm test:production
 ```
 
-On Linux, `pnpm exec playwright install --with-deps chromium` also installs required system libraries. Browser checks use port 5173 and can start the development server automatically. If that port already serves this project, the checks can reuse it.
+On Linux, `pnpm exec playwright install --with-deps chromium` also installs required system libraries. The optional development check (`pnpm test:browser`) uses port 5173 and can start the development server automatically.
 
-After a production build, run `pnpm test:production`. This starts Vite preview on port 4173 and tests the actual bundled assets at both desktop resolutions, including production controls, precise unavailable-action feedback, build information, issue links, diagnostic download, and restart. It verifies the development hook is absent. Set `BAC_BASE_URL` to a deployed game URL to run the same checks against hosting.
+After a production build, run `pnpm test:production`. This starts Vite preview on port 4173 and tests the actual bundled assets at both desktop resolutions, including real WebGL, native portrait selection and order acknowledgement, production controls and precise paused-action feedback, plus disabled-WebGL keyboard recovery. It verifies the development hook is absent. Set `BAC_BASE_URL` to a deployed game URL to run the same checks against hosting.
 
 The browser projects and isolated production capture use Chromium SwiftShader
-WebGL inside the existing two-CPU container; player settings are unchanged.
-Both1366×768 and 1920×1080 run sequentially. Development smoke now tests native
+WebGL inside a bounded four-CPU container on the existing ten-CPU Docker engine; memory remains 4 GiB and player settings are unchanged.
+Both1366×768 and 1920×1080 run sequentially. Optional development smoke tests native
 canvas selection, right-click movement reaching the real engine.
 Production smoke separately tests the bundled functional path above. Genuine
 disabled-WebGL guidance, focus and keyboard Retry remain at both sizes. The
@@ -94,7 +95,7 @@ fast settings/camera/loop rules and optional feature diagnostics remain where
 present. They do not prove these deleted native paths work. No additional
 real-time soak, diagnostic corpus or generic screenshot tour enters the gate.
 
-The required development, production and accelerated complete-match browser commands together have a 600-second wall-time budget **per verified revision**, including browser/server startup. A slow run fails visibly with all evidence preserved; the budget does not make skipped or truncated checks pass. Independent actual-main and hosted release observations remain additional work. Detailed case timing is available with `--reporter=json`; the maintainer records command timings in its exact-revision result.
+The required production and selected accelerated complete-match browser commands together have a 600-second wall-time budget **per verified revision**, including browser/server startup. A slow run fails visibly with all evidence preserved; the budget does not make skipped or truncated checks pass. Actual-main build/equivalence and hosted release observations remain additional work; equivalent actual-main builds inherit the exact candidate tests explicitly. Detailed case timing is available with `--reporter=json`; the maintainer records command timings in its exact-revision result.
 
 Use `pnpm test:browser:feature tests/browser/sniper-tower.spec.ts` (or another explicit file) for focused rendering/input diagnosis. These remaining feature scenarios are no longer all run on every PR. Add fast unit/simulation tests for rules and boundary cases, and use browser coverage for native input, pixels, integration and accessibility. A new feature still needs relevant play/render evidence at both sizes; a small smoke run alone does not establish feature correctness.
 
@@ -109,6 +110,27 @@ including its clamp, then wait for the completed render. Preserve native clicks,
 pixel/target assertions, both viewport sizes and existing scenario deadlines.
 `drawn-view.spec.ts` checks pending input and rendered camera-bound no-ops;
 `sniper-tower.spec.ts` applies the wait before measuring either rifle target.
+
+### Resume, then a click on the battlefield
+
+After a click on Resume the pause banner stays on screen until the next panel
+update. At 1366×768 it covers the middle of the canvas, so a native click made
+straight away lands on the banner and never reaches the game (#309, #454, #459,
+#564). Use `resumeMatch(page)` from `tests/browser/match-controls.ts`: it clicks
+Resume and waits for the banner's real hidden state and a drawn view, not for a
+fixed delay.
+
+For a native click on the battlefield use `clickCanvasAt(page, point)` from
+`tests/browser/canvas-input.ts`. It checks which element is on top at that point.
+If something other than the canvas would receive the click, it fails naming that
+element (for example `#paused-banner`) and attaches the details to the test,
+instead of a later unrelated assertion failing. The click itself stays a real
+`page.mouse.click`: do not force it through an overlay, hide the banner or add a
+sleep to make a test pass. Use the helper only for intended canvas input;
+controls, dialogs and keyboard paths keep their own locators.
+`canvas-input.spec.ts` shows one deliberate interception and the normal
+Resume-to-canvas path. Specs that have not moved to the helpers yet may still
+click straight after Resume.
 
 ### Deterministic stepping
 
@@ -256,3 +278,97 @@ repeating a fixed-winner battle for every seed/owner/difficulty. Add a whole
 match only when the integration failure cannot be demonstrated by a focused
 scenario. Feature-specific native rendering diagnostics remain available for
 actual UI changes; they are not silently part of every routine gate.
+
+## Follow-up audit (#551)
+
+The instructor requested another pass over the remaining suite after #528.
+This removes 51 executed cases in 27 files: calibrated Medic/Turret/Sniper
+Tower battle winners and kill deadlines; copied aircraft/armor/label/price
+catalogues; nonempty prose command tables; generic feature-by-feature
+replay/continuation copies; four full scheduler/capture/expiry matches around
+the presentation reducer; recorded crate PRNG sequences and repeated
+multi-seed schedule runs; pathfinding across all 370 crate sites; and the
+attacker/target/offset/256-angle visibility sweep. Unused test helpers and
+prose tables are removed with them.
+
+This deliberately loses those fixed-balance, full-region path fairness,
+exhaustive visibility and feature-specific generic continuation samples.
+The retained tests do not have identical coverage. Keep the canonical replay,
+actual scheduled-command save continuation, invalid/legacy save boundaries,
+stateful lockout/wreck/airstrike/passage-cache restoration, direct fog and
+minimum-sight validation, actual crate announcement/capture/payment, and
+focused healing/damage/range/collision/ownership/spending checks. Survival
+blocked exits and generated-map terrain-clearing/save regressions remain.
+The optional native feature diagnostics and all required browser commands
+and sizes are unchanged. No runtime rules, test ceilings or retries change.
+
+Use the measured before/after report on #551 for this pass. Earlier #528
+measurements used an older source revision and are not a comparable baseline
+for the follow-up. Removing tests is not a fix for a previously recorded
+failure and cannot clear integration or release quarantine.
+
+## Remaining matrix and simulation cleanup (#561)
+
+The instructor requested a further broad audit after #551. This removes repeated
+AI opening symmetry runs, a complete Survival production-order catalogue,
+calibrated drone interception/economy balance trials, generic per-feature
+continuations, manually copied targeting/damage catalogues and exact prose pins.
+The full-map reconstruction of the crate region and distribution sampling are
+removed; concrete legal/illegal site boundaries and actual announcement,
+expiry, next announcement, capture and payment checks remain.
+
+Exhaustive Turret sprite scanning is reduced from sixteen headings to four
+cardinal headings, while the exact reviewed missed pixel, clear-ground negative
+and closer-unit priority remain. Crowd-kind repetition keeps infantry, heavy
+unit radius and harvesting representatives, with the existing 10+10 crowd,
+separate-order and following-entity regressions. Stat/price presentation samples
+keep their ordinary, harvest and impact-drone branches. Random topology sampling
+uses the ten existing boundary/representative seeds rather than an additional
+110 adjacent seeds. These samples intentionally provide less coverage.
+
+Fresh save/load still checks every map and mode, including the smaller-map
+default-rally regression. Its repeated generic progress-and-continue runs are
+removed. Scheduled-command continuation, stateful feature restoration, corrupt
+and legacy saves, real fog/ownership/spending/damage/collision checks, canonical
+replay, Survival blocked exits and random-map terrain-clearing/save repair
+remain. Match-summary tests now stage distinct counters directly instead of
+playing unrelated production and combat before reading a pure reducer.
+
+Required browser commands, both sizes, accelerated real outcomes, deadlines,
+retries and recovery records are unchanged. No gameplay code changes. The local
+before/after report on #561 measures this exact revision on the same pinned
+2CPU/4GiB image; it is separate from browser, integration and publication costs.
+
+## Seven-minute maintainer path (policy 5)
+
+See [the workflow](seven-minute-workflow.md) for the end-to-end target and explicit reductions. Required browser work is built-production native controls plus disabled-WebGL recovery at 1366×768 and 1920×1080, followed by the accelerated complete match when policy selects it. Development smoke is an optional diagnostic. Production screenshots now come from the same verified hosted sessions, not an extra browser tour.
+
+Removed workloads: two recon full-AI matches, two territory experiment runs, one general four-seed random-map AI run, and three sniper screenshot-only cases per viewport. Focused functional sniper cases and fast boundary tests remain. This reduces broad integration/visual sampling; it does not provide identical coverage with fewer tests. Actual-main verification records whether tests ran fresh or were inherited from the identical tested candidate after a fresh build/equivalence proof. Historical failures are preserved.
+
+## Removed browser cases that a faster check already pins (#569)
+
+Seven browser cases and one whole spec file were removed, each only where a
+headless or unit test asserts the same rule. Two renamed titles now match what
+their cases assert.
+
+| Removed                                                                                 | Where the behaviour is still checked                                                                                                           |
+| --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `harvester-payout.spec.ts` (whole file)                                                 | `return-cargo.spec.ts` still finds the "+35" payout label in the real page                                                                     |
+| `production-queue-eta.spec.ts`: blocked exits do not promise later completion           | `tests/unit/production-queue-eta.test.ts`                                                                                                      |
+| `iron-dome.spec.ts`: one shot destroys an Aircraft and ignores ground units             | `iron-dome.test.ts` (Aircraft kill, ground ignored, reload)                                                                                    |
+| `iron-dome.spec.ts`: without a dome all three missiles land                             | `iron-dome.test.ts`: "lets every missile through when there is no dome"                                                                        |
+| `iron-dome.spec.ts`: the plane is shot down before any missile lands                    | `iron-dome.test.ts`: whole-plane kill before release, reload starts at the shot                                                                |
+| `iron-dome.spec.ts`: a missile already released when the plane is shot down still lands | `iron-dome-ordering.test.ts`; the kept staged capture "the plane shot down while a released missile is still falling" also asserts the landing |
+| `harvester-price.spec.ts`: the Almanac explains the escalating price                    | `tests/unit/harvester-price-text.test.ts`; the first case still checks the live button price                                                   |
+| `airstrike.spec.ts`: a strike queued immediately before a paused execution tick         | New headless test "applies a strike queued on the current tick on the next step, from that tick" in `packages/testing/src/airstrikes.test.ts`  |
+
+The two staged Iron Dome capture cases stay on purpose: they are the only
+real-renderer evidence of an interception. The `trenches` and `grenadier` cases
+keep every assertion; only their titles changed, because they claimed credit
+deduction, movement blocking and blast pixels that the cases never check.
+
+The removed cases summed about 139 seconds of measured case time in a local
+before-and-after run with both browser sizes. That is a local measurement, not
+CPU time or a promise about review speed. The `grenadier.spec.ts` case timed out
+on unmodified `main` in the same run, so it is a separate, existing problem that
+this change does not claim to fix.

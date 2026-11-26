@@ -1,6 +1,8 @@
 import type Phaser from "phaser";
 import type { Battlefield, Point } from "@bac/shared";
+import { BATTLEFIELDS } from "@bac/content";
 import { TILE_PIXELS as tile, WORLD_TO_SCREEN } from "../rendering/metrics";
+import { drawHeadquartersApron } from "./battlefield-aprons";
 import snowUrl from "./alpine-assets/snow-02.jpg";
 import rocksUrl from "./alpine-assets/rocks.png";
 import pinesUrl from "./alpine-assets/pines.png";
@@ -109,16 +111,17 @@ function drawSnow(
       }
     }
   }
-  // Broad shaded drifts and wind-scoured streaks underneath the textured snow.
+  // Broad NW-sunlit snow crests and crisp cool-cerulean SE drift shadows.
   for (let i = 0; i < 70; i++) {
     c.save();
     const x = random() * width;
     const y = random() * height;
     const radius = 17 + random() * 105;
     c.translate(x, y);
+    c.rotate(-0.32);
     c.scale(1, 0.24 + random() * 0.24);
     const shade = c.createRadialGradient(0, 0, 0, 0, 0, radius);
-    shade.addColorStop(0, random() < 0.38 ? "#ffffff7a" : "#47738a33");
+    shade.addColorStop(0, random() < 0.42 ? "#ffffffa4" : "#3a698640");
     shade.addColorStop(1, "#b0c7d900");
     c.fillStyle = shade;
     c.fillRect(-radius, -radius, radius * 2, radius * 2);
@@ -209,14 +212,18 @@ function lake(
   const center = { x: (maxX + minX) / 2, y: (maxY + minY) / 2 };
   c.save();
   c.lineJoin = "round";
-  c.strokeStyle = "#7e9dab8a";
-  c.lineWidth = 5;
+  // Crisp sunlit glacial rim bevel matching unified NW->SE sunlight
+  c.strokeStyle = "#f2fbffaa";
+  c.lineWidth = 7;
+  c.stroke(path);
+  c.strokeStyle = "#5a82989e";
+  c.lineWidth = 3.5;
   c.stroke(path);
   c.clip(path);
   const deep = c.createLinearGradient(minX, minY, maxX, maxY);
-  deep.addColorStop(0, "#3c9fa9");
-  deep.addColorStop(0.52, "#145e73");
-  deep.addColorStop(1, "#043d57");
+  deep.addColorStop(0, "#46b0ba");
+  deep.addColorStop(0.48, "#145c74");
+  deep.addColorStop(1, "#032f48");
   c.fillStyle = deep;
   c.fill(path);
   c.save();
@@ -358,5 +365,16 @@ export function drawAlpineSurface(
   packedRoutes(c);
   lake(c, map, random);
   spring(c);
+  for (const team of [0, 1] as const) {
+    const [x, y] = BATTLEFIELDS["alpine-spring"].headquarters[team];
+    drawHeadquartersApron(
+      scene,
+      c,
+      (x + 0.5) * tile,
+      (y + 0.5) * tile,
+      team,
+      "alpine",
+    );
+  }
   for (const station of map.cableCar?.stations ?? []) stationApron(c, station);
 }

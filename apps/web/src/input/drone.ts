@@ -1,32 +1,36 @@
-import { TILE, type Entity, type Point } from "@bac/shared";
+import { TILE, type Point } from "@bac/shared";
 import { DRONE_BLAST_TILES } from "@bac/content";
-import { droneAvailability } from "@bac/simulation";
+import { droneAvailability, headquarters } from "@bac/simulation";
 import { issue, view } from "../game/session";
 import { enterTargeting, registerTargeting } from "./targeting";
 
 /**
- * Aiming a strike drone (#159): with the headquarters selected, the Strike
- * drone button enters targeting; a left click on the battlefield launches at
- * that tile, and right click or Escape cancels. Mutually exclusive with the
- * airstrike and building placement through `enterTargeting`.
+ * Aiming a strike drone (#159): the Strike drone button in the Abilities tab
+ * enters targeting; a left click on the battlefield launches at that tile, and
+ * right click or Escape cancels. Mutually exclusive with the airstrike and
+ * building placement through `enterTargeting`.
  */
 
 let targetingHQ: number | undefined;
 
-function selectedHQ(): Entity | undefined {
-  if (view.selected.length !== 1) return undefined;
-  return view.state.entities.find(
-    (e) =>
-      e.id === view.selected[0] && e.owner === 0 && e.kind === "headquarters",
-  );
+function ownHQ() {
+  return headquarters(view.state, 0);
 }
+
+const DRONE_PROMPT =
+  "Click explored ground to target the strike drone. Escape or right click cancels.";
+const DRONE_CANCELLED = "Strike drone cancelled.";
 
 export function targetingDrone(): boolean {
   if (
     targetingHQ !== undefined &&
-    (selectedHQ()?.id !== targetingHQ || view.state.outcome !== "playing")
-  )
+    (ownHQ()?.id !== targetingHQ || view.state.outcome !== "playing")
+  ) {
     targetingHQ = undefined;
+    // The headquarters is no longer selected (#507): stop asking for a
+    // target, but keep any newer message, such as the match result.
+    if (view.message === DRONE_PROMPT) view.message = DRONE_CANCELLED;
+  }
   return targetingHQ !== undefined;
 }
 
@@ -59,10 +63,10 @@ export function droneAim(
 export function toggleDrone(): void {
   if (targetingDrone()) {
     cancelDrone();
-    view.message = "Strike drone cancelled.";
+    view.message = DRONE_CANCELLED;
     return;
   }
-  const hq = selectedHQ();
+  const hq = ownHQ();
   if (!hq || !view.started || view.paused || view.state.outcome !== "playing")
     return;
   const result = droneAvailability(view.state, 0, hq.id);
@@ -72,8 +76,7 @@ export function toggleDrone(): void {
   }
   enterTargeting("drone");
   targetingHQ = hq.id;
-  view.message =
-    "Click explored ground to target the strike drone. Escape or right click cancels.";
+  view.message = DRONE_PROMPT;
 }
 
 export function handleDroneClick(
@@ -84,7 +87,7 @@ export function handleDroneClick(
   if (!targetingDrone() || targetingHQ === undefined) return false;
   if (button === 2) {
     cancelDrone();
-    view.message = "Strike drone cancelled.";
+    view.message = DRONE_CANCELLED;
   } else if (button === 0 && !dragged) {
     if (
       issue({

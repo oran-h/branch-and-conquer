@@ -16,6 +16,7 @@ async function startWithHeadquarters(page: Page) {
   const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
   await page.mouse.click(hq.x, hq.y);
   await expect(page.locator("#selection-title")).toHaveText("Headquarters");
+  await page.locator("#production-group-toggle-abilities").click();
 }
 
 /** A screen point a few tiles east of the blue Sentinels, on open ground. */

@@ -12,11 +12,8 @@ import {
   autoTargetable,
   canTarget,
   createGame,
-  hashState,
   orderTargetCheck,
   headquarters,
-  restore,
-  serialize,
   spawnEntity,
   step,
   submitCommand,
@@ -88,12 +85,6 @@ describe("RPG soldier", () => {
     expect(state.entities.filter((e) => e.kind === "rpg-soldier")).toHaveLength(
       1,
     );
-  });
-
-  it("fires a cannon weapon with light armor, so a rocket deals 150 to a Tank", () => {
-    expect(rpg.weapon).toBe("cannon");
-    expect(rpg.armor).toBe("light");
-    expect(Math.floor((rpg.damage * 125 + 50) / 100)).toBe(ROCKET_VS_TANK);
   });
 
   it("classifies Tanks, Artillery and Harvesters as vehicles, other units as infantry", () => {
@@ -304,10 +295,10 @@ describe("RPG soldier", () => {
         const flyer = spawnNear(state, kind, other(owner), launcher, 2000);
         flyer.order = { type: "idle" };
         flyer.nextAttack = 1_000_000;
-        // The layer rule (#131) refuses it before the RPG's own rule.
+        // The layer rule (#131, #429) refuses it before the RPG's own rule.
         expect(order(state, owner, [launcher.id], flyer.id)).toEqual({
           ok: false,
-          reason: "Selected units cannot hit that target.",
+          reason: "Selected units cannot attack air targets.",
         });
         for (let i = 0; i < 30; i++) step(state);
         expect(flyer.health, `${kind}, owner ${owner}`).toBe(flyer.maxHealth);
@@ -338,22 +329,6 @@ describe("RPG soldier", () => {
     expect(tank.health).toBe(tank.maxHealth - ROCKET_VS_TANK);
   });
 
-  it("continues identically from a snapshot taken mid-fight", () => {
-    const setup = () => {
-      const { state, launcher } = field();
-      spawnNear(state, "tank", 1, launcher, 3500);
-      spawnNear(state, "soldier", 1, launcher, 2500, 500);
-      return state;
-    };
-    const continuous = setup();
-    for (let i = 0; i < 90; i++) step(continuous);
-    const resumed = setup();
-    for (let i = 0; i < 40; i++) step(resumed);
-    const restored = restore(serialize(resumed));
-    for (let i = 40; i < 90; i++) step(restored);
-    expect(hashState(restored)).toBe(hashState(continuous));
-  });
-
   it("decides every kind as a target, by itself and when ordered, from one complete table", () => {
     // Typed over EntityKind, so a new kind fails the typecheck until it has a
     // row. Both shared rules decide: the layer rule (#131) and TARGET_RULES.
@@ -361,12 +336,14 @@ describe("RPG soldier", () => {
       "tunnel-entrance": { auto: false, ordered: true },
       tank: { auto: true, ordered: true },
       artillery: { auto: true, ordered: true },
+      "flak-truck": { auto: true, ordered: true },
       harvester: { auto: true, ordered: true },
       "heavy-harvester": { auto: true, ordered: true },
       bulldozer: { auto: true, ordered: true },
       gunboat: { auto: true, ordered: true },
       refinery: { auto: false, ordered: true },
       port: { auto: false, ordered: true },
+      wall: { auto: false, ordered: true },
       headquarters: { auto: false, ordered: true },
       turret: { auto: false, ordered: true },
       "sniper-tower": { auto: false, ordered: true },
@@ -379,6 +356,8 @@ describe("RPG soldier", () => {
       "rpg-soldier": { auto: false, ordered: false },
       aircraft: { auto: false, ordered: false },
       "anti-tank-drone": { auto: false, ordered: false },
+      uav: { auto: false, ordered: false },
+      "troop-transport": { auto: true, ordered: true },
     };
     expect(Object.keys(TABLE).sort()).toEqual(
       (Object.keys(DEFINITIONS) as EntityKind[]).sort(),

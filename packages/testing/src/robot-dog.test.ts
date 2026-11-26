@@ -752,6 +752,50 @@ describe("Robot Dog snapshot validation", () => {
     expect(() => restore(serialize(state))).toThrow("Invalid mine identity");
   });
 
+  it("reserves shared IDs of boarded Sentinels and active recon flights when restoring mines", () => {
+    const { state } = snapshotWithDisarm();
+    const transport = spawnEntity(
+      state,
+      "troop-transport",
+      0,
+      tileCenter(9, 9),
+    );
+    const soldier = spawnEntity(state, "soldier", 0, tileCenter(9, 10));
+    expect(
+      submitCommand(state, {
+        type: "board",
+        playerId: 0,
+        tick: state.tick,
+        transportId: transport.id,
+        entityIds: [soldier.id],
+      }).ok,
+    ).toBe(true);
+    expect(
+      submitCommand(state, {
+        type: "launch-recon",
+        playerId: 0,
+        tick: state.tick,
+        headquartersId: headquarters(state, 0)!.id,
+        route: [
+          { tileX: 9, tileY: 9 },
+          { tileX: 12, tileY: 9 },
+        ],
+      }).ok,
+    ).toBe(true);
+    for (let i = 0; i < 20 && !transport.passengers?.length; i++) step(state);
+    expect(transport.passengers?.[0]?.id).toBe(soldier.id);
+    expect(state.recons).toHaveLength(1);
+    const snapshot = serialize(state);
+    expect(restore(snapshot).mines).toEqual(state.mines);
+    for (const id of [soldier.id, state.recons[0]!.id]) {
+      const corrupted = JSON.parse(snapshot);
+      corrupted.mines[0].id = id;
+      expect(() => restore(JSON.stringify(corrupted))).toThrow(
+        "Invalid mine identity",
+      );
+    }
+  });
+
   it.each([0, 1] as const)(
     "rejects invalid disarm orders and continues the final countdown tick for player %i",
     (owner) => {

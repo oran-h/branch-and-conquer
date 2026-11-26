@@ -12,6 +12,7 @@ import { isGroundUnit } from "../buildings/occupancy";
 import { inBuildArea } from "../buildings/placement";
 import { applyDamage } from "../entities";
 import { inVantageBuildRadius } from "../topography";
+import { trenchAt } from "./trenches";
 
 function sameTile(position: Point, tileX: number, tileY: number): boolean {
   return (
@@ -52,6 +53,25 @@ function placement(
     )
   )
     return { ok: false, reason: "This tile already has a mine." } as const;
+  // Enemy ground units cannot enter this player's own trench, so a mine there
+  // could never trigger and would hold a mine slot forever. Digging a trench
+  // on a friendly mine is refused for the same reason (systems/trenches.ts).
+  if (trenchAt(state, tileX, tileY)?.owner === owner)
+    return {
+      ok: false,
+      reason: "Mines cannot go in your own trench.",
+    } as const;
+  if (
+    queued &&
+    state.commands.some(
+      (c) =>
+        c.playerId === owner &&
+        c.type === "dig-trench" &&
+        c.tileX === tileX &&
+        c.tileY === tileY,
+    )
+  )
+    return { ok: false, reason: "A trench is queued on this tile." } as const;
   const pending = queued
     ? state.commands.filter(
         (c) => c.playerId === owner && c.type === "place-mine",

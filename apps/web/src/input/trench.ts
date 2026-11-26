@@ -1,9 +1,17 @@
 import { TILE, type Entity, type Point } from "@bac/shared";
-import { trenchReadiness, validateTrench } from "@bac/simulation";
+import { TRENCH_COST } from "@bac/content";
+import {
+  trenchReadiness,
+  validateTrench,
+  validateFillTrench,
+} from "@bac/simulation";
 import { issue, view } from "../game/session";
 import { enterTargeting, registerTargeting } from "./targeting";
 
 let diggingSentinel: number | undefined;
+let mode: "dig" | "fill" = "dig";
+
+export const trenchMode = () => mode;
 let trenchHover: { tileX: number; tileY: number } | undefined;
 
 export function hoveredTrenchTile():
@@ -34,6 +42,12 @@ function selectedSentinel(): Entity | undefined {
   );
 }
 
+const TRENCH_PROMPT =
+  "Click an open tile within 2 tiles to dig a trench. Escape or right click cancels.";
+const TRENCH_CANCELLED = "Trench digging cancelled.";
+const fillPrompt = () =>
+  `Click an adjacent friendly trench to fill it for a ${Math.floor(TRENCH_COST / 2)}-credit refund. Escape or right click cancels.`;
+
 /** Active Sentinel ID while aiming a trench, or undefined when not targeting. */
 export function targetingTrench(): number | undefined {
   if (
@@ -43,6 +57,11 @@ export function targetingTrench(): number | undefined {
   ) {
     diggingSentinel = undefined;
     trenchHover = undefined;
+    // The selection changed or the Sentinel died (#507): stop asking for a
+    // tile, but keep any newer message, such as the match result.
+    if (view.message === TRENCH_PROMPT || view.message === fillPrompt())
+      view.message =
+        mode === "fill" ? "Trench filling cancelled." : TRENCH_CANCELLED;
   }
   return diggingSentinel;
 }
@@ -53,10 +72,13 @@ export function cancelTrench(): void {
 }
 registerTargeting("trench", cancelTrench);
 
-export function toggleTrench(): void {
-  if (targetingTrench() !== undefined) {
+export function toggleTrench(nextMode: "dig" | "fill" = "dig"): void {
+  if (targetingTrench() !== undefined && mode === nextMode) {
     cancelTrench();
-    view.message = "Trench digging cancelled.";
+    view.message =
+      mode === "fill"
+        ? "Trench filling cancelled."
+        : "Trench digging cancelled.";
     return;
   }
   const sentinel = selectedSentinel();
@@ -67,15 +89,18 @@ export function toggleTrench(): void {
     view.state.outcome !== "playing"
   )
     return;
-  const ready = trenchReadiness(view.state, 0, sentinel.id);
+  const ready =
+    nextMode === "dig"
+      ? trenchReadiness(view.state, 0, sentinel.id)
+      : { ok: true as const };
   if (!ready.ok) {
     view.message = ready.reason;
     return;
   }
   enterTargeting("trench");
   diggingSentinel = sentinel.id;
-  view.message =
-    "Click an open tile within 2 tiles to dig a trench. Escape or right click cancels.";
+  mode = nextMode;
+  view.message = nextMode === "fill" ? fillPrompt() : TRENCH_PROMPT;
 }
 
 export function handleTrenchClick(
@@ -87,19 +112,35 @@ export function handleTrenchClick(
   if (sentinelId === undefined) return false;
   if (button === 2) {
     cancelTrench();
-    view.message = "Trench digging cancelled.";
+    view.message =
+      mode === "fill"
+        ? "Trench filling cancelled."
+        : "Trench digging cancelled.";
     return true;
   }
   if (button === 0 && !dragged) {
     const tileX = Math.floor(destination.x / TILE);
     const tileY = Math.floor(destination.y / TILE);
-    const check = validateTrench(view.state, 0, sentinelId, tileX, tileY);
+    const check =
+      mode === "fill"
+        ? validateFillTrench(view.state, 0, sentinelId, tileX, tileY)
+        : validateTrench(view.state, 0, sentinelId, tileX, tileY);
     if (!check.ok) {
       view.message = check.reason;
       return true;
     }
-    if (issue({ type: "dig-trench", sentinelId, tileX, tileY })) {
-      view.message = "Trench dug.";
+    if (
+      issue({
+        type: mode === "fill" ? "fill-trench" : "dig-trench",
+        sentinelId,
+        tileX,
+        tileY,
+      })
+    ) {
+      view.message =
+        mode === "fill"
+          ? `Trench filled; ${Math.floor(TRENCH_COST / 2)} credits refunded.`
+          : "Trench dug.";
       cancelTrench();
     }
     return true;

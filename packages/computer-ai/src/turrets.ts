@@ -96,8 +96,16 @@ export function planTurretBuild(
   profile: DifficultyProfile,
   creditsAvailable = state.players[playerId].credits,
   underSiege = false,
+  observedAirCount = 0,
 ): TurretPlan {
-  const minFighters = profile.minFightersForTurret + towers.length * 4;
+  const hasTurret = towers.some((t) => t.kind === "turret");
+  const baseMinFighters = profile.minFightersForTurret + towers.length * 4;
+  // Against observed enemy air without a Turret yet, allow placing a baseline
+  // anti-air Turret slightly earlier (still requiring opening economy).
+  const minFighters =
+    observedAirCount > 0 && !hasTurret
+      ? Math.min(baseMinFighters, 3)
+      : baseMinFighters;
   const wantTower =
     !underSiege &&
     profile.maxTurrets > 0 &&
@@ -107,8 +115,9 @@ export function planTurretBuild(
     buildCooldownRemaining(state, playerId) === 0;
   if (!wantTower) return { creditsLeft: creditsAvailable };
 
-  const hasTurret = towers.some((t) => t.kind === "turret");
-  const buildingKind: ConstructibleKind = hasTurret ? "sniper-tower" : "turret";
+  // When enemy air is observed, prefer dual-target Turrets over ground-only Sniper Towers.
+  const buildingKind: ConstructibleKind =
+    observedAirCount > 0 || !hasTurret ? "turret" : "sniper-tower";
   const site = chooseTurretSite(
     state,
     playerId,

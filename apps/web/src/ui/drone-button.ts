@@ -1,20 +1,19 @@
-import type { Entity } from "@bac/shared";
 import { DRONE_MAX_STOCK, DRONE_RENEW_TICKS } from "@bac/content";
-import { droneAvailability, dronesReady } from "@bac/simulation";
+import { droneAvailability, dronesReady, headquarters } from "@bac/simulation";
 import { TICKS_PER_SECOND } from "@bac/shared";
 import { targetingDrone } from "../input/drone";
 import { view } from "../game/session";
 import { $ } from "./dom";
 
-/** Shows the Strike drone button with the stock, for the headquarters. */
-export function updateDroneButton(selected: Entity[]): void {
+/** Shows the Strike drone button with the stock whenever the player's HQ is alive. */
+export function updateDroneButton(): void {
   const button = $<HTMLButtonElement>("strike-drone");
-  const first = selected[0];
-  button.hidden = selected.length !== 1 || first?.kind !== "headquarters";
+  const hq = headquarters(view.state, 0);
+  button.hidden = !hq;
   const targeting = targetingDrone();
   button.setAttribute("aria-pressed", String(targeting));
   button.classList.toggle("active", targeting);
-  if (button.hidden || !first) return;
+  if (button.hidden || !hq) return;
   const player = view.state.players[0];
   const ready = Math.max(0, dronesReady(view.state, 0));
   const stock = `${ready} / ${DRONE_MAX_STOCK} ready`;
@@ -33,7 +32,7 @@ export function updateDroneButton(selected: Entity[]): void {
   const fill = $("drone-progress-fill");
   if (fill.style.width !== width) fill.style.width = width;
   fill.classList.toggle("full", full);
-  const result = droneAvailability(view.state, 0, first.id);
+  const result = droneAvailability(view.state, 0, hq.id);
   button.disabled =
     !view.started ||
     view.paused ||

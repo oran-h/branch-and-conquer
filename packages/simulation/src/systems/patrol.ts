@@ -8,10 +8,13 @@ import { move } from "./movement";
 
 type PatrolOrder = Extract<Order, { type: "patrol" }>;
 
-/** Whether the unit can stand at a patrol end (a ship needs water). */
+/**
+ * Whether the unit can stand at a patrol end (a ship needs water). The unit is
+ * passed as the mover so friendly infantry may use their own trenches (#494).
+ */
 function isWalkable(state: GameState, entity: Entity, point: Point): boolean {
   const { tileX, tileY } = tileOf(point);
-  return canStand(state, domainOf(entity.kind), tileX, tileY);
+  return canStand(state, domainOf(entity.kind), tileX, tileY, entity);
 }
 
 export function advancePatrol(

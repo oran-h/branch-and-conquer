@@ -19,6 +19,7 @@ import {
 } from "@bac/simulation";
 import type { PlayerId, Point } from "@bac/shared";
 import { applyDamage } from "../../simulation/src/entities";
+import { ownCorridor, ownEverything } from "./territory-helpers";
 
 function setup(owner: PlayerId = 0) {
   const state = createGame();
@@ -26,6 +27,8 @@ function setup(owner: PlayerId = 0) {
     (entity) => entity.kind === "headquarters",
   );
   state.explored[owner].fill(1);
+  // These scenarios isolate drop-off/placement rules on legal territory.
+  ownEverything(state, owner);
   const hq = headquarters(state, owner)!;
   const deposit = state.map.deposits[owner === 0 ? 2 : 3]!;
   const harvester = spawnEntity(
@@ -57,6 +60,50 @@ function deliveredAt(point: Point) {
 }
 
 describe("Refinery expansion", () => {
+  it("requires connected ground to build and own ground to sell a Refinery", () => {
+    const { state } = setup();
+    state.territory!.owner.fill(-1);
+    const path = ownCorridor(state, 0, 31, 24);
+    expect(siteCheck(state, 0, "refinery", 31, 24).ok).toBe(true);
+    const cut = path[Math.floor(path.length / 2)]!;
+    state.territory!.owner[cut.y * state.map.width + cut.x] = 1;
+    expect(siteCheck(state, 0, "refinery", 31, 24)).toEqual({
+      ok: false,
+      reason: "Build on your territory, connected to your headquarters.",
+    });
+    const refinery = spawnEntity(state, "refinery", 0, tileCenter(31, 24));
+    const sell = {
+      type: "sell",
+      playerId: 0,
+      entityIds: [refinery.id],
+      tick: state.tick,
+    } as const;
+    expect(submitCommand(state, sell).ok).toBe(true);
+    state.commands = [];
+    state.territory!.owner[24 * state.map.width + 31] = 1;
+    expect(submitCommand(state, sell).ok).toBe(false);
+    expect(refinery.owner).toBe(0); // Phase 1 never captures buildings.
+  });
+
+  it("delivers carried cargo to a Refinery without loading from enemy ground", () => {
+    const { state, deposit, harvester } = setup();
+    const refinery = spawnEntity(state, "refinery", 0, tileCenter(31, 24));
+    state.map.deposits = [deposit];
+    state.territory!.owner[24 * state.map.width + 32] = 1;
+    harvester.cargo = HARVEST_CAPACITY;
+    const crystals = deposit.amount;
+    expect(runToDelivery(state, harvester.id).to).toEqual(
+      deliveredAt(refinery),
+    );
+    // Exercise several loading intervals before the completed outpost's
+    // own presence has time to retake the hostile tile.
+    for (let i = 0; i < 20; i++) step(state);
+    expect(state.territory!.owner[24 * state.map.width + 32]).toBe(1);
+    expect(deposit.amount).toBe(crystals);
+    expect(harvester.cargo).toBe(0);
+    expect(state.players[0].gathered).toBe(HARVEST_CAPACITY);
+  });
+
   it.each([
     { owner: 0, x: 31, y: 24 },
     { owner: 1, x: 40, y: 23 },
@@ -73,7 +120,7 @@ describe("Refinery expansion", () => {
         tileX: x,
         tileY: y,
       } as const;
-      expect(siteCheck(state, owner, "turret", x, y).ok).toBe(false);
+      expect(siteCheck(state, owner, "turret", x, y).ok).toBe(true);
       expect(submitCommand(state, command)).toEqual({ ok: true });
       step(state);
       const refinery = state.entities.find(

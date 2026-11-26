@@ -185,11 +185,11 @@ describe("tactical topography", () => {
     expect(westBridgeVp.tileX).toBe(20);
     expect(westBridgeVp.tileY).toBe(21);
 
-    // Uncontrolled initially: building on the hill (22, 21) fails with "Too far from your headquarters."
+    // Uncontrolled initially: the hill (22, 21) is outside blue territory, so building there fails.
     expect(vantageOwner(state, westBridgeVp)).toBeNull();
     expect(siteCheck(state, 0, "turret", 22, 21)).toEqual({
       ok: false,
-      reason: "Too far from your headquarters.",
+      reason: "Build on your territory, connected to your headquarters.",
     });
 
     // Harvesters alone do not capture vantage points

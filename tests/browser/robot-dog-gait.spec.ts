@@ -13,6 +13,7 @@ for (const reduced of [false, true]) {
     });
     await page.goto("/");
     await page.getByRole("button", { name: "Start skirmish" }).click();
+    await page.getByRole("button", { name: "Support & Economy" }).click();
     await page.locator("#produce-robot-dog").click();
     await page.getByRole("button", { name: /^Pause/ }).click();
     const sample = await page.evaluate(async (buildTicks) => {

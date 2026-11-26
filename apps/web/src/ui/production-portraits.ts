@@ -1,5 +1,5 @@
 import type Phaser from "phaser";
-import { UNIT_KINDS } from "@bac/content";
+import { CONSTRUCTIBLE_KINDS, UNIT_KINDS } from "@bac/content";
 import { drawPortrait } from "../art/portraits";
 import { $ } from "./dom";
 
@@ -11,5 +11,12 @@ export function showProductionPortraits(scene: Phaser.Scene): void {
       kind,
       0,
       $<HTMLCanvasElement>(`produce-portrait-${kind}`),
+    );
+  for (const kind of CONSTRUCTIBLE_KINDS)
+    drawPortrait(
+      scene,
+      kind,
+      0,
+      $<HTMLCanvasElement>(`build-portrait-${kind}`),
     );
 }

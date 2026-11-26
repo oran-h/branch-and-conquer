@@ -25,6 +25,8 @@ let pointerAt: { x: number; y: number } | null = null;
 let drawn = "";
 /** The latest reasons, one per tile the current producer shows. */
 let latest: Readonly<Record<string, string>> = {};
+/** For tiles blocked by their price: how far the player is from it (#604). */
+let latestShortfalls: Readonly<Record<string, string>> = {};
 
 function kindOf(target: Element | null): UnitKind | null {
   const kind = target
@@ -98,21 +100,37 @@ export function idleMarkup(reasons: Readonly<Record<string, string>>): string {
   );
 }
 
-/** What the detail line says for `kind` with its current blocking `reason`. */
-export function detailMarkup(kind: UnitKind | null, reason: string): string {
+/**
+ * What the detail line says for `kind` with its current blocking `reason`,
+ * and, when the price blocks it, the `shortfall` (missing credits and wait).
+ */
+export function detailMarkup(
+  kind: UnitKind | null,
+  reason: string,
+  shortfall = "",
+): string {
   if (!kind) return IDLE;
   const definition = DEFINITIONS[kind];
-  return `<strong>${escapeHtml(definition.name)}</strong> ${escapeHtml(definition.description)}${reason ? `<em>${escapeHtml(reason)}</em>` : ""}`;
+  const extra =
+    reason && shortfall
+      ? `<small class="credit-shortfall">${escapeHtml(shortfall)}</small>`
+      : "";
+  return `<strong>${escapeHtml(definition.name)}</strong> ${escapeHtml(definition.description)}${reason ? `<em>${escapeHtml(reason)}</em>` : ""}${extra}`;
 }
 
-/** Redraws the line; called with each tile's current reason ("" when free). */
+/**
+ * Redraws the line; called with each tile's current reason ("" when free)
+ * and, for tiles blocked by their price, the shortfall text.
+ */
 export function updateProductionDetail(
   reasons: Readonly<Record<string, string>> = latest,
+  shortfalls: Readonly<Record<string, string>> = latestShortfalls,
 ): void {
   latest = reasons;
+  latestShortfalls = shortfalls;
   const kind = detailedKind();
   const markup = kind
-    ? detailMarkup(kind, reasons[kind] ?? "")
+    ? detailMarkup(kind, reasons[kind] ?? "", shortfalls[kind] ?? "")
     : idleMarkup(reasons);
   if (markup === drawn) return;
   drawn = markup;

@@ -200,3 +200,30 @@ test("a kill in the shroud is not listed, the same kind of kill on explored grou
   await expect(killButtons).toHaveCount(1);
   expect(errors).toEqual([]);
 });
+
+test("event history retains expired events and filters them", async ({
+  page,
+}) => {
+  await start(page);
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await advance(page, 500);
+  await page.locator("#event-history summary").focus();
+  await page.keyboard.press("Enter");
+  const history = page.locator("#event-history-list");
+  await expect(history.locator('[data-kind="delivery"]').first()).toBeVisible();
+  await page.locator("#event-history-filter").selectOption("combat");
+  await expect(page.locator("#event-history-empty")).toBeVisible();
+  await page.locator("#event-history-filter").selectOption("economy");
+  await expect(history.locator('[data-kind="delivery"]').first()).toBeVisible();
+  await advance(page, 700);
+  await expect(history.locator('[data-kind="delivery"]').first()).toBeVisible();
+  await history.locator('[data-kind="delivery"]').first().click();
+  await expect(page.locator("#message")).toContainText("previous view");
+  await page.getByRole("button", { name: "Save and leave" }).click();
+  await page.getByRole("button", { name: /Continue saved match/ }).click();
+  await page.locator("#event-history summary").click();
+  await expect(history.locator("button")).toHaveCount(0);
+  await page.locator("#restart-match").click();
+  await page.locator("#restart-match").press("Enter");
+  await expect(history.locator("button")).toHaveCount(0);
+});

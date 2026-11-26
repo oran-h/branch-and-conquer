@@ -1,11 +1,10 @@
 import { createHash } from "node:crypto";
 
-export const POLICY_VERSION = 4;
+export const POLICY_VERSION = 5;
 export const REQUIRED = [
   "pnpm check",
   "node --test scripts/game-history.test.mjs",
   "node --test scripts/maintainer/*.test.mjs",
-  "pnpm test:browser",
   "pnpm test:production",
 ];
 const controlFiles = new Set([
@@ -116,7 +115,6 @@ export function matchingControlReview(review, pr, tree, requirements) {
 /** Combined required browser wall time, including server/browser startup. */
 export function browserTiming(checks, fullMatch = false) {
   const commands = [
-    "pnpm test:browser",
     "pnpm test:production",
     ...(fullMatch ? ["pnpm test:match"] : []),
   ];

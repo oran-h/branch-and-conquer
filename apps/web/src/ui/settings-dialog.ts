@@ -1,15 +1,14 @@
 import { enableAudio, setCategoryVolume, setVolume } from "../audio";
 import { view } from "../game/session";
+import { activatedByPointer } from "../input/focused-control";
 import {
   PAN_SPEEDS,
-  TERRAIN_STYLES,
   onSettingsChange,
   settings,
   updateSettings,
   type PanSpeed,
   type Settings,
   type VolumeSetting,
-  type TerrainStyle,
 } from "../settings";
 import { $ } from "./dom";
 import { bindGameSpeed, gameSpeedSetting } from "./game-speed";
@@ -53,11 +52,6 @@ const VOLUME_SLIDERS: readonly {
   },
 ];
 
-const TERRAIN_LABELS: Record<TerrainStyle, string> = {
-  classic: "Classic",
-  realistic: "Realistic",
-};
-
 export function settingsDialog(): string {
   const panOptions = PAN_SPEEDS.map(
     (speed) =>
@@ -67,12 +61,9 @@ export function settingsDialog(): string {
     ({ id, label }) =>
       `<div class="setting-row setting-volume"><span><label for="${id}">${label}</label> <output id="${id}-value" for="${id}"></output></span><input id="${id}" type="range" min="0" max="100" step="5"/></div>`,
   ).join("");
-  const terrainOptions = TERRAIN_STYLES.map(
-    (style) =>
-      `<label class="setting-choice"><input type="radio" name="terrain-style" value="${style}"/><span>${TERRAIN_LABELS[style]}</span></label>`,
-  ).join("");
+  const edgeScroll = `<label class="setting-row"><span>Edge scrolling</span><input id="setting-edge-scroll" type="checkbox"/></label>`;
   const teamMarkers = `<label class="setting-row"><span>High-contrast team markers</span><input id="setting-team-markers" type="checkbox" aria-describedby="team-marker-legend"/></label><p class="settings-note" id="team-marker-legend">Circle for your forces. Diamond for the opponent.</p>`;
-  return `<dialog id="settings-dialog" aria-labelledby="settings-title"><form method="dialog"><div class="section-heading"><h2 id="settings-title">Settings</h2><button class="icon-button" aria-label="Close settings">×</button></div><p class="settings-note">Changes apply immediately and are remembered on this device.</p><label class="setting-row"><span>Sound</span><input id="setting-sound" type="checkbox"/></label>${sliders}<fieldset class="setting-row setting-pan"><legend>Camera pan speed</legend><div class="setting-choices">${panOptions}</div></fieldset><fieldset class="setting-row setting-pan"><legend>Terrain style</legend><div class="setting-choices">${terrainOptions}</div></fieldset>${gameSpeedSetting()}${teamMarkers}<button class="primary-button" value="done">Done <span>✓</span></button></form></dialog>`;
+  return `<dialog id="settings-dialog" aria-labelledby="settings-title"><form method="dialog"><div class="section-heading"><h2 id="settings-title">Settings</h2><button class="icon-button" aria-label="Close settings">×</button></div><p class="settings-note">Changes apply immediately and are remembered on this device.</p><div class="settings-columns"><section class="settings-group" aria-labelledby="settings-audio-title"><h3 id="settings-audio-title">Audio</h3><label class="setting-row"><span>Sound</span><input id="setting-sound" type="checkbox"/></label>${sliders}</section><section class="settings-group" aria-labelledby="settings-controls-title"><h3 id="settings-controls-title">Controls &amp; display</h3><fieldset class="setting-row setting-pan"><legend>Camera pan speed</legend><div class="setting-choices">${panOptions}</div></fieldset>${edgeScroll}${gameSpeedSetting()}${teamMarkers}</section></div><button class="primary-button" value="done">Done <span>✓</span></button></form></dialog>`;
 }
 
 /** Opens a modal dialog, pausing the match until it closes. */
@@ -81,6 +72,12 @@ export function openPausingDialog(id: string): void {
   if (dialog.open) return;
   const pausedBefore = view.paused;
   view.paused = true;
+  // Closing a modal dialog returns focus to the control that opened it. If
+  // that control was clicked with the mouse, the next Space would activate it
+  // again (reopening this dialog) instead of pausing (#563), so release it.
+  // An opener reached with the keyboard keeps focus, as before (#74).
+  const opener = document.activeElement;
+  const releaseOpener = activatedByPointer(opener);
   // The "close" event is queued as a separate task, so a key pressed right
   // after closing could be overwritten by it. Observing the `open` attribute
   // restores the pause state before any later input is handled.
@@ -88,6 +85,9 @@ export function openPausingDialog(id: string): void {
     if (dialog.open) return;
     observer.disconnect();
     view.paused = pausedBefore;
+    if (releaseOpener && document.activeElement === opener) {
+      (opener as HTMLElement).blur();
+    }
   });
   observer.observe(dialog, { attributes: true, attributeFilter: ["open"] });
   dialog.showModal();
@@ -114,7 +114,12 @@ export function closeDialogsOnEscape(ids: string[]): void {
 export function bindSettings(): void {
   closeDialogsOnEscape(["settings-dialog", "help-dialog", "almanac-dialog"]);
   const sound = $<HTMLInputElement>("setting-sound");
+  const edgeScroll = $<HTMLInputElement>("setting-edge-scroll");
+
   const teamMarkers = $<HTMLInputElement>("setting-team-markers");
+  edgeScroll.addEventListener("change", () =>
+    updateSettings({ edgeScroll: edgeScroll.checked }),
+  );
   teamMarkers.addEventListener("change", () =>
     updateSettings({ teamMarkers: teamMarkers.checked }),
   );
@@ -134,19 +139,6 @@ export function bindSettings(): void {
       if (input.checked) updateSettings({ panSpeed: input.value as PanSpeed });
     });
   bindGameSpeed((gameSpeed) => updateSettings({ gameSpeed }));
-  for (const input of document.querySelectorAll<HTMLInputElement>(
-    'input[name="terrain-style"]',
-  ))
-    input.addEventListener("change", () => {
-      if (input.checked)
-        updateSettings({ terrainStyle: input.value as TerrainStyle });
-    });
-  $("terrain-style").addEventListener("click", () =>
-    updateSettings({
-      terrainStyle:
-        settings().terrainStyle === "classic" ? "realistic" : "classic",
-    }),
-  );
   $("audio").addEventListener("click", () =>
     updateSettings({ sound: !settings().sound }),
   );
@@ -154,6 +146,7 @@ export function bindSettings(): void {
   onSettingsChange((current) => {
     enableAudio(current.sound);
     sound.checked = current.sound;
+    edgeScroll.checked = current.edgeScroll;
     teamMarkers.checked = current.teamMarkers;
     for (const { setting, id, apply } of VOLUME_SLIDERS) {
       apply(current[setting]);
@@ -166,20 +159,6 @@ export function bindSettings(): void {
       'input[name="pan-speed"]',
     ))
       input.checked = input.value === current.panSpeed;
-    for (const input of document.querySelectorAll<HTMLInputElement>(
-      'input[name="terrain-style"]',
-    ))
-      input.checked = input.value === current.terrainStyle;
-    const terrainButton = $("terrain-style");
-    terrainButton.setAttribute(
-      "aria-pressed",
-      String(current.terrainStyle === "realistic"),
-    );
-    terrainButton.textContent = `Terrain: ${TERRAIN_LABELS[current.terrainStyle]}`;
-    terrainButton.title =
-      current.terrainStyle === "realistic"
-        ? "Realistic terrain (click for Classic)"
-        : "Classic terrain (click for Realistic)";
     const button = $("audio");
     button.setAttribute("aria-pressed", String(current.sound));
     button.textContent = current.sound ? "♪" : "♩";

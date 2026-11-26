@@ -4,7 +4,6 @@
  */
 export type PanSpeed = "slow" | "normal" | "fast";
 export type GameSpeed = "slow" | "normal" | "fast";
-export type TerrainStyle = "classic" | "realistic";
 
 export interface Settings {
   sound: boolean;
@@ -17,17 +16,16 @@ export interface Settings {
   /** Orders, purchases, unit-ready and alert sounds, from 0 to 100, relative to the master volume. */
   interfaceVolume: number;
   panSpeed: PanSpeed;
+  edgeScroll: boolean;
   gameSpeed: GameSpeed;
   showControlHints: boolean;
   teamMarkers: boolean;
-  terrainStyle: TerrainStyle;
 }
 
 export type VolumeSetting =
   "volume" | "musicVolume" | "combatVolume" | "interfaceVolume";
 
 export const PAN_SPEEDS: readonly PanSpeed[] = ["slow", "normal", "fast"];
-export const TERRAIN_STYLES: readonly TerrainStyle[] = ["classic", "realistic"];
 
 /** Camera pan in world pixels per millisecond at zoom 1. */
 export const PAN_SPEED_FACTORS: Record<PanSpeed, number> = {
@@ -56,10 +54,10 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   combatVolume: 100,
   interfaceVolume: 100,
   panSpeed: "normal",
+  edgeScroll: true,
   gameSpeed: "normal",
   showControlHints: true,
   teamMarkers: false,
-  terrainStyle: "classic",
 };
 
 export const SETTINGS_KEY = "bac-settings";
@@ -89,6 +87,10 @@ export function parseSettings(
   const panSpeed = PAN_SPEEDS.includes(value.panSpeed as PanSpeed)
     ? (value.panSpeed as PanSpeed)
     : DEFAULT_SETTINGS.panSpeed;
+  const edgeScroll =
+    typeof value.edgeScroll === "boolean"
+      ? value.edgeScroll
+      : DEFAULT_SETTINGS.edgeScroll;
   const gameSpeed = GAME_SPEEDS.includes(value.gameSpeed as GameSpeed)
     ? (value.gameSpeed as GameSpeed)
     : DEFAULT_SETTINGS.gameSpeed;
@@ -97,11 +99,6 @@ export function parseSettings(
       ? value.showControlHints
       : DEFAULT_SETTINGS.showControlHints;
   const teamMarkers = value.teamMarkers === true;
-  const terrainStyle = TERRAIN_STYLES.includes(
-    value.terrainStyle as TerrainStyle,
-  )
-    ? (value.terrainStyle as TerrainStyle)
-    : DEFAULT_SETTINGS.terrainStyle;
   return {
     sound,
     volume: percent("volume"),
@@ -109,10 +106,10 @@ export function parseSettings(
     combatVolume: percent("combatVolume"),
     interfaceVolume: percent("interfaceVolume"),
     panSpeed,
+    edgeScroll,
     gameSpeed,
     showControlHints,
     teamMarkers,
-    terrainStyle,
   };
 }
 

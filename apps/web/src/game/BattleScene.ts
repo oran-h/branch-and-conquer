@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { isDifficulty, type Difficulty } from "@bac/shared";
+import { isDifficulty, type Difficulty, type OpeningKind } from "@bac/shared";
 import { createGame } from "@bac/simulation";
 import type { GameMode, GameState } from "@bac/shared";
 import { createTutorialGame, Tutorial } from "@bac/computer-ai";
@@ -15,11 +15,15 @@ import { sound } from "../audio";
 import { musicMode, updateMusic } from "../music";
 import { MatchLoop, type StepResult } from "./MatchLoop";
 import { view } from "./session";
+import { tacticalMarkers } from "./tactical-markers";
 import { matchSeed } from "./match-seed";
 import { GAME_SPEED_FACTORS, settings } from "../settings";
 import { preloadSurface } from "../art/battlefield-surface";
 import { preloadSheets } from "../art/units3d";
 import { resetDiagnostics } from "../diagnostics";
+import { BUILD_INFO } from "../build-info";
+import { ReplayPlayback } from "../replay/playback";
+import { matchRecorder } from "../replay/record";
 import { WORLD_TO_SCREEN } from "../rendering/metrics";
 import type { BattlefieldId, Point } from "@bac/shared";
 export class BattleScene extends Phaser.Scene {
@@ -51,7 +55,52 @@ export class BattleScene extends Phaser.Scene {
     this.controls = new BattlefieldInput(this, this.cameraController, (id) =>
       this.battlefieldRenderer.entities.spriteFor(id),
     );
+    this.loop.onReplayJump = () => this.battlefieldRenderer.reset();
     this.markReady();
+  }
+  /**
+   * Opens the replay of the finished match on screen. The finished match is
+   * kept aside and shown again when the replay is closed. Returns false when
+   * there is no finished, recorded match to watch.
+   */
+  startReplay(): boolean {
+    const record = matchRecorder.record();
+    if (!record || view.replay || view.state.outcome === "playing")
+      return false;
+    const playback = new ReplayPlayback(record, view.state);
+    view.replay = playback;
+    view.state = playback.state;
+    // Paused keeps every order control refusing, as it does in a paused match.
+    view.paused = true;
+    this.enterOrLeaveReplay(
+      "Replay: watch the match again; orders are disabled.",
+    );
+    return true;
+  }
+  /** Closes the replay and shows the finished match and its results again. */
+  stopReplay(): void {
+    const playback = view.replay;
+    if (!playback) return;
+    view.replay = null;
+    view.state = playback.live;
+    view.paused = false;
+    this.enterOrLeaveReplay("Match finished.");
+  }
+  /** Jumps the replay to a tick; the match loop gets there over some frames. */
+  seekReplay(tick: number): void {
+    view.replay?.seek(tick);
+  }
+  private enterOrLeaveReplay(message: string): void {
+    view.selected = [];
+    clearControlGroups();
+    view.attackMode = false;
+    view.patrolMode = false;
+    view.inspectingResult = false;
+    view.message = message;
+    this.loop.clearDisplayState();
+    this.controls.reset();
+    this.battlefieldRenderer.reset();
+    this.cameraController.reset();
   }
   get camera(): BattlefieldCamera {
     return this.cameraController;
@@ -99,6 +148,9 @@ export class BattleScene extends Phaser.Scene {
   get holding(): boolean {
     return this.loop.holding;
   }
+  continueTutorial(): void {
+    this.loop.continueTutorial();
+  }
   /**
    * Starts the guided first match from the main menu. The tutorial always
    * plays on the default battlefield, so every new player gets the same
@@ -121,7 +173,12 @@ export class BattleScene extends Phaser.Scene {
    * leaving it out keeps the current mode, so Play again repeats it.
    * For `"random"` maps, `seed` pins the generated battlefield deterministically.
    */
-  start(battlefield?: BattlefieldId, mode?: GameMode, seed?: number): void {
+  start(
+    battlefield?: BattlefieldId,
+    mode?: GameMode,
+    seed?: number,
+    opening?: OpeningKind,
+  ): void {
     if (mode === "naval") battlefield = NAVAL_BATTLEFIELD;
     else if (mode && view.state.mode === "naval")
       battlefield ??= DEFAULT_BATTLEFIELD;
@@ -130,12 +187,25 @@ export class BattleScene extends Phaser.Scene {
     const modeChanged = mode !== undefined && mode !== this.mode;
     const seedChanged =
       next === "random" && seed !== undefined && seed >>> 0 !== view.state.seed;
-    if (modeChanged || next !== active || seedChanged) {
+    const chosenOpening = opening ?? view.state.opening ?? "standard";
+    const openingChanged = chosenOpening !== (view.state.opening ?? "standard");
+    if (modeChanged || next !== active || seedChanged || openingChanged) {
       if (mode) this.mode = mode;
-      this.reset(next, next === "random" ? seed : undefined);
+      this.reset(
+        next,
+        next === "random" ? seed : undefined,
+        undefined,
+        chosenOpening,
+      );
     }
     view.started = true;
     view.paused = false;
+    // The tutorial's start is scripted, so only real matches can be replayed.
+    matchRecorder.begin(
+      view.state,
+      this.mode !== "tutorial",
+      BUILD_INFO.revision,
+    );
     view.message =
       this.mode === "survival"
         ? "Survival: build up your defenses. The first wave arrives in one minute."
@@ -161,7 +231,7 @@ export class BattleScene extends Phaser.Scene {
         ? DEFAULT_BATTLEFIELD
         : (view.state.map.id ?? DEFAULT_BATTLEFIELD);
     const seed = active === "random" ? view.state.seed : undefined;
-    this.reset(active, seed);
+    this.reset(active, seed, undefined, "standard");
     view.started = false;
     view.message = "Ready to take the field.";
   }
@@ -183,8 +253,13 @@ export class BattleScene extends Phaser.Scene {
     battlefield = view.state.map.id ?? DEFAULT_BATTLEFIELD,
     seed?: number,
     loaded?: GameState,
+    opening: OpeningKind = view.state.opening ?? "standard",
   ): void {
     const difficulty = view.state.difficulty;
+    view.replay = null;
+    // A new match, including one loaded from the save slot, has no recording
+    // of the previous one; `start` begins a new one for matches that can be.
+    matchRecorder.clear();
     view.inspectingResult = false;
     view.resumedFromSave = false;
     // A tutorial-origin run never counts as an ordinary skirmish.
@@ -201,8 +276,10 @@ export class BattleScene extends Phaser.Scene {
             battlefield,
             this.mode,
             difficulty,
+            this.mode === "skirmish" ? opening : "standard",
           ));
     view.selected = [];
+    tacticalMarkers.reset();
     clearControlGroups();
     view.paused = false;
     view.attackMode = false;
@@ -233,13 +310,16 @@ export class BattleScene extends Phaser.Scene {
       return;
     if (
       view.inspectingResult ||
+      view.replay ||
       (view.started && !view.paused && view.state.outcome === "playing")
     )
       this.cameraController.pan(
         this.controls.keys,
         delta,
         !usesArrowKeys(document.activeElement),
+        this.controls.edgePanVector(),
       );
+    this.cameraController.updateFollow();
     this.controls.updatePlacement();
     this.battlefieldRenderer.render(
       this.loop.previousPositions,

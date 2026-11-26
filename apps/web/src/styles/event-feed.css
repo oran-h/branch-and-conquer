@@ -52,3 +52,26 @@
 .event-feed-list [data-kind="building-lost"] span {
   color: #ff8e7a;
 }
+
+.event-history {
+  width: 230px;
+  color: #e2e9df;
+  background: #14251df5;
+  border: 1px solid #d0dec52a;
+  border-radius: 3px;
+  padding: 6px;
+  font-size: 11px;
+}
+.event-history summary {
+  cursor: pointer;
+}
+.event-history select {
+  margin: 6px 0;
+}
+.event-history ol {
+  max-height: min(240px, 35vh);
+  overflow-y: auto;
+}
+.event-history p {
+  margin: 6px 0;
+}

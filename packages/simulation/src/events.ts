@@ -15,12 +15,14 @@ export function event(
   entity: Entity,
   to: Point,
   hit?: BattleEvent["hit"],
+  healedId?: number,
 ): void {
   state.events.push({
     tick: state.tick,
     ...(typeof detail === "string" ? { type: detail } : detail),
     ...(hit && { hit }),
     entityId: entity.id,
+    ...(healedId !== undefined && { healedId }),
     from: point(entity),
     to: point(to),
     owner: entity.owner,

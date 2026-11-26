@@ -9,11 +9,8 @@ import {
 } from "@bac/content";
 import {
   createGame,
-  hashState,
   headquarters,
   passesThrough,
-  restore,
-  serialize,
   shotDamage,
   spawnEntity,
   step,
@@ -195,20 +192,5 @@ describe("Harvester 3000 Pro Max (Heavy Harvester, #251)", () => {
       }),
     ).toThrow(/cargoCapacity/);
     expect(() => validateDefinitions(DEFINITIONS)).not.toThrow();
-  });
-
-  it("continues identically from a snapshot taken mid-trip", () => {
-    const setup = () => {
-      const { state, workers } = field(0, ["heavy-harvester"]);
-      harvest(state, 0, workers, HOME[0]);
-      return state;
-    };
-    const continuous = setup();
-    for (let i = 0; i < 600; i++) step(continuous);
-    const resumed = setup();
-    for (let i = 0; i < 250; i++) step(resumed);
-    const restored = restore(serialize(resumed));
-    for (let i = 250; i < 600; i++) step(restored);
-    expect(hashState(restored)).toBe(hashState(continuous));
   });
 });

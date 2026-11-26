@@ -8,6 +8,9 @@ import {
 } from "../../packages/content/src";
 import { TILE } from "../../packages/shared/src";
 
+import { resumeMatch } from "./match-controls";
+import { clickCanvasAt } from "./canvas-input";
+
 const mineTile = { tileX: 16, tileY: 34 };
 const mineCenter = tileCenter(mineTile.tileX, mineTile.tileY);
 const dogDefinition = DEFINITIONS["robot-dog"];
@@ -27,7 +30,6 @@ test("trains a Robot Dog and right-clicks a visible enemy mine to disarm it", as
   // open ground through the standard placement command, then put its Sentinel
   // back so the disarm has no combat interference.
   const pause = page.getByRole("button", { name: /^Pause/ });
-  const resume = page.getByRole("button", { name: /^Resume/ });
   await pause.click();
   const mine = await page.evaluate(
     async ({ at, mineTile }) => {
@@ -78,7 +80,7 @@ test("trains a Robot Dog and right-clicks a visible enemy mine to disarm it", as
     { at: mineCenter, mineTile },
   );
   expect(mine).toMatchObject({ id: expect.any(Number), owner: 1, ...mineTile });
-  await resume.click();
+  await resumeMatch(page);
 
   // Train through the actual production panel. Track spending independently
   // of any Harvester income arriving during the scenario.
@@ -88,6 +90,7 @@ test("trains a Robot Dog and right-clicks a visible enemy mine to disarm it", as
       return player.gathered - player.credits;
     });
   const before = await spent();
+  await page.getByRole("button", { name: "Support & Economy" }).click();
   const train = page.getByRole("button", { name: /Robot Dog/ });
   await expect(train).toContainText("2.5 sec");
   await train.click();
@@ -122,13 +125,13 @@ test("trains a Robot Dog and right-clicks a visible enemy mine to disarm it", as
     dog.y = 32500;
     window.__BAC__!.advance(1);
   }, dogId);
-  await resume.click();
+  await resumeMatch(page);
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());
   const dogPoint = await page.evaluate(
     (id) => window.__BAC__!.screenPoint(id)!,
     dogId,
   );
-  await page.mouse.click(dogPoint.x, dogPoint.y);
+  await clickCanvasAt(page, dogPoint);
   await expect(page.locator("#selection-title")).toHaveText("Robot Dog");
   await expect(page.locator("#attack-move")).toBeDisabled();
 
@@ -167,14 +170,18 @@ test("trains a Robot Dog and right-clicks a visible enemy mine to disarm it", as
       { mineId: mine.id, ticks },
     );
   expect(await mineObserved()).toBe(false);
-  await page.mouse.click(minePoint.x - minePoint.tileSize, minePoint.y, {
-    button: "right",
-  });
+  await clickCanvasAt(
+    page,
+    { x: minePoint.x - minePoint.tileSize, y: minePoint.y },
+    {
+      button: "right",
+    },
+  );
   await expect.poll(() => mineObserved(3)).toBe(true);
 
   // Shift keeps the current route and queues a move even on a detected mine.
   await page.keyboard.down("Shift");
-  await page.mouse.click(minePoint.x, minePoint.y, { button: "right" });
+  await clickCanvasAt(page, minePoint, { button: "right" });
   await page.keyboard.up("Shift");
   await expect
     .poll(() =>
@@ -188,7 +195,7 @@ test("trains a Robot Dog and right-clicks a visible enemy mine to disarm it", as
     .toEqual({ order: "move", queued: 1 });
 
   // A plain right-click replaces those movement orders with disarm.
-  await page.mouse.click(minePoint.x, minePoint.y, { button: "right" });
+  await clickCanvasAt(page, minePoint, { button: "right" });
   await expect(page.locator("#message")).toHaveText("Order acknowledged.");
   await pause.click();
 
@@ -246,8 +253,10 @@ test("trains a Robot Dog and right-clicks a visible enemy mine to disarm it", as
     return Number(dog.frame.name);
   });
   expect(disarmPose).toBe(0);
-  await page.locator("#selection-description").scrollIntoViewIfNeeded();
+  // Capture the unit with the native pause banner out of the battlefield.
+  await resumeMatch(page);
   await page.screenshot({ path: info.outputPath("robot-dog-disarming.png") });
+  await pause.click();
 
   await page.evaluate(
     (ticks) => window.__BAC__!.advance(ticks),

@@ -7,12 +7,15 @@ import {
 import type { GameState, PlayerCommand } from "@bac/shared";
 import { sound } from "../audio";
 import { recordCommand } from "../diagnostics";
+import type { ReplayPlayback } from "../replay/playback";
+import { matchRecorder } from "../replay/record";
 import { matchSeed } from "./match-seed";
 export interface GameView {
   state: GameState;
   selected: number[];
   inspectingResult: boolean;
   paused: boolean;
+  tutorialCompletionHold: boolean;
   started: boolean;
   attackMode: boolean;
   patrolMode: boolean;
@@ -25,6 +28,12 @@ export interface GameView {
    */
   practice: boolean;
   /**
+   * The replay of the finished match being watched, or null. While it is set,
+   * `state` is the replay's own state and `paused` stays true, so every
+   * control that waits for an unpaused match refuses orders.
+   */
+  replay: ReplayPlayback | null;
+  /**
    * The match was continued from the save slot (#147). The slot is cleared
    * when this match ends, so Continue never replays a finished match.
    */
@@ -35,13 +44,22 @@ export const view: GameView = {
   selected: [],
   inspectingResult: false,
   paused: false,
+  tutorialCompletionHold: false,
   started: false,
   attackMode: false,
   patrolMode: false,
   message: "Select your headquarters to produce units.",
   practice: false,
+  replay: null,
   resumedFromSave: false,
 };
+
+/** Pauses or resumes the match, or the replay being watched. */
+export function togglePause(): void {
+  if (view.replay) view.replay.paused = !view.replay.paused;
+  else if (view.started && view.state.outcome === "playing")
+    view.paused = !view.paused;
+}
 /**
  * What the player may see: the battlefield through their own exploration.
  * Everything drawn or clickable reads this rather than the full state, so the
@@ -52,7 +70,13 @@ export function observed(): GameState {
 }
 /** Submits a player command; returns whether it was accepted. */
 export function issue(command: PlayerCommand): boolean {
-  if (!view.started || view.paused || view.state.outcome !== "playing")
+  if (
+    view.replay ||
+    !view.started ||
+    view.paused ||
+    view.tutorialCompletionHold ||
+    view.state.outcome !== "playing"
+  )
     return false;
   const input = {
     ...command,
@@ -62,12 +86,23 @@ export function issue(command: PlayerCommand): boolean {
   // Priced before submitting: a repair's price depends on the damage now.
   const spends = commandCost(view.state, command) > 0;
   const result = submitCommand(view.state, input);
-  if (!result.ok) view.message = result.reason;
-  else {
+  if (!result.ok) {
+    view.message = result.reason;
+    sound("error");
+  } else {
     recordCommand(input);
+    matchRecorder.add(view.state.tick, input);
     view.message = "Order acknowledged.";
     // The cash register for anything that spends credits; a beep otherwise.
-    sound(spends ? "purchase" : "order");
+    sound(
+      command.type === "build"
+        ? "deploy"
+        : command.type === "cancel" || command.type === "cancel-build"
+          ? "cancel"
+          : spends
+            ? "purchase"
+            : "order",
+    );
   }
   return result.ok;
 }

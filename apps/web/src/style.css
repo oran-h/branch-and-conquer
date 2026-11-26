@@ -2,6 +2,7 @@
 @import "./styles/header.css";
 @import "./styles/battlefield.css";
 @import "./styles/camera-controls.css";
+@import "./styles/tactical-markers.css";
 @import "./styles/control-groups.css";
 @import "./styles/command-panel.css";
 @import "./styles/event-feed.css";
@@ -12,3 +13,4 @@
 @import "./styles/tutorial.css";
 @import "./styles/responsive.css";
 @import "./styles/tunnels.css";
+@import "./styles/replay.css";

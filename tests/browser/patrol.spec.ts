@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { clickCanvasAt } from "./canvas-input";
+import { resumeMatch } from "./match-controls";
 
 test("issues and stops a patrol through the command panel", async ({
   page,
@@ -47,7 +49,7 @@ test("issues and stops a patrol through the command panel", async ({
   await expect(description).toHaveText("Patrolling · returning");
   await page.getByRole("button", { name: /^Resume/ }).click();
   await stop.click();
-  await expect(description).toHaveText(/Holding position/);
+  await expect(description).toHaveText(/Standing by/);
 });
 
 test("a minimap right-click cancels patrol targeting without ordering a move (#380)", async ({
@@ -85,8 +87,8 @@ test("a minimap right-click cancels patrol targeting without ordering a move (#3
   expect(order).not.toBe("patrol");
 
   // The next battlefield click selects instead of starting a stale patrol.
-  await page.getByRole("button", { name: /^Resume/ }).click();
-  await page.mouse.click(soldier.x + 3 * 40, soldier.y);
+  await resumeMatch(page);
+  await clickCanvasAt(page, { x: soldier.x + 3 * 40, y: soldier.y });
   await expect(button).toHaveAttribute("aria-pressed", "false");
   const after = await page.evaluate(
     () =>

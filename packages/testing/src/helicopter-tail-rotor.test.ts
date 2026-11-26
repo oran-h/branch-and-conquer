@@ -9,7 +9,7 @@ import {
 describe("helicopter tail rotor placement", () => {
   it("projects like the bake: the main hub matches the reviewed main rotor lift", () => {
     for (let frame = 0; frame < 16; frame++) {
-      const hub = projectModelPoint(frame, [0, 0.91, 0]);
+      const hub = projectModelPoint(frame, [0, HELICOPTER_ROTOR.hubHeight, 0]);
       expect(hub.x).toBeCloseTo(0, 9);
       expect(-hub.y).toBeCloseTo(HELICOPTER_ROTOR.hubLift, 3);
     }
