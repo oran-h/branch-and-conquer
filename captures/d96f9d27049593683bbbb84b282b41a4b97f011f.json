@@ -1,0 +1,13 @@
+{
+  "revision": "d96f9d27049593683bbbb84b282b41a4b97f011f",
+  "version": "0.1.0",
+  "capturedAt": "2026-11-26T09:30:03.535Z",
+  "productionUrl": "https://branch-and-conquer.david-kalmanson.workers.dev/",
+  "viewport": {
+    "width": 1920,
+    "height": 1080
+  },
+  "imageSha256": "13f661f23b7a59a2df2fd242ad27e276694f42c9eee20ce0bbe4bbd318edb582",
+  "workflowUrl": null,
+  "source": "verified-hosted-journey"
+}
