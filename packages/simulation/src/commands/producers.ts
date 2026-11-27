@@ -37,3 +37,10 @@ export function queuedUnits(
     .filter((e) => e.owner === owner && isProducer(e))
     .reduce((sum, e) => sum + e.queue.length, 0);
 }
+
+/** Accepted production commands still waiting to enter a producer's queue. */
+export function pendingProduction(state: Readonly<GameState>, owner: PlayerId) {
+  return state.commands.filter(
+    (command) => command.type === "produce" && command.playerId === owner,
+  );
+}

@@ -6,7 +6,7 @@ import {
   tileCenter,
 } from "@bac/content";
 import { isGroundUnit, isUnit, tileOf } from "../buildings/occupancy";
-import { queuedUnits } from "../commands/producers";
+import { pendingProduction, queuedUnits } from "../commands/producers";
 import { spawnEntity } from "../entities";
 import { event } from "../events";
 import { distance } from "../geometry";
@@ -56,6 +56,7 @@ function readyReinforcement(state: GameState, outpost: Entity) {
   if (
     population +
       queuedUnits(state, owner) +
+      pendingProduction(state, owner).length +
       countCableCarPassengers(state, owner) +
       countTransportPassengers(state, owner) >=
     POPULATION_LIMIT

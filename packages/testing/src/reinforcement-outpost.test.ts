@@ -130,6 +130,59 @@ describe("Reinforcement Outpost", () => {
     expect(recruits(state)).toHaveLength(0);
   });
 
+  it.each(["tank", "gunboat"] as const)(
+    "holds a recruit for a scheduled %s purchase until it is canceled",
+    (kind) => {
+      const { state, outpost } = setup();
+      const producer =
+        kind === "tank"
+          ? state.entities.find(
+              (entity) => entity.kind === "headquarters" && entity.owner === 0,
+            )!
+          : spawnEntity(state, "port", 0, tileCenter(20, 20));
+      state.players[0].credits = DEFINITIONS[kind].cost;
+      outpost.reinforcementRemaining = 0;
+      for (let i = 0; i < POPULATION_LIMIT - 1; i++)
+        spawnEntity(state, "harvester", 0, tileCenter(8, 37));
+
+      expect(
+        submitCommand(state, {
+          type: "produce",
+          playerId: 0,
+          tick: state.tick + 2,
+          headquartersId: producer.id,
+          kind,
+        }).ok,
+      ).toBe(true);
+
+      step(state);
+      expect(recruits(state)).toHaveLength(0);
+      expect(reinforcementStatus(state, outpost).status).toBe("unit-cap");
+      expect(outpost.reinforcementRemaining).toBe(0);
+      expect(producer.queue).toHaveLength(0);
+
+      advance(state, 2);
+      expect(producer.queue).toHaveLength(1);
+      expect(producer.queue[0]).toMatchObject({ kind });
+      expect(state.players[0].credits).toBe(0);
+      expect(reinforcementStatus(state, outpost).status).toBe("unit-cap");
+
+      expect(
+        submitCommand(state, {
+          type: "cancel",
+          playerId: 0,
+          tick: state.tick,
+          headquartersId: producer.id,
+          productionId: producer.queue[0]!.id,
+        }).ok,
+      ).toBe(true);
+      step(state);
+      expect(producer.queue).toHaveLength(0);
+      expect(recruits(state)).toHaveLength(1);
+      expect(outpost.reinforcementRemaining).toBe(interval);
+    },
+  );
+
   it("holds at the shared cap and loses the recruit when destroyed", () => {
     const { state, outpost } = setup();
     for (let i = 0; i < POPULATION_LIMIT; i++)

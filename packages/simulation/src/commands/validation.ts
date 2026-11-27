@@ -18,7 +18,7 @@ import {
   producerKindOf,
 } from "@bac/content";
 import { validateRally } from "./rally";
-import { isProducer, queuedUnits } from "./producers";
+import { isProducer, pendingProduction, queuedUnits } from "./producers";
 import { availableCredits } from "./available-credits";
 import { productionPrice } from "../production-price";
 import { validateMine } from "../systems/mines";
@@ -241,9 +241,7 @@ export function validateCommand(
             ? "A port builds ships only."
             : "Ships are built at a port.",
       };
-    const pending = state.commands.filter(
-      (cmd) => cmd.type === "produce" && cmd.playerId === c.playerId,
-    );
+    const pending = pendingProduction(state, c.playerId);
     const pendingHere = pending.filter(
       (cmd) => cmd.type === "produce" && cmd.headquartersId === hq.id,
     );
