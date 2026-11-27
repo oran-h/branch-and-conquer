@@ -2,14 +2,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createGame, headquarters, step, submitCommand } from "@bac/simulation";
 import { PRESENTATION } from "../../../apps/web/src/art/presentation";
 import { sound } from "../../../apps/web/src/audio";
+import { playFiringSound } from "../../../apps/web/src/soundscape/weapon-player";
 import { view } from "../../../apps/web/src/game/session";
 import { EffectsRenderer } from "../../../apps/web/src/rendering/EffectsRenderer";
 import { WORLD_TO_SCREEN as scale } from "../../../apps/web/src/rendering/metrics";
 import { TEAM_SHOT } from "../../../apps/web/src/rendering/team-shot";
 
 vi.mock("../../../apps/web/src/audio", () => ({ sound: vi.fn() }));
+vi.mock("../../../apps/web/src/soundscape/weapon-player", () => ({
+  playFiringSound: vi.fn(),
+}));
 vi.mock("../../../apps/web/src/game/session", () => ({
-  view: { started: true, paused: false },
+  view: { started: true, paused: false, state: { outcome: "playing" } },
 }));
 
 function createMockGraphics() {
@@ -48,7 +52,9 @@ function produceSentinels() {
 describe("match event audio and combat firing effects", () => {
   beforeEach(() => {
     vi.stubGlobal("window", { matchMedia: () => ({ matches: false }) });
+    vi.stubGlobal("document", { hidden: false });
     vi.mocked(sound).mockClear();
+    vi.mocked(playFiringSound).mockClear();
     view.paused = false;
     delete PRESENTATION.turret.tracer;
   });
@@ -234,7 +240,7 @@ describe("match event audio and combat firing effects", () => {
     expect(destroyedAlphas[1]!).toBeGreaterThan(destroyedAlphas[2]!);
   });
 
-  it("scales heavy-tracer shots and plays heavy-shot even if the shooter is destroyed on the shot tick", () => {
+  it("keeps heavy geometry and the shooter's sound when destroyed on the shot tick", () => {
     PRESENTATION.turret.tracer = "heavy";
     const effects = new EffectsRenderer();
     const state = createGame();
@@ -275,7 +281,8 @@ describe("match event audio and combat firing effects", () => {
       state,
       gHeavy as unknown as Parameters<EffectsRenderer["render"]>[1],
     );
-    expect(vi.mocked(sound).mock.calls).toEqual([["heavy-shot"]]);
+    expect(sound).not.toHaveBeenCalled();
+    expect(playFiringSound).toHaveBeenCalledWith("turret");
     // The heavy trail carries the shooter's side colour (#493) with a bright core and impact flash.
     expect(gHeavy.lineStyle).toHaveBeenCalledWith(4, TEAM_SHOT[0], 0.6);
     expect(gHeavy.lineStyle).toHaveBeenCalledWith(1.8, 0xfffbe8, 1);

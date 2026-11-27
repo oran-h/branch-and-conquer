@@ -7,15 +7,12 @@ export const soldierDefinition: UnitDefinition = {
   health: 110,
   cost: 90,
   buildTicks: 100,
-  speed: 85,
+  movement: { speed: 85 },
   radius: 185,
-  damage: 13,
-  range: 3000,
-  cooldown: 15,
+  weapon: { class: "rifle", damage: 13, range: 3000, cooldown: 15 },
   vision: 5000,
   shield: 0,
   armor: "light",
-  weapon: "rifle",
   // Ground-only frontline infantry (#328, #429); escort with Flak Trucks against air.
   targets: ["ground"],
 };

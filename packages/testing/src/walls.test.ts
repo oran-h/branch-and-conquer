@@ -202,7 +202,9 @@ describe("defensive walls", () => {
         }).ok,
       ).toBe(true);
     step(state);
-    expect(ground.path.some((point) => point.y !== destination.y)).toBe(true);
+    expect(
+      ground.movement!.path.some((point) => point.y !== destination.y),
+    ).toBe(true);
     let crossedWall = false;
     for (let tick = 0; tick < 60; tick++) {
       step(state);
@@ -216,7 +218,7 @@ describe("defensive walls", () => {
       step(game);
       expect(walkable(game, 19, 20)).toBe(true);
       expect(
-        game.entities.find((entity) => entity.id === ground.id)!.path,
+        game.entities.find((entity) => entity.id === ground.id)!.movement!.path,
       ).toEqual([]);
       expect(
         findPath(game, directStart, destination).some(

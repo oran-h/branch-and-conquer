@@ -46,8 +46,8 @@ test("banks a partial load through the player action and resumes the route", asy
     unit.y = deposit.y;
     unit.cargo = 35;
     unit.harvestProgress = 0;
-    unit.path = [];
-    unit.pathGoal = "";
+    unit.movement!.path = [];
+    unit.movement!.pathGoal = "";
     unit.order = { type: "harvest", depositId: deposit.id };
     return { credits: view.state.players[0].credits, depositId: deposit.id };
   }, worker.id);

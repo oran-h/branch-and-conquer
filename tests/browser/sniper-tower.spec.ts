@@ -143,7 +143,7 @@ test("builds a Sniper Tower from the headquarters and it engages the opponent's 
       const s = game.snapshot().state;
       const t = s.entities.find((e) => e.kind === "sniper-tower");
       if (!t) return null;
-      if (t.nextAttack > s.tick) return t.nextAttack - s.tick;
+      if (t.weapon!.nextAttack > s.tick) return t.weapon!.nextAttack - s.tick;
     }
     return null;
   });

@@ -8,6 +8,7 @@ import {
 import {
   countCableCarPassengers,
   countTransportPassengers,
+  countGarrisonOccupants,
 } from "@bac/simulation";
 import { crystalIncome } from "../game/crystal-income";
 import { observed, view } from "../game/session";
@@ -29,23 +30,33 @@ import { updateSurvivalHud } from "./survival";
 import { settleSavedGame } from "./saved-game-ui";
 export class MatchPanel {
   private map: Battlefield | null = null;
+  private weatherPhase: boolean | undefined;
   update(state: GameState, units: Entity[]): void {
     if (this.map !== state.map) {
       this.map = state.map;
+      this.weatherPhase = undefined;
       const id = state.map.id ?? DEFAULT_BATTLEFIELD;
-      const name = BATTLEFIELDS[id].name.toUpperCase();
+      // The combat laboratory's open arena is not a battlefield (#629).
+      const laboratory = state.mode === "laboratory";
+      const name = laboratory ? "ARENA" : BATTLEFIELDS[id].name.toUpperCase();
       $("objective-title").textContent =
-        state.mode === "naval" ? "Command the sea." : "Break their command.";
+        state.mode === "naval"
+          ? "Command the sea."
+          : laboratory
+            ? "Watch the engagement."
+            : "Break their command.";
       $("objective-detail").textContent =
         state.mode === "naval"
           ? "Build Ports · Train Gunboats · Destroy red HQ."
-          : "Destroy red HQ · Protect harvesters.";
+          : laboratory
+            ? "Both squads fight on their own · Rerun to compare."
+            : "Destroy red HQ · Protect harvesters.";
       $("operation-map").textContent = name;
       $("map-name").textContent = name;
       $("map-details").textContent =
         id === "random"
           ? `${state.map.width} × ${state.map.height} · SEED ${state.seed} · FOG OF WAR`
-          : `${state.map.width} × ${state.map.height} · ${state.mode === "naval" ? "NAVAL WARFARE" : "FOG OF WAR"}`;
+          : `${state.map.width} × ${state.map.height} · ${state.mode === "naval" ? "NAVAL WARFARE" : laboratory ? "COMBAT LABORATORY" : "FOG OF WAR"}`;
     }
     updateIdleHarvestersButton(units);
     const idleCount = idleCombatUnits(state.entities).length;
@@ -62,16 +73,32 @@ export class MatchPanel {
     const change = formatMatchTime(ticksUntilWeatherChange(state.tick));
     const weather = $("weather");
     weather.classList.toggle("raining", wet);
-    weather.textContent = wet
+    const forecast = wet
       ? `☂ Rain · −${100 - RAIN_SPEED_PERCENT}% speed · ${change}`
       : `☀ Clear · rain in ${change}`;
+    if (weather.textContent !== forecast) weather.textContent = forecast;
+    const announcement = $("weather-announcement");
+    if (!view.started || view.replay || state.outcome !== "playing") {
+      this.weatherPhase = undefined;
+      if (announcement.textContent) announcement.textContent = "";
+    } else {
+      if (this.weatherPhase === undefined) {
+        if (announcement.textContent) announcement.textContent = "";
+      } else if (this.weatherPhase !== wet) {
+        announcement.textContent = wet
+          ? `Rain started. Ground units move ${100 - RAIN_SPEED_PERCENT}% slower.`
+          : "Rain ended.";
+      }
+      this.weatherPhase = wet;
+    }
     updateEnemyHqStatus(observed());
     updateSurvivalHud(state);
     // Riders still count against the limit, as production counts them.
     const population =
       units.length +
       countCableCarPassengers(state, 0) +
-      countTransportPassengers(state, 0);
+      countTransportPassengers(state, 0) +
+      countGarrisonOccupants(state, 0);
     $("population").textContent = `${population} / ${POPULATION_LIMIT}`;
     $("army-count").textContent = String(
       units.filter((e) => DEFINITIONS[e.kind].behavior === "combat").length,

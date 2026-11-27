@@ -1,5 +1,5 @@
 import type Phaser from "phaser";
-import type { Point } from "@bac/shared";
+import { TILE, type Point } from "@bac/shared";
 import { headquarters, isUnit } from "@bac/simulation";
 import { view } from "../game/session";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "../rendering/metrics";
@@ -251,6 +251,13 @@ export class BattlefieldCamera {
   focusHeadquarters(): void {
     const hq = headquarters(view.state, 0);
     if (hq) this.centerOnWorld(hq);
+    // A combat laboratory has no headquarters: its squads face each other
+    // across the middle of the arena (#629).
+    else if (view.state.mode === "laboratory")
+      this.centerOnWorld({
+        x: (view.state.map.width * TILE) / 2,
+        y: (view.state.map.height * TILE) / 2,
+      });
   }
 
   /**

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { TWO_RESTART_BUDGET, openGame, ui } from "./keyboard-match";
+import { startMode } from "./menu-helpers";
 
 /** Advances `ticks` ticks, destroying red wave units after every chunk. */
 const advanceClearingWaves = (page: Page, ticks: number) =>
@@ -22,7 +23,7 @@ test("Survival starts from the main menu, counts down the waves and ends on the 
   const hud = page.locator("#survival-hud");
   await expect(hud).toBeHidden();
 
-  await page.getByRole("button", { name: /Survival/ }).click();
+  await startMode(page, "survival");
   await expect(hud).toBeVisible();
   await expect(page.locator("#survival-wave")).toHaveText(
     /^Wave 1\/3 in [01]:\d\d$/,

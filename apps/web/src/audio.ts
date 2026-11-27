@@ -62,6 +62,7 @@ const SOUNDS = {
   produced: { category: "interface", tones: [tone(620, 0.12, "sine")] },
   "attack-alert": { category: "interface", tones: [tone(880, 0.16, "sine")] },
   "loss-alert": { category: "interface", tones: [tone(330, 0.28, "triangle")] },
+  storm: { category: "combat", tones: [tone(60, 0.5, "sawtooth")] },
   shot: { category: "combat", tones: [tone(180, 0.045, "triangle", 0.025)] },
   "heavy-shot": { category: "combat", tones: [tone(95, 0.12, "triangle")] },
   destroyed: { category: "combat", tones: [tone(75, 0.18, "triangle")] },
@@ -77,9 +78,9 @@ export function soundCategory(kind: SoundKind): SoundCategory {
 
 let enabled = true;
 /** Master volume from 0 (silent) to 1. */
-let volume = 0.8;
+let volume = 1;
 const categoryVolume: Record<SoundCategory, number> = {
-  music: 0.6,
+  music: 1,
   combat: 1,
   interface: 1,
 };

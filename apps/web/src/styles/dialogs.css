@@ -165,11 +165,11 @@
   margin-block: auto;
 }
 .start-card.start-card-wide {
-  width: min(760px, 92vw);
-  padding: 26px 32px 22px;
+  width: min(820px, 92vw);
+  padding: 22px 28px 18px;
 }
 .start-header {
-  padding-bottom: 14px;
+  padding-bottom: 12px;
   border-bottom: 1px solid #444f40;
 }
 .start-heading-row {
@@ -177,24 +177,24 @@
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px 20px;
-  margin-top: 6px;
+  gap: 6px 20px;
+  margin-top: 4px;
 }
 .start-card-wide h2 {
-  font-size: 46px;
+  font-size: 42px;
   margin: 0;
 }
 .start-card-wide .start-intro {
   font-size: 13px;
   line-height: 1.4;
-  max-width: 360px;
+  max-width: 390px;
 }
 .start-columns {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
-  gap: 24px;
-  align-items: stretch;
-  margin-top: 18px;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+  margin-top: 16px;
 }
 .start-briefing-col {
   display: flex;

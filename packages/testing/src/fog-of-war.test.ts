@@ -100,7 +100,7 @@ describe("fog of war: exploration", () => {
         .filter((d) => d.category === "unit")
         .map((d) => d.radius),
     );
-    const least = DEFINITIONS.soldier.range + largest + 708;
+    const least = DEFINITIONS.soldier.weapon!.range + largest + 708;
     const sentinel = (vision: number) => () =>
       validateDefinitions({
         ...DEFINITIONS,

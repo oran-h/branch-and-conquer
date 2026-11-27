@@ -182,12 +182,12 @@ describe("a target the unit can never reach (#467)", () => {
     // A path search assigns a new path array; following a path only shifts it.
     let replans = 0;
     let ticks = 0;
-    let path = unit.path;
+    let path = unit.movement!.path;
     do {
       step(state);
       ticks++;
-      if (unit.path !== path) replans++;
-      path = unit.path;
+      if (unit.movement!.path !== path) replans++;
+      path = unit.movement!.path;
     } while (unit.order.type !== "idle" && ticks < 2000);
     expect(unit.order.type).toBe("idle");
     // About 30 of the ~300 ticks are spent walking past the pocket. Searching
@@ -200,9 +200,13 @@ describe("a target the unit can never reach (#467)", () => {
     const unit = spawn(state, "soldier", 0, [10, 15]);
     order(state, unit, "attack-move", tileCenter(36, 15));
     // The skipped enemy is remembered in the saved path goal.
-    for (let t = 0; t < 1000 && !unit.pathGoal.includes("|past:"); t++)
+    for (
+      let t = 0;
+      t < 1000 && !unit.movement!.pathGoal.includes("|past:");
+      t++
+    )
       step(state);
-    expect(unit.pathGoal).toContain("|past:");
+    expect(unit.movement!.pathGoal).toContain("|past:");
     const copy = restore(serialize(state));
     for (let t = 0; t < 300; t++) {
       step(state);
@@ -234,7 +238,7 @@ describe("a target the unit can never reach (#467)", () => {
       let walkedPast = false;
       for (let t = 0; t < 200; t++) {
         step(state);
-        walkedPast ||= unit.pathGoal.includes("|past:");
+        walkedPast ||= unit.movement!.pathGoal.includes("|past:");
       }
       expect(unit.order.type).toBe(type);
       expect(walkedPast).toBe(false);

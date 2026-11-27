@@ -86,7 +86,7 @@ function dummy(
   y: number,
 ): Entity {
   const unit = spawnEntity(state, kind, owner, tileCenter(x, y));
-  unit.nextAttack = Number.MAX_SAFE_INTEGER;
+  if (unit.weapon) unit.weapon.nextAttack = Number.MAX_SAFE_INTEGER;
   return unit;
 }
 
@@ -105,7 +105,7 @@ function measuredShot(state: GameState, shooter: Entity): number {
   shooter.x = spot.x;
   shooter.y = spot.y;
   shooter.order = { type: "idle" };
-  shooter.nextAttack = state.tick;
+  shooter.weapon!.nextAttack = state.tick;
   const target = dummy(state, "artillery", other(shooter.owner), 22, 4);
   const before = target.health;
   step(state);
@@ -223,10 +223,14 @@ describe("Sentinel Weapons research", () => {
       // Its 32-tile reach covers the measuring spot, and under fog of war
       // (#51) it fires at whatever another unit spots there: hold its fire
       // until its own measurement.
-      artillery.nextAttack = Number.MAX_SAFE_INTEGER;
+      artillery.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
       for (const unit of [tank, medic, turret, sniper, artillery]) {
-        expect(weaponDamage(state, unit)).toBe(DEFINITIONS[unit.kind].damage);
-        expect(measuredShot(state, unit)).toBe(DEFINITIONS[unit.kind].damage);
+        expect(weaponDamage(state, unit)).toBe(
+          DEFINITIONS[unit.kind].weapon!.damage,
+        );
+        expect(measuredShot(state, unit)).toBe(
+          DEFINITIONS[unit.kind].weapon!.damage,
+        );
       }
       for (const kind of ["harvester", "headquarters"] as const) {
         const unit = state.entities.find(
@@ -244,8 +248,8 @@ describe("Sentinel Weapons research", () => {
         expect(weaponDamage(state, unit)).toBe(BASE);
         expect(measuredShot(state, unit)).toBe(BASE);
       }
-      expect(DEFINITIONS.soldier.damage).toBe(BASE);
-      expect(DEFINITIONS["shielded-sentinel"].damage).toBe(BASE);
+      expect(DEFINITIONS.soldier.weapon!.damage).toBe(BASE);
+      expect(DEFINITIONS["shielded-sentinel"].weapon!.damage).toBe(BASE);
     },
   );
 

@@ -16,6 +16,10 @@ import { groupProductionUnits } from "./production-groups";
  */
 export const TIPS: Partial<Record<UnitKind, string>> = {
   tank: "It costs more and takes longer to build than a Sentinel, but hits harder.",
+  engineer:
+    "Unarmed and used up when it captures. Right-click an enemy building with Engineers selected: once it is below half health, the first Engineer to reach it takes it whole. Weaken the building with your army first, and escort the Engineers, since defenders can shoot them down.",
+  "attack-dog":
+    "Its bite pins enemy infantry for 3 seconds: they keep firing but cannot move, and no dog can pin them again for 8 seconds. It never bites vehicles or buildings.",
   "rpg-soldier":
     "Its rockets hit enemy Tanks, Artillery and Harvesters, and buildings you order it to attack, but never infantry. Right-clicking enemy infantry with RPG soldiers selected sends them along with the rest of your selection without firing at it.",
   grenadier:
@@ -25,6 +29,8 @@ export const TIPS: Partial<Record<UnitKind, string>> = {
   artillery:
     "It hits enemy units and buildings across the map, wherever one of your units or buildings currently sees them. Right-click an enemy to prioritize it.",
   "shielded-sentinel": `Its ${DEFINITIONS["shielded-sentinel"].shield}-point shield never recharges; damage beyond it reaches health.`,
+  "machine-gunner":
+    'It fires only once it has stood still for a moment to set up (its status reads "Setting up" until then), and every move undoes the setup. Set up, it holds a line against infantry; Tanks outrange it and shrug off its rounds.',
   "flak-truck":
     "Targets air only (Attack Helicopters, Anti-Tank Drones and Strike Drones) and cannot shoot ground units or buildings; keep ground troops nearby to protect it.",
 };
@@ -49,7 +55,7 @@ export function unitRoster(): RosterEntry[] {
       const def = DEFINITIONS[kind];
       // The Anti-Tank Drone has no weapon class: it damages by crashing.
       const weapon = def.weapon
-        ? WEAPON_LABELS[def.weapon]
+        ? WEAPON_LABELS[def.weapon.class]
         : def.behavior === "intercept"
           ? "Single-use impact"
           : "Unarmed";

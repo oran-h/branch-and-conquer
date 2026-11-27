@@ -1,12 +1,14 @@
 import type { GameState } from "@bac/shared";
 import { ownSelection } from "../input/own-selection";
+import { GarrisonRenderer } from "./garrisons";
 import type Phaser from "phaser";
 import type { BattlefieldInput } from "../input/BattlefieldInput";
-import { observed, view } from "../game/session";
+import { drawnMap, observed, view } from "../game/session";
 import { tacticalMarkers } from "../game/tactical-markers";
 import { createEntityTextures, createGround } from "../art";
 import type { PreviousPosition } from "./sentinel-stride";
 import { HealthOverlay } from "./HealthOverlay";
+import { PinOverlay } from "./pins";
 import { EntityRenderer } from "./EntityRenderer";
 import { EffectsRenderer } from "./EffectsRenderer";
 import { DecalRenderer } from "./DecalRenderer";
@@ -14,11 +16,13 @@ import { WakeRenderer } from "./wakes";
 import { DeliveryEffects } from "./DeliveryEffects";
 import { SmokeTracker, drawSmoke } from "./smoke";
 import { RallyRenderer } from "./RallyRenderer";
+import { drawAmbushes } from "./ambush";
 import { drawMines } from "./mines";
 import { drawTrenchPreview, drawTrenches } from "./trenches";
 import { drawSupplyDrop } from "./supply-drop";
 import { SalvageRenderer } from "./salvage";
 import { drawAirstrikes } from "./airstrikes";
+import { drawStorms } from "./storms";
 import { RainOverlay } from "./rain";
 import { drawBaseBlasts } from "./base-blast";
 import { DroneSprites } from "./drones";
@@ -37,17 +41,20 @@ import { isClearableTile } from "@bac/simulation";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
 import { drawTunnels, drawTunnelPreview } from "./tunnels";
 import { targetingAirstrike } from "../input/airstrike";
+import { targetingStorm } from "../input/storm";
 import {
   hoveredTrenchTile,
   targetingTrench,
   trenchMode,
 } from "../input/trench";
 import { targetingDrone } from "../input/drone";
+import { settings } from "../settings";
 import {
   drawEnemyHoverRing,
   drawRangeRings,
   enemyHoverRangeRing,
   rangeRings,
+  rangeRingsHidden,
 } from "./range-rings";
 export class BattlefieldRenderer {
   private ground: ReturnType<typeof createGround>;
@@ -56,6 +63,7 @@ export class BattlefieldRenderer {
   private readonly groundMarks: Phaser.GameObjects.Graphics;
   readonly entities: EntityRenderer;
   private readonly health: HealthOverlay;
+  private readonly pins: PinOverlay;
   private readonly terrain: TerrainRenderer;
   private readonly bridges: BridgeRenderer;
   private readonly shroud: ShroudRenderer;
@@ -71,10 +79,11 @@ export class BattlefieldRenderer {
   private readonly drones: DroneSprites;
   private readonly recons: ReconSprites;
   private readonly scenery: SceneryRenderer;
+  private readonly garrisons: GarrisonRenderer;
   private readonly salvage: SalvageRenderer;
   constructor(private readonly scene: Phaser.Scene) {
     createEntityTextures(scene);
-    this.ground = createGround(scene, view.state.map, view.state.seed);
+    this.ground = createGround(scene, drawnMap(view.state), view.state.seed);
     this.terrain = new TerrainRenderer(scene, seenMap(), view.state.seed);
     this.bridges = new BridgeRenderer(scene);
     this.alpine = new AlpineTransit(scene, view.state.map);
@@ -83,9 +92,11 @@ export class BattlefieldRenderer {
     this.overlays = scene.add.graphics().setDepth(10000);
     this.groundMarks = scene.add.graphics().setDepth(-0.5);
     this.scenery = new SceneryRenderer(scene);
+    this.garrisons = new GarrisonRenderer(scene);
     this.entities = new EntityRenderer(scene);
     this.deliveries = new DeliveryEffects(scene);
     this.health = new HealthOverlay(scene);
+    this.pins = new PinOverlay(scene);
     this.rain = new RainOverlay(scene);
     this.salvage = new SalvageRenderer(scene);
     this.drones = new DroneSprites(scene);
@@ -110,6 +121,7 @@ export class BattlefieldRenderer {
     this.wakes.render(state, previousPositions, this.groundMarks, reduced);
     // Scenery is part of the ground, under every mark and unit (#315).
     this.scenery.render(state);
+    this.garrisons.render(g, state);
     view.selected = ownSelection(view.selected, state.entities);
     // Smoke goes first, so team, selection and target markers stay on top.
     this.smoke.update(state);
@@ -180,6 +192,7 @@ export class BattlefieldRenderer {
     drawTunnels(g, state, view.selected);
     drawTunnelPreview(g, state);
     drawSupplyDrop(g, state);
+    drawAmbushes(g, state, view.selected);
     const placing = placingBuilding();
     const trenching = targetingTrench();
     if (placing) drawPlacementPreview(g, state, placing, hoveredTile());
@@ -197,17 +210,24 @@ export class BattlefieldRenderer {
         g.strokeRect(px + 1, py + 1, TILE_PIXELS - 2, TILE_PIXELS - 2);
       }
     }
+    const showAttackRangeRings = settings().showAttackRangeRings;
     drawRangeRings(
       g,
       rangeRings(
         state.entities.filter((e) => view.selected.includes(e.id)),
         {
-          hidden:
+          // Each ring kind keeps its own mode predicate: friendly rings also
+          // hide while trench aiming, while an observed enemy's hover ring
+          // does not (#181).
+          hidden: rangeRingsHidden(
+            showAttackRangeRings,
             !!placing ||
-            targetingAirstrike() ||
-            targetingDrone() ||
-            planningRecon() ||
-            trenching !== undefined,
+              targetingAirstrike() ||
+              targetingDrone() ||
+              planningRecon() ||
+              trenching !== undefined ||
+              targetingStorm(),
+          ),
           position: (e) => {
             const previous = previousPositions.get(e.id) ?? e;
             return {
@@ -221,11 +241,13 @@ export class BattlefieldRenderer {
     drawEnemyHoverRing(
       g,
       enemyHoverRangeRing(feedback.hoveredEnemy(), {
-        hidden:
+        hidden: rangeRingsHidden(
+          showAttackRangeRings,
           !!placing ||
-          targetingAirstrike() ||
-          targetingDrone() ||
-          planningRecon(),
+            targetingAirstrike() ||
+            targetingDrone() ||
+            planningRecon(),
+        ),
         position: (e) => {
           const previous = previousPositions.get(e.id) ?? e;
           return {
@@ -287,9 +309,11 @@ export class BattlefieldRenderer {
       );
     }
     this.health.render(state, previousPositions, interpolation, g);
+    this.pins.render(state, previousPositions, interpolation, g);
     this.effects.render(state, g, interpolation);
     this.deliveries.render(state, g, interpolation);
     drawAirstrikes(g, state, interpolation);
+    drawStorms(g, state);
     this.rain.render(state, state.tick + interpolation);
     drawBaseBlasts(
       g,
@@ -304,7 +328,11 @@ export class BattlefieldRenderer {
   private rebuildTerrain(): void {
     this.ground.destroy();
     this.scene.textures.remove("battlefield");
-    this.ground = createGround(this.scene, view.state.map, view.state.seed);
+    this.ground = createGround(
+      this.scene,
+      drawnMap(view.state),
+      view.state.seed,
+    );
     this.terrain.reset(seenMap(), view.state.seed);
     this.terrain.render(observed());
   }
@@ -316,12 +344,14 @@ export class BattlefieldRenderer {
     this.shroud.reset();
     this.territory.reset();
     this.health.reset();
+    this.pins.reset();
     this.effects.reset();
     this.decals.reset();
     this.wakes.reset();
     this.deliveries.reset();
     this.smoke.reset();
     this.scenery.reset();
+    this.garrisons.reset();
     this.salvage.reset();
     this.bridges.reset();
     this.rebuildTerrain();
@@ -331,10 +361,11 @@ export class BattlefieldRenderer {
 }
 
 /**
- * The full map with the terrain as the player knows it, for the bridge decks
- * (#594): a span that collapsed out of sight is still drawn. Crystal sprites
- * still need every deposit, so only the terrain comes from `observed`.
+ * The map as drawn (`drawnMap`, #629) with the terrain as the player knows
+ * it, for the bridge decks (#594): a span that collapsed out of sight is
+ * still drawn. Crystal sprites still need every deposit, so only the terrain
+ * comes from `observed`.
  */
 function seenMap(): GameState["map"] {
-  return { ...view.state.map, terrain: observed().map.terrain };
+  return { ...drawnMap(view.state), terrain: observed().map.terrain };
 }

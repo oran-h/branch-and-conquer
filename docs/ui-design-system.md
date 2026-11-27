@@ -51,10 +51,11 @@ Prefer existing CSS custom properties from `:root` in `apps/web/src/styles/base.
 
 ### Start Screen (`#start-screen`, `apps/web/src/ui/main-menu.ts`)
 
-- Two-column desktop card (`.start-card-wide`, `width: min(760px, 92vw)`):
+- Two-column desktop card (`.start-card-wide`, `width: min(820px, 92vw)`):
   - Full brand lockup (`startScreenBrand()`) + `Take the field.` header.
-  - **Left column:** 3-step mission briefing, Difficulty selector, Battlefield selector.
-  - **Right column:** Primary `Start skirmish ↗` CTA, mode actions (`Naval Warfare`, `Survival`, `Tutorial`), and a compact 2×2 utility grid (`Settings`, `How to play`, `Almanac`, `Full screen`).
+  - **Left column (Selected Battlefield):** Single real in-game map preview (or live procedural `<canvas>` for Random Map), feature tag, concise summary, and prominent `Change map` button opening the dedicated `<dialog id="map-select-dialog">` modal (or fixed-map notice in Naval Warfare). Random Map seed controls appear directly below the preview when selected.
+  - **Right column (Match Setup):** Conditional `Continue saved match` banner, 3 compact Game Mode radio cards (`Skirmish`, `Survival`, `Naval Warfare`), Difficulty segmented control with real AI behavior descriptions (locked with explanation in `Survival`), live configuration summary, and a single dynamic primary CTA (`Start skirmish ↗` / `Start survival ↗` / `Start naval warfare ↗`).
+  - **Secondary utility footer:** `Combat laboratory` and `Learn to play` (Tutorial) alongside `Settings`, `How to play`, `Almanac`, and `Full screen`.
 - Fits without scrolling at `1366×768` and `1920×1080`; very small viewports may scroll rather than clipping controls.
 
 ### Command Panel (`.sidebar`, `apps/web/src/styles/command-panel.css`)
@@ -75,8 +76,12 @@ Prefer existing CSS custom properties from `:root` in `apps/web/src/styles/base.
 - **Card structure:** Every `.production-button` contains:
   1. Optional top-right `<kbd class="unit-hotkey">` or inside-corner badge (`top: 3px; right: 3px`, avoiding negative offsets that clip under `overflow: hidden`).
   2. `.unit-symbol` visual (`<canvas>` or `<svg>`).
-  3. `<strong>` 1–2 line title over a bottom dark gradient scrim.
-  4. `.unit-meta` footer bar (cost/stock on left, build/charge time on right).
+  3. `<strong>` 1–2 line title over a bottom dark gradient scrim, inset from the tile edges so neighbouring titles never read as one line. Show the name only; the tab already names the action (a Buildings tile shows "Iron Dome", with a visually hidden `.build-verb` keeping the accessible name "Build Iron Dome").
+  4. `.unit-meta` footer bar (cost/stock on left, build/charge time on right), at least `11px`.
+- **Grid height:** The queue's spare reservation shrinks first (never below `48px`) before the grid scrolls internally. At `1366×768` and `1920×1080`, with nothing selected, each Buildings tile's title, cost and time are whole and readable once the tile is scrolled into view (`tests/browser/build-tile-labels.spec.ts`). Known limits:
+  - With the HQ selected, the full-width tunnel button above the tabs takes grid height (#674).
+  - A visible minimap alert takes sidebar height and squeezes the grid (#675).
+  - Not every row fits without scrolling (the Buildings tab now has 7 tiles in 3 rows) (#666).
 - **States:**
   - Hover / focus-visible: `#6cf536` lime border glow (or `#ff7a5c` crimson for danger actions).
   - Active targeting / placement: `.active` class + `aria-pressed="true"`.
@@ -93,6 +98,8 @@ Before creating new markup or CSS, reuse these existing building blocks:
 - `apps/web/src/styles/header.css` — `.topbar-telemetry`, `.small-button`, `.icon-button`.
 
 If a new component is required, build it using the tokens in `apps/web/src/styles/base.css` and document it here.
+
+- `apps/web/src/ui/laboratory.ts` + `styles/laboratory.css` — combat laboratory squad picker: a `<dialog>` with two recessed `.laboratory-side` columns (blue/red), removable `.laboratory-squad` chips and `.small-button` add buttons with `--gold-cost` prices; single primary `Fight` CTA.
 
 ## 7. Verification & Visual Review
 

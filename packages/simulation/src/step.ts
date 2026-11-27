@@ -2,12 +2,16 @@ import type { DamageObserver } from "./entities";
 import type { GameState } from "@bac/shared";
 import { TERRITORY, type TerritoryRules } from "@bac/content";
 import { applyCommand } from "./commands/apply-command";
+import { fireGarrisons } from "./garrisons/combat";
 import { isProducer } from "./commands/producers";
+import { resolveFortification } from "./systems/fortification";
+import { resolveAmbushes } from "./systems/ambush";
 import { production } from "./systems/production";
 import { updateUnit } from "./systems/units";
 import { resolveOutcome } from "./systems/outcome";
 import { resolveMines } from "./systems/mines";
 import { resolveAirstrikes } from "./systems/airstrikes";
+import { resolveStorms } from "./systems/storms";
 import { resolveBaseBlasts } from "./systems/base-blast";
 import { resolveWrecks } from "./systems/crashes";
 import { separateFlyers } from "./systems/flight";
@@ -41,6 +45,7 @@ export function step(
   const ready = state.commands.filter((c) => c.tick <= state.tick);
   state.commands = state.commands.filter((c) => c.tick > state.tick);
   for (const command of ready) applyCommand(state, command);
+  resolveFortification(state);
   if (state.tunnels.length) maintainTunnels(state, true);
   for (const producer of state.entities.filter(isProducer))
     production(state, producer);
@@ -49,6 +54,7 @@ export function step(
   resolveDrones(state, observer);
   // Recon drones fly before units act too, for the same reason.
   resolveRecons(state);
+  resolveAmbushes(state);
   const passages = passageActions(state);
   for (const entity of state.entities)
     if (
@@ -66,9 +72,11 @@ export function step(
     }
   // After every unit has moved: helicopters keep their distance (#328).
   separateFlyers(state);
+  fireGarrisons(state, observer);
   resolveRepairs(state);
   resolveMines(state, observer);
   resolveAirstrikes(state, observer);
+  resolveStorms(state, observer);
   resolveWrecks(state, observer);
   if (state.tunnels.length) maintainTunnels(state);
   resolveCableCar(state);

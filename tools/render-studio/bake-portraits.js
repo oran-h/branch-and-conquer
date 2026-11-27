@@ -221,6 +221,14 @@ const PORTRAIT_BUILDERS = [
     yaw: 0.65,
     pitch: 28,
   },
+  {
+    key: "machine-gunner",
+    infantry: true,
+    // Its gun is held low at the hip, so less of the bottom is cropped.
+    yaw: 0.55,
+    pitch: 14,
+    cropBottom: 0.06,
+  },
 ];
 
 /**

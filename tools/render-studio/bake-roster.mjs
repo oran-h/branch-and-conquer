@@ -42,6 +42,7 @@ for (const [name, sheet] of Object.entries(results)) {
   console.log(
     `Baked ${name} (${Math.round(buf.length / 1024)} KB) | frame=${sheet.frameSize} | ${sheet.columns}x${sheet.rows} | originY=${sheet.originY.toFixed(4)}`,
   );
+  if (sheet.muzzles) console.log(`  muzzles ${JSON.stringify(sheet.muzzles)}`);
 }
 
 await browser.close();

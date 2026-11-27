@@ -61,7 +61,8 @@ export function updateTunnelPanel(): void {
             Math.max(
               1,
               Math.floor(
-                (DEFINITIONS[kind].speed * TUNNEL_SPEED_PERCENT) / 100,
+                (DEFINITIONS[kind].movement!.speed * TUNNEL_SPEED_PERCENT) /
+                  100,
               ),
             ),
         ) +
@@ -109,7 +110,8 @@ export function updateTunnelPanel(): void {
           Math.max(
             1,
             Math.floor(
-              (DEFINITIONS[e.kind].speed * TUNNEL_SPEED_PERCENT) / 100,
+              (DEFINITIONS[e.kind].movement!.speed * TUNNEL_SPEED_PERCENT) /
+                100,
             ),
           ) /
           TICKS_PER_SECOND,

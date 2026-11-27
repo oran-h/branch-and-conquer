@@ -21,11 +21,18 @@
 #game.attack-cursor canvas {
   cursor: crosshair;
 }
-.map-heading {
+.battlefield-info {
   pointer-events: none;
   position: absolute;
-  left: 23px;
+  left: 22px;
   top: 24px;
+  max-width: calc(100% - 44px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+.map-heading {
   display: flex;
   gap: 10px;
   align-items: flex-start;

@@ -305,7 +305,7 @@ describe("the Hard opponent's mines (#91)", () => {
     const { state, hq, enemy } = home();
     const site = mineSites(observe(state, 1), 1, hq, enemy)[0]!;
     const target = tileCenter(site.tileX, site.tileY);
-    const range = DEFINITIONS.soldier.range;
+    const range = DEFINITIONS.soldier.weapon!.range;
     // Tiles on the line from the site to the headquarters, `k` tiles in.
     const home_ = tileOf(hq);
     const along = (k: number) => {

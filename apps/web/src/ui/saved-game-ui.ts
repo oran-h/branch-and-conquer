@@ -18,6 +18,7 @@ const MODE_NAMES: Record<GameMode, string> = {
   skirmish: "Skirmish",
   survival: "Survival",
   naval: "Naval Warfare",
+  laboratory: "Combat Laboratory",
 };
 const DIFFICULTY_NAMES: Record<Difficulty, string> = {
   normal: "Normal",
@@ -29,6 +30,8 @@ export function refreshContinue(): void {
   const saved = peekSavedGame();
   $("continue-note").textContent = "";
   $("continue-game").hidden = !saved;
+  const banner = document.getElementById("continue-banner");
+  if (banner) banner.hidden = !saved;
   if (!saved) return;
   const when = new Date(saved.savedAt).toLocaleString(undefined, {
     dateStyle: "medium",

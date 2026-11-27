@@ -6,10 +6,17 @@ import {
   type GameState,
   type Point,
 } from "@bac/shared";
-import { FOOTPRINT, domainOf, terrainPassable, tileCenter } from "@bac/content";
+import {
+  FOOTPRINT,
+  GARRISON,
+  domainOf,
+  terrainPassable,
+  tileCenter,
+} from "@bac/content";
 import { structureAt, isBuilding, tileOf } from "./buildings/occupancy";
 import { canEnterTrench, hasTrench } from "./systems/trenches";
 import { canTraverseElevation } from "./topography";
+import { garrisonAt } from "./garrisons/state";
 
 /** Terrain codes (see `content/src/maps/terrain.ts`). */
 const WATER = 2,
@@ -60,7 +67,7 @@ export function canStand(
   const { width, height, terrain } = state.map;
   if (x < 0 || y < 0 || x >= width || y >= height) return false;
   if (!enterable(terrain[y * width + x], domain)) return false;
-  if (structureAt(state, x, y)) return false;
+  if (structureAt(state, x, y) || garrisonAt(state, x, y)) return false;
   if (domain !== "water" && hasTrench(state, x, y))
     return mover !== undefined && canEnterTrench(state, mover, x, y);
   return true;
@@ -359,6 +366,14 @@ function searchPath(
         bx++
       )
         blocked[by * width + bx] = 1;
+  }
+  for (const building of state.garrisons ?? []) {
+    if (building.health <= 0) continue;
+    const x = Math.floor(building.x / TILE),
+      y = Math.floor(building.y / TILE);
+    for (let dy = -GARRISON.halfTiles; dy <= GARRISON.halfTiles; dy++)
+      for (let dx = -GARRISON.halfTiles; dx <= GARRISON.halfTiles; dx++)
+        blocked[(y + dy) * width + x + dx] = 1;
   }
   for (const trench of state.trenches) {
     if (

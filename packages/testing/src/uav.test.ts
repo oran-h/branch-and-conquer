@@ -23,7 +23,7 @@ import {
 import { exploreAll } from "./explore";
 
 const kinds = Object.keys(DEFINITIONS) as EntityKind[];
-const armed = kinds.filter((kind) => DEFINITIONS[kind].damage > 0);
+const armed = kinds.filter((kind) => DEFINITIONS[kind].weapon !== undefined);
 
 /** The definitions with one kind's entry changed. */
 const withKind = (kind: EntityKind, change: Partial<UnitDefinition>) => ({
@@ -152,7 +152,7 @@ describe("a UAV in flight (#589)", () => {
     const state = battlefield();
     const uav = place(state, "uav", 0, 30, 30);
     const tank = place(state, "tank", 1, 31, 30);
-    tank.nextAttack = Number.MAX_SAFE_INTEGER;
+    tank.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
     expect(uav.uav?.munitions).toBe(LOAD.load);
     const count = { shots: 0 };
     for (let i = 0; i < 200; i++) tick(state, uav.id, count);

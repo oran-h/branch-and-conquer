@@ -21,7 +21,7 @@ test("aims from headquarters, cancels for free and flies a three-missile pass", 
   await page.goto("/");
   await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
   await page.getByRole("button", { name: "Start skirmish" }).click();
-  const airstrike = page.getByRole("button", { name: /Airstrike/ });
+  const airstrike = page.getByRole("button", { name: /^Airstrike/ });
   const target = await page.evaluate(() => window.__BAC__!.screenPoint(3)!);
   await page.mouse.click(target.x, target.y);
   await expect(airstrike).toBeHidden();

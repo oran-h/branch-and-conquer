@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { TWO_RESTART_BUDGET, openGame } from "./keyboard-match";
+import { startMode } from "./menu-helpers";
 
 // #572: the main menu's Continue button names the saved match's mode and
 // difficulty, not only its battlefield and time.
@@ -8,11 +9,11 @@ import { TWO_RESTART_BUDGET, openGame } from "./keyboard-match";
 async function saveFromMenu(
   page: Page,
   difficulty: "normal" | "hard",
-  start: RegExp,
+  mode: "skirmish" | "survival" | "naval",
 ) {
   const errors = await openGame(page);
   await page.locator(`#difficulty-${difficulty}`).click();
-  await page.getByRole("button", { name: start }).click();
+  await startMode(page, mode);
   await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
   await page.getByRole("button", { name: /^Pause/ }).click();
   await expect(page.locator("#paused-banner")).toBeVisible();
@@ -30,7 +31,7 @@ test("Continue names a Survival match on Hard, and still resumes it (#572)", asy
   page,
 }) => {
   test.setTimeout(TWO_RESTART_BUDGET);
-  const errors = await saveFromMenu(page, "hard", /^Survival/);
+  const errors = await saveFromMenu(page, "hard", "survival");
   await expect(continueButton(page)).toContainText(
     "Survival · Hard · Verdant Divide ·",
   );
@@ -47,7 +48,7 @@ test("Continue names a Survival match on Hard, and still resumes it (#572)", asy
 
 test("Continue names a Skirmish match on Normal (#572)", async ({ page }) => {
   test.setTimeout(TWO_RESTART_BUDGET);
-  const errors = await saveFromMenu(page, "normal", /^Start skirmish/);
+  const errors = await saveFromMenu(page, "normal", "skirmish");
   await expect(continueButton(page)).toContainText(
     "Skirmish · Normal · Verdant Divide ·",
   );
@@ -56,7 +57,7 @@ test("Continue names a Skirmish match on Normal (#572)", async ({ page }) => {
 
 test("Continue names a Naval Warfare match (#572)", async ({ page }) => {
   test.setTimeout(TWO_RESTART_BUDGET);
-  const errors = await saveFromMenu(page, "hard", /Naval Warfare/);
+  const errors = await saveFromMenu(page, "hard", "naval");
   await expect(continueButton(page)).toContainText(
     "Naval Warfare · Hard · Tidal Reach ·",
   );

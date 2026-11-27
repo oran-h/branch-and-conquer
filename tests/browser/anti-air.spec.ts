@@ -79,12 +79,12 @@ test("shows Flak Truck in Vehicles & Siege, labels Almanac Targets accurately, a
       x: 14500,
       y: 34500,
     });
-    enemyTank.nextAttack = 1_000_000;
+    enemyTank.weapon!.nextAttack = 1_000_000;
     const enemyPlane = spawnEntity(view.state, "aircraft", 1, {
       x: 14500,
       y: 37500,
     });
-    enemyPlane.nextAttack = 1_000_000;
+    enemyPlane.weapon!.nextAttack = 1_000_000;
     revealVision(view.state);
     const sentinel = view.state.entities.find(
       (e) => e.owner === 0 && e.kind === "soldier",

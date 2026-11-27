@@ -5,6 +5,7 @@ import type * as SessionModule from "../../apps/web/src/game/session";
 import type * as SimulationModule from "../../packages/simulation/src";
 import type * as BridgesModule from "../../packages/simulation/src/systems/bridges";
 import { acceptedCommands } from "./keyboard-match";
+import { selectBattlefield } from "./menu-helpers";
 
 const TILE = 1000;
 
@@ -132,9 +133,7 @@ for (const { battlefield, url } of [
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto(url);
-    await page
-      .getByRole("combobox", { name: "Battlefield", exact: true })
-      .selectOption(battlefield);
+    await selectBattlefield(page, battlefield);
     await page.getByRole("button", { name: "Start skirmish" }).click();
     await page.waitForFunction(() => window.__BAC__?.viewDrawn());
 
@@ -290,9 +289,7 @@ async function startVerdant(page: Page): Promise<string[]> {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
-  await page
-    .getByRole("combobox", { name: "Battlefield", exact: true })
-    .selectOption("verdant-divide");
+  await selectBattlefield(page, "verdant-divide");
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.waitForFunction(() => window.__BAC__?.viewDrawn());
   await page.evaluate(async () => {
@@ -481,9 +478,7 @@ for (const battlefield of [
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto("/");
-    await page
-      .getByRole("combobox", { name: "Battlefield", exact: true })
-      .selectOption(battlefield);
+    await selectBattlefield(page, battlefield);
     await page.getByRole("button", { name: "Start skirmish" }).click();
     await page.waitForFunction(() => window.__BAC__?.viewDrawn());
     await page.evaluate(async () => {

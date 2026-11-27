@@ -86,7 +86,9 @@ describe("Harvester 3000 Pro Max (Heavy Harvester, #251)", () => {
     expect(cargoCapacity("heavy-harvester")).toBe(3 * HARVEST_CAPACITY);
     expect(cargoCapacity("harvester")).toBe(HARVEST_CAPACITY);
     expect(heavy.armor).toBe("heavy");
-    expect(heavy.speed).toBeLessThan(DEFINITIONS.harvester.speed);
+    expect(heavy.movement!.speed).toBeLessThan(
+      DEFINITIONS.harvester.movement!.speed,
+    );
     expect(heavy.cost).toBeGreaterThan(DEFINITIONS.harvester.cost);
   });
 
@@ -134,7 +136,7 @@ describe("Harvester 3000 Pro Max (Heavy Harvester, #251)", () => {
       shotDamage(state, cannon, tank),
     );
     expect(shotDamage(state, rifle, target)).toBeLessThan(
-      DEFINITIONS.soldier.damage,
+      DEFINITIONS.soldier.weapon!.damage,
     );
   });
 

@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { restartFromPause } from "./match-controls";
+import { selectBattlefield } from "./menu-helpers";
 
 test("selects Copper Spring, restarts on it, and switches back to Verdant Divide", async ({
   page,
@@ -7,10 +8,7 @@ test("selects Copper Spring, restarts on it, and switches back to Verdant Divide
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
-  const battlefield = page.getByRole("combobox", {
-    name: "Battlefield",
-    exact: true,
-  });
+  const selectedName = page.locator("#selected-map-name");
   const start = page.getByRole("button", { name: /^Start skirmish/ });
   const pause = page.getByRole("button", { name: /^Pause/ });
   const canvas = page.locator("#game canvas");
@@ -21,10 +19,9 @@ test("selects Copper Spring, restarts on it, and switches back to Verdant Divide
     });
   const copper = { id: "copper-spring", width: 40, height: 28 };
 
-  await expect(battlefield).toHaveValue("verdant-divide");
-  await battlefield.focus();
-  await battlefield.press("c");
-  await expect(battlefield).toHaveValue("copper-spring");
+  await expect(selectedName).toHaveText("Verdant Divide");
+  await selectBattlefield(page, "copper-spring");
+  await expect(selectedName).toHaveText("Copper Spring");
   await start.click();
   await expect.poll(map).toEqual(copper);
   await expect(page.locator("#map-name")).toHaveText("COPPER SPRING");
@@ -39,9 +36,9 @@ test("selects Copper Spring, restarts on it, and switches back to Verdant Divide
   await expect(pause).toBeVisible();
   await pause.click();
   await page.getByRole("button", { name: "Main menu", exact: true }).click();
-  await expect(battlefield).toHaveValue("copper-spring");
+  await expect(selectedName).toHaveText("Copper Spring");
 
-  await battlefield.selectOption({ label: "Verdant Divide" });
+  await selectBattlefield(page, "verdant-divide");
   await start.click();
   await expect
     .poll(map)

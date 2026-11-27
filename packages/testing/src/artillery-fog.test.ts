@@ -12,7 +12,7 @@ import type { Entity, GameState, PlayerId } from "@bac/shared";
 import { advance } from "./index";
 import { exploreAll } from "./explore";
 
-const gun = DEFINITIONS.artillery;
+const gun = DEFINITIONS.artillery.weapon!;
 /** One Artillery shell's damage to the target, after its armor (#146). */
 const shell = (state: GameState, from: Entity, to: Entity) =>
   shotDamage(state, from, to);

@@ -42,7 +42,12 @@ export function advancePatrol(
   // queueing for the same exact point.
   if (current.tileX === goal.tileX && current.tileY === goal.tileY) {
     setOrder(entity, { ...order, returning: !order.returning });
-  } else if (!flies && !entity.path.length && entity.blockedTicks === 0) {
+  } else if (
+    !flies &&
+    entity.movement &&
+    !entity.movement.path.length &&
+    entity.movement.blockedTicks === 0
+  ) {
     // No route left. A flyer never has a path, so this never ends its patrol.
     setOrder(entity, { type: "idle" });
   }

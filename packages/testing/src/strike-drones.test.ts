@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  DEFINITIONS,
   DRONE_CENTER_DAMAGE,
   DRONE_EDGE_DAMAGE,
   DRONE_HEALTH,
@@ -70,7 +71,7 @@ function launch(
 
 function place(
   state: GameState,
-  kind: UnitKind | "turret",
+  kind: UnitKind | "turret" | "iron-dome",
   owner: PlayerId,
   tileX: number,
   tileY: number,
@@ -314,6 +315,116 @@ describe("interception", () => {
     expect(state.events.some((e) => e.type === "drone-down")).toBe(false);
     expect(state.events.some((e) => e.entityId === guard.id)).toBe(false);
     expect(target.maxHealth - target.health).toBe(DRONE_CENTER_DAMAGE);
+  });
+});
+
+/**
+ * The Iron Dome is the game's anti-air battery (#322). Its weapon class is
+ * a cannon, chosen for its damage against armor, and cannons cannot track a
+ * drone, so it used to watch drones fly past (#474). An explicit definition
+ * flag lets it intercept them without letting Tanks or Artillery do so.
+ */
+describe("Iron Dome interception (#474)", () => {
+  /** A red Iron Dome (or two) beside the middle of blue's flight, built. */
+  function domesBesideFlight(state: GameState, count = 1): Entity[] {
+    const middle = alongFlight(state, 0, OPEN_TARGET, 0.5);
+    return [-1, 1].slice(0, count).map((dy) => {
+      const dome = place(state, "iron-dome", 1, middle.x, middle.y + dy);
+      dome.construction = 0;
+      return dome;
+    });
+  }
+
+  it("one Iron Dome beside the flight shoots the drone down with one shot", () => {
+    const state = battlefield();
+    const target = place(state, "tank", 1, OPEN_TARGET.x, OPEN_TARGET.y);
+    const [dome] = domesBesideFlight(state);
+    expect(DEFINITIONS["iron-dome"].weapon!.damage).toBeGreaterThanOrEqual(
+      DRONE_HEALTH,
+    );
+    submitCommand(state, launch(state, OPEN_TARGET.x, OPEN_TARGET.y));
+    const shots: number[] = [];
+    let down = false;
+    let impact = false;
+    do {
+      step(state);
+      for (const event of state.events) {
+        if (event.type === "intercept" && event.entityId === dome!.id)
+          shots.push(event.tick);
+        if (event.type === "drone-down") down = true;
+        if (event.type === "strike-drone-impact") impact = true;
+      }
+    } while (state.drones.length);
+    expect(new Set(shots).size).toBe(1);
+    expect(down).toBe(true);
+    expect(impact).toBe(false);
+    expect(target.health).toBe(target.maxHealth);
+    // The shot spends the dome's one reload, shared with its other targets.
+    expect(dome!.weapon!.nextAttack).toBe(
+      shots[0]! + DEFINITIONS["iron-dome"].weapon!.cooldown,
+    );
+  });
+
+  it("a dome still under construction or reloading does not fire", () => {
+    for (const blocked of ["construction", "reload"] as const) {
+      const state = battlefield();
+      const target = place(state, "tank", 1, OPEN_TARGET.x, OPEN_TARGET.y);
+      const [dome] = domesBesideFlight(state);
+      if (blocked === "construction") dome!.construction = 100;
+      else dome!.weapon!.nextAttack = state.tick + 10_000;
+      submitCommand(state, launch(state, OPEN_TARGET.x, OPEN_TARGET.y));
+      untilLanded(state);
+      expect(
+        state.events.some((e) => e.type === "drone-down"),
+        blocked,
+      ).toBe(false);
+      expect(target.maxHealth - target.health, blocked).toBe(
+        DRONE_CENTER_DAMAGE,
+      );
+    }
+  });
+
+  it("a dome never fires at its own side's drone", () => {
+    const state = battlefield();
+    const middle = alongFlight(state, 0, OPEN_TARGET, 0.5);
+    const dome = place(state, "iron-dome", 0, middle.x, middle.y - 1);
+    dome.construction = 0;
+    place(state, "tank", 1, OPEN_TARGET.x, OPEN_TARGET.y);
+    submitCommand(state, launch(state, OPEN_TARGET.x, OPEN_TARGET.y));
+    untilLanded(state);
+    expect(state.events.some((e) => e.type === "drone-down")).toBe(false);
+    expect(state.events.some((e) => e.type === "strike-drone-impact")).toBe(
+      true,
+    );
+  });
+
+  it("only the flag, not the cannon class, lets a piece intercept", () => {
+    // Tanks, Artillery and the Sniper Tower keep the rifles-only rule.
+    expect(DEFINITIONS["iron-dome"].weapon?.class).toBe("cannon");
+    expect(DEFINITIONS["iron-dome"].interceptsDrones).toBe(true);
+    for (const kind of ["tank", "artillery", "sniper-tower"] as const)
+      expect(DEFINITIONS[kind].interceptsDrones, kind).toBeUndefined();
+  });
+
+  it("is deterministic across a restore taken while the drone is in flight", () => {
+    const start = () => {
+      const state = battlefield();
+      place(state, "tank", 1, OPEN_TARGET.x, OPEN_TARGET.y);
+      domesBesideFlight(state);
+      submitCommand(state, launch(state, OPEN_TARGET.x, OPEN_TARGET.y));
+      step(state);
+      return state;
+    };
+    const first = start();
+    const restored = restore(serialize(first));
+    untilLanded(first);
+    untilLanded(restored);
+    expect(hashState(restored)).toBe(hashState(first));
+    // Both runs shot the drone down: the Tank at the target is untouched.
+    for (const state of [first, restored]) {
+      const tank = state.entities.find((e) => e.kind === "tank")!;
+      expect(tank.health).toBe(tank.maxHealth);
+    }
   });
 });
 

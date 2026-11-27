@@ -77,12 +77,12 @@ test("a confirmed Base Blast charges a visible zone, the opponent retreats and u
     `const s = session.view.state;
      arg.red.forEach((id, i) => Object.assign(s.entities.find((e) => e.id === id),
        i === 2
-         ? { x: arg.x + 5200, y: arg.y, path: [], order: { type: "idle" } }
-         : { x: arg.x + 3500 + i * 150, y: arg.y - 1200 + i * 700, path: [],
+         ? { x: arg.x + 5200, y: arg.y, movement: { path: [], pathGoal: "", blockedTicks: 0 }, order: { type: "idle" } }
+         : { x: arg.x + 3500 + i * 150, y: arg.y - 1200 + i * 700, movement: { path: [], pathGoal: "", blockedTicks: 0 },
              order: { type: "attack", targetId: arg.hq } }));
      Object.assign(s.entities.find((e) => e.id === arg.blue),
-       { x: arg.x + 1500, y: arg.y + 1800, path: [], order: { type: "idle" },
-         nextAttack: 1e9 });`,
+       { x: arg.x + 1500, y: arg.y + 1800, movement: { path: [], pathGoal: "", blockedTicks: 0 }, order: { type: "idle" },
+         weapon: { nextAttack: 1e9 } });`,
     { red: red.map((e) => e.id), blue: blue.id, hq: hq.id, x: hq.x, y: hq.y },
   );
   await frames(page);

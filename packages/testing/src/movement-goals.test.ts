@@ -71,7 +71,7 @@ it("reaches firing range across an impassable wall and pursues a target that ret
     state.map.terrain[y * state.map.width + 20] = 1;
   const attacker = spawnEntity(state, "soldier", 0, tileCenter(15, 8));
   const target = spawnEntity(state, "tank", 1, tileCenter(21, 8));
-  target.nextAttack = 10_000;
+  target.weapon!.nextAttack = 10_000;
   state.explored[0].fill(1);
   expect(
     submitCommand(state, {
@@ -94,7 +94,9 @@ it("reaches firing range across an impassable wall and pursues a target that ret
   expect(attacker.x).toBeLessThan(20 * TILE);
   expect(
     Math.hypot(attacker.x - target.x, attacker.y - target.y),
-  ).toBeLessThanOrEqual(DEFINITIONS.soldier.range + DEFINITIONS.tank.radius);
+  ).toBeLessThanOrEqual(
+    DEFINITIONS.soldier.weapon!.range + DEFINITIONS.tank.radius,
+  );
 });
 
 it("banks partial cargo when the old fixed approach is cut off", () => {

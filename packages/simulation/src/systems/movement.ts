@@ -1,3 +1,4 @@
+import { isPinned } from "./pin";
 import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
 import {
   DEFINITIONS,
@@ -9,6 +10,7 @@ import {
   tileCenter,
 } from "@bac/content";
 import { distance } from "../geometry";
+import { observe } from "../observation";
 import { canStand, findPath, findPathTo, mirroredFor } from "../pathfinding";
 import { isGroundUnit, isUnit } from "../buildings/occupancy";
 import { canTraverseElevation, elevationAdjustedSpeed } from "../topography";
@@ -55,7 +57,8 @@ export function passesThrough(mover: Entity, other: Entity): boolean {
   )
     return false;
   return (
-    isHarvester(other.kind) || mover.blockedTicks >= HARVESTER_UNSTICK_TICKS
+    isHarvester(other.kind) ||
+    (mover.movement?.blockedTicks ?? 0) >= HARVESTER_UNSTICK_TICKS
   );
 }
 
@@ -139,7 +142,7 @@ function crowdExit(
 function stepBlocked(state: GameState, entity: Entity, target: Point): boolean {
   const length = distance(entity, target);
   if (length === 0) return false;
-  const speed = Math.min(DEFINITIONS[entity.kind].speed, length);
+  const speed = Math.min(DEFINITIONS[entity.kind].movement?.speed ?? 0, length);
   const x = entity.x + Math.round(((target.x - entity.x) / length) * speed);
   const y = entity.y + Math.round(((target.y - entity.y) / length) * speed);
   const domain = domainOf(entity.kind);
@@ -169,6 +172,8 @@ export interface MoveOptions {
    * always stands on their destination.
    */
   settleInCrowd?: boolean;
+  /** Plan using the mover's observation, while still colliding with the world. */
+  observedPath?: boolean;
   speedLimit?: number;
   /**
    * The id of an enemy the unit could not reach and is walking past (#467).
@@ -183,6 +188,7 @@ type MovementGoal =
       kind: "point";
       destination: Point;
       settleInCrowd: boolean;
+      observedPath?: boolean;
       passing?: number;
     }
   | {
@@ -193,6 +199,19 @@ type MovementGoal =
     };
 
 const REPLAN_TICKS = 20;
+/**
+ * Re-plans near its destination without getting closer after which a unit
+ * blocked by an idle unit settles even though its destination is free: idle
+ * units have walled that destination in (#228).
+ */
+const WALLED_IN_REPLANS = 3;
+/**
+ * How far from its destination a stalled unit may settle (#228). A large
+ * crowd spreads past CROWD_ARRIVAL_DISTANCE, and its outer units are held by
+ * units that are themselves stuck, so stalling allows a wider reach than an
+ * occupied destination does.
+ */
+const STALL_REACH = 6 * TILE;
 
 const passingTag = (targetId: number) => `|past:${targetId}`;
 
@@ -209,6 +228,7 @@ export function move(
       kind: "point",
       destination,
       settleInCrowd: options.settleInCrowd ?? false,
+      observedPath: options.observedPath,
       passing: options.passing,
     },
     options.speedLimit,
@@ -226,7 +246,7 @@ export function walkingPast(
   targetId: number,
 ): boolean {
   return (
-    entity.pathGoal.endsWith(passingTag(targetId)) &&
+    entity.movement?.pathGoal.endsWith(passingTag(targetId)) === true &&
     (state.tick + entity.id) % REPLAN_TICKS !== 0
   );
 }
@@ -250,8 +270,11 @@ function navigate(
   state: GameState,
   entity: Entity,
   goal: MovementGoal,
-  speedLimit = DEFINITIONS[entity.kind].speed,
+  speedLimit?: number,
 ): MovementResult {
+  const movement = DEFINITIONS[entity.kind].movement;
+  const route = entity.movement;
+  if (!movement || !route) return "unreachable";
   const accepts =
     goal.kind === "area"
       ? goal.accepts
@@ -263,50 +286,75 @@ function navigate(
     const destination =
       goal.kind === "point" ? goal.destination : goal.preferredApproach;
     if (accepts(entity) || (destination && fly(state, entity, destination))) {
-      entity.path = [];
-      entity.pathGoal = "";
+      route.path = [];
+      route.pathGoal = "";
       return "arrived";
     }
     return destination ? "moving" : "unreachable";
   }
   if (accepts(entity)) {
-    entity.path = [];
-    entity.pathGoal = "";
+    route.path = [];
+    route.pathGoal = "";
     return "arrived";
   }
+  // A pinned unit (#423) holds its ground but keeps its order and its path.
+  if (isPinned(state, entity)) return "moving";
   const domain = domainOf(entity.kind);
   const key =
     goal.kind === "area"
       ? goal.key
       : `${Math.floor(goal.destination.x / TILE)},${Math.floor(goal.destination.y / TILE)}` +
         (goal.passing === undefined ? "" : passingTag(goal.passing));
-  const last = entity.path.at(-1);
+  const last = route.path.at(-1);
   // Keep pursuing moving goals, but stagger retries for disconnected areas.
   if (
     goal.kind === "area" &&
     !last &&
-    entity.pathGoal === key &&
+    route.pathGoal === key &&
     (state.tick + entity.id) % REPLAN_TICKS !== 0
   )
     return "unreachable";
 
   if (
-    entity.pathGoal !== key ||
+    route.pathGoal !== key ||
     !last ||
     (goal.kind === "area" && !accepts(last)) ||
-    entity.blockedTicks >= REPLAN_TICKS
+    route.blockedTicks >= REPLAN_TICKS
   ) {
-    const crowded = entity.blockedTicks >= REPLAN_TICKS;
+    const crowded = route.blockedTicks >= REPLAN_TICKS;
+    const planningState =
+      goal.kind === "point" && goal.observedPath
+        ? observe(state, entity.owner)
+        : state;
+    const remaining =
+      goal.kind === "point" ? distance(entity, goal.destination) : Infinity;
+    if (
+      crowded &&
+      goal.kind === "point" &&
+      goal.settleInCrowd &&
+      remaining <= STALL_REACH
+    ) {
+      // A re-plan counts as stalled unless the unit got at least its own
+      // radius closer since the last counted one: units sliding along a
+      // building edge or around a row keep making progress (#228).
+      const stall = entity.crowdStall;
+      entity.crowdStall =
+        stall && remaining > stall.closest - DEFINITIONS[entity.kind].radius
+          ? { replans: stall.replans + 1, closest: stall.closest }
+          : { replans: 0, closest: Math.round(remaining) };
+    }
     const point =
       goal.kind === "point" ? goal.destination : goal.preferredApproach;
     const occupied =
       crowded || (goal.kind === "area" && !point)
-        ? occupiedTiles(state, entity)
+        ? occupiedTiles(planningState, entity)
         : undefined;
     const plan = (from: Point): Point[] => {
-      let path = point ? findPath(state, from, point, occupied, entity) : [];
+      let path = point
+        ? findPath(planningState, from, point, occupied, entity)
+        : [];
       if (point && occupied && !path.length)
-        path = findPath(state, from, point, undefined, entity);
+        path = findPath(planningState, from, point, undefined, entity);
       if (goal.kind === "area") {
         const end = path.at(-1);
         if (!end || !goal.accepts(end)) {
@@ -326,8 +374,11 @@ function navigate(
     // then, when the new path's first step is blocked at once, plan from the
     // free tile beside it instead and step onto that tile first.
     const exit =
-      crowded && occupied && path[0] && stepBlocked(state, entity, path[0])
-        ? crowdExit(state, entity, occupied)
+      crowded &&
+      occupied &&
+      path[0] &&
+      stepBlocked(planningState, entity, path[0])
+        ? crowdExit(planningState, entity, occupied)
         : null;
     if (exit) {
       // The owner keeps the search's mirrored tie-breaking for Red (#343).
@@ -341,17 +392,17 @@ function navigate(
         path = around;
       }
     }
-    entity.path = path;
-    entity.pathGoal = key;
-    entity.blockedTicks = 0;
+    route.path = path;
+    route.pathGoal = key;
+    route.blockedTicks = 0;
   }
-  let target = entity.path[0];
+  let target = route.path[0];
   if (!target) return "unreachable";
   const curTileX = Math.floor(entity.x / TILE);
   const curTileY = Math.floor(entity.y / TILE);
   if (
     goal.kind === "point" &&
-    entity.path.length === 1 &&
+    route.path.length === 1 &&
     canStand(
       state,
       domain,
@@ -373,6 +424,7 @@ function navigate(
   const tileX = Math.floor(entity.x / TILE);
   const tileY = Math.floor(entity.y / TILE);
   const tile = state.map.terrain[tileY * state.map.width + tileX] ?? 0;
+  const baseSpeed = speedLimit ?? movement.speed;
   // Terrain and rain (content/src/weather.ts) both slow ground units only;
   // ships and flyers ignore them. Both percentages apply to the speed limit
   // (a group's shared pace through a passage, or the unit's own speed), and
@@ -383,10 +435,10 @@ function navigate(
       ? Math.max(
           1,
           Math.round(
-            (speedLimit * terrainSpeedPercent(tile) * rainPercent) / 10000,
+            (baseSpeed * terrainSpeedPercent(tile) * rainPercent) / 10000,
           ),
         )
-      : speedLimit;
+      : baseSpeed;
   const stepSpeed =
     domain === "water"
       ? terrainSpeed
@@ -432,12 +484,12 @@ function navigate(
     // Clear of the units it slipped through: walk around them again.
     if (
       isHarvester(entity.kind) &&
-      entity.blockedTicks >= HARVESTER_UNSTICK_TICKS &&
+      route.blockedTicks >= HARVESTER_UNSTICK_TICKS &&
       !state.entities.some(
         (e) => !isHarvester(e.kind) && overlaps(chosen!.x, chosen!.y, e),
       )
     )
-      entity.blockedTicks = 0;
+      route.blockedTicks = 0;
   } else {
     // Deterministic sidesteps and backoff let head-on traffic yield without
     // physics timing. The side tried first alternates with the unit's place
@@ -461,7 +513,7 @@ function navigate(
         break;
       }
     }
-    entity.blockedTicks++;
+    route.blockedTicks++;
     // #183: another unit already stands on the destination and an idle unit
     // blocks the way, so settle here instead of stepping back and forth
     // forever. Both checks use `blocks`, the same rule as the step itself,
@@ -470,40 +522,55 @@ function navigate(
     // at it. Moving blockers and a free destination still get the sidesteps
     // and the re-plan around units, so traffic keeps flowing and free spots
     // are used.
+    //
+    // #228: a unit that re-planned around units WALLED_IN_REPLANS times
+    // without getting closer is stuck, whether idle units wall in its free
+    // destination or the crowd has spread past it. It settles within
+    // STALL_REACH beside any blocker, idle or as stuck as itself: a blocker
+    // that really moved away would have let it get closer.
     const step = { x: entity.x + dx, y: entity.y + dy };
     if (
       goal.kind === "point" &&
       goal.settleInCrowd &&
-      entity.blockedTicks >= REPLAN_TICKS &&
-      distance(entity, goal.destination) <= CROWD_ARRIVAL_DISTANCE &&
-      state.entities.some((e) =>
-        blocks(goal.destination.x, goal.destination.y, e),
-      ) &&
-      standable(step.x, step.y) &&
-      state.entities.some(
-        (e) => e.order.type === "idle" && blocks(step.x, step.y, e),
-      )
+      route.blockedTicks >= REPLAN_TICKS &&
+      standable(step.x, step.y)
     ) {
-      entity.path = [];
-      entity.pathGoal = "";
-      return "arrived";
+      const remaining = distance(entity, goal.destination);
+      const occupiedArrival =
+        remaining <= CROWD_ARRIVAL_DISTANCE &&
+        state.entities.some((e) =>
+          blocks(goal.destination.x, goal.destination.y, e),
+        ) &&
+        state.entities.some(
+          (e) => e.order.type === "idle" && blocks(step.x, step.y, e),
+        );
+      const stalledArrival =
+        remaining <= STALL_REACH &&
+        (entity.crowdStall?.replans ?? 0) >= WALLED_IN_REPLANS &&
+        state.entities.some((e) => blocks(step.x, step.y, e));
+      if (occupiedArrival || stalledArrival) {
+        route.path = [];
+        route.pathGoal = "";
+        return "arrived";
+      }
     }
   }
   if (chosen) {
     entity.facing = Math.atan2(chosen.y - entity.y, chosen.x - entity.x);
     entity.x = chosen.x;
     entity.y = chosen.y;
+    if (DEFINITIONS[entity.kind].setupTicks) entity.movedAt = state.tick;
   }
   if (accepts(entity)) {
-    entity.path = [];
-    entity.pathGoal = "";
+    route.path = [];
+    route.pathGoal = "";
     return "arrived";
   }
   // An area route must enter the actual action range at its final waypoint.
   if (
-    (goal.kind === "point" || entity.path.length > 1) &&
+    (goal.kind === "point" || route.path.length > 1) &&
     distance(entity, target) < ARRIVAL_DISTANCE
   )
-    entity.path.shift();
+    route.path.shift();
   return direct ? "moving" : "blocked";
 }

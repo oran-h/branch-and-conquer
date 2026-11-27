@@ -152,6 +152,9 @@ test("arrow keys step the Volume slider and update the shown value", async ({
   const volume = page.locator("#setting-volume");
   const shown = page.locator("#setting-volume-value");
   await expect(volume).toBeEnabled();
+  await expect(volume).toHaveValue("100");
+  // Start inside the range so both arrow directions can change the value.
+  await volume.fill("80");
   await expect(volume).toHaveValue("80");
   await volume.focus();
   await expect(volume).toBeFocused();

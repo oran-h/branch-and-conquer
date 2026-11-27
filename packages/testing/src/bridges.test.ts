@@ -11,6 +11,7 @@ import {
   BRIDGE_HEALTH,
   CLEAR_TICKS,
   DEFINITIONS,
+  domainOf,
   SUPPLY_DROP,
   SUPPLY_SITES,
   raining,
@@ -51,6 +52,9 @@ const WATER = 2,
 function river(seed = 1): GameState {
   const state = createGame(seed);
   state.entities = state.entities.filter((e) => e.kind === "headquarters");
+  // Neutral strongpoints are left out as well: one stands on the east end
+  // of the north bridge, on the tiles these scenarios walk to.
+  state.garrisons = [];
   return exploreAll(state);
 }
 
@@ -185,10 +189,11 @@ describe("attack-bridge orders (#594)", () => {
   it.each(demolishers)("lets a %s close in and damage the bridge", (kind) => {
     const state = river();
     const span = north(state);
-    const at = kind === "gunboat" ? tileCenter(26, 2) : tileCenter(20, 7);
+    const at =
+      domainOf(kind) === "water" ? tileCenter(23, 0) : tileCenter(20, 7);
     const unit = spawnEntity(state, kind, 0, at);
     expect(Math.hypot(unit.x - span.x, unit.y - span.y)).toBeGreaterThan(
-      DEFINITIONS[kind].range + TILE,
+      DEFINITIONS[kind].weapon!.range + TILE,
     );
     expect(attackBridge(state, [unit], span.id).ok).toBe(true);
     stepUntil(state, () => span.health < BRIDGE_HEALTH, 1500);
@@ -249,8 +254,8 @@ describe("bridge damage (#594)", () => {
     // Compared as a share of each weapon's own damage, so the rule holds
     // whatever the Sentinel's and Tank's base damage are tuned to: a rifle
     // keeps at most a third of the share a cannon keeps.
-    const rifleShare = rifle / DEFINITIONS.soldier.damage,
-      cannonShare = cannon / DEFINITIONS.tank.damage;
+    const rifleShare = rifle / DEFINITIONS.soldier.weapon!.damage,
+      cannonShare = cannon / DEFINITIONS.tank.weapon!.damage;
     expect(rifleShare).toBeLessThanOrEqual(cannonShare / 3);
   });
 
@@ -424,7 +429,10 @@ describe("bridge collapse (#594)", () => {
     ).toBe(true);
     for (let t = 0; t < 3; t++) step(state);
     const onSpan = (p: Point) => span.tiles.includes(tileIndex(state, p));
-    expect(soldier.path.some(onSpan), "first route uses the bridge").toBe(true);
+    expect(
+      soldier.movement!.path.some(onSpan),
+      "first route uses the bridge",
+    ).toBe(true);
     damageBridge(state, span, BRIDGE_HEALTH, 1);
     expect(soldier.health).toBeGreaterThan(0);
     stepUntil(
@@ -498,7 +506,10 @@ describe("bridges in the rain (#594, #280)", () => {
     for (let t = 0; t < 3; t++) step(state);
     const onSpan = (p: Point) => span.tiles.includes(tileIndex(state, p));
     if (kind === "soldier") {
-      expect(unit.path.some(onSpan), "first route uses the bridge").toBe(true);
+      expect(
+        unit.movement!.path.some(onSpan),
+        "first route uses the bridge",
+      ).toBe(true);
       if (options.collapse) damageBridge(state, span, BRIDGE_HEALTH, 1);
     }
     stepUntil(

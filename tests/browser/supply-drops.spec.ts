@@ -1,5 +1,6 @@
 import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
+import { selectBattlefield } from "./menu-helpers";
 import type { view as gameView } from "../../apps/web/src/game/session";
 import { restartFromPause } from "./match-controls";
 
@@ -629,7 +630,7 @@ function stageSentinel(page: Page, owner: 0 | 1, drop: Drop, dx: number) {
         x: drop.tileX * 1000 + 500 + dx,
         y: drop.tileY * 1000 + 500,
       });
-      unit.nextAttack = Number.MAX_SAFE_INTEGER;
+      unit.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
       return unit.id;
     },
     { simulation: simulationPath, session: sessionPath, owner, drop, dx },
@@ -864,9 +865,7 @@ test("on Copper Spring the first crate lands on its own shelf site and is captur
   // shelf, not on a Verdant Divide tile.
   await page.goto("/?seed=2026");
   await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
-  await page
-    .getByRole("combobox", { name: "Battlefield", exact: true })
-    .selectOption({ label: "Copper Spring" });
+  await selectBattlefield(page, "copper-spring");
   await page.getByRole("button", { name: /^Start skirmish/ }).click();
   await page.waitForFunction(
     () => window.__BAC__!.snapshot().state.map.id === "copper-spring",

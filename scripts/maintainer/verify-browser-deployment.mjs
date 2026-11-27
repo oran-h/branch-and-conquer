@@ -14,6 +14,7 @@ import { productionJourney } from "./production-journey.mjs";
 import { deploymentManifest } from "./deployed-assets.mjs";
 import {
   browserAssetFailure,
+  bootstrapDeliveryFailures,
   hostedCapture,
   bootstrapVerdict,
   waitForBrowserDeployment,
@@ -243,7 +244,11 @@ export function browserBootstrapObserver(
             reason: "Required browser response was not verified",
           });
       }
-      const verdict = bootstrapVerdict({ failures, pageErrors, startReady });
+      const verdict = bootstrapVerdict({
+        failures: bootstrapDeliveryFailures(failures, baseUrl, required),
+        pageErrors,
+        startReady,
+      });
       let capture, captureError;
       if (verdict.passed && options.journey) {
         capture =

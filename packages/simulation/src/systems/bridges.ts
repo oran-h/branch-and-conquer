@@ -50,7 +50,7 @@ export function canDemolish(kind: Entity["kind"]): boolean {
     def.behavior === "combat" &&
     def.munitions === undefined &&
     canAttack(kind) &&
-    def.weapon !== null &&
+    def.weapon !== undefined &&
     (def.targets ?? ["ground"]).includes("ground") &&
     // A restricted weapon may hit a bridge where it may hit a building.
     (TARGET_RULES[kind]?.ordered.includes("building") ?? true)
@@ -174,10 +174,10 @@ export function bridgeShotDamage(
 ): number {
   const weapon = DEFINITIONS[attacker.kind].weapon;
   const raw = weaponDamage(state, attacker);
-  if (weapon === null || raw <= 0) return 0;
+  if (!weapon || raw <= 0) return 0;
   return Math.max(
     1,
-    Math.floor((raw * BRIDGE_DAMAGE_PERCENT[weapon] + 50) / 100),
+    Math.floor((raw * BRIDGE_DAMAGE_PERCENT[weapon.class] + 50) / 100),
   );
 }
 
@@ -197,17 +197,22 @@ export function updateBridgeAttack(state: GameState, entity: Entity): void {
   }
   const { width } = state.map;
   const def = DEFINITIONS[entity.kind];
-  if (inBridgeRange(entity, span, width, def.range)) {
-    entity.path = [];
-    entity.pathGoal = "";
-    entity.blockedTicks = 0;
+  const weapon = def.weapon;
+  const reload = entity.weapon;
+  if (!weapon || !reload) return;
+  if (inBridgeRange(entity, span, width, weapon.range)) {
+    if (entity.movement) {
+      entity.movement.path = [];
+      entity.movement.pathGoal = "";
+      entity.movement.blockedTicks = 0;
+    }
     const aim = nearestBridgePoint(entity, span, width);
     entity.facing = Math.atan2(aim.y - entity.y, aim.x - entity.x);
     if (def.needsSpotter && !bridgeSpotted(state, entity.owner, span)) return;
-    if (entity.nextAttack > state.tick) return;
+    if (reload.nextAttack > state.tick) return;
     // Firing gives a camouflaged unit away, as at any other target (#321).
     reveal(entity);
-    entity.nextAttack = state.tick + def.cooldown;
+    reload.nextAttack = state.tick + weapon.cooldown;
     event(state, "shot", entity, aim);
     damageBridge(state, span, bridgeShotDamage(state, entity), entity.owner);
     return;
@@ -219,7 +224,7 @@ export function updateBridgeAttack(state: GameState, entity: Entity): void {
     state,
     entity,
     `bridge:${span.id}`,
-    (point) => inBridgeRange(point, span, width, def.range),
+    (point) => inBridgeRange(point, span, width, weapon.range),
     isAirborne(entity) ? nearestBridgePoint(entity, span, width) : undefined,
   );
   if (result === "unreachable") setOrder(entity, { type: "idle" });
@@ -284,7 +289,8 @@ function collapse(state: GameState, span: BridgeSpan, owner: PlayerId): void {
       setOrder(entity, { type: "idle" });
       continue;
     }
-    if (!ground) continue;
+    const movement = entity.movement;
+    if (!ground || !movement) continue;
     // A route or a single-file crossing over the span is no longer valid:
     // plan again from where the unit stands.
     const plan = entity.passageMove;
@@ -293,11 +299,11 @@ function collapse(state: GameState, span: BridgeSpan, owner: PlayerId): void {
       passageTiles(state, plan.entry, plan.exit).some((t) => tiles.has(t))
     ) {
       delete entity.passageMove;
-      entity.path = [];
-      entity.pathGoal = "";
-    } else if (entity.path.some(onSpan)) {
-      entity.path = [];
-      entity.pathGoal = "";
+      movement.path = [];
+      movement.pathGoal = "";
+    } else if (movement.path.some(onSpan)) {
+      movement.path = [];
+      movement.pathGoal = "";
     }
   }
   state.mines = state.mines.filter(

@@ -1,4 +1,5 @@
 import { availableInMode } from "@bac/content";
+import { extractorClaim } from "../systems/extraction";
 import {
   TERRAIN_RAMP,
   TICKS_PER_SECOND,
@@ -11,6 +12,7 @@ import {
   type PlayerId,
 } from "@bac/shared";
 import {
+  BUILD_LIMIT,
   BUILD_RADIUS_TILES,
   CONSTRUCTIBLE_KINDS,
   DEFINITIONS,
@@ -88,11 +90,19 @@ export function inBuildArea(
 ): boolean {
   const hq = headquarters(state, owner);
   if (!hq) return false;
+  // Exact for square footprints: the tile is covered when some site centre
+  // within BUILD_RADIUS_TILES lies within the largest footprint's half-size
+  // of it. (A radius plus the half-size misses a 3×3 footprint's corners.)
   const home = tileOf(hq),
-    reach =
-      BUILD_RADIUS_TILES +
-      Math.max(...CONSTRUCTIBLE_KINDS.map((kind) => FOOTPRINT[kind]));
-  return Math.hypot(tileX - home.tileX, tileY - home.tileY) <= reach;
+    half = Math.max(...CONSTRUCTIBLE_KINDS.map((kind) => FOOTPRINT[kind]));
+  for (let dy = -half; dy <= half; dy++)
+    for (let dx = -half; dx <= half; dx++)
+      if (
+        Math.hypot(tileX + dx - home.tileX, tileY + dy - home.tileY) <=
+        BUILD_RADIUS_TILES
+      )
+        return true;
+  return false;
 }
 
 /**
@@ -150,6 +160,11 @@ export function siteCheck(
         reason: "Build the Refinery near an active crystal deposit.",
       };
   }
+  // A Crystal Extractor needs a free crystal field in reach (#350).
+  if (kind === "crystal-extractor") {
+    const claim = extractorClaim(state, owner, tileX, tileY);
+    if (!claim.ok) return claim;
+  }
   // Water and rock never belong to anyone (#365); say why the site is
   // refused instead of pointing at territory.
   if (tiles.some(({ x, y }) => !isOwnable(state, x, y)))
@@ -201,7 +216,9 @@ export function siteCheck(
   }
   // New recruits are ordered to the rally tile; a building there would leave
   // them pushing against it forever.
-  const rally = tileOf(hq.rally);
+  const rallies = [hq.rally, ...Object.values(hq.rallyOverrides ?? {})].map(
+    tileOf,
+  );
   const remote =
     kind === "port" || kind === "refinery" || kind === "tunnel-entrance";
   for (const { x, y } of tiles) {
@@ -221,7 +238,7 @@ export function siteCheck(
       return { ok: false, reason: "A trench blocks construction there." };
     if (blockedByStructure(state, x, y))
       return { ok: false, reason: "Another building is in the way." };
-    if (x === rally.tileX && y === rally.tileY)
+    if (rallies.some((rally) => x === rally.tileX && y === rally.tileY))
       return {
         ok: false,
         reason: "Move the rally point before building here.",
@@ -432,6 +449,17 @@ export function buildReadiness(
     return { ok: false, reason: "Naval Warfare supports Port construction." };
   if (!headquarters(state, owner))
     return { ok: false, reason: "Your headquarters is required." };
+  const limit = BUILD_LIMIT[kind];
+  if (
+    limit !== undefined &&
+    state.entities.filter(
+      (e) => e.kind === kind && e.owner === owner && e.health > 0,
+    ).length >= limit
+  )
+    return {
+      ok: false,
+      reason: `You can have only ${limit} ${DEFINITIONS[kind].name}.`,
+    };
   const cooldown = buildCooldownRemaining(state, owner);
   if (cooldown > 0)
     return {

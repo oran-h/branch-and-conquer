@@ -40,15 +40,42 @@ test("valid preferences survive saving and a fresh load, with legacy sound migra
     gameSpeed: "slow" as const,
     showControlHints: false,
     teamMarkers: true,
+    showAttackRangeRings: false,
   };
   saveSettings(value, store);
   expect(loadSettings(store)).toEqual(value);
   values.set(SETTINGS_KEY, "{broken");
   expect(loadSettings(store)).toEqual({ ...DEFAULT_SETTINGS, sound: false });
 });
+test("a missing stored range-ring value means on", () => {
+  expect(parseSettings({}).showAttackRangeRings).toBe(true);
+  const store = {
+    getItem: (key: string) =>
+      key === SETTINGS_KEY ? JSON.stringify({ volume: 35 }) : null,
+    setItem: () => {},
+  };
+  expect(loadSettings(store).showAttackRangeRings).toBe(true);
+});
+test("an explicit range-ring choice survives a fresh load", () => {
+  const values = new Map<string, string>([
+    [SETTINGS_KEY, JSON.stringify({ showAttackRangeRings: false })],
+  ]);
+  const store = {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      values.set(key, value);
+    },
+  };
+  expect(loadSettings(store).showAttackRangeRings).toBe(false);
+  updateSettings({ showAttackRangeRings: true }, store);
+  expect(loadSettings(store).showAttackRangeRings).toBe(true);
+  expect(
+    parseSettings({ showAttackRangeRings: "yes" }).showAttackRangeRings,
+  ).toBe(true);
+});
 test.each([
-  [NaN, 80],
-  [Infinity, 80],
+  [NaN, 100],
+  [Infinity, 100],
   [-5, 0],
   [101, 100],
   [34.6, 35],
@@ -72,10 +99,11 @@ test("settings saved before category volumes keep their values and gain the defa
     interfaceVolume: DEFAULT_SETTINGS.interfaceVolume,
   });
 });
-test("effects default to full level so existing sounds are unchanged; music sits below them", () => {
+test("recording and effect defaults use full gain; saved manual preferences still round-trip", () => {
   expect(DEFAULT_SETTINGS.combatVolume).toBe(100);
   expect(DEFAULT_SETTINGS.interfaceVolume).toBe(100);
-  expect(DEFAULT_SETTINGS.musicVolume).toBeLessThan(100);
+  expect(DEFAULT_SETTINGS.musicVolume).toBe(100);
+  expect(DEFAULT_SETTINGS.volume).toBe(100);
 });
 test.each(["musicVolume", "combatVolume", "interfaceVolume"] as const)(
   "%s is clamped, rounded, and falls back on bad values independently",
@@ -120,7 +148,7 @@ test("unavailable reads/writes do not stop preferences applying or listeners upd
   expect(settings().volume).toBe(35);
   stop();
   updateSettings({ volume: 60 }, unavailable);
-  expect(seen).toEqual([80, 35]);
+  expect(seen).toEqual([100, 35]);
 });
 
 test.each([undefined, "turbo", 2, null, "NORMAL"])(

@@ -1,5 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import { exploreBattlefield } from "./fog";
+import {
+  HARVEST_AMOUNT,
+  HARVEST_CAPACITY,
+  HARVEST_TICKS,
+} from "../../packages/content/src/index";
 
 const PLAYER_HQ = 1;
 const ENEMY_HQ = 6;
@@ -226,4 +231,54 @@ test("event history retains expired events and filters them", async ({
   await page.locator("#restart-match").click();
   await page.locator("#restart-match").press("Enter");
   await expect(history.locator("button")).toHaveCount(0);
+});
+
+test("a low crystal warning links to the patch and appears once in Economy history", async ({
+  page,
+}, info) => {
+  const errors = await start(page);
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await advance(page, 1);
+  const point = await page.evaluate(
+    async ({ amount, progress }) => {
+      const session = "/src/game/session.ts";
+      const { view } = await import(/* @vite-ignore */ session);
+      const deposit = view.state.map.deposits[0];
+      const harvester = view.state.entities.find(
+        (entity: { owner: number; kind: string }) =>
+          entity.owner === 0 && entity.kind === "harvester",
+      );
+      deposit.amount = amount;
+      harvester.x = deposit.x;
+      harvester.y = deposit.y;
+      harvester.cargo = 0;
+      harvester.cargoValue = 0;
+      harvester.harvestProgress = progress;
+      harvester.order = { type: "harvest", depositId: deposit.id };
+      return { x: deposit.x, y: deposit.y };
+    },
+    {
+      amount: 2 * HARVEST_CAPACITY + HARVEST_AMOUNT,
+      progress: HARVEST_TICKS - 1,
+    },
+  );
+  await advance(page, 1);
+  const warning = page.locator('#event-feed-list [data-kind="crystal-low"]');
+  await expect(warning).toContainText("Crystal patch nearly depleted");
+  expect(
+    (await feed(page)).find((line) => line.kind === "crystal-low")?.at,
+  ).toEqual(point);
+
+  await advance(page, HARVEST_TICKS);
+  await expect(warning).toHaveCount(1);
+  await page.locator("#event-history summary").click();
+  await page.locator("#event-history-filter").selectOption("economy");
+  const historyWarning = page.locator(
+    '#event-history-list [data-kind="crystal-low"]',
+  );
+  await expect(historyWarning).toHaveCount(1);
+  await historyWarning.click();
+  await expect(page.locator("#message")).toContainText("previous view");
+  await page.screenshot({ path: info.outputPath("crystal-warning.png") });
+  expect(errors).toEqual([]);
 });

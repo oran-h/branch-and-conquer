@@ -8,15 +8,14 @@ import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
 import { entitySheet, sheetFrame } from "../art/units3d";
 import { spriteTexture } from "./sprite-texture";
 import {
-  entityElevation,
   isBuilding,
   isCamouflaged,
   isEntrenched,
-  maxEffectiveRange,
   constructionTotal,
   protectedTunnel,
 } from "@bac/simulation";
 import { drawBarrel, drawConstruction, drawRepair } from "./buildings";
+import { highGroundRangeRadius } from "./range-rings";
 import { drawLoiterCircle, drawMunitionPips } from "./uav-overlay";
 import { DamageEffects } from "./damage";
 import { activeRifleHits, drawRifleHit, recoil } from "./rifle-hit";
@@ -30,6 +29,11 @@ import { orient } from "./orientation";
 import { drawIronDomeEffects } from "./iron-dome";
 import { drawRotorWash, FallingWrecks, HelicopterRotors } from "./helicopter";
 import { drawPortPier } from "./port";
+import {
+  createOrderOverlayContext,
+  drawHoldAnchor,
+  drawSelectedOrderOverlay,
+} from "./order-overlays";
 import {
   drawUpgradeLook,
   upgradeLook,
@@ -114,6 +118,7 @@ export class EntityRenderer {
     const teamMarkerZoom = settings().teamMarkers
       ? this.scene.cameras.main.zoom
       : null;
+    const orderOverlay = createOrderOverlayContext(state, selectedIds.length);
     const current = new Set(state.entities.map((e) => e.id));
     // Fractional ticks, so rotors and falling wrecks move between ticks.
     const time = state.tick + interpolation;
@@ -349,55 +354,29 @@ export class EntityRenderer {
       }
       if (selected) {
         const ring = entity.kind === "anti-tank-drone" ? ground : g;
-        ring.lineStyle(1.5, 0xbad787, 0.9);
+        const holding = entity.order.type === "hold-position";
+        ring.lineStyle(1.5, holding ? 0xf2c96b : 0xbad787, 0.9);
         ring.strokeEllipse(x, ringY, radius * 2, radius * 0.85);
-        ring.fillStyle(0xd1e6a4, 0.9);
+        ring.fillStyle(holding ? 0xffe49e : 0xd1e6a4, 0.9);
         ring.fillCircle(x, ringY + radius * 0.43, 2);
+        if (holding) drawHoldAnchor(ring, x, ringY, radius);
         if (lift > 0) {
           // Join the ground ring to the raised body.
-          g.lineStyle(1, 0xbad787, 0.5);
+          g.lineStyle(1, holding ? 0xf2c96b : 0xbad787, 0.5);
           g.lineBetween(x, ringY, x, y - lift);
         }
         // A UAV of yours shows the area it circles (#589).
         if (entity.uav && entity.owner === 0) drawLoiterCircle(ground, entity);
-        const baseRange = DEFINITIONS[entity.kind].range;
-        if (baseRange > 0 && entityElevation(state, entity) > 0) {
+        const highGroundRange = highGroundRangeRadius(
+          state,
+          entity,
+          settings().showAttackRangeRings,
+        );
+        if (highGroundRange !== null) {
           ground.lineStyle(1, 0xd8ec9c, 0.34);
-          ground.strokeCircle(
-            x,
-            y,
-            maxEffectiveRange(state, entity, baseRange) * scale,
-          );
+          ground.strokeCircle(x, y, highGroundRange * scale);
         }
-        if (
-          entity.order.type === "move" ||
-          entity.order.type === "attack-move"
-        ) {
-          let prevX = entity.order.destination.x * scale;
-          let prevY = entity.order.destination.y * scale;
-          const activeColor =
-            entity.order.type === "attack-move" ? 0xf4976c : 0xbad787;
-          g.lineStyle(1, activeColor, 0.28);
-          g.lineBetween(x, y - lift, prevX, prevY);
-          const waypoints = entity.waypoints ?? [];
-          if (waypoints.length) {
-            g.fillStyle(activeColor, 0.55);
-            g.fillCircle(prevX, prevY, 2.5);
-          }
-          for (const wp of waypoints) {
-            const wx = wp.destination.x * scale;
-            const wy = wp.destination.y * scale;
-            const wpColor = wp.type === "attack-move" ? 0xf4976c : 0xbad787;
-            g.lineStyle(1.2, wpColor, 0.45);
-            g.lineBetween(prevX, prevY, wx, wy);
-            g.fillStyle(wpColor, 0.8);
-            g.fillCircle(wx, wy, 2.5);
-            g.lineStyle(1, 0x0b1410, 0.7);
-            g.strokeCircle(wx, wy, 3.5);
-            prevX = wx;
-            prevY = wy;
-          }
-        }
+        drawSelectedOrderOverlay(g, entity, x, y, lift, orderOverlay);
       }
       if (
         entity.kind !== "headquarters" &&

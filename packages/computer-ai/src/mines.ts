@@ -53,7 +53,7 @@ const inCombat = (
     (e) =>
       e.owner !== playerId &&
       e.health > 0 &&
-      distance(e, unit) <= DEFINITIONS[unit.kind].range,
+      distance(e, unit) <= DEFINITIONS[unit.kind].weapon!.range,
   );
 
 type Tile = { tileX: number; tileY: number };

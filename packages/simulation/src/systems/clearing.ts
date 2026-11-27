@@ -81,9 +81,11 @@ export function updateBulldozer(state: GameState, entity: Entity): void {
     }
     const target = tileCenter(tileX, tileY);
     if (distance(entity, target) <= CLEAR_WORK_RANGE) {
-      entity.path = [];
-      entity.pathGoal = "";
-      entity.blockedTicks = 0;
+      if (entity.movement) {
+        entity.movement.path = [];
+        entity.movement.pathGoal = "";
+        entity.movement.blockedTicks = 0;
+      }
       entity.facing = Math.atan2(target.y - entity.y, target.x - entity.x);
       entity.clearProgress += 1;
       if (entity.clearProgress >= OBSTACLE_CLEAR_TICKS) {

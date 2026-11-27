@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import {
   browserAssetFailure,
+  bootstrapDeliveryFailures,
   hostedCapture,
   bootstrapVerdict,
   waitForBrowserDeployment,
@@ -95,6 +96,102 @@ test("two consecutive browser observations are mandatory", async () => {
     2,
   );
   assert.equal(calls, 2);
+});
+
+test("an old entry's direct hashed bootstrap references remain bounded delivery failures", async () => {
+  const oldJs = base + "assets/index-BrUjG6S-.js",
+    oldCss = base + "assets/index-CaQ8xE3i.css",
+    staleEntry = {
+      kind: "asset",
+      url: base,
+      reason: "Browser bytes differ from verified build",
+    },
+    failures = [
+      staleEntry,
+      { kind: "runtime", url: oldJs, reason: "Unexpected bootstrap asset URL" },
+      { kind: "runtime", url: oldCss, reason: "net::ERR_ABORTED" },
+      {
+        kind: "runtime",
+        url: oldJs,
+        reason: "Document references an unexpected bootstrap URL",
+      },
+    ],
+    before = structuredClone(failures),
+    verdict = bootstrapVerdict({
+      failures: bootstrapDeliveryFailures(failures, base, [oldJs, oldCss]),
+      pageErrors: [],
+      startReady: true,
+    });
+  assert.equal(verdict.passed, false);
+  assert.equal(verdict.retryable, true);
+  assert.deepEqual(failures, before, "Original classifications are retained");
+  assert.equal(verdict.failures[2].reason, "net::ERR_ABORTED");
+  assert.equal(verdict.failures[2].originalKind, "runtime");
+  assert.equal(
+    verdict.failures[2].deliveryContext,
+    "byte-mismatched-entry-reference",
+  );
+  const recorded = [];
+  await waitForBrowserDeployment(
+    async (attempt) => (attempt === 1 ? verdict : good),
+    { ...options, record: async (row) => recorded.push(row) },
+  );
+  assert.deepEqual(
+    recorded.map((row) => row.passed),
+    [false, true, true],
+  );
+});
+
+test("verified HTML and unrelated mismatches cannot excuse unknown bootstrap code", () => {
+  const url = base + "assets/index-BrUjG6S-.js",
+    unexpected = {
+      kind: "runtime",
+      url,
+      reason: "Unexpected bootstrap asset URL",
+    };
+  for (const failures of [
+    [unexpected],
+    [
+      { kind: "asset", url: base + "build-info.json", reason: "wrong bytes" },
+      unexpected,
+    ],
+    [{ kind: "asset", url: base, reason: "Bootstrap HTTP 404" }, unexpected],
+  ])
+    assert.equal(
+      bootstrapVerdict({
+        failures: bootstrapDeliveryFailures(failures, base, [url]),
+        pageErrors: [],
+        startReady: true,
+      }).retryable,
+      false,
+    );
+});
+
+test("stale HTML does not excuse external, queried, nonentry or undeclared requests", () => {
+  const staleEntry = {
+    kind: "asset",
+    url: base,
+    reason: "Browser bytes differ from verified build",
+  };
+  for (const [url, required] of [
+    ["https://elsewhere.example/assets/index-BrUjG6S-.js", true],
+    [base + "assets/index-BrUjG6S-.js?v=1", true],
+    [base + "assets/index-BrUjG6S-.js#other", true],
+    [base + "assets/old.js", true],
+    [base + "assets/index-BrUjG6S-.js", false],
+  ]) {
+    const failures = bootstrapDeliveryFailures(
+      [staleEntry, { kind: "runtime", url, reason: "unexpected" }],
+      base,
+      required ? [url] : [],
+    );
+    const verdict = bootstrapVerdict({
+      failures,
+      pageErrors: [],
+      startReady: true,
+    });
+    assert.equal(verdict.retryable, false);
+  }
 });
 test("transient asset errors reset the complete-observation streak and remain recorded", async () => {
   const sequence = [asset, good, asset, good, good],

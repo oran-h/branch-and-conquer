@@ -1,6 +1,7 @@
 import { TICKS_PER_SECOND } from "@bac/shared";
 import {
   AIRSTRIKE_COST,
+  SCATTERED_AIRSTRIKE_COST,
   CONSTRUCTIBLE_KINDS,
   DEFINITIONS,
   DRONE_MAX_STOCK,
@@ -10,6 +11,7 @@ import {
 } from "@bac/content";
 import { PRODUCTION_SHORTCUTS } from "../input/action-shortcuts";
 import { baseBlastButton } from "./base-blast-button";
+import { categoryRallyButtons } from "./category-rally-buttons";
 import { buildConstructionButtons } from "./build-buttons";
 import { $, escapeHtml } from "./dom";
 import { groupProductionUnits } from "./production-groups";
@@ -89,8 +91,12 @@ export function productionButtons(): string {
     {
       id: "abilities" as const,
       label: "Abilities",
-      count: 5,
-      body: `<button id="airstrike" class="production-button" aria-pressed="false" hidden><span class="unit-symbol" aria-hidden="true">${AIRSTRIKE_ART}</span><strong>Airstrike</strong><span class="unit-meta"><span class="unit-cost">◆ ${AIRSTRIKE_COST}</span><span class="unit-time">Strike</span></span></button><button id="strike-drone" class="production-button" aria-pressed="false" hidden><span class="unit-symbol" aria-hidden="true">${DRONE_ART}</span><strong>Strike drone</strong><span class="unit-meta"><span id="drone-stock" class="drone-stock">${DRONE_START_STOCK} / ${DRONE_MAX_STOCK} ready</span></span><small id="drone-next" class="drone-next"></small><span class="drone-progress" aria-hidden="true"><span id="drone-progress-fill"></span></span></button><button id="recon-drone" class="production-button" aria-pressed="false" hidden><span class="unit-symbol" aria-hidden="true">${RECON_ART}</span><strong>Recon drone</strong><span class="unit-meta"><span class="unit-cost">◆ ${RECON_COST}</span><span class="unit-time">Scout</span></span></button>${scanButton()}${baseBlastButton()}`,
+      count: 7,
+      body: `<div id="scattered-airstrike-actions" hidden>
+        <span id="scattered-airstrike-count" role="status"></span>
+        <button id="confirm-scattered-airstrike" type="button">Confirm strike</button>
+        <button id="cancel-scattered-airstrike" type="button">Cancel targeting</button>
+      </div><button id="airstrike" class="production-button" aria-pressed="false" hidden><span class="unit-symbol" aria-hidden="true">${AIRSTRIKE_ART}</span><strong>Airstrike</strong><span class="unit-meta"><span class="unit-cost">◆ ${AIRSTRIKE_COST}</span><span class="unit-time">Strike</span></span></button><button id="scattered-airstrike" class="production-button" aria-pressed="false" hidden><span class="unit-symbol" aria-hidden="true">${AIRSTRIKE_ART}</span><strong>Scattered Airstrike</strong><span class="unit-meta"><span class="unit-cost">◆ ${SCATTERED_AIRSTRIKE_COST}</span><span class="unit-time">Strike</span></span></button><button id="strike-drone" class="production-button" aria-pressed="false" hidden><span class="unit-symbol" aria-hidden="true">${DRONE_ART}</span><strong>Strike drone</strong><span class="unit-meta"><span id="drone-stock" class="drone-stock">${DRONE_START_STOCK} / ${DRONE_MAX_STOCK} ready</span></span><small id="drone-next" class="drone-next"></small><span class="drone-progress" aria-hidden="true"><span id="drone-progress-fill"></span></span></button><button id="recon-drone" class="production-button" aria-pressed="false" hidden><span class="unit-symbol" aria-hidden="true">${RECON_ART}</span><strong>Recon drone</strong><span class="unit-meta"><span class="unit-cost">◆ ${RECON_COST}</span><span class="unit-time">Scout</span></span></button>${scanButton()}${baseBlastButton()}${categoryRallyButtons()}`,
     },
     {
       id: "upgrades" as const,

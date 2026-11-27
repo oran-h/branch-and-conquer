@@ -88,7 +88,7 @@ function soleHolder(state: GameState, drop: SupplyDrop): PlayerId | null {
  * captures nor blocks.
  */
 export function resolveSupplyDrops(state: GameState): void {
-  if (state.mode === "naval") return;
+  if (state.mode === "naval" || state.mode === "laboratory") return;
   const tick = state.tick;
   let drop = state.supplyDrop;
   if (drop && tick >= drop.landTick + SUPPLY_DROP.lifetimeTicks) {

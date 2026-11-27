@@ -117,7 +117,7 @@ describe("RPG soldier", () => {
         1500,
       );
       const tank = spawnNear(state, "tank", other(owner), launcher, 3000);
-      for (const e of [sentinel, tank]) e.nextAttack = 1_000_000;
+      for (const e of [sentinel, tank]) e.weapon!.nextAttack = 1_000_000;
       step(state);
       expect(tank.health).toBe(tank.maxHealth - ROCKET_VS_TANK);
       expect(sentinel.health).toBe(sentinel.maxHealth);
@@ -129,10 +129,11 @@ describe("RPG soldier", () => {
     (kind) => {
       const { state, launcher } = field();
       const vehicle = spawnNear(state, kind, 1, launcher, 3000);
-      vehicle.nextAttack = 1_000_000;
+      if (vehicle.weapon) vehicle.weapon.nextAttack = 1_000_000;
       step(state);
       expect(vehicle.health).toBe(
-        vehicle.maxHealth - (kind === "tank" ? ROCKET_VS_TANK : rpg.damage),
+        vehicle.maxHealth -
+          (kind === "tank" ? ROCKET_VS_TANK : rpg.weapon!.damage),
       );
     },
   );
@@ -162,7 +163,7 @@ describe("RPG soldier", () => {
   it("does not pick buildings by itself", () => {
     const { state, launcher } = field();
     const turret = spawnEntity(state, "turret", 1, tileCenter(15, 6));
-    turret.nextAttack = 1_000_000;
+    turret.weapon!.nextAttack = 1_000_000;
     for (let i = 0; i < 80; i++) step(state);
     expect(turret.health).toBe(turret.maxHealth);
     expect(launcher.order.type).toBe("idle");
@@ -173,13 +174,13 @@ describe("RPG soldier", () => {
     (owner) => {
       const { state, launcher } = field(owner);
       const turret = spawnNear(state, "turret", other(owner), launcher, 3000);
-      turret.nextAttack = 1_000_000;
+      turret.weapon!.nextAttack = 1_000_000;
       expect(order(state, owner, [launcher.id], turret.id)).toEqual({
         ok: true,
       });
       step(state);
       step(state);
-      expect(turret.health).toBe(turret.maxHealth - rpg.damage);
+      expect(turret.health).toBe(turret.maxHealth - rpg.weapon!.damage);
     },
   );
 
@@ -210,8 +211,8 @@ describe("RPG soldier", () => {
   );
 
   it("reaches a Tank from a distance at which the Tank cannot reach it", () => {
-    const reach = rpg.range + DEFINITIONS.tank.radius;
-    const tankReach = DEFINITIONS.tank.range + rpg.radius;
+    const reach = rpg.weapon!.range + DEFINITIONS.tank.radius;
+    const tankReach = DEFINITIONS.tank.weapon!.range + rpg.radius;
     expect(reach).toBeGreaterThan(tankReach);
     for (const [gap, hits] of [
       [reach, true],
@@ -234,7 +235,7 @@ describe("RPG soldier", () => {
         .map((d) => d.radius),
     );
     expect(rpg.vision).toBeGreaterThanOrEqual(
-      rpg.range + largest + Math.ceil((TILE * Math.SQRT2) / 2),
+      rpg.weapon!.range + largest + Math.ceil((TILE * Math.SQRT2) / 2),
     );
     // On a battlefield nobody has scouted, the RPG soldier's own sight reveals
     // a Tank standing at the farthest distance its rockets reach.
@@ -252,9 +253,9 @@ describe("RPG soldier", () => {
         "tank",
         other(owner),
         launcher,
-        (owner === 0 ? 1 : -1) * (rpg.range + DEFINITIONS.tank.radius),
+        (owner === 0 ? 1 : -1) * (rpg.weapon!.range + DEFINITIONS.tank.radius),
       );
-      tank.nextAttack = 1_000_000;
+      tank.weapon!.nextAttack = 1_000_000;
       for (let i = 0; i < 30; i++) step(state);
       expect(tank.health, `owner ${owner}`).toBe(
         tank.maxHealth - ROCKET_VS_TANK,
@@ -294,7 +295,7 @@ describe("RPG soldier", () => {
         const { state, launcher } = field(owner);
         const flyer = spawnNear(state, kind, other(owner), launcher, 2000);
         flyer.order = { type: "idle" };
-        flyer.nextAttack = 1_000_000;
+        if (flyer.weapon) flyer.weapon.nextAttack = 1_000_000;
         // The layer rule (#131, #429) refuses it before the RPG's own rule.
         expect(order(state, owner, [launcher.id], flyer.id)).toEqual({
           ok: false,
@@ -311,7 +312,7 @@ describe("RPG soldier", () => {
     const harvester = spawnNear(state, "harvester", 0, launcher, 0, 1000);
     harvester.order = { type: "idle" };
     const sentinel = spawnNear(state, "soldier", 1, launcher, 1500);
-    sentinel.nextAttack = 1_000_000;
+    sentinel.weapon!.nextAttack = 1_000_000;
     expect(
       submitCommand(state, {
         type: "escort",
@@ -324,7 +325,7 @@ describe("RPG soldier", () => {
     for (let i = 0; i < 40; i++) step(state);
     expect(sentinel.health).toBe(sentinel.maxHealth);
     const tank = spawnNear(state, "tank", 1, launcher, 2500, -500);
-    tank.nextAttack = 1_000_000;
+    tank.weapon!.nextAttack = 1_000_000;
     for (let i = 0; i < 2; i++) step(state);
     expect(tank.health).toBe(tank.maxHealth - ROCKET_VS_TANK);
   });
@@ -335,23 +336,33 @@ describe("RPG soldier", () => {
     const TABLE: Record<EntityKind, { auto: boolean; ordered: boolean }> = {
       "tunnel-entrance": { auto: false, ordered: true },
       tank: { auto: true, ordered: true },
+      // A dog is not a vehicle: rockets never hit it (#423).
+      "attack-dog": { auto: false, ordered: false },
       artillery: { auto: true, ordered: true },
       "flak-truck": { auto: true, ordered: true },
       harvester: { auto: true, ordered: true },
       "heavy-harvester": { auto: true, ordered: true },
       bulldozer: { auto: true, ordered: true },
       gunboat: { auto: true, ordered: true },
+      "jet-ski": { auto: true, ordered: true },
+      warship: { auto: true, ordered: true },
       refinery: { auto: false, ordered: true },
+      "observation-tower": { auto: false, ordered: true },
+      "crystal-extractor": { auto: false, ordered: true },
       port: { auto: false, ordered: true },
       wall: { auto: false, ordered: true },
       headquarters: { auto: false, ordered: true },
       turret: { auto: false, ordered: true },
       "sniper-tower": { auto: false, ordered: true },
       "iron-dome": { auto: false, ordered: true },
+      "storm-beacon": { auto: false, ordered: true },
       soldier: { auto: false, ordered: false },
+      scout: { auto: false, ordered: false },
       "shielded-sentinel": { auto: false, ordered: false },
       medic: { auto: false, ordered: false },
       grenadier: { auto: false, ordered: false },
+      "machine-gunner": { auto: false, ordered: false },
+      engineer: { auto: false, ordered: false },
       "rpg-soldier": { auto: false, ordered: false },
       aircraft: { auto: false, ordered: false },
       "anti-tank-drone": { auto: false, ordered: false },

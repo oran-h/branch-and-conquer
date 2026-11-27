@@ -198,8 +198,8 @@ test("produces an RPG soldier, refuses infantry targets, splits a mixed selectio
           health: 450,
           maxHealth: 450,
           order: { type: "idle" },
-          path: [],
-          nextAttack: 0,
+          movement: { path: [], pathGoal: "", blockedTicks: 0 },
+          weapon: { nextAttack: 0 },
         };
         s.entities.push(tank);
         return tank.id as number;

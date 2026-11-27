@@ -29,8 +29,8 @@ export function shotDamage(
       ? Math.floor((full * def.airDamagePercent + 50) / 100)
       : full;
   const weapon = def.weapon;
-  if (raw <= 0 || weapon === null) return 0;
-  const percent = DAMAGE_PERCENT[weapon][DEFINITIONS[target.kind].armor];
+  if (raw <= 0 || !weapon) return 0;
+  const percent = DAMAGE_PERCENT[weapon.class][DEFINITIONS[target.kind].armor];
   const base = Math.max(1, Math.floor((raw * percent + 50) / 100));
   if (isEntrenched(state, target)) {
     return Math.max(1, Math.floor((base * TRENCH_COVER_PERCENT + 50) / 100));

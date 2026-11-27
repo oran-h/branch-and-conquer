@@ -37,7 +37,7 @@ import { exploreAll } from "./explore";
  * ticks, so most ages have a fractional exact x.
  */
 
-const RANGE = DEFINITIONS["iron-dome"].range;
+const RANGE = DEFINITIONS["iron-dome"].weapon!.range;
 /** Ages not divisible by six, with exact x at a third or two thirds of a unit. */
 const AGES = [1, 2, 4, 5, 7, 100, 101, 103, 199, 301];
 /** The ages above at which the plane is over the map, so a dome can see and shoot it. */

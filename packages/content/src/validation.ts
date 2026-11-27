@@ -13,7 +13,7 @@ export function validateSplash(
     const radius = profile?.radius;
     if (typeof radius !== "number" || !Number.isInteger(radius) || radius <= 0)
       throw new Error(`Invalid ${kind} splash: expected a positive integer`);
-    if (!(kind in definitions) || definitions[kind as EntityKind].damage <= 0)
+    if (!(kind in definitions) || !definitions[kind as EntityKind].weapon)
       throw new Error(`Invalid ${kind} splash: the kind has no weapon`);
   }
 }
@@ -41,11 +41,7 @@ export function validateDefinitions(
       "health",
       "cost",
       "buildTicks",
-      "speed",
       "radius",
-      "damage",
-      "range",
-      "cooldown",
       "vision",
       "shield",
     ] as const) {
@@ -69,32 +65,59 @@ export function validateDefinitions(
       !["unit", "building"].includes(definition.category) ||
       ![
         "combat",
+        "scout",
         "harvest",
         "stationary",
         "defense",
+        "beacon",
         "clear",
         "intercept",
         "transport",
+        "extract",
+        "capture",
       ].includes(definition.behavior)
     )
       throw new Error(`Invalid ${kind} definition`);
+    const { movement, weapon } = definition;
     if (
-      definition.category === "unit" &&
-      (definition.speed <= 0 || definition.buildTicks <= 0)
+      (definition.category === "unit" &&
+        (!movement ||
+          !positiveInteger(movement.speed) ||
+          definition.buildTicks <= 0)) ||
+      (definition.category === "building" && movement !== undefined)
     )
       throw new Error(`Invalid ${kind} movement/production`);
     if (
+      definition.behavior === "scout" &&
+      (definition.category !== "unit" || weapon !== undefined)
+    )
+      throw new Error(`Invalid ${kind} scout`);
+    if (
       definition.behavior === "defense" &&
       (definition.category !== "building" ||
-        definition.damage <= 0 ||
+        !weapon ||
         definition.buildTicks <= 0)
     )
       throw new Error(`Invalid ${kind} defense`);
     if (
-      definition.damage > 0 &&
-      (definition.cooldown < 1 || definition.range < 1)
+      definition.behavior === "beacon" &&
+      (definition.category !== "building" ||
+        weapon !== undefined ||
+        definition.buildTicks <= 0)
+    )
+      throw new Error(`Invalid ${kind} beacon`);
+    if (
+      (definition.behavior === "combat" && !weapon) ||
+      (weapon !== undefined &&
+        (!weapon ||
+          !(WEAPON_CLASSES as readonly unknown[]).includes(weapon.class) ||
+          !positiveInteger(weapon.damage) ||
+          !positiveInteger(weapon.cooldown) ||
+          !positiveInteger(weapon.range)))
     )
       throw new Error(`Invalid ${kind} weapon`);
+    if (!(ARMOR_CLASSES as readonly unknown[]).includes(definition.armor))
+      throw new Error(`Invalid ${kind}.armor: expected a known armor class`);
     const layers = ["ground", "air"];
     if (definition.layer !== undefined && !layers.includes(definition.layer))
       throw new Error(`Invalid ${kind}.layer`);
@@ -105,44 +128,42 @@ export function validateDefinitions(
       (!Array.isArray(definition.targets) ||
         new Set(definition.targets).size !== definition.targets.length ||
         definition.targets.some((layer) => !layers.includes(layer)) ||
-        (definition.damage > 0 && definition.targets.length === 0))
+        (weapon && definition.targets.length === 0))
     )
       throw new Error(`Invalid ${kind}.targets`);
     // Optional rules of the Attack Helicopter (#328): each value a positive
     // integer, a splash share at most 100%, and only on a weapon.
-    const positive = (value: unknown) =>
-      typeof value === "number" && Number.isSafeInteger(value) && value > 0;
     const { splash, crash } = definition;
     if (
       splash !== undefined &&
-      (definition.damage <= 0 ||
-        !positive(splash.percent) ||
+      (!weapon ||
+        !positiveInteger(splash.percent) ||
         splash.percent > 100 ||
-        !positive(splash.tileRadius) ||
-        !positive(splash.maxTargets))
+        !positiveInteger(splash.tileRadius) ||
+        !positiveInteger(splash.maxTargets))
     )
       throw new Error(`Invalid ${kind}.splash`);
     if (
       crash !== undefined &&
       (definition.category !== "unit" ||
-        !positive(crash.ticks) ||
-        !positive(crash.damage) ||
-        !positive(crash.tileRadius))
+        !positiveInteger(crash.ticks) ||
+        !positiveInteger(crash.damage) ||
+        !positiveInteger(crash.tileRadius))
     )
       throw new Error(`Invalid ${kind}.crash`);
     const air = definition.airDamagePercent;
     if (
       air !== undefined &&
-      (!positive(air) ||
+      (!positiveInteger(air) ||
         air > 100 ||
-        definition.damage <= 0 ||
+        !weapon ||
         !(definition.targets ?? layers).includes("air"))
     )
       throw new Error(`Invalid ${kind}.airDamagePercent`);
     if (
       definition.prioritizesAirThreats !== undefined &&
       (typeof definition.prioritizesAirThreats !== "boolean" ||
-        definition.damage <= 0 ||
+        !weapon ||
         !(definition.targets ?? layers).includes("air"))
     )
       throw new Error(`Invalid ${kind}.prioritizesAirThreats`);
@@ -157,10 +178,19 @@ export function validateDefinitions(
     if (
       definition.reachesHighAltitude !== undefined &&
       (typeof definition.reachesHighAltitude !== "boolean" ||
-        definition.damage <= 0 ||
+        !weapon ||
         !(definition.targets ?? layers).includes("air"))
     )
       throw new Error(`Invalid ${kind}.reachesHighAltitude`);
+    // The Engineer (#142): only an unarmed unit captures buildings.
+    if (
+      definition.behavior === "capture" &&
+      (definition.category !== "unit" ||
+        weapon ||
+        definition.layer === "air" ||
+        definition.movement === undefined)
+    )
+      throw new Error(`Invalid ${kind}.behavior`);
     // The Troop Transport's rules (#392): only a transport carries, and its
     // capacity is a positive whole count. It never fights.
     if (
@@ -171,18 +201,55 @@ export function validateDefinitions(
     if (
       definition.transport !== undefined &&
       (definition.category !== "unit" ||
-        definition.damage > 0 ||
+        weapon ||
         definition.layer === "air" ||
-        !positive(definition.transport.capacity))
+        !positiveInteger(definition.transport.capacity))
     )
       throw new Error(`Invalid ${kind}.transport`);
+    // A pin (#423): only a weapon that hits ground units can pin, for whole
+    // positive tick counts.
+    if (
+      definition.pin !== undefined &&
+      (definition.category !== "unit" ||
+        definition.weapon === undefined ||
+        definition.weapon.damage <= 0 ||
+        !(definition.targets ?? layers).includes("ground") ||
+        !positiveInteger(definition.pin.ticks) ||
+        !positiveInteger(definition.pin.immunityTicks))
+    )
+      throw new Error(`Invalid ${kind}.pin`);
+    // A construction sight (#351) only on a building, shorter than its
+    // finished sight.
+    if (
+      definition.constructionVision !== undefined &&
+      (definition.category !== "building" ||
+        !positiveInteger(definition.constructionVision) ||
+        definition.constructionVision >= definition.vision)
+    )
+      throw new Error(`Invalid ${kind}.constructionVision`);
+    // A Crystal Extractor's rules (#350): only an extractor mines by
+    // itself, a whole load at whole intervals, from a building.
+    if (
+      (definition.behavior === "extract") !==
+      (definition.extractor !== undefined)
+    )
+      throw new Error(`Invalid ${kind}.extractor`);
+    if (
+      definition.extractor !== undefined &&
+      (definition.category !== "building" ||
+        weapon !== undefined ||
+        !positiveInteger(definition.extractor.amount) ||
+        !positiveInteger(definition.extractor.intervalTicks) ||
+        !positiveInteger(definition.extractor.rangeTiles))
+    )
+      throw new Error(`Invalid ${kind}.extractor`);
     const load = definition.munitions;
     if (
       load !== undefined &&
       (definition.category !== "unit" ||
-        definition.damage <= 0 ||
-        !positive(load.load) ||
-        !positive(load.rearmTicks))
+        !weapon ||
+        !positiveInteger(load.load) ||
+        !positiveInteger(load.rearmTicks))
     )
       throw new Error(`Invalid ${kind}.munitions`);
     if (
@@ -192,22 +259,26 @@ export function validateDefinitions(
       throw new Error(`Invalid ${kind}.evadesAirstrikes`);
     if (definition.vision < 1)
       throw new Error(`Invalid ${kind}.vision: expected a positive sight`);
-    const sight = definition.range + largestUnit + HALF_TILE_DIAGONAL;
+    const sight = (weapon?.range ?? 0) + largestUnit + HALF_TILE_DIAGONAL;
     if (
       definition.needsSpotter !== undefined &&
-      (typeof definition.needsSpotter !== "boolean" || definition.damage <= 0)
+      (typeof definition.needsSpotter !== "boolean" || !weapon)
     )
       throw new Error(`Invalid ${kind}.needsSpotter`);
-    if (
-      definition.damage > 0 &&
-      !definition.needsSpotter &&
-      definition.vision < sight
-    )
+    if (weapon && !definition.needsSpotter && definition.vision < sight)
       throw new Error(
         `Invalid ${kind}.vision: must see any unit its weapon can reach`,
       );
     validateCargo(kind, definition);
-    validateClasses(kind, definition);
+    if (
+      definition.setupTicks !== undefined &&
+      (!Number.isSafeInteger(definition.setupTicks) ||
+        definition.setupTicks < 1 ||
+        !weapon)
+    )
+      throw new Error(
+        `Invalid ${kind}.setupTicks: expected a positive integer on a weapon`,
+      );
   }
 }
 
@@ -218,7 +289,7 @@ export function validateTargetRules(
 ): void {
   for (const [kind, rule] of Object.entries(rules)) {
     if (!rule) continue;
-    if (!(kind in definitions) || definitions[kind as EntityKind].damage <= 0)
+    if (!(kind in definitions) || !definitions[kind as EntityKind].weapon)
       throw new Error(`Invalid ${kind} target rule: the kind has no weapon`);
     if (
       !rule.reason ||
@@ -245,16 +316,8 @@ function validateDamageTable(table: typeof DAMAGE_PERCENT): void {
     }
 }
 
-/** A known armor class, and a known weapon class exactly when armed. */
-function validateClasses(kind: string, definition: UnitDefinition): void {
-  if (!(ARMOR_CLASSES as readonly unknown[]).includes(definition.armor))
-    throw new Error(`Invalid ${kind}.armor: expected a known armor class`);
-  const weapon: unknown = definition.weapon;
-  if (definition.damage > 0) {
-    if (!(WEAPON_CLASSES as readonly unknown[]).includes(weapon))
-      throw new Error(`Invalid ${kind}.weapon: expected a known weapon class`);
-  } else if (weapon !== null)
-    throw new Error(`Invalid ${kind}.weapon: an unarmed piece has no weapon`);
+function positiveInteger(value: unknown): boolean {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
 }
 
 /**
