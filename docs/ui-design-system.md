@@ -1,0 +1,111 @@
+# Branch & Conquer — UI Design System
+
+This document captures Branch & Conquer's current visual baseline, layout proportions, and reusable UI components. Treat specific sizes, colors, and markup as a shared starting point that can evolve through reviewed feature work rather than immutable rules; the enduring behavior goals are visible, accessibly named controls, legal commands, and clean usability at both `1366×768` and `1920×1080`.
+
+## 1. Core Principles
+
+- **Compact desktop RTS ergonomics:** At standard desktop resolutions (`1366×768` and `1920×1080`), the Start Screen and the outer in-game Command Panel (`.sidebar`) stay scroll-free (`scrollHeight <= clientHeight`). When rosters, contextual unit actions, or the production queue grow past their allotted space, bounded internal scrolling keeps those sub-lists usable without pushing `#select-army` or the minimap dock off-screen.
+- **No action lists under Headquarters:** Selecting Headquarters displays structure status (portrait, integrity, summary) only. `.order-actions` remains hidden when only HQ is selected.
+- **Single home per action (no duplication):** Base-wide actions belong in their centralized command tab (`Infantry`, `Vehicles`, `Support`, `Buildings`, `Abilities`, `Upgrades`) rather than being duplicated in `.order-actions`.
+- **Uniform visual identity:** Start Screen, Top Bar, Command Panel, Minimap Dock, and dialogs share the same military olive-charcoal armor surfaces, condensed display typography, and lime/gold tactical accents.
+- **Preserve gameplay & accessibility:** UI changes should keep simulation rules, costs, cooldowns, hotkeys, keyboard focus visibility (`:focus-visible`), and ARIA labels/descriptions intact.
+
+## 2. Design Tokens (`apps/web/src/styles/base.css`)
+
+Prefer existing CSS custom properties from `:root` in `apps/web/src/styles/base.css` over ad-hoc colors or dimensions:
+
+| Token                | Value     | Usage                                              |
+| :------------------- | :-------- | :------------------------------------------------- |
+| `--surface-base`     | `#101815` | Page backdrop                                      |
+| `--surface-panel`    | `#17211c` | Primary HUD panel surface                          |
+| `--surface-card`     | `#1e241d` | Elevated cards and command tiles                   |
+| `--surface-recessed` | `#0c100d` | Telemetry pods, recessed tracks, and inner wells   |
+| `--border-panel`     | `#4a5546` | Primary armored panel borders                      |
+| `--border-subtle`    | `#364334` | Hairline dividers and recessed frames              |
+| `--accent`           | `#c1d990` | Focus outlines and secondary highlights            |
+| `--accent-active`    | `#6cf536` | Active tab glow, hover border, primary CTA         |
+| `--gold-cost`        | `#f7d665` | Credit values, unit costs, objective accents       |
+| `--danger-border`    | `#8a3a2e` | Emergency / destructive actions (e.g., Base Blast) |
+| `--danger-accent`    | `#ff7a5c` | Armed/hovered danger state                         |
+| `--topbar-height`    | `48px`    | Standard desktop top bar height                    |
+| `--radius-sm`        | `3px`     | Compact buttons, badges, queue rows                |
+| `--radius-md`        | `4px`     | Cards, command tiles, telemetry pods               |
+
+## 3. Typography
+
+- **Display / Numbers (`--font-display`):** `"Barlow Condensed", Arial, sans-serif` — used for the game wordmark, section headers, selection titles, tile labels, credit/unit/clock readouts, and primary CTAs.
+- **Body / Controls (`--font-body`):** `"Barlow", Arial, sans-serif` — used for descriptions, tooltips, settings, and secondary buttons.
+- **Numeric stability:** Apply `font-variant-numeric: tabular-nums` on dynamic counters (credits, income, unit cap, match clock, health, queue timers).
+
+## 4. Layout Regions & Proportions
+
+### Top Bar (`.topbar`, `apps/web/src/styles/header.css`)
+
+- **Height:** `48px` baseline desktop height.
+- **Hierarchy (left to right):**
+  1. Compact brand lockup (`topbarBrand()` from `apps/web/src/ui/brand-logo.ts` — `30×30` crest + single-line `BRANCH & CONQUER`).
+  2. Compact operation badge (`.operation`: mode / map name).
+  3. Contextual control hint (`#control-hint`, hidden when dismissed).
+  4. Telemetry readouts: Credits + income rate, Unit population (`#population`), Match clock (`#match-time`), and Survival wave indicator when active.
+  5. Streamlined utility actions (`.top-actions`): uniform `28px`-high `white-space: nowrap` buttons (`Idle Harvesters`, `?`, `♪`, `Pause`).
+
+### Start Screen (`#start-screen`, `apps/web/src/ui/main-menu.ts`)
+
+- Two-column desktop card (`.start-card-wide`, `width: min(760px, 92vw)`):
+  - Full brand lockup (`startScreenBrand()`) + `Take the field.` header.
+  - **Left column:** 3-step mission briefing, Difficulty selector, Battlefield selector.
+  - **Right column:** Primary `Start skirmish ↗` CTA, mode actions (`Naval Warfare`, `Survival`, `Tutorial`), and a compact 2×2 utility grid (`Settings`, `How to play`, `Almanac`, `Full screen`).
+- Fits without scrolling at `1366×768` and `1920×1080`; very small viewports may scroll rather than clipping controls.
+
+### Command Panel (`.sidebar`, `apps/web/src/styles/command-panel.css`)
+
+- **Width:** `308px` default (`336px` at `min-height: 900px`, `260px` at `max-width: 1100px`).
+- **Selection Card (`.selection-panel`):** Horizontal `.selection-hero` layout (`76px`/`84px`/`56px` portrait on the left; title, integrity/shield bar, and order summary on the right). Unit-specific `.order-actions` appear only for applicable units/buildings (bounded with internal scrolling when a unit exposes many actions) and stay hidden when only HQ is selected.
+- **Command Tabs (`.production-groups`):**
+  - 6-column horizontal icon tab bar (`Infantry`, `Vehicles`, `Support`, `Buildings`, `Abilities`, `Upgrades`), switching the visible grid in place. (Selecting a Port switches to the `Ships` tab.)
+  - Every tab body uses the 3-column `.production-group-grid` of `.production-button` cards (`92px` default height, `102px` at `>=900px`, `74px` at `<=899px`), with bounded `max-height` and internal vertical scrolling when a category spans more than two rows.
+  - Keep `grid-column: 1 / -1` scoped strictly to `.order-actions`, never inside `.production-group-grid`.
+- **Production Queue (`#queue`):** Flex-bounded scrollable list (`overflow-y: auto` with positive `min-height`) of single-row `.queue-item` entries containing queue index, `.queue-thumb` portrait, name, inline progress bar, ETA, and `[✕]` cancel button.
+- **Minimap Dock (`.minimap-panel`):** Ordinary non-shrinking flex content (`flex-shrink: 0`) pinned at the bottom of `.sidebar` below `#select-army` and `#select-idle-combat`, allocating ~85% width to `#minimap` alongside `.camera-controls` (`34px` default / `30px` at `<=899px` height) preserving `#zoom-out → #zoom-level → #zoom-in → #fit-map` tab order. Do not alter Fog of War logic in `Minimap.ts`.
+
+## 5. Unit Portraits, Icons & Interaction States
+
+- **Portraits:** Units and constructible buildings use a `128×128` 3D hero portrait in `tools/sprite-baker/sheets.js` (`portraits` sheet, rendered via `drawPortrait` in `apps/web/src/art/portraits.ts`), or fall back to their 3D sprite sheet / procedural 2D presentation (`apps/web/src/art/presentation.ts`) for newer constructibles.
+- **Abilities & Upgrades:** Non-unit command cards inside `Abilities` or `Upgrades` use multi-tone tactical SVG artwork inside `.unit-symbol` matching the scale and drop-shadow of unit portraits.
+- **Card structure:** Every `.production-button` contains:
+  1. Optional top-right `<kbd class="unit-hotkey">` or inside-corner badge (`top: 3px; right: 3px`, avoiding negative offsets that clip under `overflow: hidden`).
+  2. `.unit-symbol` visual (`<canvas>` or `<svg>`).
+  3. `<strong>` 1–2 line title over a bottom dark gradient scrim.
+  4. `.unit-meta` footer bar (cost/stock on left, build/charge time on right).
+- **States:**
+  - Hover / focus-visible: `#6cf536` lime border glow (or `#ff7a5c` crimson for danger actions).
+  - Active targeting / placement: `.active` class + `aria-pressed="true"`.
+  - Unaffordable: `.no-credits` tinted cost (`#f28e72`), disabled with `title` and `aria-description` explaining why, plus detail line in `#production-detail`.
+
+## 6. Reusable Components
+
+Before creating new markup or CSS, reuse these existing building blocks:
+
+- `apps/web/src/ui/brand-logo.ts` — `topbarBrand()`, `startScreenBrand()`.
+- `apps/web/src/ui/production-buttons.ts` — `.production-group`, `.production-group-toggle`, `.production-group-grid`, `.production-button`.
+- `apps/web/src/art/portraits.ts` — `drawPortrait()` (auto-fitted canvas portraits shared by Selection, Production, Queue, and Almanac).
+- `apps/web/src/ui/settings-dialog.ts` — `.setting-row`, `.setting-choices`, `openPausingDialog()`.
+- `apps/web/src/styles/header.css` — `.topbar-telemetry`, `.small-button`, `.icon-button`.
+
+If a new component is required, build it using the tokens in `apps/web/src/styles/base.css` and document it here.
+
+## 7. Verification & Visual Review
+
+### Existing Focused Tests
+
+Cover new UI behavior and regressions by extending relevant focused tests rather than adding duplicate general UI tours:
+
+- `tests/unit/production-groups.test.ts` — unit tab grouping and category coverage.
+- `tests/browser/hud-layout.spec.ts` — sidebar fold geometry, populated 5/5 queue and `#select-army` clearance above `.minimap-panel`, and native `Tab` focus visibility.
+- `tests/browser/production-menu.spec.ts` & `tests/browser/dialog-layout.spec.ts` — command tab interactions, detail text, and dialog/start-screen fit.
+
+### Human Visual Review (for UI-impacting PRs)
+
+- Capture and inspect `1366×768` and `1920×1080` screenshots showing the changed UI states.
+- Verify portrait legibility, contrast, alignment, and absence of clipping or overlapping controls.
+- Do a quick manual browser playtest verifying mouse clicks, keyboard `Tab`/`Shift+Tab` focus visibility, and responsive behavior.

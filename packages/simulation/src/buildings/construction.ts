@@ -5,6 +5,7 @@ import {
   type GameCommand,
   type GameState,
 } from "@bac/shared";
+import { extractorClaim } from "../systems/extraction";
 import { BUILD_COOLDOWN_TICKS, DEFINITIONS, tileCenter } from "@bac/content";
 import { spawnEntity } from "../entities";
 import { redirectBlockedDestinations } from "./blocked-destinations";
@@ -40,6 +41,11 @@ export function placeBuilding(state: GameState, command: BuildCommand): void {
   state.players[owner].nextBuildTick = state.tick + BUILD_COOLDOWN_TICKS;
   const building = spawnEntity(state, kind, owner, tileCenter(tileX, tileY));
   building.construction = def.buildTicks;
+  // An extractor claims its field as soon as it is placed (#350).
+  if (kind === "crystal-extractor") {
+    const claim = extractorClaim(state, owner, tileX, tileY);
+    if (claim.ok) building.extractsDepositId = claim.depositId;
+  }
   const footprint = footprintTiles(kind, tileX, tileY);
   if (kind === "refinery") {
     state.mines = state.mines.filter(

@@ -13,8 +13,10 @@ import { drawTurret } from "./units/turret";
 import { drawSniperTower } from "./units/sniper-tower";
 import { drawWall } from "./units/wall";
 import { drawRefinery } from "./units/refinery";
+import { drawCrystalExtractor } from "./units/crystal-extractor";
 import { drawMedic } from "./units/medic";
 import { drawArtillery } from "./units/artillery";
+import { drawStormBeacon } from "./units/storm-beacon";
 import { drawBulldozer } from "./units/bulldozer";
 import { drawRpgSoldier } from "./units/rpg-soldier";
 import { drawFlakTruck } from "./units/flak-truck";
@@ -71,6 +73,17 @@ interface EntityPresentation {
   tracer?: "light" | "heavy" | "artillery" | "rocket" | "salvo" | "grenade";
   /** Below one third of its health it is drawn scorched, burning and smoking. */
   damageMarks?: boolean;
+  /**
+   * A rapid-fire weapon plays its shot sound on only one shot in this many
+   * (see `rendering/burst-sound.ts`), so a burst does not become a drone.
+   */
+  soundEvery?: number;
+  /**
+   * A rapid-fire rifle draws each shot as a short tracer dash that runs to
+   * the target over the shot's first ticks, instead of a line that lingers,
+   * so consecutive shots read as a stream of rounds rather than one beam.
+   */
+  rapidFire?: boolean;
   /**
    * Screen pixels at zoom 1 that the drawn body is lifted above the
    * simulation position, which stays on the ground under it (and under its
@@ -178,6 +191,17 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     wreckSmoke: true,
     sideView: true,
   },
+  // Drawn from its baked sheet; the Sentinel drawing is the fallback.
+  "machine-gunner": {
+    draw: drawSoldier,
+    textureSize: 64,
+    displaySize: 48,
+    selectionRadius: 23,
+    hitRadius: 600,
+    symbol: "≡",
+    soundEvery: 3,
+    rapidFire: true,
+  },
   "rpg-soldier": {
     draw: drawRpgSoldier,
     textureSize: 64,
@@ -256,6 +280,14 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     damageMarks: true,
     wreckSmoke: true,
   },
+  "crystal-extractor": {
+    draw: drawCrystalExtractor,
+    textureSize: 96,
+    displaySize: 62,
+    selectionRadius: 26,
+    hitRadius: 650,
+    symbol: "⛏",
+  },
   refinery: {
     draw: drawRefinery,
     textureSize: 96,
@@ -287,6 +319,15 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     reloadRing: true,
     tracer: "heavy",
     damageMarks: true,
+    wreckSmoke: true,
+  },
+  "storm-beacon": {
+    draw: drawStormBeacon,
+    textureSize: 160,
+    displaySize: 136,
+    selectionRadius: 52,
+    hitRadius: 1350,
+    symbol: "ϟ",
     wreckSmoke: true,
   },
   wall: {

@@ -256,3 +256,71 @@ kbd {
   color: #bcc7b7;
   letter-spacing: 0.6px;
 }
+.storm-status {
+  /* Both public clocks stack in the header's height, so with every other
+     header item they still fit the 1366-wide viewport. */
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 2px;
+}
+.storm-status[hidden] {
+  display: none;
+}
+.storm-chip {
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  font-size: 10px;
+  line-height: 15px;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: #d8e4cf;
+}
+.storm-chip-full {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.storm-chip.owner-0 {
+  border-color: #73c8f5aa;
+}
+.storm-chip.owner-1 {
+  border-color: #f57d68aa;
+}
+.storm-chip.ready {
+  background: #f57d6833;
+  color: #fff2d6;
+  font-weight: 600;
+}
+.storm-chip.owner-0.ready {
+  background: #73c8f533;
+}
+.weather {
+  flex-shrink: 0;
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  font-size: 11px;
+  white-space: nowrap;
+  color: #c9d6c2;
+  font-variant-numeric: tabular-nums;
+}
+.weather.raining {
+  border-color: #8fb8d8;
+  background: #8fb8d822;
+  color: #e3f0ff;
+}
+
+.weather-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

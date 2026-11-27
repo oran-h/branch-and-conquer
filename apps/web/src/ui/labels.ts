@@ -2,6 +2,9 @@ import { TICKS_PER_SECOND, type Entity, type GameState } from "@bac/shared";
 import {
   carriedCreditValue,
   constructionTotal,
+  depositKnownOpenTo,
+  extractorField,
+  isSetUp,
   siegeStatus,
   reinforcementStatus,
 } from "@bac/simulation";
@@ -40,6 +43,10 @@ export function describeOrder(entity: Entity, state?: GameState): string {
     return "Sentinel ready · deploying";
   }
   if (entity.repair) return "Repairing · health restores over time";
+  if (entity.kind === "storm-beacon")
+    return (entity.charge ?? 0) > 0
+      ? `Charging the storm · ready in ${Math.ceil((entity.charge ?? 0) / TICKS_PER_SECOND)} s`
+      : "Storm ready · Call storm to strike anywhere";
   if (entity.kind === "wall") return "Passive barrier · blocks ground units";
   if (entity.uav) return describeUav(entity, state);
   const seats = DEFINITIONS[entity.kind].transport?.capacity;
@@ -52,6 +59,15 @@ export function describeOrder(entity: Entity, state?: GameState): string {
       : "Guarding · fires at enemies in range";
   }
   if (entity.kind === "refinery") return "Active · accepts crystal deliveries";
+  if (entity.kind === "crystal-extractor") {
+    const field = state && extractorField(state, entity);
+    if (!field || field.amount <= 0)
+      return "Depleted · its crystal field is empty";
+    // Territory (#365): judged from exploration, like a Harvester's order.
+    return depositKnownOpenTo(state, entity.owner, field)
+      ? `Extracting · ${field.amount.toLocaleString("en-US")} crystals left`
+      : "Paused · its crystal field is in enemy territory";
+  }
   if (entity.kind === "headquarters")
     return entity.queue.length
       ? "Production active · Right click ground to set rally"
@@ -94,6 +110,9 @@ export function describeOrder(entity: Entity, state?: GameState): string {
       : "Patrolling · outbound";
   if (entity.order.type === "move") return "Moving to destination";
   if (entity.order.type === "board-cable-car") return "Boarding the cable car";
+  // A weapon that needs setting up (#253) says so while it cannot fire yet.
+  if (state && DEFINITIONS[entity.kind].setupTicks && !isSetUp(state, entity))
+    return "Setting up · holds fire until set";
   if (DEFINITIONS[entity.kind].behavior === "intercept")
     return "Awaiting orders · Right-click an enemy Tank or infantry unit";
   return DEFINITIONS[entity.kind].damage > 0

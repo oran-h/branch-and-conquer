@@ -286,6 +286,19 @@ export const SHEETS = {
       size: 1,
     }),
   },
+  // The Crystal Extractor (#350): a drilling rig built in code, one view.
+  "crystal-extractor": {
+    frame: 128,
+    half: 0.85,
+    lookAt: 0.3,
+    teams: true,
+    paint: "Extractor_Paint",
+    ring: 0,
+    shadow: 30,
+    frames: [
+      { procedural: "crystal-extractor", fit: "footprint", size: 1, yaw: 0.6 },
+    ],
+  },
   // The Harvester's model as the Harvester 3000 Pro Max (#251): larger, with
   // darker armor plating, a stronger team tint and a big drill on the front.
   "heavy-harvester": {

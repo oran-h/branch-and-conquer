@@ -7,10 +7,12 @@ import { move } from "./movement";
 import { updateCombatUnit } from "./combat";
 import { updateInterceptor } from "./interceptor";
 import { updateDefense } from "./defense";
+import { updateBeacon } from "./storms";
 import { approachCableCar } from "./cable-car";
 import { updateBulldozer } from "./clearing";
 import { updateUav } from "./uav";
 import { updateTransport } from "./transport";
+import { updateExtractor } from "./extraction";
 import { approachTransport } from "./passengers";
 function updateHarvester(
   state: GameState,
@@ -51,9 +53,11 @@ const behaviors: Record<
   harvest: updateHarvester,
   stationary: updateStationary,
   defense: updateDefense,
+  beacon: (_state, entity) => updateBeacon(entity),
   clear: updateBulldozer,
   intercept: updateInterceptor,
   transport: updateTransport,
+  extract: updateExtractor,
 };
 export function updateUnit(
   state: GameState,

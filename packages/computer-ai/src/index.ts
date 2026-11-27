@@ -53,6 +53,7 @@ export {
 import { supplyDropCommands } from "./supply-drops";
 import { navyPlan } from "./navy";
 import { frontierPlan } from "./frontier";
+import { planExtractor } from "./extractor";
 import {
   planDefense,
   desiredTankCount,
@@ -94,6 +95,7 @@ export {
   observedAirThreats,
   planAirDefense,
 } from "./anti-air";
+export { EXTRACTOR_FROM_TICK, planExtractor } from "./extractor";
 export { chooseNextUnit, planHeadquartersProduction } from "./production";
 export {
   FIRST_PRESSURE,
@@ -314,6 +316,19 @@ function normalCommands(
       fighters.length,
       portFirst,
       remainingCredits,
+    ),
+  );
+  // One Crystal Extractor (#350) once the economy runs, never alongside
+  // another construction ordered this tick or a Port being saved for.
+  result.push(
+    ...planExtractor(
+      seen,
+      playerId,
+      hq,
+      harvesters.length,
+      fighters.length,
+      remainingCredits,
+      portFirst || result.some((c) => c.type === "build"),
     ),
   );
   const groundEnemies = enemies.filter((e) => !isAirborne(e));

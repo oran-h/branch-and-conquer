@@ -5,7 +5,12 @@ import type {
   PlayerId,
   Point,
 } from "@bac/shared";
-import { DEFINITIONS, isHarvester, tileCenter } from "@bac/content";
+import {
+  DEFINITIONS,
+  STORM_CHARGE_TICKS,
+  isHarvester,
+  tileCenter,
+} from "@bac/content";
 import { distance } from "./geometry";
 
 /** Where a new building's units gather until the player sets a rally point. */
@@ -47,12 +52,15 @@ export function spawnEntity(
     repair: null,
     nextRepairTick: 0,
     nextHealTick: 0,
+    ...(def.behavior === "beacon" && { charge: STORM_CHARGE_TICKS }),
     camouflagedUntil: 0,
     camouflageProgress: 0,
     lastAttackerId: null,
     lastAttackedTick: -1,
     clearProgress: 0,
   };
+  // A unit whose weapon needs setting up starts unset: it has just arrived.
+  if (def.setupTicks) entity.movedAt = state.tick;
   if (def.munitions)
     entity.uav = {
       munitions: def.munitions.load,

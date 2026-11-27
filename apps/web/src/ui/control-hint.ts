@@ -56,7 +56,9 @@ function nextAction(
   if (placement)
     return placement === "refinery"
       ? "Click explored ground near active crystals to build. Esc cancels."
-      : "Click open ground near headquarters to build. Esc cancels.";
+      : placement === "crystal-extractor"
+        ? "Click a site next to a free crystal field to build. Esc cancels."
+        : "Click open ground near headquarters to build. Esc cancels.";
   if (targetingClearObstacle())
     return "Click a rock obstacle to clear it. Esc cancels.";
   if (view.patrolMode)

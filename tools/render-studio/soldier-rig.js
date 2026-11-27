@@ -5,6 +5,12 @@ import {
   mountGrenadeBelt,
   mountKnitCap,
 } from "../sprite-baker/grenadier-kit.js";
+import {
+  holdGunLow,
+  mountBandolier,
+  mountBoonieHat,
+  mountMachineGun,
+} from "../sprite-baker/gunner-kit.js";
 import { PROPS } from "../sprite-baker/props.js";
 
 const SOLDIER_URL = new URL(
@@ -655,7 +661,8 @@ function buildTacticalRiotShield(team, openAngle = false, upgraded = false) {
 
 /**
  * Loads and configures a rigged `soldier.gltf` instance for `kind` ("soldier",
- * "shielded-sentinel", "medic", "rpg-soldier", "grenadier") and `team` (0 | 1)
+ * "shielded-sentinel", "medic", "rpg-soldier", "grenadier", "machine-gunner")
+ * and `team` (0 | 1)
  * with tactical visor/goggles, class gear, PBR materials, and a `setPose(pose)`
  * controller for `Idle_Shoot` and `Run_Gun` skeletal animations.
  */
@@ -673,7 +680,14 @@ export async function loadTacticalSoldier(
     mountKnitCap(model);
     mountGrenadeBelt(model);
   }
-  mountTacticalHeadgear(model, kind, team, upgraded);
+  // The Machine Gunner (#253) keeps its own look: a boonie hat and
+  // sunglasses instead of the tactical helmet, an ammunition belt and the
+  // rotary gun in place of the rifle.
+  if (kind === "machine-gunner") {
+    mountMachineGun(model);
+    mountBoonieHat(model);
+    mountBandolier(model);
+  } else mountTacticalHeadgear(model, kind, team, upgraded);
   if (upgraded && (kind === "soldier" || kind === "shielded-sentinel")) {
     mountVeteranArmorKit(model, team);
   }
@@ -724,7 +738,9 @@ export async function loadTacticalSoldier(
         ? ["AK", ...SOLDIER_WEAPONS]
         : kind === "grenadier"
           ? ["AK", ...SOLDIER_WEAPONS.filter((n) => n !== "GrenadeLauncher")]
-          : SOLDIER_WEAPONS;
+          : kind === "machine-gunner"
+            ? ["AK", ...SOLDIER_WEAPONS]
+            : SOLDIER_WEAPONS;
 
   model.traverse((node) => {
     if (hideList.includes(node.name)) node.visible = false;
@@ -786,7 +802,7 @@ export async function loadTacticalSoldier(
         if (kind === "medic") {
           mat.color.set(pal.main);
           mat.roughness = 0.48;
-        } else if (kind === "grenadier") {
+        } else if (kind === "grenadier" || kind === "machine-gunner") {
           mat.color.set("#424b2d");
           mat.roughness = 0.68;
         } else if (kind === "shielded-sentinel") {
@@ -801,6 +817,11 @@ export async function loadTacticalSoldier(
         mat.color.set("#232a30");
         mat.roughness = 0.65;
         mat.metalness = 0.15;
+      } else if (mat.name === "Grey" && kind === "machine-gunner") {
+        // Its helmet and rifle are hidden, so this only paints the shoulder
+        // pads, olive like the fatigues.
+        mat.color.set("#424b2d");
+        mat.roughness = 0.68;
       } else if (mat.name === "Black") {
         mat.color.set("#181e22");
         mat.roughness = 0.45;
@@ -822,6 +843,7 @@ export async function loadTacticalSoldier(
     mixer.setTime(pose.time * clip.duration);
     model.updateMatrixWorld(true);
     if (kind === "grenadier") gripLauncher(model);
+    if (kind === "machine-gunner") holdGunLow(model);
   }
 
   setPose({ clip: "Idle_Shoot", time: 0 });
@@ -838,6 +860,11 @@ export async function loadTacticalSoldier(
   if (kind === "grenadier") {
     pivot.scale.x *= 1.15;
     pivot.scale.z *= 1.15;
+  }
+  // A burly gunner: broader than the other infantry.
+  if (kind === "machine-gunner") {
+    pivot.scale.x *= 1.2;
+    pivot.scale.z *= 1.2;
   }
 
   // 6. Attach Riot Shield on left arm for Shielded Sentinel

@@ -13,7 +13,7 @@ let shown = "";
 let historyShown = "";
 
 function category(kind: FeedLine["kind"]): string {
-  if (kind === "delivery") return "economy";
+  if (kind === "delivery" || kind === "crystal-low") return "economy";
   if (
     kind === "building-finished" ||
     kind === "unit-produced" ||

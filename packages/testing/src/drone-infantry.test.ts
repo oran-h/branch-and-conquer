@@ -311,3 +311,34 @@ describe("the RPG soldier is infantry for the Drone (#237)", () => {
     },
   );
 });
+
+describe("the Machine Gunner is infantry for the Drone (#253)", () => {
+  it.each([0, 1] as const)(
+    "intercepts an observed enemy Machine Gunner for three quarters of its maximum health, for player %i",
+    (owner) => {
+      const { state, drone, add, attack } = encounter(owner);
+      const gunner = add("machine-gunner", tileCenter(18, 11));
+      expect(attack(gunner)).toEqual({ ok: true });
+      step(state);
+      advance(state, 15);
+      // ceil(120 × 0.75) = 90
+      expect(gunner.health).toBe(gunner.maxHealth - 90);
+      expect(state.entities.some((e) => e.id === drone.id)).toBe(false);
+    },
+  );
+
+  it.each([0, 1] as const)(
+    "splashes a Machine Gunner next to an infantry target for half of its maximum health, for player %i",
+    (owner) => {
+      const { state, add, attack } = encounter(owner);
+      const target = add("soldier", tileCenter(18, 11));
+      const gunner = add("machine-gunner", tileCenter(19, 11));
+      expect(attack(target)).toEqual({ ok: true });
+      step(state);
+      advance(state, 15);
+      expect(target.health).toBe(27); // ceil(110 × 0.75) = 83
+      // ceil(120 × 0.5) = 60
+      expect(gunner.health).toBe(gunner.maxHealth - 60);
+    },
+  );
+});

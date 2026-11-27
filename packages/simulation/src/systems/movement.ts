@@ -1,8 +1,10 @@
 import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
 import {
   DEFINITIONS,
+  RAIN_SPEED_PERCENT,
   domainOf,
   isHarvester,
+  raining,
   terrainSpeedPercent,
   tileCenter,
 } from "@bac/content";
@@ -191,6 +193,19 @@ type MovementGoal =
     };
 
 const REPLAN_TICKS = 20;
+/**
+ * Re-plans near its destination without getting closer after which a unit
+ * blocked by an idle unit settles even though its destination is free: idle
+ * units have walled that destination in (#228).
+ */
+const WALLED_IN_REPLANS = 3;
+/**
+ * How far from its destination a stalled unit may settle (#228). A large
+ * crowd spreads past CROWD_ARRIVAL_DISTANCE, and its outer units are held by
+ * units that are themselves stuck, so stalling allows a wider reach than an
+ * occupied destination does.
+ */
+const STALL_REACH = 6 * TILE;
 
 const passingTag = (targetId: number) => `|past:${targetId}`;
 
@@ -295,6 +310,23 @@ function navigate(
     entity.blockedTicks >= REPLAN_TICKS
   ) {
     const crowded = entity.blockedTicks >= REPLAN_TICKS;
+    const remaining =
+      goal.kind === "point" ? distance(entity, goal.destination) : Infinity;
+    if (
+      crowded &&
+      goal.kind === "point" &&
+      goal.settleInCrowd &&
+      remaining <= STALL_REACH
+    ) {
+      // A re-plan counts as stalled unless the unit got at least its own
+      // radius closer since the last counted one: units sliding along a
+      // building edge or around a row keep making progress (#228).
+      const stall = entity.crowdStall;
+      entity.crowdStall =
+        stall && remaining > stall.closest - DEFINITIONS[entity.kind].radius
+          ? { replans: stall.replans + 1, closest: stall.closest }
+          : { replans: 0, closest: Math.round(remaining) };
+    }
     const point =
       goal.kind === "point" ? goal.destination : goal.preferredApproach;
     const occupied =
@@ -371,9 +403,19 @@ function navigate(
   const tileX = Math.floor(entity.x / TILE);
   const tileY = Math.floor(entity.y / TILE);
   const tile = state.map.terrain[tileY * state.map.width + tileX] ?? 0;
+  // Terrain and rain (content/src/weather.ts) both slow ground units only;
+  // ships and flyers ignore them. Both percentages apply to the speed limit
+  // (a group's shared pace through a passage, or the unit's own speed), and
+  // the product is rounded once, so the order of the modifiers never matters.
+  const rainPercent = raining(state.tick) ? RAIN_SPEED_PERCENT : 100;
   const terrainSpeed =
     domain === "ground"
-      ? Math.max(1, Math.round((speedLimit * terrainSpeedPercent(tile)) / 100))
+      ? Math.max(
+          1,
+          Math.round(
+            (speedLimit * terrainSpeedPercent(tile) * rainPercent) / 10000,
+          ),
+        )
       : speedLimit;
   const stepSpeed =
     domain === "water"
@@ -458,29 +500,44 @@ function navigate(
     // at it. Moving blockers and a free destination still get the sidesteps
     // and the re-plan around units, so traffic keeps flowing and free spots
     // are used.
+    //
+    // #228: a unit that re-planned around units WALLED_IN_REPLANS times
+    // without getting closer is stuck, whether idle units wall in its free
+    // destination or the crowd has spread past it. It settles within
+    // STALL_REACH beside any blocker, idle or as stuck as itself: a blocker
+    // that really moved away would have let it get closer.
     const step = { x: entity.x + dx, y: entity.y + dy };
     if (
       goal.kind === "point" &&
       goal.settleInCrowd &&
       entity.blockedTicks >= REPLAN_TICKS &&
-      distance(entity, goal.destination) <= CROWD_ARRIVAL_DISTANCE &&
-      state.entities.some((e) =>
-        blocks(goal.destination.x, goal.destination.y, e),
-      ) &&
-      standable(step.x, step.y) &&
-      state.entities.some(
-        (e) => e.order.type === "idle" && blocks(step.x, step.y, e),
-      )
+      standable(step.x, step.y)
     ) {
-      entity.path = [];
-      entity.pathGoal = "";
-      return "arrived";
+      const remaining = distance(entity, goal.destination);
+      const occupiedArrival =
+        remaining <= CROWD_ARRIVAL_DISTANCE &&
+        state.entities.some((e) =>
+          blocks(goal.destination.x, goal.destination.y, e),
+        ) &&
+        state.entities.some(
+          (e) => e.order.type === "idle" && blocks(step.x, step.y, e),
+        );
+      const stalledArrival =
+        remaining <= STALL_REACH &&
+        (entity.crowdStall?.replans ?? 0) >= WALLED_IN_REPLANS &&
+        state.entities.some((e) => blocks(step.x, step.y, e));
+      if (occupiedArrival || stalledArrival) {
+        entity.path = [];
+        entity.pathGoal = "";
+        return "arrived";
+      }
     }
   }
   if (chosen) {
     entity.facing = Math.atan2(chosen.y - entity.y, chosen.x - entity.x);
     entity.x = chosen.x;
     entity.y = chosen.y;
+    if (DEFINITIONS[entity.kind].setupTicks) entity.movedAt = state.tick;
   }
   if (accepts(entity)) {
     entity.path = [];

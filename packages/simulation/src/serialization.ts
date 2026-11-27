@@ -24,6 +24,8 @@ import {
   DEFINITIONS,
   airstrikeDuration,
   HARVESTER_PRICE_STEP,
+  STORM_CHARGE_TICKS,
+  STORM_WARNING_TICKS,
   crystalCreditValue,
   isBattlefieldId,
   isDepositTier,
@@ -38,6 +40,7 @@ import { restoreResearch } from "./research";
 import { restoreUnitUpgrades } from "./commands/unit-upgrade";
 import { restoreCableCar } from "./systems/cable-car";
 import { restoreTransports } from "./systems/passengers";
+import { restoreExtractorClaims } from "./systems/extraction";
 import { restoreBaseBlasts } from "./systems/base-blast";
 import { restoreDrones } from "./systems/drones";
 import { restoreScan } from "./scan";
@@ -257,6 +260,27 @@ export function restore(snapshot: string): GameState {
   if (!Object.hasOwn(state, "airstrikes")) state.airstrikes = [];
   if (!Array.isArray(state.airstrikes))
     throw new Error("Invalid pending airstrikes");
+  // Version 1 snapshots made before Storm Beacons have no storm list.
+  if (!Object.hasOwn(state, "storms")) state.storms = [];
+  if (
+    !Array.isArray(state.storms) ||
+    !state.storms.every(
+      (s) =>
+        s &&
+        (s.owner === 0 || s.owner === 1) &&
+        Number.isSafeInteger(s.beaconId) &&
+        Number.isSafeInteger(s.tileX) &&
+        s.tileX >= 0 &&
+        s.tileX < state.map.width &&
+        Number.isSafeInteger(s.tileY) &&
+        s.tileY >= 0 &&
+        s.tileY < state.map.height &&
+        Number.isSafeInteger(s.impactTick) &&
+        s.impactTick >= state.tick &&
+        s.impactTick <= state.tick + STORM_WARNING_TICKS,
+    )
+  )
+    throw new Error("Invalid pending storms");
   for (const strike of state.airstrikes) {
     // `downedAge` is absent until an Iron Dome shoots the plane down and in
     // older snapshots. A present value must be a real age of this pass, not
@@ -330,6 +354,7 @@ export function restore(snapshot: string): GameState {
   );
   restoreCableCar(state);
   restoreTransports(state);
+  restoreExtractorClaims(state);
   // Riders of the cable car and Sentinels aboard a transport are entities
   // too: they get the same checks as everything on the field.
   const passengers = [
@@ -454,6 +479,21 @@ export function restore(snapshot: string): GameState {
       entity.lastAttackedTick > state.tick
     )
       throw new Error("Unsupported or invalid snapshot");
+    // A weapon that needs setting up (#253) stores when its unit last moved:
+    // a past tick, and only on such kinds. Older snapshots have none, so the
+    // unit sets up again from the restored tick. This loop also covers cable
+    // car passengers, who are outside `state.entities` during the ride; the
+    // unload resets the tick anyway, so a ride never counts as setting up.
+    if (DEFINITIONS[entity.kind].setupTicks) {
+      if (!Object.hasOwn(entity, "movedAt")) entity.movedAt = state.tick;
+      else if (
+        !Number.isSafeInteger(entity.movedAt) ||
+        entity.movedAt! < 0 ||
+        entity.movedAt! > state.tick
+      )
+        throw new Error("Unsupported or invalid snapshot");
+    } else if (Object.hasOwn(entity, "movedAt"))
+      throw new Error("Unsupported or invalid snapshot");
     if (!Object.hasOwn(entity, "clearProgress")) entity.clearProgress = 0;
     else if (
       !Number.isSafeInteger(entity.clearProgress) ||
@@ -483,10 +523,35 @@ export function restore(snapshot: string): GameState {
         entity.guardPost.y > state.map.height * TILE)
     )
       throw new Error("Unsupported or invalid snapshot");
+    // Older snapshots omit `crowdStall` (#228); a present one must hold
+    // non-negative integers.
+    if (
+      Object.hasOwn(entity, "crowdStall") &&
+      entity.crowdStall !== undefined &&
+      (!entity.crowdStall ||
+        typeof entity.crowdStall !== "object" ||
+        !Number.isSafeInteger(entity.crowdStall.replans) ||
+        entity.crowdStall.replans < 0 ||
+        !Number.isSafeInteger(entity.crowdStall.closest) ||
+        entity.crowdStall.closest < 0)
+    )
+      throw new Error("Unsupported or invalid snapshot");
   }
   for (const trench of state.trenches) {
     if (!trenchSiteCheck(state, trench.tileX, trench.tileY).ok)
       throw new Error("Invalid trench site");
+  }
+  for (const entity of state.entities) {
+    // Only Storm Beacons charge; their charge is a tick count in range.
+    const beacon = entity.kind === "storm-beacon";
+    if (
+      beacon
+        ? !Number.isSafeInteger(entity.charge) ||
+          entity.charge! < 0 ||
+          entity.charge! > STORM_CHARGE_TICKS
+        : Object.hasOwn(entity, "charge")
+    )
+      throw new Error("Invalid Storm Beacon charge");
   }
   restoreProductionIds(state);
   restoreTunnels(state);

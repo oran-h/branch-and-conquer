@@ -23,10 +23,13 @@ export type EntityKind =
   | "flak-truck"
   | "port"
   | "gunboat"
+  | "machine-gunner"
   | "iron-dome"
   | "refinery"
+  | "storm-beacon"
   | "uav"
   | "troop-transport"
+  | "crystal-extractor"
   | "reinforcement-outpost";
 
 /** Stationary kinds that occupy tiles and block movement. */
@@ -39,6 +42,8 @@ export type BuildingKind =
   | "iron-dome"
   | "tunnel-entrance"
   | "refinery"
+  | "storm-beacon"
+  | "crystal-extractor"
   | "reinforcement-outpost";
 
 /** Mobile kinds produced at a headquarters or a port (see `producer`). */
@@ -75,15 +80,20 @@ export interface UnitDefinition {
   name: string;
   description: string;
   category: "unit" | "building";
-  /** `defense` fires at enemies in range and never moves. */
+  /**
+   * `defense` fires at enemies in range and never moves; `beacon` charges a
+   * storm its owner can call anywhere on the map.
+   */
   behavior:
     | "combat"
     | "harvest"
     | "stationary"
     | "defense"
+    | "beacon"
     | "clear"
     | "intercept"
-    | "transport";
+    | "transport"
+    | "extract";
   health: number;
   cost: number;
   buildTicks: number;
@@ -121,6 +131,12 @@ export interface UnitDefinition {
    */
   transport?: { capacity: number };
   /**
+   * A stationary extractor (#350): once built it takes `amount` crystals
+   * every `intervalTicks` from the crystal field it claimed, which lies
+   * within `rangeTiles` of its tile. Only the extract behavior sets it.
+   */
+  extractor?: { amount: number; intervalTicks: number; rangeTiles: number };
+  /**
    * A limited load (#589): `load` shots, then the unit flies home to its
    * headquarters and rearms there for `rearmTicks` before it can fire again.
    */
@@ -131,6 +147,14 @@ export interface UnitDefinition {
    * rule (the Aircraft); a flyer without it, like the Anti-Tank Drone, is hit.
    */
   evadesAirstrikes?: boolean;
+  /**
+   * Shoots drones down although its weapon class is not one that tracks
+   * them (`DRONE_INTERCEPT_WEAPONS`, rifles): set for an anti-air defense
+   * such as the Iron Dome (#474), whose cannon class only sets its damage
+   * against armor. It applies to every drone that the shared `interceptor()`
+   * checks: strike drones and recon drones (#406).
+   */
+  interceptsDrones?: boolean;
   /**
    * A long-range weapon whose range exceeds its sight: it fires only at
    * enemies that one of its owner's units or buildings currently sees.
@@ -169,6 +193,12 @@ export interface UnitDefinition {
    * behavior may set it; others carry nothing. Defaults to HARVEST_CAPACITY.
    */
   cargoCapacity?: number;
+  /**
+   * A weapon that fires only while set up: the unit must have stood still for
+   * this many ticks since it last moved (`Entity.movedAt`). Absent means it
+   * fires on the move like any other weapon.
+   */
+  setupTicks?: number;
   /** Armor class that scales incoming shots. */
   armor: ArmorClass;
   /** Weapon class of each shot. Pieces without a conventional shot use null. */
@@ -259,7 +289,19 @@ export interface Entity extends Point {
   path: Point[];
   pathGoal: string;
   blockedTicks: number;
+  /**
+   * Re-plans around units within the crowd settling distance of the current
+   * move or attack-move order's destination that brought the unit no closer
+   * (#228), and the closest distance it had reached when the count started.
+   * Omitted until the first such re-plan, including in older snapshots.
+   */
+  crowdStall?: { replans: number; closest: number };
   nextAttack: number;
+  /**
+   * The tick the unit last moved, kept only for kinds with `setupTicks`: its
+   * weapon fires once `setupTicks` have passed since then.
+   */
+  movedAt?: number;
   facing: number;
   cargo: number;
   /**
@@ -285,6 +327,11 @@ export interface Entity extends Point {
   /** First tick at which a healer's pulse may heal this unit again. */
   nextHealTick: number;
   /**
+   * Storm Beacons only: ticks left until the next storm can be called. It
+   * starts counting once construction completes and is 0 when ready.
+   */
+  charge?: number;
+  /**
    * Camouflage (#321): the unit is hidden from the enemy while the tick is
    * before this one. 0 when it has never been camouflaged or was revealed.
    */
@@ -297,6 +344,11 @@ export interface Entity extends Point {
    * Present only on a transport, once it has carried someone.
    */
   passengers?: Entity[];
+  /**
+   * The crystal field a Crystal Extractor claimed when it was placed (#350).
+   * No other extractor may claim it while this one stands.
+   */
+  extractsDepositId?: number;
   camouflagedUntil: number;
   /** Ticks this Sentinel has stood idle beside a forest, gathering camouflage. */
   camouflageProgress: number;

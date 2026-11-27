@@ -1,5 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import { restartFromPause } from "./match-controls";
+import { wheelZoomFactor } from "../../apps/web/src/camera/wheel-zoom";
+
+/** One wheel event's zoom factor (#500): `deltaY` > 0 zooms out. */
+const wheelStep = (deltaY: number) =>
+  wheelZoomFactor({ deltaX: 0, deltaY, deltaMode: 0 });
 
 /** Read the drawn camera transform using the fixed headquarters positions. */
 async function transform(page: Page) {
@@ -26,7 +31,66 @@ async function worldAt(page: Page, point: { x: number; y: number }) {
   };
 }
 
-test("clock stays in the header and wheel zoom follows the mouse across the battlefield", async ({
+test("horizontal wheel scrolling stops at both map edges when zoomed in", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.waitForFunction(() => window.__BAC__?.viewDrawn());
+
+  const canvas = (await page.locator("#game canvas").boundingBox())!;
+  const middle = {
+    x: canvas.x + canvas.width / 2,
+    y: canvas.y + canvas.height / 2,
+  };
+  await page.mouse.move(middle.x, middle.y);
+  const startScale = (await transform(page)).scale;
+  await page.mouse.wheel(0, -200);
+  await expect
+    .poll(async () => (await transform(page)).scale)
+    .toBeGreaterThan(startScale);
+
+  const { scale } = await transform(page);
+  const mapWidth = await page.evaluate(
+    () => window.__BAC__!.snapshot().state.map.width * 1000,
+  );
+  const minimap = page.locator("#minimap");
+  const mini = (await minimap.boundingBox())!;
+
+  const edges = [
+    { direction: -1, mapEdgeX: 0, canvasEdgeX: canvas.x, minimapX: 10 },
+    {
+      direction: 1,
+      mapEdgeX: mapWidth,
+      canvasEdgeX: canvas.x + canvas.width,
+      minimapX: mini.width - 10,
+    },
+  ];
+  for (const { direction, mapEdgeX, canvasEdgeX, minimapX } of edges) {
+    const edgeOffset = async () => {
+      const { origin, world, scale } = await transform(page);
+      const mapEdge = origin.x + (mapEdgeX - world.x) * scale;
+      return direction * (canvasEdgeX - mapEdge);
+    };
+    await minimap.click({ position: { x: minimapX, y: mini.height / 2 } });
+    await page.mouse.move(middle.x, middle.y);
+    await expect.poll(edgeOffset).toBeCloseTo(0, 0);
+
+    await page.mouse.wheel(-direction * 80, 0);
+    await expect.poll(edgeOffset).toBeCloseTo(-40, 0);
+
+    // Reach the edge, then keep scrolling outward.
+    for (let i = 0; i < 4; i++) await page.mouse.wheel(direction * 80, 0);
+    await expect.poll(edgeOffset).toBeCloseTo(0, 0);
+    expect((await transform(page)).scale).toBeCloseTo(scale, 7);
+
+    // A single inward step moves the view immediately after the overscroll.
+    await page.mouse.wheel(-direction * 80, 0);
+    await expect.poll(edgeOffset).toBeCloseTo(-40, 0);
+  }
+});
+
+test("clock stays in the header and wheel zoom stays centered across the battlefield", async ({
   page,
 }, info) => {
   test.setTimeout(120000);
@@ -85,22 +149,39 @@ test("clock stays in the header and wheel zoom follows the mouse across the batt
     { x: canvas.x + 170, y: canvas.y + canvas.height - 170 },
     { x: canvas.x + canvas.width - 210, y: canvas.y + canvas.height - 170 },
   ];
+  // Wherever the pointer is, the wheel zooms around the middle of the view
+  // (#500): the battlefield point at the center stays at the center.
+  const middle = {
+    x: canvas.x + canvas.width / 2,
+    y: canvas.y + canvas.height / 2,
+  };
   for (const point of points) {
     await page.mouse.move(point.x, point.y);
-    const anchor = await worldAt(page, point);
+    const anchor = await worldAt(page, middle);
     const before = (await transform(page)).scale;
     await page.mouse.wheel(0, -200);
     await expect
       .poll(async () => (await transform(page)).scale)
-      .toBeCloseTo(before * 1.1, 7);
+      .toBeCloseTo(before * wheelStep(-200), 7);
     await page.waitForFunction(() => window.__BAC__!.viewDrawn());
-    const after = await worldAt(page, point);
+    const after = await worldAt(page, middle);
     expect(Math.abs(after.x - anchor.x)).toBeLessThan(2);
     expect(Math.abs(after.y - anchor.y)).toBeLessThan(2);
   }
+  // A mostly sideways scroll pans even when it has some vertical drift.
+  const sideways = (await transform(page)).scale;
+  const centerBefore = await worldAt(page, middle);
+  await page.mouse.wheel(40, 10);
+  await expect
+    .poll(async () => (await worldAt(page, middle)).x)
+    .toBeGreaterThan(centerBefore.x);
+  await page.waitForFunction(() => window.__BAC__!.viewDrawn());
+  expect((await transform(page)).scale).toBeCloseTo(sideways, 7);
 
   // A corner is reachable through the minimap at close zoom; H still returns home.
-  await minimap.click({ position: { x: mini.width - 2, y: mini.height - 2 } });
+  await minimap.click({
+    position: { x: mini.width - 10, y: mini.height - 10 },
+  });
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());
   const cornerTransform = await transform(page);
   const map = await page.evaluate(() => window.__BAC__!.snapshot().state.map);
@@ -128,6 +209,7 @@ test("clock stays in the header and wheel zoom follows the mouse across the batt
   // Zooming out at the left camera bound may move the world under the mouse.
   // The wheel handler must update the preview and the native click together.
   await page.mouse.click(home.x, home.y);
+  await page.locator("#production-group-toggle-buildings").click();
   await page.locator("#build-turret").click();
   const beforePlacement = await transform(page);
   // Tile (13, 39): open ground 5 tiles east of the blue headquarters (8, 37)
@@ -148,7 +230,7 @@ test("clock stays in the header and wheel zoom follows the mouse across the batt
   await page.mouse.wheel(0, 200);
   await expect
     .poll(async () => (await transform(page)).scale)
-    .toBeCloseTo(beforePlacement.scale * 0.9, 7);
+    .toBeCloseTo(beforePlacement.scale * wheelStep(200), 7);
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());
   const clickedWorld = await worldAt(page, pointer);
   const clickedTile = {

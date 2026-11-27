@@ -6,9 +6,11 @@ import { view } from "../game/session";
 import { sound } from "../audio";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
 import { muzzle } from "./buildings";
+import { sheetMuzzle } from "../art/units3d";
 import { drawArtilleryShot } from "./artillery-shot";
 import { shooterLiftOf, targetLiftOf } from "./shot-height";
 import { drawDroneImpact } from "./drone-impact";
+import { burstSound } from "./burst-sound";
 import { strikePlaneY } from "./airstrikes";
 import {
   drawBlast,
@@ -29,7 +31,7 @@ import {
   isHiddenTarget,
 } from "./combat-vfx";
 import { TEAM_SHOT } from "./team-shot";
-import { SPLASH } from "@bac/content";
+import { DEFINITIONS, SPLASH } from "@bac/content";
 
 const SHOT_LIFETIME = 8;
 /** Ticks a rifle tracer stays on screen (#493): long enough to follow. */
@@ -220,17 +222,28 @@ export class EffectsRenderer {
         }
       }
       if (event.type === "shot") {
-        const start = (shooter !== undefined
-          ? muzzle(
-              shooter,
-              event.from.x * scale,
-              event.from.y * scale - shooterLift,
-              Math.atan2(event.to.y - event.from.y, event.to.x - event.from.x),
-            )
-          : null) ?? {
-          x: event.from.x * scale,
-          y: event.from.y * scale - shooterLift,
-        };
+        const aim = Math.atan2(
+          event.to.y - event.from.y,
+          event.to.x - event.from.x,
+        );
+        const tip = shooter !== undefined ? sheetMuzzle(shooter, aim) : null;
+        const start = (tip
+          ? {
+              x: event.from.x * scale + tip.x,
+              y: event.from.y * scale - shooterLift + tip.y,
+            }
+          : null) ??
+          (shooter !== undefined
+            ? muzzle(
+                shooter,
+                event.from.x * scale,
+                event.from.y * scale - shooterLift,
+                aim,
+              )
+            : null) ?? {
+            x: event.from.x * scale,
+            y: event.from.y * scale - shooterLift,
+          };
         const fromX = start.x,
           fromY = start.y,
           hiddenOrigin = isHiddenOrigin(event),
@@ -361,7 +374,28 @@ export class EffectsRenderer {
               shooterKind !== undefined &&
               visualUpgradeFor(state, shooterKind, event.owner, event.tick) !==
                 null;
-            if (age < RIFLE_TRACER_TICKS) {
+            // The Machine Gunner (#253) draws only its own stream of rounds.
+            if (shooter !== undefined && PRESENTATION[shooter]?.rapidFire) {
+              if (age >= 1 && age <= 3) {
+                // A shot is first drawn on the tick after it fires (age 1). One
+                // short dash per shot, a third of the way further each tick, so
+                // a shot every three ticks keeps a stream of rounds in the air.
+                const head = age / 3,
+                  tail = Math.max(0, head - 0.3),
+                  endY = y - 10;
+                g.lineStyle(2, beamColor, 1);
+                g.lineBetween(
+                  lerp(fromX, x, tail),
+                  lerp(fromY, endY, tail),
+                  lerp(fromX, x, head),
+                  lerp(fromY, endY, head),
+                );
+                if (age === 1 && !reduced) {
+                  g.fillStyle(0xffe5aa, 0.9);
+                  g.fillCircle(fromX, fromY, 5);
+                }
+              }
+            } else if (age < RIFLE_TRACER_TICKS) {
               const fade = 1 - age / RIFLE_TRACER_TICKS;
               g.lineStyle(4.5, 0x18251b, 0.4 * fade);
               g.lineBetween(fromX, fromY, x, y - 10);
@@ -514,7 +548,15 @@ export class EffectsRenderer {
           event.type === "produced" ||
           event.type === "strike-drone-impact" ||
           event.type === "intercept" ||
-          event.type === "airstrike-intercepted")
+          event.type === "airstrike-intercepted" ||
+          event.type === "storm-impact") &&
+        (event.type !== "shot" ||
+          shooter === undefined ||
+          burstSound(
+            event.tick,
+            DEFINITIONS[shooter].cooldown,
+            PRESENTATION[shooter]?.soundEvery,
+          ))
       )
         sound(
           event.type === "strike-drone-impact" || event.type === "wreck-impact"
@@ -522,10 +564,12 @@ export class EffectsRenderer {
             : event.type === "intercept" ||
                 event.type === "airstrike-intercepted"
               ? "shot"
-              : event.type === "shot" &&
-                  (heavy || artillery || rocket || salvo || grenade)
-                ? "heavy-shot"
-                : event.type,
+              : event.type === "storm-impact"
+                ? "storm"
+                : event.type === "shot" &&
+                    (heavy || artillery || rocket || salvo || grenade)
+                  ? "heavy-shot"
+                  : event.type,
         );
     }
     // step() has finished every tick before state.tick when rendering begins.

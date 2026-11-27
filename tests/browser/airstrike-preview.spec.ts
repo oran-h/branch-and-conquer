@@ -1,4 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
+import { wheelZoomFactor } from "../../apps/web/src/camera/wheel-zoom";
+
+/** One wheel event's zoom factor (#500): `deltaY` > 0 zooms out. */
+const wheelStep = (deltaY: number) =>
+  wheelZoomFactor({ deltaX: 0, deltaY, deltaMode: 0 });
 
 const PLAYER_HQ = 1;
 const ENEMY_HQ = 6;
@@ -162,7 +167,7 @@ async function minZoom(page: Page) {
 
 /**
  * Zooms out with native wheel steps until the camera's fit-to-map zoom limit,
- * one step at a time: each step must reach the exact expected zoom (0.9 times
+ * one step at a time: each step must reach the exact expected zoom (the wheel factor times
  * the previous one, clamped to the limit) before the next is sent, and no step
  * is sent once the limit is reached.
  */
@@ -173,7 +178,7 @@ async function zoomOutToLimit(page: Page) {
   let steps = 0;
   while (zoom > limit + 1e-3) {
     expect(steps++, "wheel steps to the zoom-out limit").toBeLessThan(20);
-    const expected = Math.max(limit, zoom * 0.9);
+    const expected = Math.max(limit, zoom * wheelStep(200));
     await page.mouse.wheel(0, 200);
     await expect
       .poll(async () => (await cameraTransform(page)).zoom, WAIT)
@@ -250,7 +255,7 @@ test("outlines the run under the pointer in every frame of a pan and after a whe
   await page.mouse.wheel(0, 200);
   await expect
     .poll(async () => (await cameraTransform(page)).zoom / zoomBefore, WAIT)
-    .toBeCloseTo(0.9, 3);
+    .toBeCloseTo(wheelStep(200), 3);
   await drawnSettled(page);
   const zoomed = await tileUnder(page, pointer);
   await expect.poll(() => aim(page)).toEqual(around(zoomed));

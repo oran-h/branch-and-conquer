@@ -224,6 +224,9 @@ function unload(
     const { x, y } = destinations[index]!;
     unit.x = x;
     unit.y = y;
+    // The ride moved the unit: a weapon that needs setting up (#253) sets
+    // up again at the new station instead of counting the trip as standing.
+    if (DEFINITIONS[unit.kind].setupTicks) unit.movedAt = state.tick;
     state.entities.push(unit);
   });
   return true;

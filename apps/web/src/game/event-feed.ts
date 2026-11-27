@@ -5,7 +5,12 @@ import {
   type Point,
   type UpgradeKind,
 } from "@bac/shared";
-import { DEFINITIONS, UPGRADES, UPGRADE_KINDS } from "@bac/content";
+import {
+  DEFINITIONS,
+  HARVEST_CAPACITY,
+  UPGRADES,
+  UPGRADE_KINDS,
+} from "@bac/content";
 import { formatMatchTime } from "../ui/match-summary";
 
 /** Lines shown at once, newest first. */
@@ -17,6 +22,9 @@ export const FEED_TTL_TICKS = 30 * TICKS_PER_SECOND;
 /** Harvester deliveries closer together than this share one line (10 s). */
 export const DELIVERY_MERGE_TICKS = 10 * TICKS_PER_SECOND;
 
+/** Give the player up to two standard loads to plan the next route. */
+const LOW_CRYSTAL_AMOUNT = 2 * HARVEST_CAPACITY;
+
 export type FeedKind =
   | "unit-lost"
   | "building-lost"
@@ -26,6 +34,7 @@ export type FeedKind =
   | "under-attack"
   | "research"
   | "delivery"
+  | "crystal-low"
   | "enemy-destroyed";
 
 export interface FeedLine {
@@ -74,6 +83,7 @@ export class EventFeed {
   private lines: FeedLine[] = [];
   private known = new Map<number, Known>();
   private researched = new Set<UpgradeKind>();
+  private warnedDeposits = new Set<number>();
   private primed = false;
   private nextId = 1;
 
@@ -96,6 +106,8 @@ export class EventFeed {
           });
         } else if (e.type === "delivered" && e.owner === 0)
           this.delivered(e.amount ?? 0, e.from, tick);
+        else if (e.type === "crystal-pickup" && e.owner === 0)
+          this.warnLowCrystal(state, e.to, tick);
       }
       for (const entity of state.entities) {
         const before = this.known.get(entity.id);
@@ -181,6 +193,29 @@ export class EventFeed {
       });
   }
 
+  private warnLowCrystal(
+    state: Readonly<GameState>,
+    at: Point,
+    tick: number,
+  ): void {
+    // The pickup target is the deposit center. Only use deposits in the
+    // player's observation, even if the event itself was visible.
+    const deposit = state.map.deposits.find(
+      (deposit) => !deposit.salvage && deposit.x === at.x && deposit.y === at.y,
+    );
+    if (
+      !deposit ||
+      deposit.amount <= 0 ||
+      deposit.amount > LOW_CRYSTAL_AMOUNT ||
+      this.warnedDeposits.has(deposit.id)
+    )
+      return;
+    this.warnedDeposits.add(deposit.id);
+    this.add("crystal-low", tick, deposit, {
+      text: "Crystal patch nearly depleted",
+    });
+  }
+
   private delivered(amount: number, at: Point, tick: number): void {
     const last = this.lines.at(-1);
     if (last?.kind === "delivery" && tick - last.tick < DELIVERY_MERGE_TICKS) {
@@ -231,6 +266,7 @@ export class EventFeed {
     this.lines = [];
     this.known.clear();
     this.researched.clear();
+    this.warnedDeposits.clear();
     this.primed = false;
     this.nextId = 1;
   }

@@ -83,6 +83,7 @@ export type BattleEvent = {
         | "wreck-impact"
         | "heal"
         | "heal-pulse"
+        | "storm-impact"
         | "airstrike-intercepted"
         | "base-blast"
         | "clear-unreachable"
@@ -193,6 +194,17 @@ export interface SupplyDrop {
   progress: number;
 }
 
+/** A storm called from a Storm Beacon, visible to both players until it lands. */
+export interface StormStrike {
+  owner: PlayerId;
+  beaconId: number;
+  /** Centre tile of the struck square. */
+  tileX: number;
+  tileY: number;
+  /** The tick on which damage resolves. */
+  impactTick: number;
+}
+
 /** A waypoint of a recon drone's route. */
 export interface RouteTile {
   tileX: number;
@@ -233,6 +245,7 @@ export interface GameState {
   tunnels: TunnelConnection[];
   cableCar?: CableCarState;
   airstrikes: AirstrikeFlight[];
+  storms: StormStrike[];
   wrecks: FallingWreck[];
   baseBlasts: BaseBlast[];
   drones: DroneFlight[];

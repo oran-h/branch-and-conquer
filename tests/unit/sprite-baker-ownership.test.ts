@@ -24,6 +24,7 @@ describe("sprite-baker PBR/legacy output ownership", () => {
       "medic",
       "rpg-soldier",
       "grenadier",
+      "machine-gunner",
       "shielded-sentinel",
       "heavy-harvester",
       "bulldozer",
@@ -42,9 +43,10 @@ describe("sprite-baker PBR/legacy output ownership", () => {
       expect(selected).not.toContain(migrated);
     }
     // Genuinely remaining legacy outputs stay active in the legacy baker.
-    // The UAV (#589) and the Troop Transport (#392) are baked here too, like
-    // the recon drone.
+    // The UAV (#589), the Troop Transport (#392) and the Crystal Extractor
+    // (#350) are baked here too, like the recon drone.
     expect(selected.sort()).toEqual([
+      "crystal-extractor",
       "moss-rocks",
       "recon",
       "terrain",

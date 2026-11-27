@@ -185,13 +185,10 @@ async function zoomBy(page: Page, wheelSteps: number, over: number) {
   await page.mouse.move(at.x, at.y);
   for (let i = 0; i < Math.abs(wheelSteps); i++)
     await page.mouse.wheel(0, wheelSteps > 0 ? 200 : -200);
-  if (wheelSteps > 0)
-    await expect.poll(() => zoom(page)).toBeLessThan(before * 0.75);
-  else await expect.poll(() => zoom(page)).toBeGreaterThan(before * 1.2);
   await expect
     .poll(() => zoom(page))
     .toBeCloseTo(
-      before * (wheelSteps > 0 ? 0.9 : 1.1) ** Math.abs(wheelSteps),
+      before * (wheelSteps > 0 ? 1 / 1.1 : 1.1) ** Math.abs(wheelSteps),
       5,
     );
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());
@@ -206,7 +203,7 @@ const ZOOMS = [
 /**
  * One scenario per zoom level, each with its own time budget and an explicit
  * check that the camera really is farther out or closer in than at the start.
- * Each wheel step changes the zoom by a tenth.
+ * The wheel reaches a known zoom level before the target is clicked.
  */
 for (const [name, wheelSteps] of ZOOMS)
   test(`selects the baked headquarters and harvester at ${name}`, async ({

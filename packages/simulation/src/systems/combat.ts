@@ -299,7 +299,11 @@ function engage(
     entity.facing = Math.atan2(target.y - entity.y, target.x - entity.x);
     // No spotter, no fire: a weapon that needs a spotter keeps its order
     // but holds fire until its side currently sees the target.
-    const clear = !def.needsSpotter || spotted(state, entity.owner, target);
+    // A weapon that needs setting up keeps its order but holds fire until
+    // the unit has stood still long enough (see `isSetUp`).
+    const clear =
+      (!def.needsSpotter || spotted(state, entity.owner, target)) &&
+      isSetUp(state, entity);
     if (clear && entity.nextAttack <= state.tick) {
       fireShot(state, entity, target, observer);
       releaseHealPulse(state, entity);
@@ -473,4 +477,18 @@ export function updateCombatUnit(
         advanceMoveOrder(entity);
     }
   }
+}
+
+/**
+ * Whether `entity`'s weapon may fire as far as setting up goes: always for a
+ * weapon without `setupTicks`, otherwise once that many ticks have passed
+ * since the unit last moved (#253). Derived from the tick, so both players
+ * and every order follow the same rule.
+ */
+export function isSetUp(
+  state: Readonly<GameState>,
+  entity: Readonly<Entity>,
+): boolean {
+  const setup = DEFINITIONS[entity.kind].setupTicks;
+  return !setup || state.tick - (entity.movedAt ?? state.tick) >= setup;
 }

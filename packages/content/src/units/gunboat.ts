@@ -23,8 +23,11 @@ export const gunboatDefinition: UnitDefinition = {
   shield: 0,
   armor: "light",
   weapon: "cannon",
-  // A surface weapon: it hits ground-layer targets (ships, units on the bank
-  // or on a bridge above it, buildings) and no flyer. A ship and a unit on the
-  // bridge over it are both ground-layer targets, so each can shoot the other.
-  targets: ["ground"],
+  // It hits ground-layer targets (ships, units on the bank or on a bridge
+  // above it, buildings) and flyers (#372). A ship and a unit on the bridge
+  // over it are both ground-layer targets, so each can shoot the other.
+  targets: ["ground", "air"],
+  // Against a flyer the cannon deals a reduced share, so a lone helicopter
+  // still beats one Gunboat but not two (#372 balance trials).
+  airDamagePercent: 75,
 };

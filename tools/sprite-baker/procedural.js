@@ -1569,6 +1569,76 @@ export function buildTroopTransport() {
   return jeep;
 }
 
+/**
+ * The Crystal Extractor (#350): a squat drilling rig on a team-painted base
+ * plate, a steel housing, a lattice derrick with its drill bit down, and a
+ * hopper heaped with green crystals. About one tile wide.
+ */
+export function buildCrystalExtractor() {
+  const paint = material("Extractor_Paint", 0x4a7d9a, { roughness: 0.5 });
+  const steel = material("Extractor_Steel", 0x7d878b, {
+    roughness: 0.45,
+    metalness: 0.5,
+  });
+  const dark = material("Extractor_Dark", 0x2b3235, { roughness: 0.7 });
+  const brass = material("Extractor_Brass", 0xc9a13b, {
+    roughness: 0.35,
+    metalness: 0.7,
+  });
+  const crystal = material("Extractor_Crystal", 0x6fe3a1, {
+    roughness: 0.15,
+    emissive: 0x1f7a4a,
+  });
+  const rig = new THREE.Group();
+  const add = (mesh, x = 0, y = 0, z = 0) => {
+    mesh.position.set(x, y, z);
+    rig.add(mesh);
+    return mesh;
+  };
+  const box = (w, h, d, mat, x, y, z) =>
+    add(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat), x, y, z);
+  // Base plate in team paint, with a dark skirt.
+  box(0.9, 0.06, 0.9, dark, 0, 0.03, 0);
+  box(0.84, 0.04, 0.84, paint, 0, 0.08, 0);
+  // Housing and its roof.
+  box(0.46, 0.26, 0.4, steel, -0.1, 0.23, -0.08);
+  box(0.5, 0.04, 0.44, dark, -0.1, 0.38, -0.08);
+  // Lattice derrick: four legs and two rings, over the drill.
+  for (const [x, z] of [
+    [0.12, 0.12],
+    [0.32, 0.12],
+    [0.12, 0.32],
+    [0.32, 0.32],
+  ]) {
+    const leg = box(0.025, 0.62, 0.025, dark, x, 0.4, z);
+    leg.rotation.x = (z - 0.22) * -0.4;
+    leg.rotation.z = (x - 0.22) * 0.4;
+  }
+  for (const y of [0.35, 0.6]) box(0.22, 0.02, 0.22, dark, 0.22, y, 0.22);
+  // Drill string and bit.
+  box(0.03, 0.6, 0.03, steel, 0.22, 0.4, 0.22);
+  add(
+    new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.12, 10), brass),
+    0.22,
+    0.12,
+    0.22,
+  ).rotation.x = Math.PI;
+  // Crystal hopper beside the housing.
+  box(0.22, 0.12, 0.2, steel, -0.24, 0.16, 0.26);
+  for (const [x, z, h] of [
+    [-0.28, 0.24, 0.12],
+    [-0.2, 0.3, 0.1],
+    [-0.24, 0.2, 0.08],
+  ])
+    add(
+      new THREE.Mesh(new THREE.OctahedronGeometry(h * 0.6), crystal),
+      x,
+      0.26,
+      z,
+    );
+  return rig;
+}
+
 export const PROCEDURAL = {
   drone: buildDrone,
   artillery: buildArtillery,
@@ -1579,6 +1649,7 @@ export const PROCEDURAL = {
   "sniper-tower": buildSniperTower,
   uav: buildUav,
   "troop-transport": buildTroopTransport,
+  "crystal-extractor": buildCrystalExtractor,
   "pine-0": () => buildConifer(101, 1.38, 0.52),
   "pine-1": () => buildConifer(207, 1.24, 0.55),
   "pine-2": () => buildConifer(313, 1.48, 0.48),

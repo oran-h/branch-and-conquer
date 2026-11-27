@@ -23,6 +23,13 @@ Help students build an amazing game with as few bugs as possible. They can add f
 - Validate commands and content at their boundaries. Invalid input must not corrupt state, spend resources incorrectly, or issue orders to another player's units.
 - The opponent uses the same legal commands and gameplay rules as the human player.
 
+## UI and design standards
+
+- For changes that directly or indirectly affect the interface — including new units, buildings, abilities, upgrades, resources, or game modes — consult `docs/ui-design-system.md` for the current layout conventions and reusable components.
+- Reuse existing UI components and CSS design tokens from `apps/web/src/styles/base.css` (`.production-button`, `.production-group`, `.topbar-telemetry`, `drawPortrait`, `brand-logo.ts`, `settings-dialog.ts`) rather than introducing bespoke one-off controls.
+- Keep base-wide buildings, abilities, and upgrades in their centralized command panel tabs with uniform square tiles and portraits/SVG artwork; keep `.order-actions` hidden when only HQ is selected and avoid duplicate controls.
+- Preserve usable, scroll-free outer desktop layouts at `1366×768` and `1920×1080` for the Start Screen and Command Panel (relying on bounded internal scrolling when a sub-list overflows), and inspect screenshots alongside relevant existing browser tests (`tests/browser/hud-layout.spec.ts`, `tests/browser/production-menu.spec.ts`, `tests/browser/dialog-layout.spec.ts`) for UI changes.
+
 ## Validation and review
 
 - Run `pnpm check` before handoff. Run `pnpm test:browser` and `pnpm test:production` after building, and inspect the game for gameplay or interface changes. The longer `pnpm test:match` is available when validating a complete match is relevant.

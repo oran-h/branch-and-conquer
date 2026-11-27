@@ -34,6 +34,12 @@ export {
 } from "./targeting";
 export { airstrikeAvailability } from "./systems/airstrikes";
 export {
+  stormAvailability,
+  stormBeacons,
+  stormClocks,
+  stormTiles,
+} from "./systems/storms";
+export {
   camouflageAvailable,
   isCamouflaged,
   isSentinel,
@@ -77,6 +83,7 @@ export { isExplored, revealVision, seesTile } from "./systems/vision";
 export {
   captureRate,
   connectedTerritory,
+  depositKnownOpenTo,
   depositOpenTo,
   isCoreTile,
   isOwnable,
@@ -175,4 +182,7 @@ export {
   move,
   passesThrough,
 } from "./systems/movement";
+export { isSetUp } from "./systems/combat";
 export { FLYER_SPACING } from "./systems/flight";
+
+export { extractorClaim, extractorField } from "./systems/extraction";

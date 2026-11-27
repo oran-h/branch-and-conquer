@@ -32,7 +32,8 @@ export function activeRifleHits(
     const infantry =
       hit.targetKind === "soldier" ||
       hit.targetKind === "shielded-sentinel" ||
-      hit.targetKind === "medic";
+      hit.targetKind === "medic" ||
+      hit.targetKind === "machine-gunner";
     const material =
       hit.shield === "broken"
         ? "broken"
