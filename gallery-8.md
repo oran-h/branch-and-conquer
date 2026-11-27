@@ -4,7 +4,13 @@ Real screenshots of the deployed game, newest first. Each distinct production co
 
 [Play production](https://branch-and-conquer.david-kalmanson.workers.dev/) · [Course repository](https://github.com/dk8827/branch-and-conquer)
 
-219 captured versions · Pages: [1](README.md) · [2](gallery-2.md) · [3](gallery-3.md) · [4](gallery-4.md) · [5](gallery-5.md) · [6](gallery-6.md) · [7](gallery-7.md) · **8** · [9](gallery-9.md) · [10](gallery-10.md) · [11](gallery-11.md)
+220 captured versions · Pages: [1](README.md) · [2](gallery-2.md) · [3](gallery-3.md) · [4](gallery-4.md) · [5](gallery-5.md) · [6](gallery-6.md) · [7](gallery-7.md) · **8** · [9](gallery-9.md) · [10](gallery-10.md) · [11](gallery-11.md)
+
+## 2026-11-20 · e366dae
+
+[Source revision](https://github.com/dk8827/branch-and-conquer/commit/e366daedccd43bd5bc20592dcc87a1c401150f14) · [Capture metadata](captures/e366daedccd43bd5bc20592dcc87a1c401150f14.json)
+
+![Production game at e366dae](images/e366daedccd43bd5bc20592dcc87a1c401150f14.jpg)
 
 ## 2026-11-20 · 29b2e56
 
@@ -119,11 +125,5 @@ Real screenshots of the deployed game, newest first. Each distinct production co
 [Source revision](https://github.com/dk8827/branch-and-conquer/commit/8349ffc1580473ab8dc2088ffa0c50911e4bb7bc) · [Capture metadata](captures/8349ffc1580473ab8dc2088ffa0c50911e4bb7bc.json)
 
 ![Production game at 8349ffc](images/8349ffc1580473ab8dc2088ffa0c50911e4bb7bc.jpg)
-
-## 2026-11-18 · 07c0bf8
-
-[Source revision](https://github.com/dk8827/branch-and-conquer/commit/07c0bf875ec33fb2a16f9a49cb362ddbc0adb1ad) · [Capture metadata](captures/07c0bf875ec33fb2a16f9a49cb362ddbc0adb1ad.json)
-
-![Production game at 07c0bf8](images/07c0bf875ec33fb2a16f9a49cb362ddbc0adb1ad.jpg)
 
 Pages: [1](README.md) · [2](gallery-2.md) · [3](gallery-3.md) · [4](gallery-4.md) · [5](gallery-5.md) · [6](gallery-6.md) · [7](gallery-7.md) · **8** · [9](gallery-9.md) · [10](gallery-10.md) · [11](gallery-11.md)
