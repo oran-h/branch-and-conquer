@@ -43,6 +43,7 @@ import { reconAvailability, validRoute } from "../systems/recon";
 import { canHoldPosition, escortTarget } from "../entities";
 import { LABORATORY_COMMANDS } from "../laboratory";
 import { validateCapture } from "../systems/engineering";
+import { validateSmokeScreen } from "../systems/smoke";
 import { placementCheck } from "../buildings/placement";
 import { validateCancelBuild } from "../buildings/construction";
 import { isUnit } from "../buildings/occupancy";
@@ -92,6 +93,7 @@ export function validateCommand(
     "fill-trench": ["sentinelId", "tileX", "tileY"],
     "scattered-airstrike": ["headquartersId", "targets"],
     airstrike: ["headquartersId", "tileX", "tileY"],
+    "smoke-screen": ["headquartersId", "tileX", "tileY"],
     "storm-strike": ["beaconId", "tileX", "tileY"],
     "launch-drone": ["headquartersId", "tileX", "tileY"],
     "launch-recon": ["headquartersId", "route"],
@@ -195,6 +197,14 @@ export function validateCommand(
       SCATTERED_AIRSTRIKE_COST,
     );
   }
+  if (c.type === "smoke-screen")
+    return validateSmokeScreen(
+      state,
+      c.playerId,
+      c.headquartersId,
+      c.tileX,
+      c.tileY,
+    );
   if (c.type === "airstrike") {
     if (!validStrikeTile(state, c.tileX, c.tileY))
       return { ok: false, reason: "Choose a tile inside the battlefield." };

@@ -119,7 +119,7 @@ export {
   weaponDamage,
 } from "./research";
 export { scanActive, scanCheck, scanQueued, scanRemaining } from "./scan";
-export { shotDamage } from "./damage";
+export { armorArc, shotDamage, type ArmorArc } from "./damage";
 export {
   unitUpgradeBonus,
   unitUpgradeCheck,
@@ -207,3 +207,9 @@ export { validateGarrisonEntry, validateGarrisonExit } from "./garrisons/entry";
 export { canAttackGarrison } from "./garrisons/combat";
 
 export { extractorClaim, extractorField } from "./systems/extraction";
+export {
+  smokeActive,
+  smokeAvailability,
+  validateSmokeScreen,
+} from "./systems/smoke";
+export { inSmoke, smokeBlocks, smokeBlocksPoint } from "./systems/smoke";

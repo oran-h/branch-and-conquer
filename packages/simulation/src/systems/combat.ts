@@ -1,3 +1,4 @@
+import { smokeBlocks } from "./smoke";
 import type { DamageObserver } from "../entities";
 import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
 import { applyDamage, escortTarget } from "../entities";
@@ -112,6 +113,8 @@ function autoAcquirable(state: GameState, entity: Entity, e: Entity): boolean {
     !protectedTunnel(state, e) &&
     canTarget(entity, e) &&
     canObserve(state, entity.owner, e) &&
+    // Smoke (#630): never across a cloud's edge.
+    !smokeBlocks(state, entity, e) &&
     // A ground unit shoots a flyer that comes into weapon range but never
     // picks one it cannot already hit: it would have to leave its post or
     // route to chase something faster that ignores the terrain. Leaving the
@@ -205,7 +208,7 @@ export function fireShot(
         state,
         attacker,
         target,
-        shotDamage(state, attacker, target),
+        shotDamage(state, attacker, target, true),
       ),
       observer,
     );
@@ -291,9 +294,12 @@ function engage(
     // but holds fire until its side currently sees the target.
     // A weapon that needs setting up keeps its order but holds fire until
     // the unit has stood still long enough (see `isSetUp`).
+    // Across a smoke edge (#630) it keeps its order but holds fire until
+    // both are on the same side of it.
     const clear =
       (!def.needsSpotter || spotted(state, entity.owner, target)) &&
-      isSetUp(state, entity);
+      isSetUp(state, entity) &&
+      !smokeBlocks(state, entity, target);
     if (clear && reload.nextAttack <= state.tick) {
       fireShot(state, entity, target, observer);
       releaseHealPulse(state, entity);

@@ -55,7 +55,7 @@ test("banks a partial load through the player action and resumes the route", asy
   await action.focus();
   await page.keyboard.press("Enter");
   await expect(page.locator("#selection-description")).toContainText(
-    "Returning to headquarters",
+    "Returning cargo",
   );
   await expect(action).toBeDisabled();
   await page.getByRole("button", { name: /^Pause/ }).click();

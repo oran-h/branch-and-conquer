@@ -87,6 +87,7 @@ export function createGame(
     bridges: findBridgeSpans(map),
     airstrikes: [],
     storms: [],
+    smokeScreens: [],
     wrecks: [],
     tunnels: [],
     drones: [],

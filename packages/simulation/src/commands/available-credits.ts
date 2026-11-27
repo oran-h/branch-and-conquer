@@ -1,6 +1,7 @@
 import type { GameState, PlayerCommand, PlayerId } from "@bac/shared";
 import {
   AIRSTRIKE_COST,
+  SMOKE_SCREEN_COST,
   SCATTERED_AIRSTRIKE_COST,
   DEFINITIONS,
   MINE_COST,
@@ -40,6 +41,8 @@ export function commandCost(
       return SCATTERED_AIRSTRIKE_COST;
     case "airstrike":
       return AIRSTRIKE_COST;
+    case "smoke-screen":
+      return SMOKE_SCREEN_COST;
     case "launch-recon":
       return RECON_COST;
     case "scan":

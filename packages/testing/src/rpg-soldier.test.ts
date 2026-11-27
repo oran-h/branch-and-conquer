@@ -1,3 +1,4 @@
+import { broadside } from "./broadside";
 import { describe, expect, it } from "vitest";
 import type { Entity, EntityKind, GameState, PlayerId } from "@bac/shared";
 import { TILE } from "@bac/shared";
@@ -47,7 +48,14 @@ function spawnNear(
   dx: number,
   dy = 0,
 ): Entity {
-  return spawnEntity(state, kind, owner, { x: from.x + dx, y: from.y + dy });
+  const unit = spawnEntity(state, kind, owner, {
+    x: from.x + dx,
+    y: from.y + dy,
+  });
+  // A Tank stands square on its side to `from` (#633), so a rocket from
+  // there deals its ordinary damage.
+  broadside(unit, from);
+  return unit;
 }
 
 function order(

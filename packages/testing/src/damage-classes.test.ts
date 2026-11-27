@@ -1,3 +1,4 @@
+import { broadside } from "./broadside";
 import { describe, expect, it } from "vitest";
 import {
   AIRSTRIKE_DAMAGE,
@@ -104,6 +105,8 @@ function duel(
   const attacker = spawnEntity(state, attackerKind, owner, tileCenter(18, 7));
   attacker.order = { type: "idle" };
   const target = passive(state, targetKind, other(owner), 20, 7);
+  // Square on its side (#633), so each hit is the class rule alone.
+  broadside(target, attacker);
   if (options.targetShield !== undefined) {
     target.shield = options.targetShield;
     target.maxShield = options.targetShield;
@@ -413,6 +416,7 @@ describe("armor and damage types: observer and Medic timing", () => {
           other(victimOwner),
           tileCenter(18, 7),
         );
+        broadside(tank, sentinel);
         attack(state, sentinel, tank);
         const hits: { kind: string; health: number }[] = [];
         const observer: DamageObserver = {
@@ -445,6 +449,7 @@ describe("armor and damage types: observer and Medic timing", () => {
       ally.health -= 60;
       const target = passive(state, targetKind, 1, 20, 7);
       target.health = target.maxHealth = 100_000;
+      broadside(target, medic);
       attack(state, medic, target);
       const hits: number[] = [];
       // `state.events` keeps only recent events, so collect them every tick.

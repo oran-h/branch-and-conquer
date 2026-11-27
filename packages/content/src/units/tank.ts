@@ -14,6 +14,8 @@ export const tankDefinition: UnitDefinition = {
   vision: 5000,
   shield: 0,
   armor: "heavy",
+  // Directional armor (#633): starting values for controlled trials.
+  directionalArmor: { front: 75, side: 100, rear: 150 },
   // Ground-only heavy armor (#429); vulnerable to air raids if unescorted.
   targets: ["ground"],
 };

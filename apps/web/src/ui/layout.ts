@@ -60,6 +60,7 @@ export function mountLayout(root: HTMLElement): void {
         <button id="return-to-results" class="small-button" type="button" title="Return to results (Escape)" hidden>Return to results</button>
         <button class="map-home" id="home" title="Select and focus headquarters (H)" disabled>⌖ <span>Headquarters</span> <kbd>H</kbd></button>
       </div>
+      <div class="battlefield-alerts"><span id="base-blast-alert" role="status" aria-atomic="true"></span><span id="supply-alert" role="status" aria-atomic="true" aria-live="polite" data-state="" data-phase=""></span><span id="attack-alert" role="status" aria-atomic="true"></span></div>
       ${controlGroupBar()}
       ${tutorialCard()}
       ${replayBar()}
@@ -94,7 +95,7 @@ export function mountLayout(root: HTMLElement): void {
       </section>
       <button id="select-army" class="army-button">Select combat units <kbd>${SELECT_ARMY_SHORTCUT}</kbd><span id="army-count">03</span></button>
       <button id="select-idle-combat" class="army-button" type="button" disabled title="Select idle combat units (Shift+G)">Select idle combat units <kbd>SHIFT+G</kbd><span id="idle-combat-count">00</span></button>
-      <div class="minimap-panel">${tacticalMarkerMarkup()}<span id="base-blast-alert" role="status" aria-atomic="true"></span><span id="supply-alert" role="status" aria-atomic="true" aria-live="polite" data-state="" data-phase=""></span><span id="attack-alert" role="status" aria-atomic="true"></span><div class="camera-guide">WASD <span>Pan</span> · ALT+DRAG <span>Pan</span> · SCROLL <span>Zoom</span></div><div class="minimap-dock"><canvas id="minimap" class="minimap" role="img" aria-label="Minimap of the battlefield; unexplored ground is dark. Click or drag to move the camera."></canvas>${cameraControlsMarkup()}</div></div>
+      <div class="minimap-panel">${tacticalMarkerMarkup()}<div class="camera-guide">WASD <span>Pan</span> · ALT+DRAG <span>Pan</span> · SCROLL <span>Zoom</span></div><div class="minimap-dock"><canvas id="minimap" class="minimap" role="img" aria-label="Minimap of the battlefield; unexplored ground is dark. Click or drag to move the camera."></canvas>${cameraControlsMarkup()}</div></div>
     </aside>
   </main>
   <footer class="statusbar"><div><span class="status-dot"></span><span id="message" role="status">Ready to take the field.</span></div><button id="toggle-control-hint" type="button" aria-controls="control-hint" aria-expanded="true" hidden>Hide control hint</button></footer>

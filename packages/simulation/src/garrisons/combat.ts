@@ -1,3 +1,4 @@
+import { smokeBlocksPoint } from "../systems/smoke";
 import { DEFINITIONS, GARRISON, SPLASH } from "@bac/content";
 import {
   TILE,
@@ -130,6 +131,8 @@ export function nearestEnemyGarrison(
         pointExplored(state, unit.owner, building) &&
         garrisonDistance(building, unit) <=
           effectiveAttackRange(state, unit, building, range) &&
+        // Smoke (#630): never across a cloud's edge, judged at its centre.
+        !smokeBlocksPoint(state, unit, building) &&
         (!DEFINITIONS[unit.kind].needsSpotter ||
           shellSpotted(state, unit.owner, building)),
     )
@@ -174,6 +177,9 @@ export function attackGarrison(
   if (
     reload.nextAttack > state.tick ||
     !isSetUp(state, unit) ||
+    // Across a smoke edge (#630) it keeps its order but holds fire,
+    // spending neither a shot nor its reload.
+    smokeBlocksPoint(state, unit, building) ||
     (def.needsSpotter && !shellSpotted(state, unit.owner, building))
   )
     return true;

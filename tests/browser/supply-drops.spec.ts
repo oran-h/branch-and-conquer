@@ -240,6 +240,7 @@ async function frameSite(page: Page, drop: Drop): Promise<Box> {
   for (const selector of [
     "#paused-banner",
     ".minimap-panel",
+    ".battlefield-alerts",
     "#home",
     ".map-heading",
   ]) {

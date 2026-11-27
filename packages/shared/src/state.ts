@@ -203,6 +203,21 @@ export interface SupplyDrop {
   progress: number;
 }
 
+/**
+ * A Smoke Screen (#630), public to both players. The cloud covers the tile's
+ * surroundings from `startTick` for SMOKE_SCREEN_TICKS; the entry stays
+ * listed until SMOKE_SCREEN_COOLDOWN_TICKS have passed, so it also holds its
+ * owner's cooldown.
+ */
+export interface SmokeScreen {
+  owner: PlayerId;
+  /** Centre tile of the cloud. */
+  tileX: number;
+  tileY: number;
+  /** The tick it was laid. */
+  startTick: number;
+}
+
 /** A storm called from a Storm Beacon, visible to both players until it lands. */
 export interface StormStrike {
   owner: PlayerId;
@@ -257,6 +272,7 @@ export interface GameState {
   cableCar?: CableCarState;
   airstrikes: AirstrikeFlight[];
   storms: StormStrike[];
+  smokeScreens: SmokeScreen[];
   wrecks: FallingWreck[];
   baseBlasts: BaseBlast[];
   drones: DroneFlight[];

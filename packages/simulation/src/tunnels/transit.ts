@@ -243,7 +243,7 @@ export function updateTunnelUnit(
     if (e.weapon!.nextAttack <= state.tick) {
       // Firing gives a camouflaged unit away, inside a tunnel too (#321).
       reveal(e);
-      applyDamage(target, shotDamage(state, e, target), observer);
+      applyDamage(target, shotDamage(state, e, target, true), observer);
       e.weapon!.nextAttack = state.tick + def.weapon!.cooldown;
       event(state, "shot", e, target);
       releaseHealPulse(state, e);
@@ -269,5 +269,9 @@ export function updateTunnelUnit(
   const before = { x: e.x, y: e.y };
   transit.progress += step * direction;
   Object.assign(e, tunnelPoint(t.route, transit.progress));
-  if (step > 0) e.facing = Math.atan2(e.y - before.y, e.x - before.x);
+  if (step > 0) {
+    e.facing = Math.atan2(e.y - before.y, e.x - before.x);
+    // Underground too, the chassis follows its steps (#633).
+    if (e.hullFacing !== undefined) e.hullFacing = e.facing;
+  }
 }

@@ -71,7 +71,7 @@ const ROLES: Partial<Record<EntityKind, string>> = {
     "Your heavy naval assault ship. Costs more than the other boats and builds slowly, but heavy armor and a long-range cannon help it break coastal defenses. Escort it with faster ships. Built only at a Port in Naval Warfare.",
   soldier:
     "Your core ground fighter. Cheap and quick to build: mass them to attack, hold ground or escort Harvesters, and pair them with Flak Trucks against air raids.",
-  tank: "Your heavy ground hitter. Costs over three times as much as a Sentinel and takes three times as long to build, but takes much more damage and lands far heavier shots: lead an assault with it or break a turret, and bring anti-air escort against flyers.",
+  tank: "Your heavy ground hitter. Costs over three times as much as a Sentinel and takes three times as long to build, but takes much more damage and lands far heavier shots: lead an assault with it or break a turret, and bring anti-air escort against flyers. Keep its front toward the enemy: direct shots at its rear hit twice as hard as at its front, so a second squad that reaches its flank or rear wins the trade.",
   "anti-tank-drone":
     "Flies over terrain. Right-click an enemy Tank for a single-target hit, or an enemy Sentinel, Shielded Sentinel or Medic to hit a cluster of infantry. Flak Trucks and Turrets can shoot it down; the drone is consumed on contact.",
   "shielded-sentinel":

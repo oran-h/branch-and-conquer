@@ -68,6 +68,7 @@ Prefer existing CSS custom properties from `:root` in `apps/web/src/styles/base.
   - Keep `grid-column: 1 / -1` scoped strictly to `.order-actions`, never inside `.production-group-grid`.
 - **Production Queue (`#queue`):** Flex-bounded scrollable list (`overflow-y: auto` with positive `min-height`) of single-row `.queue-item` entries containing queue index, `.queue-thumb` portrait, name, inline progress bar, ETA, and `[✕]` cancel button.
 - **Minimap Dock (`.minimap-panel`):** Ordinary non-shrinking flex content (`flex-shrink: 0`) pinned at the bottom of `.sidebar` below `#select-army` and `#select-idle-combat`, allocating ~85% width to `#minimap` alongside `.camera-controls` (`34px` default / `30px` at `<=899px` height) preserving `#zoom-out → #zoom-level → #zoom-in → #fit-map` tab order. Do not alter Fog of War logic in `Minimap.ts`.
+- **Battlefield Alerts (`.battlefield-alerts`):** `#base-blast-alert`, `#supply-alert` and `#attack-alert` overlay the battlefield's bottom-right corner, above the control-group row, so showing one never moves or resizes anything in `.sidebar` (#675). The stack is click-through (`pointer-events: none`), keeps `12px` text on a near-opaque panel, and covers only the battlefield canvas, never `#home`, `.battlefield-info` or a control group (`tests/browser/battlefield-alerts-layout.spec.ts`). Empty alerts leave the flow but stay in the accessibility tree so their live regions keep announcing.
 
 ## 5. Unit Portraits, Icons & Interaction States
 

@@ -59,6 +59,7 @@ export function spawnEntity(
     }),
     ...(def.weapon && { weapon: { nextAttack: 0 } }),
     facing: owner === 0 ? 0 : Math.PI,
+    ...(def.directionalArmor && { hullFacing: owner === 0 ? 0 : Math.PI }),
     cargo: 0,
     harvestProgress: 0,
     queue: [],

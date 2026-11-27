@@ -54,11 +54,13 @@ import {
 } from "../systems/cable-car";
 
 import { applyCapture } from "../systems/engineering";
+import { laySmokeScreen } from "../systems/smoke";
 
 export function applyCommand(state: GameState, command: GameCommand): void {
   if (command.type === "set-ambush" || command.type === "cancel-ambush")
     return applyAmbush(state, command);
   if (command.type === "capture") return applyCapture(state, command);
+  if (command.type === "smoke-screen") return laySmokeScreen(state, command);
   if (command.type === "enter-garrison")
     return applyGarrisonEntry(state, command);
   if (command.type === "attack-garrison")

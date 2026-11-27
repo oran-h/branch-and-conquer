@@ -4,6 +4,8 @@ import {
   constructionTotal,
   depositKnownOpenTo,
   extractorField,
+  inSmoke,
+  isAirborne,
   isSetUp,
   siegeStatus,
 } from "@bac/simulation";
@@ -25,6 +27,9 @@ const SIEGE_LABELS = {
 export function describeOrder(entity: Entity, state?: GameState): string {
   if (entity.owner === 0 && entity.ambush)
     return "Ambush armed · holding position and fire";
+  // In a Smoke Screen (#630): it fights only what is in the smoke with it.
+  if (state && !isAirborne(entity) && !entity.tunnel && inSmoke(state, entity))
+    return "In smoke · cannot fire across its edge";
   if (entity.order.type === "enter-garrison")
     return "Approaching strongpoint · collapse kills occupants";
   // An Engineer on its way to, or waiting at, a building to capture (#142).
@@ -95,7 +100,7 @@ export function describeOrder(entity: Entity, state?: GameState): string {
     const capacity = cargoCapacity(entity.kind);
     const value = carriedCreditValue(entity);
     const valueNote = value > entity.cargo ? ` (${value} cr)` : "";
-    return `Returning to headquarters · ${entity.cargo}/${capacity} carried${valueNote}`;
+    return `Returning cargo · ${entity.cargo}/${capacity} carried${valueNote}`;
   }
   if (entity.order.type === "clear") {
     if (entity.clearProgress > 0) {

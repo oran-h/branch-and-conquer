@@ -168,6 +168,32 @@
   margin: 0 5px;
 }
 
+/*
+ * Supply, attack and Base Blast alerts overlay the battlefield's bottom-right
+ * corner, so showing one never changes the command panel's layout (#675).
+ * The stack sits above the control-group row (see control-groups.css) and
+ * lets clicks through to the battlefield. Empty alerts leave the flow but
+ * stay in the accessibility tree, so their live regions keep announcing.
+ */
+.battlefield-alerts {
+  position: absolute;
+  right: 22px;
+  bottom: 64px;
+  z-index: 3;
+  max-width: calc(100% - 44px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  pointer-events: none;
+}
+.battlefield-alerts > * {
+  box-shadow: 0 2px 8px #0009;
+}
+.battlefield-alerts > :empty {
+  box-shadow: none;
+}
+
 #base-blast-alert {
   max-width: 220px;
   color: #fff4ee;
