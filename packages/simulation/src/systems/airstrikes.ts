@@ -7,6 +7,8 @@ import {
 } from "@bac/shared";
 import {
   AIRSTRIKE_COST,
+  SCATTERED_AIRSTRIKE_COST,
+  SCATTERED_AIRSTRIKE_SPAN,
   airstrikeDrops,
   airstrikeDuration,
   AIRSTRIKE_DAMAGE,
@@ -25,6 +27,7 @@ export function airstrikeAvailability(
   owner: PlayerId,
   headquartersId: unknown,
   includeQueued = true,
+  cost = AIRSTRIKE_COST,
 ): CommandResult {
   if (
     !state.entities.some(
@@ -40,15 +43,16 @@ export function airstrikeAvailability(
     state.airstrikes.some((s) => s.owner === owner) ||
     (includeQueued &&
       state.commands.some(
-        (c) => c.type === "airstrike" && c.playerId === owner,
+        (c) =>
+          (c.type === "airstrike" || c.type === "scattered-airstrike") &&
+          c.playerId === owner,
       ))
   )
     return { ok: false, reason: "An aircraft is already on its pass." };
   const credits = includeQueued
     ? availableCredits(state, owner)
     : state.players[owner].credits;
-  if (credits < AIRSTRIKE_COST)
-    return { ok: false, reason: "Not enough credits." };
+  if (credits < cost) return { ok: false, reason: "Not enough credits." };
   return { ok: true };
 }
 
@@ -69,23 +73,68 @@ export function validStrikeTile(
   );
 }
 
+/** Validates map bounds, distinctness and the bounding box before charging. */
+export function validScatteredTargets(
+  state: GameState,
+  targets: unknown,
+  count = 3,
+): targets is { tileX: number; tileY: number }[] {
+  if (!Array.isArray(targets) || targets.length !== count) return false;
+  for (const target of targets) {
+    if (
+      !target ||
+      typeof target !== "object" ||
+      Array.isArray(target) ||
+      Object.keys(target).length !== 2 ||
+      !validStrikeTile(state, target.tileX, target.tileY)
+    )
+      return false;
+  }
+  const xs = targets.map((target) => target.tileX);
+  const ys = targets.map((target) => target.tileY);
+  return (
+    new Set(targets.map(({ tileX, tileY }) => `${tileX},${tileY}`)).size ===
+      count &&
+    Math.max(...xs) - Math.min(...xs) < SCATTERED_AIRSTRIKE_SPAN &&
+    Math.max(...ys) - Math.min(...ys) < SCATTERED_AIRSTRIKE_SPAN
+  );
+}
+
 export function scheduleAirstrike(
   state: GameState,
-  command: Extract<GameCommand, { type: "airstrike" }>,
+  command: Extract<GameCommand, { type: "airstrike" | "scattered-airstrike" }>,
 ): void {
-  const { playerId: owner, headquartersId, tileX, tileY } = command;
+  const { playerId: owner, headquartersId } = command;
+  const scattered = command.type === "scattered-airstrike";
+  const cost = scattered ? SCATTERED_AIRSTRIKE_COST : AIRSTRIKE_COST;
+  if (!airstrikeAvailability(state, owner, headquartersId, false, cost).ok)
+    return;
   if (
-    !airstrikeAvailability(state, owner, headquartersId, false).ok ||
-    !validStrikeTile(state, tileX, tileY)
+    scattered
+      ? !validScatteredTargets(state, command.targets)
+      : !validStrikeTile(state, command.tileX, command.tileY)
   )
     return;
-  state.players[owner].credits -= AIRSTRIKE_COST;
+  const rows = scattered ? command.targets.map((target) => target.tileY) : [];
+  const tileY = scattered
+    ? Math.floor((Math.min(...rows) + Math.max(...rows)) / 2)
+    : command.tileY;
+  const tileX = scattered ? command.targets[0]!.tileX : command.tileX;
+  state.players[owner].credits -= cost;
   state.airstrikes.push({
     owner,
     headquartersId,
     tileX,
     tileY,
     startTick: state.tick,
+    ...(scattered
+      ? {
+          targets: command.targets.map(({ tileX, tileY }) => ({
+            tileX,
+            tileY,
+          })),
+        }
+      : {}),
   });
 }
 
@@ -116,11 +165,11 @@ export function resolveAirstrikes(
           !DEFINITIONS[target.kind].evadesAirstrikes &&
           target.health > 0 &&
           !(target.owner !== strike.owner && protectedTunnel(state, target)) &&
-          occupiesTile(target, drop.tileX, strike.tileY)
+          occupiesTile(target, drop.tileX, drop.tileY)
         )
           applyDamage(target, AIRSTRIKE_DAMAGE, observer);
       }
-      const center = tileCenter(drop.tileX, strike.tileY);
+      const center = tileCenter(drop.tileX, drop.tileY);
       state.events.push({
         tick: state.tick,
         type: "airstrike-impact",

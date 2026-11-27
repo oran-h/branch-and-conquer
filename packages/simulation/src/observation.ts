@@ -271,9 +271,19 @@ export function observe(
       (b) =>
         b.owner === player || entities.some((e) => e.id === b.headquartersId),
     ),
-    airstrikes: state.airstrikes.filter(
-      (a) => a.owner === player || isExplored(view, player, a.tileX, a.tileY),
-    ),
+    airstrikes: state.airstrikes.flatMap((strike) => {
+      if (strike.owner === player) return [strike];
+      if (!strike.targets)
+        return isExplored(view, player, strike.tileX, strike.tileY)
+          ? [strike]
+          : [];
+      const targets = strike.targets.filter(({ tileX, tileY }) =>
+        isExplored(view, player, tileX, tileY),
+      );
+      return targets.length
+        ? [{ ...strike, targets, tileX: targets[0]!.tileX }]
+        : [];
+    }),
     wrecks: state.wrecks.filter((w) => w.owner === player || seen(w)),
     // Strike drones (#159): your own always; an enemy drone while it flies
     // over explored ground or is aimed at an explored tile, so the warning

@@ -153,6 +153,8 @@ The actual position must satisfy the action's check before a shot or delivery.
 A disconnected area is retried periodically. Airborne movement keeps its own
 flight and arrival rules.
 
+**Scattered Airstrike (#419).** A separate 225-credit headquarters action marks three distinct tiles in a single 7×7 bounding area. Confirming validates and reserves the whole selection as one command. The plane flies along the middle row of the bounding box (rounded toward the lower row index), and each missile uses its own marked tile for rendering and damage. The standard 150-credit strike and the scattered strike share the one-active-pass rule. Iron Dome interception stops unreleased missiles, while released missiles land on their marked tiles. Saves retain the target list for a scattered pass, and standard passes still derive their targets from the center tile.
+
 ## Air and ground layers
 
 Every entity kind is on the `ground` (the default) or in the `air`, and its weapon hits some set of layers. Both are declared in the definition (`layer`, `targets`), not in entity state, so snapshots and replays need no new fields and a definition change is the whole migration. The Aircraft (the Attack Helicopter) is the first armed flyer; its weapon hits both layers.

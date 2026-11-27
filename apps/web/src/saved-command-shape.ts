@@ -6,6 +6,7 @@ import {
   isUnitUpgradeKind,
   isUpgradeKind,
 } from "@bac/content";
+import { validScatteredTargets } from "@bac/simulation";
 import { TILE, type GameCommand, type GameState } from "@bac/shared";
 
 /**
@@ -27,6 +28,7 @@ type FieldRule =
   | "tileY"
   | "tunnelTile"
   | "route"
+  | "strikeTargets"
   | "station"
   | "unitKind"
   | "constructibleKind"
@@ -55,6 +57,7 @@ const COMMAND_SHAPES: {
   "storm-strike": { beaconId: "id", tileX: "tileX", tileY: "tileY" },
   "dig-trench": { sentinelId: "id", tileX: "tileX", tileY: "tileY" },
   "fill-trench": { sentinelId: "id", tileX: "tileX", tileY: "tileY" },
+  "scattered-airstrike": { headquartersId: "id", targets: "strikeTargets" },
   airstrike: { headquartersId: "id", tileX: "tileX", tileY: "tileY" },
   "launch-drone": { headquartersId: "id", tileX: "tileX", tileY: "tileY" },
   "launch-recon": { headquartersId: "id", route: "route" },
@@ -130,6 +133,8 @@ function fieldOk(rule: FieldRule, value: unknown, state: GameState): boolean {
         int(record.tileY) &&
         record.tileY < height
       );
+    case "strikeTargets":
+      return validScatteredTargets(state, value);
     case "route":
       // A recon drone's waypoints (#370): 2 to 4 tiles on the battlefield,
       // each exactly { tileX, tileY }, as validateCommand requires.

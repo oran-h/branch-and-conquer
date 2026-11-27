@@ -32,7 +32,10 @@ export {
   layerOf,
   targetLayerRefusal,
 } from "./targeting";
-export { airstrikeAvailability } from "./systems/airstrikes";
+export {
+  airstrikeAvailability,
+  validScatteredTargets,
+} from "./systems/airstrikes";
 export {
   stormAvailability,
   stormBeacons,

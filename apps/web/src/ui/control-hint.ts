@@ -1,3 +1,4 @@
+import { targetingScatteredAirstrike } from "../input/airstrike";
 import type { ConstructibleKind, Entity } from "@bac/shared";
 import { DEFINITIONS, isHarvester } from "@bac/content";
 import { canRideCableCar, isUnit } from "@bac/simulation";
@@ -44,6 +45,8 @@ function nextAction(
     return "Underground troops fight en route and exit automatically.";
   if (selected.length === 1 && selected[0]?.kind === "tunnel-entrance")
     return "Right-click this entrance with Sentinels or Medics to travel. The enemy can use it too. E enables an attack on an enemy entrance.";
+  if (targetingScatteredAirstrike())
+    return "Mark three tiles, then confirm the strike. Esc cancels.";
   if (airstrike) return "Click the center of the airstrike. Esc cancels.";
   if (targetingDrone())
     return "Click explored ground to target the strike drone. Esc cancels.";

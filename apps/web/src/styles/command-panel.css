@@ -242,10 +242,25 @@
   overflow-y: auto;
   scrollbar-width: thin;
 }
+#scattered-airstrike-actions {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+#scattered-airstrike-actions[hidden] {
+  display: none;
+}
+#scattered-airstrike-count {
+  grid-column: 1 / -1;
+  color: #ffcf86;
+  font-weight: 700;
+}
 .order-actions:empty {
   margin: 0;
 }
-.order-actions button {
+.order-actions button,
+#scattered-airstrike-actions button {
   display: flex;
   align-items: center;
   justify-content: space-between;

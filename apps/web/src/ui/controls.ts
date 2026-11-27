@@ -1,7 +1,11 @@
 import type { BattleScene } from "../game/BattleScene";
 import { UNIT_KINDS } from "@bac/content";
 import { view, issue, togglePause } from "../game/session";
-import { toggleAirstrike } from "../input/airstrike";
+import {
+  cancelAirstrike,
+  confirmScatteredAirstrike,
+  toggleAirstrike,
+} from "../input/airstrike";
 import { toggleTrench } from "../input/trench";
 import { toggleDrone } from "../input/drone";
 import { toggleRecon } from "../input/recon";
@@ -97,7 +101,18 @@ export function bindControls(battle: BattleScene): void {
   });
   $("dig-trench").addEventListener("click", () => toggleTrench("dig"));
   $("fill-trench").addEventListener("click", () => toggleTrench("fill"));
-  $("airstrike").addEventListener("click", toggleAirstrike);
+  $("airstrike").addEventListener("click", () => toggleAirstrike());
+  $("scattered-airstrike").addEventListener("click", () =>
+    toggleAirstrike(true),
+  );
+  $("confirm-scattered-airstrike").addEventListener(
+    "click",
+    confirmScatteredAirstrike,
+  );
+  $("cancel-scattered-airstrike").addEventListener("click", () => {
+    cancelAirstrike();
+    view.message = "Airstrike cancelled.";
+  });
   bindScanButton();
   $("strike-drone").addEventListener("click", toggleDrone);
   $("recon-drone").addEventListener("click", toggleRecon);

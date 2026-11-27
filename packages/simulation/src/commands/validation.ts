@@ -1,4 +1,4 @@
-import { availableInMode } from "@bac/content";
+import { availableInMode, SCATTERED_AIRSTRIKE_COST } from "@bac/content";
 import { orderTargetCheck } from "../target-rules";
 import {
   TILE,
@@ -23,7 +23,11 @@ import { availableCredits } from "./available-credits";
 import { productionPrice } from "../production-price";
 import { validateMine } from "../systems/mines";
 import { validateTrench, validateFillTrench } from "../systems/trenches";
-import { airstrikeAvailability, validStrikeTile } from "../systems/airstrikes";
+import {
+  airstrikeAvailability,
+  validScatteredTargets,
+  validStrikeTile,
+} from "../systems/airstrikes";
 import { baseBlastAvailability } from "../systems/base-blast";
 import { droneAvailability, droneTargetExplored } from "../systems/drones";
 import { reconAvailability, validRoute } from "../systems/recon";
@@ -72,6 +76,7 @@ export function validateCommand(
     "place-mine": ["sentinelId"],
     "dig-trench": ["sentinelId", "tileX", "tileY"],
     "fill-trench": ["sentinelId", "tileX", "tileY"],
+    "scattered-airstrike": ["headquartersId", "targets"],
     airstrike: ["headquartersId", "tileX", "tileY"],
     "storm-strike": ["beaconId", "tileX", "tileY"],
     "launch-drone": ["headquartersId", "tileX", "tileY"],
@@ -131,6 +136,20 @@ export function validateCommand(
     return tunnelQuote(state, c.playerId, c.start, c.end);
   if (c.type === "enter-tunnel")
     return validateTunnelEntry(state, c.playerId, c.entityIds, c.entranceId);
+  if (c.type === "scattered-airstrike") {
+    if (!validScatteredTargets(state, c.targets))
+      return {
+        ok: false,
+        reason: "Choose three distinct tiles within a 7×7 area.",
+      };
+    return airstrikeAvailability(
+      state,
+      c.playerId,
+      c.headquartersId,
+      true,
+      SCATTERED_AIRSTRIKE_COST,
+    );
+  }
   if (c.type === "airstrike") {
     if (!validStrikeTile(state, c.tileX, c.tileY))
       return { ok: false, reason: "Choose a tile inside the battlefield." };
