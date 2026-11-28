@@ -79,6 +79,7 @@ export const TERRITORY: TerritoryRules = {
     "sniper-tower": DEFENSE,
     port: DEFENSE,
     refinery: DEFENSE,
+    "reinforcement-outpost": DEFENSE,
     "observation-tower": DEFENSE,
     "crystal-extractor": DEFENSE,
     // A passive segment has a weaker, shorter presence than a defense.

@@ -71,6 +71,7 @@ export const WEAPON_PROFILES: Readonly<
   "anti-tank-drone": null,
   wall: null,
   "troop-transport": null,
+  "reinforcement-outpost": null,
   "attack-jeep": [crack(3000, 0.045, 0.038), body(190, 0.07, 0.022)],
 };
 /** A hidden source receives no kind-specific fingerprint. */

@@ -179,6 +179,18 @@
   min-height: 2.4em;
   margin: 2px 0 0;
 }
+#selection-description:has(+ #reinforcement-progress:not([hidden])) {
+  color: #f5dc96;
+  font-weight: 700;
+  min-height: 0;
+  font-variant-numeric: tabular-nums;
+}
+#reinforcement-progress {
+  width: 100%;
+  height: 6px;
+  accent-color: #eac56e;
+  vertical-align: top;
+}
 .selection-health {
   display: flex;
   justify-content: space-between;

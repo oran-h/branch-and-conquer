@@ -26,7 +26,7 @@ import {
   producerKindOf,
 } from "@bac/content";
 import { validateClearRally, validateRally } from "./rally";
-import { isProducer, queuedUnits } from "./producers";
+import { isProducer, pendingProduction, queuedUnits } from "./producers";
 import { hasScout, SCOUT_LIMIT_REASON } from "./scout-production";
 import { availableCredits } from "./available-credits";
 import { productionPrice } from "../production-price";
@@ -318,9 +318,7 @@ export function validateCommand(
             ? "A port builds ships only."
             : "Ships are built at a port.",
       };
-    const pending = state.commands.filter(
-      (cmd) => cmd.type === "produce" && cmd.playerId === c.playerId,
-    );
+    const pending = pendingProduction(state, c.playerId);
     if (
       c.kind === "scout" &&
       (hasScout(state, c.playerId) ||

@@ -1,3 +1,4 @@
+import { REINFORCEMENT_INTERVAL_TICKS } from "./systems/reinforcement-outpost";
 import { validScatteredTargets } from "./systems/airstrikes";
 import {
   DEFAULT_DIFFICULTY,
@@ -7,6 +8,7 @@ import {
   TERRAIN_SPARSE_FOREST,
   TERRAIN_MUD,
   TILE,
+  TICKS_PER_SECOND,
   isDifficulty,
   isOpeningKind,
   type Entity,
@@ -517,6 +519,21 @@ export function restore(snapshot: string): GameState {
       throw new Error("Unsupported or invalid snapshot");
     restoreCapabilities(entity, state.map);
     entity.construction ??= 0;
+    if (
+      entity.reinforcementRemaining !== undefined &&
+      (entity.kind !== "reinforcement-outpost" ||
+        entity.construction > 0 ||
+        !Number.isSafeInteger(entity.reinforcementRemaining) ||
+        entity.reinforcementRemaining < 0 ||
+        entity.reinforcementRemaining > 30 * TICKS_PER_SECOND)
+    )
+      throw new Error("Invalid reinforcement timer in snapshot");
+    // Earlier Outpost builds allowed up to 30 seconds left in a cycle.
+    if (entity.reinforcementRemaining !== undefined)
+      entity.reinforcementRemaining = Math.min(
+        entity.reinforcementRemaining,
+        REINFORCEMENT_INTERVAL_TICKS,
+      );
     entity.repair ??= null;
     entity.nextRepairTick ??= 0;
     if (

@@ -1,0 +1,15 @@
+import { TICKS_PER_SECOND, type UnitDefinition } from "@bac/shared";
+
+export const reinforcementOutpostDefinition: UnitDefinition = {
+  name: "Reinforcement Outpost",
+  description: "Deploys a Sentinel every 25 seconds after construction",
+  category: "building",
+  behavior: "stationary",
+  health: 500,
+  cost: 450,
+  buildTicks: 30 * TICKS_PER_SECOND,
+  radius: 600,
+  vision: 5000,
+  shield: 0,
+  armor: "structure",
+};

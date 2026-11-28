@@ -36,7 +36,8 @@ export type EntityKind =
   | "attack-dog"
   | "observation-tower"
   | "crystal-extractor"
-  | "engineer";
+  | "engineer"
+  | "reinforcement-outpost";
 
 /** Stationary kinds that occupy tiles and block movement. */
 export type BuildingKind =
@@ -50,7 +51,8 @@ export type BuildingKind =
   | "refinery"
   | "storm-beacon"
   | "observation-tower"
-  | "crystal-extractor";
+  | "crystal-extractor"
+  | "reinforcement-outpost";
 
 /** Mobile kinds produced at a headquarters or a port (see `producer`). */
 export type UnitKind = Exclude<EntityKind, BuildingKind>;
@@ -378,6 +380,8 @@ export interface Entity extends Point {
   rallyOverrides?: Partial<Record<RallyCategory, Point>>;
   /** Construction ticks left; a building is inactive until this reaches 0. */
   construction: number;
+  /** Outpost ticks until a Sentinel is ready. Zero holds one pending unit. */
+  reinforcementRemaining?: number;
   /**
    * An ongoing repair: `amount` health was paid for and is restored evenly
    * over the repair's fixed duration; `remaining` ticks are left.

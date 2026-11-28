@@ -29,6 +29,7 @@ import {
   IRON_DOME_MUZZLE,
   IRON_DOME_TEXTURE_SIZE,
 } from "./units/iron-dome";
+import { drawReinforcementOutpost } from "./units/reinforcement-outpost";
 import { drawPort } from "./units/port";
 import { drawGunboat } from "./units/gunboat";
 import { drawJetSki, drawWarship } from "./units/naval";
@@ -408,6 +409,15 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     hitRadius: 1200,
     symbol: "⚓",
     damageMarks: true,
+    wreckSmoke: true,
+  },
+  "reinforcement-outpost": {
+    draw: drawReinforcementOutpost,
+    textureSize: 128,
+    displaySize: 68,
+    selectionRadius: 24,
+    hitRadius: 650,
+    symbol: "⌂",
     wreckSmoke: true,
   },
   gunboat: {

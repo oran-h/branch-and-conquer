@@ -17,6 +17,7 @@ import { resolveBaseBlasts } from "./systems/base-blast";
 import { resolveWrecks } from "./systems/crashes";
 import { separateFlyers } from "./systems/flight";
 import { resolveDrones } from "./systems/drones";
+import { resolveReinforcements } from "./systems/reinforcement-outpost";
 import { resolveRecons } from "./systems/recon";
 import { resolveRepairs } from "./buildings/repair";
 import { maintainTunnels, updateTunnelUnit } from "./tunnels/transit";
@@ -85,6 +86,7 @@ export function step(
   if (state.tunnels.length) maintainTunnels(state);
   resolveCableCar(state);
   resolveSupplyDrops(state);
+  resolveReinforcements(state);
   updateCamouflage(state);
   revealVision(state);
   resolveBaseBlasts(state, observer);
