@@ -227,6 +227,43 @@ describe("Reinforcement Outpost", () => {
     },
   );
 
+  it.each([0, 1] as const)(
+    "lets only one of two simultaneous Outposts take the last slot for player %i",
+    (owner) => {
+      const { state, outpost: first } = setup(owner);
+      const second = spawnEntity(
+        state,
+        "reinforcement-outpost",
+        owner,
+        tileCenter(13, 33),
+      );
+      for (let i = 0; i < POPULATION_LIMIT - 1; i++)
+        spawnEntity(state, "harvester", owner, tileCenter(8, 37));
+      first.reinforcementRemaining = 1;
+      second.reinforcementRemaining = 1;
+
+      step(state);
+      expect(recruits(state)).toHaveLength(1);
+      const [served, held] =
+        first.reinforcementRemaining === interval
+          ? [first, second]
+          : [second, first];
+      expect(served.reinforcementRemaining).toBe(interval);
+      expect(held.reinforcementRemaining).toBe(0);
+      expect(reinforcementStatus(state, held).status).toBe("unit-cap");
+
+      step(state);
+      expect(recruits(state)).toHaveLength(1);
+      expect(held.reinforcementRemaining).toBe(0);
+
+      state.entities.find((entity) => entity.kind === "harvester")!.health = 0;
+      step(state);
+      expect(recruits(state)).toHaveLength(2);
+      expect(held.reinforcementRemaining).toBe(interval);
+      expect(served.reinforcementRemaining).toBe(interval - 2);
+    },
+  );
+
   it("holds at the shared cap and loses the recruit when destroyed", () => {
     const { state, outpost } = setup();
     for (let i = 0; i < POPULATION_LIMIT; i++)
