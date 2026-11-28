@@ -52,6 +52,50 @@ describe("Reinforcement Outpost", () => {
     },
   );
 
+  it.each([0, 1] as const)(
+    "counts strongpoint occupants for player %i",
+    (owner) => {
+      const { state, outpost } = setup(owner);
+      state.map.terrain.fill(0);
+      const building = state.garrisons![0]!;
+      building.owner = owner;
+      building.occupants = Array.from({ length: 3 }, (_, index) =>
+        spawnEntity(state, "soldier", owner, tileCenter(29 + index, 5)),
+      );
+      state.entities = state.entities.filter(
+        (entity) => !building.occupants.includes(entity),
+      );
+      for (let i = 0; i < POPULATION_LIMIT - 3; i++)
+        spawnEntity(state, "harvester", owner, tileCenter(10, 10));
+      outpost.reinforcementRemaining = 0;
+      step(state);
+      expect(recruits(state)).toHaveLength(0);
+      expect(outpost.reinforcementRemaining).toBe(0);
+      expect(reinforcementStatus(state, outpost).status).toBe("unit-cap");
+
+      expect(
+        submitCommand(state, {
+          type: "exit-garrison",
+          playerId: owner,
+          tick: state.tick,
+          garrisonId: building.id,
+        }),
+      ).toEqual({ ok: true });
+      step(state);
+      expect(building.occupants).toHaveLength(0);
+      expect(recruits(state)).toHaveLength(3);
+      expect(outpost.reinforcementRemaining).toBe(0);
+      expect(reinforcementStatus(state, outpost).status).toBe("unit-cap");
+
+      state.entities.find((entity) => entity.kind === "harvester")!.health = 0;
+      step(state);
+      expect(recruits(state)).toHaveLength(4);
+      expect(outpost.reinforcementRemaining).toBe(interval);
+      step(state);
+      expect(recruits(state)).toHaveLength(4);
+    },
+  );
+
   it("places through the build command while headquarters production continues", () => {
     const { state, outpost } = setup();
     state.entities = state.entities.filter(

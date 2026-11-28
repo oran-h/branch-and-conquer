@@ -9,6 +9,7 @@ import { isGroundUnit, isUnit, tileOf } from "../buildings/occupancy";
 import { pendingProduction, queuedUnits } from "../commands/producers";
 import { spawnEntity } from "../entities";
 import { event } from "../events";
+import { countGarrisonOccupants } from "../garrisons/state";
 import { distance } from "../geometry";
 import { canStand } from "../pathfinding";
 import { countCableCarPassengers } from "./cable-car";
@@ -58,7 +59,8 @@ function readyReinforcement(state: GameState, outpost: Entity) {
       queuedUnits(state, owner) +
       pendingProduction(state, owner).length +
       countCableCarPassengers(state, owner) +
-      countTransportPassengers(state, owner) >=
+      countTransportPassengers(state, owner) +
+      countGarrisonOccupants(state, owner) >=
     POPULATION_LIMIT
   )
     return { status: "unit-cap" } as const;
