@@ -19,6 +19,8 @@ export const VEHICLE_KINDS: ReadonlySet<EntityKind> = new Set<EntityKind>([
   "bulldozer",
   "troop-transport",
   "gunboat",
+  "jet-ski",
+  "warship",
 ]);
 
 export function targetClass(kind: EntityKind): TargetClass {
@@ -44,6 +46,12 @@ export const TARGET_RULES: Partial<Record<EntityKind, TargetRule>> = {
     automatic: ["vehicle"],
     ordered: ["vehicle", "building"],
     reason: "RPG soldiers can only attack vehicles and buildings.",
+  },
+  // The Attack Dog (#423) bites infantry only.
+  "attack-dog": {
+    automatic: ["infantry"],
+    ordered: ["infantry"],
+    reason: "Attack Dogs can only bite infantry.",
   },
   // The UAV (#589) never picks a target by itself: it fires only where its
   // player orders, so its 15 munitions are spent on the player's choices.

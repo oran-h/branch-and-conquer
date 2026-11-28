@@ -1,7 +1,7 @@
 import type { Entity } from "@bac/shared";
-import { ARMOR_LABELS, DEFINITIONS, WEAPON_LABELS } from "@bac/content";
+import { DEFINITIONS, WEAPON_LABELS } from "@bac/content";
 import { $ } from "./dom";
-import { weaponEffect } from "./damage-class-text";
+import { armorText, weaponEffect } from "./damage-class-text";
 
 /** Weapon and armor class of the selected unit, shown below its damage. */
 export function classesStat(): string {
@@ -23,8 +23,8 @@ export function updateClassesStat(selected: Entity[]): void {
   const stat = $("selection-classes");
   stat.hidden = !def?.weapon;
   if (!def?.weapon) return;
-  const effect = weaponEffect(def.weapon);
-  const text = `${WEAPON_LABELS[def.weapon]} · ${ARMOR_LABELS[def.armor]} armor${effect ? ` · ${effect}` : ""}`;
+  const effect = weaponEffect(def.weapon.class);
+  const text = `${WEAPON_LABELS[def.weapon.class]} · ${armorText(def)}${effect ? ` · ${effect}` : ""}`;
   const value = $("classes-value");
   if (value.textContent !== text) value.textContent = text;
 }

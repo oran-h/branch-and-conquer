@@ -10,6 +10,7 @@ import {
   HARVEST_CAPACITY,
   UPGRADES,
   UPGRADE_KINDS,
+  tileCenter,
 } from "@bac/content";
 import { formatMatchTime } from "../ui/match-summary";
 
@@ -30,6 +31,7 @@ export type FeedKind =
   | "building-lost"
   | "building-finished"
   | "building-captured"
+  | "smoke-screen"
   | "unit-produced"
   | "under-attack"
   | "research"
@@ -109,6 +111,21 @@ export class EventFeed {
         else if (e.type === "crystal-pickup" && e.owner === 0)
           this.warnLowCrystal(state, e.to, tick);
       }
+      // A Smoke Screen laid on the tick just stepped (#630): public, so both
+      // sides hear of the other's too.
+      for (const screen of state.smokeScreens)
+        if (screen.startTick === tick)
+          this.add(
+            "smoke-screen",
+            tick,
+            tileCenter(screen.tileX, screen.tileY),
+            {
+              text:
+                screen.owner === 0
+                  ? "Smoke Screen laid"
+                  : "Enemy Smoke Screen laid",
+            },
+          );
       for (const entity of state.entities) {
         const before = this.known.get(entity.id);
         // Both ends of a capture were observed, so this tells only what the

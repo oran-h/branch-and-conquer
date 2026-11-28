@@ -58,7 +58,7 @@ async function stageRangeRings(page: Page) {
     unit.x = hq.x + 4500;
     unit.y = hq.y + 4000;
     unit.order = { type: "idle" };
-    unit.path = [];
+    unit.movement!.path = [];
     return { id: unit.id, x: unit.x, y: unit.y };
   });
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());
@@ -120,7 +120,7 @@ test("range-ring setting hides both rings and survives a reload", async ({
   await expect
     .poll(() => enemyRing(page))
     .toEqual({
-      range: DEFINITIONS.soldier.range,
+      range: DEFINITIONS.soldier.weapon!.range,
       x: off.enemy.x,
       y: off.enemy.y,
     });
@@ -138,7 +138,7 @@ test("range-ring setting hides both rings and survives a reload", async ({
   await expect
     .poll(() => enemyRing(page))
     .toEqual({
-      range: DEFINITIONS.soldier.range,
+      range: DEFINITIONS.soldier.weapon!.range,
       x: restored.enemy.x,
       y: restored.enemy.y,
     });

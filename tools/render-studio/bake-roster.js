@@ -17,6 +17,7 @@ import {
   buildPbrTurret,
 } from "./roster-3d.js";
 import { loadTacticalSoldier } from "./soldier-rig.js";
+import { buildJetSki, buildWarship, navalMaterials } from "./naval-3d.js";
 
 function yawForScreenAngle(angle) {
   return Math.PI / 2 - angle;
@@ -138,6 +139,11 @@ async function bakeGrid({
 }
 
 async function run() {
+  const only = new URLSearchParams(window.location.search).get("only");
+  const filterSet = only ? new Set(only.split(",")) : null;
+  const navalOnly =
+    filterSet &&
+    [...filterSet].every((kind) => kind === "jet-ski" || kind === "warship");
   let resolveAssets;
   const assetsLoaded = new Promise((r) => {
     resolveAssets = r;
@@ -145,11 +151,10 @@ async function run() {
   const manager = new THREE.LoadingManager(() => resolveAssets());
   const loader = new THREE.TextureLoader(manager);
 
-  const teamMats = [
-    createMilitaryMaterials(loader, 0),
-    createMilitaryMaterials(loader, 1),
-  ];
-  await assetsLoaded;
+  const teamMats = navalOnly
+    ? [navalMaterials(0), navalMaterials(1)]
+    : [createMilitaryMaterials(loader, 0), createMilitaryMaterials(loader, 1)];
+  if (!navalOnly) await assetsLoaded;
   await new Promise((r) => setTimeout(r, 250));
 
   const soldierPoses = [
@@ -210,6 +215,24 @@ async function run() {
   ];
 
   const specs = [
+    {
+      key: "jet-ski",
+      build: buildJetSki,
+      frameSize: 112,
+      frustum: 1.62,
+      lookY: 0.48,
+      columns: 16,
+      castGroundShadow: false,
+    },
+    {
+      key: "warship",
+      build: buildWarship,
+      frameSize: 192,
+      frustum: 2.78,
+      lookY: 0.66,
+      columns: 16,
+      castGroundShadow: false,
+    },
     // Ground Vehicles & Economy (16 headings, unified ~34.5 px/unit)
     {
       key: "heavy-harvester",
@@ -325,8 +348,6 @@ async function run() {
     },
   ];
 
-  const only = new URLSearchParams(window.location.search).get("only");
-  const filterSet = only ? new Set(only.split(",")) : null;
   const results = {};
   for (const team of [0, 1]) {
     const mats = teamMats[team];
@@ -361,7 +382,11 @@ async function run() {
         castGroundShadow: s.castGroundShadow ?? true,
         shadowOpacity: s.shadowOpacity ?? 0.38,
         buildCell: (col) => {
-          const obj = s.build(mats);
+          const obj = s.build(
+            s.key === "jet-ski" || s.key === "warship"
+              ? navalMaterials(team)
+              : mats,
+          );
           if (s.columns > 1) {
             obj.rotation.y = yawForScreenAngle((col * Math.PI * 2) / s.columns);
           } else {

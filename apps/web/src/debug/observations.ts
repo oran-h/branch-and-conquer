@@ -5,6 +5,13 @@ import { view } from "../game/session";
 import { drawnAirstrikeAim } from "../rendering/airstrikes";
 import { drawnDamage, type DrawnDamage } from "../rendering/damage";
 import { drawnSmoke, type DrawnSmoke } from "../rendering/smoke";
+import { drawnPins, type DrawnPin } from "../rendering/pins";
+import { drawnHulls, type DrawnHull } from "../rendering/hull-markers";
+import {
+  drawnSmokeScreens,
+  type DrawnSmokeScreen,
+} from "../rendering/smoke-screens";
+import { drawnSightPreview } from "../rendering/buildings";
 import { drawnExtractorClaim } from "../rendering/buildings";
 import { $ } from "../ui/dom";
 declare global {
@@ -28,6 +35,15 @@ declare global {
       damaged: () => DrawnDamage[];
       /** Smoke sources drawn in the last rendered frame, in world units. */
       smoke: () => DrawnSmoke[];
+      /** Units drawn with an Attack Dog's pin marker in the last frame (#423). */
+      pins: () => DrawnPin[];
+      /** Units drawn with a chassis-front marker in the last frame (#633). */
+      hulls: () => DrawnHull[];
+      /** Smoke Screens drawn in the last frame (#630). */
+      smokeScreens: () => DrawnSmokeScreen[];
+      /** The Observation Tower reveal ring the last preview frame drew (#351). */
+      sightPreview: () =>
+        { tileX: number; tileY: number; radius: number } | undefined;
       /** The field the Crystal Extractor preview ringed last frame (#350). */
       extractorClaim: () => number | undefined;
     };
@@ -84,6 +100,13 @@ export function installObservations(battle: BattleScene): void {
     airstrikeAim: () => drawnAirstrikeAim().map((tile) => ({ ...tile })),
     damaged: () => drawnDamage().map((drawn) => ({ ...drawn })),
     smoke: () => drawnSmoke().map((source) => ({ ...source })),
+    pins: () => drawnPins().map((pin) => ({ ...pin })),
+    hulls: () => drawnHulls().map((hull) => ({ ...hull })),
+    smokeScreens: () => drawnSmokeScreens().map((cloud) => ({ ...cloud })),
+    sightPreview: () => {
+      const ring = drawnSightPreview();
+      return ring && { ...ring };
+    },
     extractorClaim: () => drawnExtractorClaim(),
     screenPoint: (id: number) => {
       const e = view.state.entities.find((e) => e.id === id);

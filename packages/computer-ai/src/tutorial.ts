@@ -9,6 +9,8 @@ import {
   airstrikeDrops,
   CONSTRUCTIBLE_KINDS,
   DEFINITIONS,
+  hasWeapon,
+  TARGET_RULES,
   UNIT_KINDS,
 } from "@bac/content";
 import {
@@ -44,7 +46,11 @@ export const TUTORIAL_KINDS = {
   unit: cheapest(
     UNIT_KINDS.filter(
       (k) =>
-        DEFINITIONS[k].behavior === "combat" && DEFINITIONS[k].weapon !== null,
+        DEFINITIONS[k].behavior === "combat" &&
+        hasWeapon(k) &&
+        // The lesson's attack needs a weapon that hits any enemy, so not a
+        // specialist such as the RPG Soldier or the Attack Dog (#423).
+        !TARGET_RULES[k],
     ),
   ),
   building: cheapest(
@@ -99,13 +105,12 @@ const finishedBuildings = (state: Readonly<GameState>) =>
     (e) =>
       e.owner === HUMAN &&
       e.kind !== "headquarters" &&
-      DEFINITIONS[e.kind].speed === 0 &&
+      !DEFINITIONS[e.kind].movement &&
       e.construction === 0,
   ).length;
 
 const isArmed = (e: Entity) =>
-  DEFINITIONS[e.kind].behavior === "combat" &&
-  DEFINITIONS[e.kind].weapon !== null;
+  DEFINITIONS[e.kind].behavior === "combat" && hasWeapon(e.kind);
 
 const isFighter = (e: Entity) =>
   e.owner === HUMAN && DEFINITIONS[e.kind].behavior === "combat";
@@ -269,7 +274,7 @@ export class Tutorial {
       (e) =>
         isFighter(e) &&
         Math.hypot(e.x - walker.x, e.y - walker.y) <=
-          DEFINITIONS[e.kind].range + TILE,
+          (DEFINITIONS[e.kind].weapon?.range ?? 0) + TILE,
     );
     if (canObserve(state, HUMAN, walker) && near) {
       this.walkerStopped = true;
@@ -398,7 +403,7 @@ export class Tutorial {
       case "build":
         return (
           has("build") ||
-          own.some((e) => DEFINITIONS[e.kind].speed === 0 && e.construction > 0)
+          own.some((e) => !DEFINITIONS[e.kind].movement && e.construction > 0)
         );
       case "scout": {
         const fighters = new Set(own.filter(isFighter).map((e) => e.id));

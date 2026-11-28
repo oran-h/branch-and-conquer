@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { selectBattlefield, startMode } from "./menu-helpers";
 
 async function roster(page: import("@playwright/test").Page) {
   return page.evaluate(() => {
@@ -98,7 +99,7 @@ test("Armored Defense and mode isolation", async ({ page }) => {
   ]);
   expect(initial.reserveAndQueue).toEqual([240, 240]);
   await page.locator("#pause-menu").click();
-  await page.getByRole("button", { name: /Survival ·/ }).click();
+  await startMode(page, "survival");
   await page.getByRole("button", { name: /^Pause/ }).click();
   const survival = await roster(page);
   expect(survival.opening).toBe("standard");
@@ -107,7 +108,7 @@ test("Armored Defense and mode isolation", async ({ page }) => {
     [],
   ]);
   await page.locator("#pause-menu").click();
-  await page.getByRole("button", { name: /Play the tutorial/ }).click();
+  await page.locator("#start-tutorial").click();
   await expect.poll(async () => (await roster(page)).opening).toBe("standard");
   expect((await roster(page)).units[0]).toEqual([
     "harvester",
@@ -135,7 +136,7 @@ for (const opening of ["economy", "armored-defense"] as const) {
       name: /Continue saved match/,
     });
     await expect(continued).toBeVisible();
-    await page.locator("#battlefield-choice").selectOption("random");
+    await selectBattlefield(page, "random");
     const layout = await page.locator("#start-screen").evaluate((el) => {
       const overlay = el.getBoundingClientRect();
       const controls = [

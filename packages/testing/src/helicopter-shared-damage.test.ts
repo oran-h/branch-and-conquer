@@ -28,7 +28,7 @@ const entrances = (g: ReturnType<typeof tunnelGame>) =>
 function soldier(s: GameState, owner: PlayerId, x: number, y: number): Entity {
   const e = spawnEntity(s, "soldier", owner, { x, y });
   e.order = { type: "idle" };
-  e.nextAttack = Number.MAX_SAFE_INTEGER;
+  e.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
   return e;
 }
 

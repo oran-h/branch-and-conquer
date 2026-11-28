@@ -234,7 +234,7 @@ describe("Iron Dome against airstrikes", () => {
     expect(event!.to.y).toBe(10.5 * TILE);
     expect(
       Math.hypot(event!.to.x - batteries[0]!.x, event!.to.y - batteries[0]!.y),
-    ).toBeLessThanOrEqual(DOME.range);
+    ).toBeLessThanOrEqual(DOME.weapon!.range);
     expect(event!.tick - startTick).toBeLessThan(126);
   });
 
@@ -247,13 +247,13 @@ describe("Iron Dome against airstrikes", () => {
       if (hit) tick = hit.tick;
     }
     expect(tick).toBeGreaterThan(0);
-    expect(batteries[0]!.nextAttack).toBe(tick + DOME.cooldown);
+    expect(batteries[0]!.weapon!.nextAttack).toBe(tick + DOME.weapon!.cooldown);
   });
 
   it("needs only one dome: extra domes do not fire at a plane that is already gone", () => {
     const { s, batteries } = scenario(3);
     expect(runPass(s)).toHaveLength(1);
-    expect(batteries.filter((b) => b.nextAttack > 0)).toHaveLength(1);
+    expect(batteries.filter((b) => b.weapon!.nextAttack > 0)).toHaveLength(1);
   });
 
   it("needs the plane on ground its owner has explored, like every weapon", () => {
@@ -282,7 +282,7 @@ describe("Iron Dome against airstrikes", () => {
     const far = dome(s, 1, 20, 20);
     const targets = [19, 20, 21].map((x) => harvester(s, 1, x, 10));
     // The row is ten tiles from the dome, beyond a six tile range.
-    expect(Math.abs(far.y - 10.5 * TILE)).toBeGreaterThan(DOME.range);
+    expect(Math.abs(far.y - 10.5 * TILE)).toBeGreaterThan(DOME.weapon!.range);
     strike(s, 20, 10);
     expect(runPass(s)).toHaveLength(0);
     for (const t of targets) expect(damageTaken(t)).toBe(AIRSTRIKE_DAMAGE);

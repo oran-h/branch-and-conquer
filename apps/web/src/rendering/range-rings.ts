@@ -42,7 +42,7 @@ export function highGroundRangeRadius(
   entity: Entity,
   showAttackRangeRings: boolean,
 ): number | null {
-  const baseRange = DEFINITIONS[entity.kind].range;
+  const baseRange = DEFINITIONS[entity.kind].weapon?.range ?? 0;
   if (
     baseRange <= 0 ||
     entityElevation(state, entity) <= 0 ||
@@ -74,8 +74,8 @@ export function rangeRings(
   const rings = new Map<string, RangeRing>();
   for (const entity of own) {
     if (entity.tunnel) continue;
-    const range = DEFINITIONS[entity.kind].range;
-    if (range <= 0) continue;
+    const range = DEFINITIONS[entity.kind].weapon?.range;
+    if (range === undefined) continue;
     if (entity.kind === "artillery" && !onlyArtillery) continue;
     const at = options.position?.(entity) ?? { x: entity.x, y: entity.y };
     const ring = { range, x: Math.round(at.x), y: Math.round(at.y) };
@@ -114,8 +114,8 @@ export function enemyHoverRangeRing(
 ): RangeRing | null {
   if (options.hidden || !enemy || enemy.owner !== 1 || enemy.health <= 0)
     return null;
-  const range = DEFINITIONS[enemy.kind].range;
-  if (range <= 0) return null;
+  const range = DEFINITIONS[enemy.kind].weapon?.range;
+  if (!range) return null;
   const at = options.position?.(enemy) ?? enemy;
   return { range, x: Math.round(at.x), y: Math.round(at.y) };
 }

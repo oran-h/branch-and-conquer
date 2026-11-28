@@ -6,6 +6,8 @@ import { DEFINITIONS } from "@bac/content";
 function siteHint(kind: ConstructibleKind): string {
   if (kind === "refinery")
     return "Choose explored ground near active crystals. Escape or right click cancels.";
+  if (kind === "observation-tower")
+    return "Choose a site in your territory; the dotted ring shows what it will reveal once built. Escape or right click cancels.";
   if (kind === "crystal-extractor")
     return "Choose a site within 2 tiles of a crystal field no extractor mines yet; the ringed field is the one it will mine. Escape or right click cancels.";
   return kind === "port"

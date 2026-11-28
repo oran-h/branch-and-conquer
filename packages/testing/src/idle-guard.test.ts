@@ -37,7 +37,7 @@ function stageAssist(state: GameState, owner: PlayerId) {
   const enemyOwner = other(owner);
   const dir = owner === 0 ? 1 : -1;
   const origin = tileCenter(20, 20);
-  const range = DEFINITIONS.soldier.range;
+  const range = DEFINITIONS.soldier.weapon!.range;
 
   const front = idle(spawnEntity(state, "soldier", owner, origin));
   const rearPost = {
@@ -79,7 +79,7 @@ describe("Idle combat unit bounded ally-assist (#509)", () => {
       const enemyOwner = other(owner);
       const dir = owner === 0 ? 1 : -1;
       const post = tileCenter(20, 20);
-      const range = DEFINITIONS.soldier.range;
+      const range = DEFINITIONS.soldier.weapon!.range;
 
       const lone = idle(spawnEntity(state, "soldier", owner, post));
       idle(
@@ -243,7 +243,7 @@ describe("Idle combat unit bounded ally-assist (#509)", () => {
       const rear = idle(spawnEntity(state, "soldier", owner, rearPost));
       const flyer = idle(
         spawnEntity(state, "aircraft", enemyOwner, {
-          x: origin.x + dir * (DEFINITIONS.aircraft.range - 200),
+          x: origin.x + dir * (DEFINITIONS.aircraft.weapon!.range - 200),
           y: origin.y,
         }),
       );

@@ -334,3 +334,29 @@ test("the manual lists every trainable unit from the game data, and the menu cou
   await search(page).fill("each shot heals nearby allies");
   await expect(terms(page)).toHaveText([DEFINITIONS.medic.name]);
 });
+
+test("both drone entries identify the ground interception counters (#621)", async ({
+  page,
+}, testInfo) => {
+  await openFromMenu(page);
+  for (const ability of ["Recon drone", "Strike drone"]) {
+    await search(page).fill(ability);
+    const entry = descriptionOf(page, `Headquarters → ${ability}`);
+    for (const kind of [
+      "soldier",
+      "shielded-sentinel",
+      "medic",
+      "machine-gunner",
+      "turret",
+      "flak-truck",
+      "iron-dome",
+    ] as const) {
+      await expect(entry).toContainText(DEFINITIONS[kind].name);
+    }
+    await expect(entry).not.toContainText("Rifles that can aim at the air");
+    await entry.scrollIntoViewIfNeeded();
+    await page.screenshot({
+      path: testInfo.outputPath(`${ability.replace(" ", "-")}.png`),
+    });
+  }
+});

@@ -40,29 +40,27 @@ export const RECORD_LIMIT = 20;
 const OUTCOMES: readonly Outcome[] = ["blue", "red", "draw"];
 
 /** FNV-1a: a short, stable fingerprint of a string. */
-function fingerprint(text: string): string {
-  let hash = 0x811c9dc5;
+function hashText(text: string, seed = 0x811c9dc5): number {
+  let hash = seed;
   for (let i = 0; i < text.length; i++) {
     hash ^= text.charCodeAt(i);
     hash = Math.imul(hash, 0x01000193);
   }
-  return (hash >>> 0).toString(16).padStart(8, "0");
+  return hash >>> 0;
 }
 
-let contentText: string | undefined;
+function fingerprint(text: string, seed?: number): string {
+  return hashText(text, seed).toString(16).padStart(8, "0");
+}
 
-/**
- * Identifies the rules a match was played under: every unit, building and
- * rule value in the game content, plus the battlefield size and map identity. A balance change
- * or a new map gives a new identity, so its results are not ranked against
- * matches played under other rules.
- */
-export function rulesetId(
-  map: Pick<Battlefield, "width" | "height" | "id" | "generatorVersion">,
-): string {
+let contentHash: number | undefined;
+
+function recordContentHash(): number {
+  if (contentHash !== undefined) return contentHash;
+
   // Map metadata is represented separately below. Keep existing records for
   // Verdant Divide when the catalog or art for another map changes.
-  contentText ??= JSON.stringify(content, (key, value: unknown) => {
+  const contentText = JSON.stringify(content, (key, value: unknown) => {
     switch (key) {
       case "OPENINGS":
       case "OPENING_BUDGET":
@@ -83,6 +81,23 @@ export function rulesetId(
         return value;
     }
   });
+  const hash = hashText(contentText);
+  // Same gameplay values before/after the movement and weapon migration.
+  // Continue hashing the map suffix from the old seed so existing records
+  // stay comparable, including different random-map generator versions.
+  contentHash = hash === 0xc8481063 ? 0xa5000172 : hash;
+  return contentHash;
+}
+
+/**
+ * Identifies the rules a match was played under: every unit, building and
+ * rule value in the game content, plus the battlefield size and map identity. A balance change
+ * or a new map gives a new identity, so its results are not ranked against
+ * matches played under other rules.
+ */
+export function rulesetId(
+  map: Pick<Battlefield, "width" | "height" | "id" | "generatorVersion">,
+): string {
   const versionSuffix =
     map.id === "random" && map.generatorVersion
       ? `:v${map.generatorVersion}`
@@ -96,7 +111,8 @@ export function rulesetId(
       ? `|${JSON.stringify(content.SUPPLY_SITES[map.id])}`
       : "";
   return fingerprint(
-    `${contentText}|${map.width}x${map.height}${mapKey}${alpineSupplySites}`,
+    `|${map.width}x${map.height}${mapKey}${alpineSupplySites}`,
+    recordContentHash(),
   );
 }
 
@@ -149,7 +165,8 @@ export function recordOf(state: GameState): MatchRecord | undefined {
   if (
     state.outcome === "playing" ||
     state.mode === "survival" ||
-    state.mode === "naval"
+    state.mode === "naval" ||
+    state.mode === "laboratory"
   )
     return undefined;
   const side = ({ gathered, produced, lost }: SideRecord) => ({

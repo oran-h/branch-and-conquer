@@ -16,6 +16,7 @@ import { canObserve, pointExplored } from "../observation";
 import { setOrder } from "../orders";
 import { findPath, walkable } from "../pathfinding";
 import { ARRIVAL_DISTANCE, move } from "./movement";
+import { releasePin } from "./pin";
 
 export const CABLE_CAR_CAPACITY = 4;
 const TRAVEL_TICKS = 5 * TICKS_PER_SECOND;
@@ -274,7 +275,10 @@ export function resolveCableCar(state: GameState): void {
     }
     delete cableCar.boardingSince;
     const boarded = new Set(passengers.map((unit) => unit.id));
-    for (const unit of passengers) setOrder(unit, { type: "idle" });
+    for (const unit of passengers) {
+      setOrder(unit, { type: "idle" });
+      releasePin(state, unit);
+    }
     state.entities = state.entities.filter((unit) => !boarded.has(unit.id));
   }
   cableCar.journey = {

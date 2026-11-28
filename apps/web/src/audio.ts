@@ -78,9 +78,9 @@ export function soundCategory(kind: SoundKind): SoundCategory {
 
 let enabled = true;
 /** Master volume from 0 (silent) to 1. */
-let volume = 0.8;
+let volume = 1;
 const categoryVolume: Record<SoundCategory, number> = {
-  music: 0.6,
+  music: 1,
   combat: 1,
   interface: 1,
 };

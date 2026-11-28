@@ -8,15 +8,14 @@ export const tankDefinition: UnitDefinition = {
   health: 450,
   cost: 300,
   buildTicks: 300,
-  speed: 55,
+  movement: { speed: 55 },
   radius: 300,
-  damage: 60,
-  range: 3500,
+  weapon: { class: "cannon", damage: 60, range: 3500, cooldown: 45 },
   vision: 5000,
-  cooldown: 45,
   shield: 0,
   armor: "heavy",
-  weapon: "cannon",
+  // Directional armor (#633): starting values for controlled trials.
+  directionalArmor: { front: 75, side: 100, rear: 150 },
   // Ground-only heavy armor (#429); vulnerable to air raids if unescorted.
   targets: ["ground"],
 };

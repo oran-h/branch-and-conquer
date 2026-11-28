@@ -367,7 +367,7 @@ describe("units following an entity in a crowd (#183)", () => {
       results.push(move(state, chaser, target));
     expect(results).not.toContain("arrived");
     // As on main: after 20 blocked ticks it re-plans around the wall.
-    expect(chaser.path.length).toBeGreaterThan(0);
+    expect(chaser.movement!.path.length).toBeGreaterThan(0);
   });
 
   it("settles the same unit when it is a move order's destination", () => {
@@ -395,15 +395,17 @@ describe("passable units in a crowd (#183, #226)", () => {
   ): Entity {
     const mover = spawnIdle(state, "harvester", 0, tileCenter(16, 10));
     expect(move(state, mover, CLICK, { settleInCrowd: true })).toBe("moving");
-    const next = mover.path[0]!;
+    const next = mover.movement!.path[0]!;
     const length = distance(mover, next);
     const reach =
-      DEFINITIONS.harvester.speed + DEFINITIONS.harvester.radius * 2 - 1;
+      DEFINITIONS.harvester.movement!.speed +
+      DEFINITIONS.harvester.radius * 2 -
+      1;
     blockers({
       x: Math.round(mover.x + ((next.x - mover.x) / length) * reach),
       y: Math.round(mover.y + ((next.y - mover.y) / length) * reach),
     });
-    mover.blockedTicks = 19;
+    mover.movement!.blockedTicks = 19;
     return mover;
   }
 
@@ -416,7 +418,7 @@ describe("passable units in a crowd (#183, #226)", () => {
       spawnIdle(state, "harvester", 1, spot);
     });
     expect(move(state, mover, CLICK, { settleInCrowd: true })).toBe("blocked");
-    expect(mover.path.length).toBeGreaterThan(0);
+    expect(mover.movement!.path.length).toBeGreaterThan(0);
   });
 
   it("does not count its own idle Harvester in the way as the idle blocker", () => {
@@ -431,7 +433,7 @@ describe("passable units in a crowd (#183, #226)", () => {
       spawnIdle(state, "harvester", 0, spot);
     });
     expect(move(state, mover, CLICK, { settleInCrowd: true })).toBe("blocked");
-    expect(mover.path.length).toBeGreaterThan(0);
+    expect(mover.movement!.path.length).toBeGreaterThan(0);
   });
 
   it("still settles beside a blocking idle enemy when an enemy stands on its destination", () => {

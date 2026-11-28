@@ -15,10 +15,12 @@ export function fly(
   entity: Entity,
   destination: Point,
 ): boolean {
-  entity.path = [];
+  const movement = DEFINITIONS[entity.kind].movement;
+  if (!movement || !entity.movement) return false;
+  entity.movement.path = [];
   const length = distance(entity, destination);
   if (length < ARRIVAL) return true;
-  const speed = Math.min(DEFINITIONS[entity.kind].speed, length);
+  const speed = Math.min(movement.speed, length);
   const x = Math.round(
     entity.x + ((destination.x - entity.x) / length) * speed,
   );

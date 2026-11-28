@@ -30,6 +30,7 @@ import { isReconContact } from "../rendering/recon-contacts";
 import { drawMinimapTeamMarker } from "../rendering/team-markers";
 import { settings } from "../settings";
 import { tacticalMarkers } from "../game/tactical-markers";
+import { flagCloth, minimapRallyFlags } from "../rendering/rally-flags";
 
 /** Minimap pixels per battlefield tile. */
 const TILE_SIZE = 4;
@@ -400,6 +401,25 @@ export class Minimap {
       c.moveTo(x - 3, y - 5);
       c.lineTo(x + 6, y - 2);
       c.lineTo(x - 3, y + 1);
+      c.closePath();
+      c.fill();
+    }
+
+    // Category rally points (#544), so the player sees where each gathers.
+    for (const flag of minimapRallyFlags(state)) {
+      const x = flag.point.x * toMini;
+      const y = flag.point.y * toMini;
+      c.strokeStyle = "#18251b";
+      c.lineWidth = 2;
+      c.beginPath();
+      c.moveTo(x - 3, y + 4);
+      c.lineTo(x - 3, y - 5);
+      c.stroke();
+      c.fillStyle = `#${flag.color.toString(16).padStart(6, "0")}`;
+      c.beginPath();
+      flagCloth(flag.shape, 9).forEach(([dx, dy], k) =>
+        k ? c.lineTo(x - 3 + dx, y - 5 + dy) : c.moveTo(x - 3 + dx, y - 5 + dy),
+      );
       c.closePath();
       c.fill();
     }

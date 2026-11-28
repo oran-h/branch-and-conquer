@@ -339,7 +339,7 @@ describe("Iron Dome interception (#474)", () => {
     const state = battlefield();
     const target = place(state, "tank", 1, OPEN_TARGET.x, OPEN_TARGET.y);
     const [dome] = domesBesideFlight(state);
-    expect(DEFINITIONS["iron-dome"].damage).toBeGreaterThanOrEqual(
+    expect(DEFINITIONS["iron-dome"].weapon!.damage).toBeGreaterThanOrEqual(
       DRONE_HEALTH,
     );
     submitCommand(state, launch(state, OPEN_TARGET.x, OPEN_TARGET.y));
@@ -360,8 +360,8 @@ describe("Iron Dome interception (#474)", () => {
     expect(impact).toBe(false);
     expect(target.health).toBe(target.maxHealth);
     // The shot spends the dome's one reload, shared with its other targets.
-    expect(dome!.nextAttack).toBe(
-      shots[0]! + DEFINITIONS["iron-dome"].cooldown,
+    expect(dome!.weapon!.nextAttack).toBe(
+      shots[0]! + DEFINITIONS["iron-dome"].weapon!.cooldown,
     );
   });
 
@@ -371,7 +371,7 @@ describe("Iron Dome interception (#474)", () => {
       const target = place(state, "tank", 1, OPEN_TARGET.x, OPEN_TARGET.y);
       const [dome] = domesBesideFlight(state);
       if (blocked === "construction") dome!.construction = 100;
-      else dome!.nextAttack = state.tick + 10_000;
+      else dome!.weapon!.nextAttack = state.tick + 10_000;
       submitCommand(state, launch(state, OPEN_TARGET.x, OPEN_TARGET.y));
       untilLanded(state);
       expect(
@@ -400,7 +400,7 @@ describe("Iron Dome interception (#474)", () => {
 
   it("only the flag, not the cannon class, lets a piece intercept", () => {
     // Tanks, Artillery and the Sniper Tower keep the rifles-only rule.
-    expect(DEFINITIONS["iron-dome"].weapon).toBe("cannon");
+    expect(DEFINITIONS["iron-dome"].weapon?.class).toBe("cannon");
     expect(DEFINITIONS["iron-dome"].interceptsDrones).toBe(true);
     for (const kind of ["tank", "artillery", "sniper-tower"] as const)
       expect(DEFINITIONS[kind].interceptsDrones, kind).toBeUndefined();

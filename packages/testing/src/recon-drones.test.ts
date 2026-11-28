@@ -279,7 +279,7 @@ describe("recon sight, camouflage and territory", () => {
   /** A red Sentinel on the drone's path, reloading so it cannot fire at it. */
   function sentinelOnRoute(state: GameState, camouflaged: boolean) {
     const sentinel = place(state, "soldier", 1, 30, 37);
-    sentinel.nextAttack = Number.MAX_SAFE_INTEGER;
+    sentinel.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
     if (camouflaged) sentinel.camouflagedUntil = Number.MAX_SAFE_INTEGER;
     return sentinel;
   }
@@ -352,9 +352,9 @@ describe("recon sight and tunnels", () => {
     inside.order = { type: "idle" };
     inside.tunnel = { id: game.t.id, entry: 0, progress: 0.5 };
     Object.assign(inside, tunnelPoint(game.t.route, 0.5));
-    inside.nextAttack = Number.MAX_SAFE_INTEGER;
+    inside.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
     const above = place(state, "soldier", 1, 27, 12);
-    above.nextAttack = Number.MAX_SAFE_INTEGER;
+    above.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
     state.explored[0].fill(0);
     state.players[0].credits = 1000;
     submitCommand(
@@ -634,7 +634,7 @@ describe("shooting a recon drone down", () => {
       }
       expect(fired()).toBe(true);
       // The shot was really spent and hit; one Sentinel does not bring it down.
-      expect(sentinel.nextAttack).toBeGreaterThan(state.tick);
+      expect(sentinel.weapon!.nextAttack).toBeGreaterThan(state.tick);
       const recon = state.recons.find((r) => r.owner === scout)!;
       expect(recon).toBeDefined();
       expect(recon.health).toBeLessThan(RECON_HEALTH);
@@ -671,7 +671,9 @@ describe("shooting a recon drone down", () => {
     }
     expect(shotTick).toBeGreaterThanOrEqual(0);
     expect(state.events.some((e) => e.type === "recon-down")).toBe(true);
-    expect(dome.nextAttack).toBe(shotTick + DEFINITIONS["iron-dome"].cooldown);
+    expect(dome.weapon!.nextAttack).toBe(
+      shotTick + DEFINITIONS["iron-dome"].weapon!.cooldown,
+    );
   });
 
   it("an Iron Dome that is still reloading, or still being built, does not fire", () => {
@@ -682,7 +684,7 @@ describe("shooting a recon drone down", () => {
       // longer than the whole flight (RECON_ENDURANCE_TICKS).
       dome.construction =
         blocked === "construction" ? RECON_ENDURANCE_TICKS * 10 : 0;
-      if (blocked === "reload") dome.nextAttack = state.tick + 10_000;
+      if (blocked === "reload") dome.weapon!.nextAttack = state.tick + 10_000;
       submitCommand(state, launch(state, EAST));
       untilLanded(state);
       expect(

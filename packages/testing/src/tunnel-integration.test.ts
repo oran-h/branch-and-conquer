@@ -162,7 +162,7 @@ describe("tunnels composed with current surface systems", () => {
       launchTick: g.s.tick,
     });
     resolveDrones(g.s);
-    expect(a.unit.nextAttack).toBe(0);
+    expect(a.unit.weapon!.nextAttack).toBe(0);
     expect(a.unit.health).toBe(a.unit.maxHealth);
     expect(site.health).toBe(site.maxHealth);
     expect(control.health).toBe(control.maxHealth - DRONE_CENTER_DAMAGE);

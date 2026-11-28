@@ -67,7 +67,7 @@ function shortcutHint(kind: ConstructibleKind): string {
 export function buildConstructionButtons(): string {
   return CONSTRUCTIBLE_KINDS.map(
     (kind) =>
-      `<button id="build-${kind}" class="production-button build-button" aria-pressed="false" hidden><span class="unit-symbol" aria-hidden="true"><canvas id="build-portrait-${kind}"></canvas></span>${shortcutHint(kind)}<strong>Build ${DEFINITIONS[kind].name}</strong><span class="unit-meta"><span id="build-${kind}-cost" class="unit-cost">◆ ${DEFINITIONS[kind].cost}</span><span class="unit-time">${DEFINITIONS[kind].buildTicks / TICKS_PER_SECOND} sec</span></span></button>`,
+      `<button id="build-${kind}" class="production-button build-button" aria-pressed="false" hidden><span class="unit-symbol" aria-hidden="true"><canvas id="build-portrait-${kind}"></canvas></span>${shortcutHint(kind)}<strong><span class="build-verb">Build </span>${DEFINITIONS[kind].name}</strong><span class="unit-meta"><span id="build-${kind}-cost" class="unit-cost">◆ ${DEFINITIONS[kind].cost}</span><span class="unit-time">${DEFINITIONS[kind].buildTicks / TICKS_PER_SECOND} sec</span></span></button>`,
   ).join("");
 }
 

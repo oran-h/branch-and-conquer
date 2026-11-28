@@ -154,7 +154,7 @@ describe("calling a storm", () => {
     const outside = [at(1, 22, 10), at(1, 20, 12), at(0, 18, 8)];
     for (const unit of [...inside, ...outside]) unit.order = { type: "idle" };
     // Keep the Tanks from firing on one another during this test.
-    for (const unit of [...inside, ...outside]) unit.nextAttack = 1e9;
+    for (const unit of [...inside, ...outside]) unit.weapon!.nextAttack = 1e9;
     call(state, 0, beacon.id, 20, 10);
     advance(state, STORM_WARNING_TICKS + 1);
     for (const unit of inside)

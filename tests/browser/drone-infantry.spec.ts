@@ -44,7 +44,7 @@ test("native drone orders hit nearby infantry and preserve the single-target tan
       tank: add("tank", 1, 7700, 600),
     };
     for (const e of view.state.entities) {
-      e.nextAttack = view.state.tick + 5000;
+      if (e.weapon) e.weapon.nextAttack = view.state.tick + 5000;
       e.nextHealTick = view.state.tick + 5000;
     }
     return units;

@@ -1,24 +1,25 @@
 import { expect, test, type Page } from "@playwright/test";
 import { TILE, type Point } from "../../packages/shared/src";
 import { restartFromPause } from "./match-controls";
+import { selectBattlefield } from "./menu-helpers";
 
 async function startAlpine(page: Page, keyboard = false): Promise<void> {
   await page.goto("/");
-  const selector = page.getByRole("combobox", {
-    name: "Battlefield",
-    exact: true,
-  });
   if (keyboard) {
-    await expect(selector.locator("option")).toHaveText([
+    await page.locator("#change-map").click();
+    await expect(page.locator("#map-select-dialog .map-card-name")).toHaveText([
       "Verdant Divide",
       "Copper Spring",
       "Alpine Spring",
       "Randomly Generated Map",
     ]);
-    await selector.focus();
-    await selector.press("a");
-    await expect(selector).toHaveValue("alpine-spring");
-  } else await selector.selectOption("alpine-spring");
+    await page
+      .locator('#map-select-dialog button[data-battlefield="alpine-spring"]')
+      .click();
+    await expect(page.locator("#selected-map-name")).toHaveText(
+      "Alpine Spring",
+    );
+  } else await selectBattlefield(page, "alpine-spring");
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await expect(page.locator("#map-name")).toHaveText("ALPINE SPRING");
   await page.waitForFunction(() => window.__BAC__?.viewDrawn());
@@ -72,9 +73,7 @@ test("selects Alpine Spring, restarts it and can switch back to Verdant Divide",
 
   await page.getByRole("button", { name: /^Pause/ }).click();
   await page.getByRole("button", { name: "Main menu", exact: true }).click();
-  await page
-    .getByRole("combobox", { name: "Battlefield", exact: true })
-    .selectOption("verdant-divide");
+  await selectBattlefield(page, "verdant-divide");
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await expect(page.locator("#map-name")).toHaveText("VERDANT DIVIDE");
   const normal = await page.evaluate(

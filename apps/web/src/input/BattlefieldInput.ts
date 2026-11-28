@@ -32,6 +32,7 @@ import { planEnemyClick } from "./attack-orders";
 import { sound } from "../audio";
 import { WORLD_TO_SCREEN as scale } from "../rendering/metrics";
 import {
+  holdSelected,
   selectArmy,
   selectIdleCombatUnits,
   selectedUnits,
@@ -39,8 +40,15 @@ import {
 } from "./selection";
 import { toggleSelectedUnit } from "./selection-toggle";
 import { issueGroundOrder } from "./ground-order";
+import { engineersToCapture } from "./capture";
 import { focusedControl, isUsable, usesArrowKeys } from "./focused-control";
 import { toggleAttackMove } from "./attack-move";
+import {
+  cancelAmbushTargeting,
+  handleAmbushClick,
+  targetingAmbush,
+  updateAmbushHover,
+} from "./ambush";
 import { handlePatrolClick } from "./patrol";
 import { applyWheel } from "../camera/wheel-zoom";
 import {
@@ -53,8 +61,9 @@ import {
   battlefieldShortcut,
   selectArmyShortcutAllowed,
 } from "./action-shortcuts";
-import { produceFromShortcut } from "./production";
+import { produceFromShortcut, resetProductionBatch } from "./production";
 import { cancelStorm, handleStormClick, targetingStorm } from "./storm";
+import { cancelSmoke, handleSmokeClick, targetingSmoke } from "./smoke";
 import { useCamouflage } from "../ui/camouflage-button";
 import { handleCableCarClick } from "./cable-car";
 import {
@@ -78,6 +87,11 @@ import {
 } from "./trench";
 import { cancelDrone, handleDroneClick, targetingDrone } from "./drone";
 import { settings } from "../settings";
+import {
+  abandonCategoryRally,
+  cancelCategoryRally,
+  handleCategoryRallyClick,
+} from "./category-rally";
 import {
   cancelRecon,
   confirmRecon,
@@ -213,8 +227,14 @@ export class BattlefieldInput {
       if (view.state.outcome === "playing") toggleAttackMove();
     });
     this.scene.input.keyboard!.on("keydown-X", (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
       if (event.repeat || !this.firstDelivery(event)) return;
-      stopSelected();
+      cancelAmbushTargeting();
+      if (event.shiftKey) {
+        if (view.state.outcome === "playing") holdSelected();
+      } else {
+        stopSelected();
+      }
     });
     this.scene.input.keyboard!.on("keydown-H", (event: KeyboardEvent) => {
       // A second delivery of the same press would jump home again after B and
@@ -249,6 +269,11 @@ export class BattlefieldInput {
       // A repeated delivery must not clear a group selected just afterwards.
       if (!this.firstDelivery(event) || view.state.outcome !== "playing")
         return;
+      if (targetingAmbush()) {
+        cancelAmbushTargeting();
+        view.message = "Ambush targeting cancelled.";
+        return;
+      }
       if (tacticalMarkers.isPlacing) {
         tacticalMarkers.cancelPlacement();
         view.message = "Marker placement cancelled.";
@@ -262,6 +287,11 @@ export class BattlefieldInput {
       if (targetingStorm()) {
         cancelStorm();
         view.message = "Storm cancelled.";
+        return;
+      }
+      if (targetingSmoke()) {
+        cancelSmoke();
+        view.message = "Smoke Screen cancelled.";
         return;
       }
       if (targetingTrench() !== undefined) {
@@ -287,6 +317,7 @@ export class BattlefieldInput {
         view.message = "Recon drone cancelled.";
         return;
       }
+      if (abandonCategoryRally()) return;
       if (placingBuilding()) {
         cancelPlacement();
         view.message = "Construction cancelled.";
@@ -407,7 +438,8 @@ export class BattlefieldInput {
       clearingObstacle: targetingClearObstacle(),
     });
     if (!action || !this.keyGuard.acceptsPress(event)) return;
-    if (action.type === "produce") produceFromShortcut(action.kind);
+    if (action.type === "produce")
+      produceFromShortcut(action.kind, event.shiftKey);
     else if (action.type === "build") buildFromShortcut(action.kind);
     else if (action.type === "camouflage") useCamouflage();
     else if (action.type === "clear-obstacle") {
@@ -443,13 +475,16 @@ export class BattlefieldInput {
     }
   }
   reset(): void {
+    cancelAmbushTargeting();
     cancelTunnelPlacement();
     cancelAirstrike();
     cancelTrench();
     cancelDrone();
     cancelRecon();
+    cancelCategoryRally();
     cancelPlacement();
     cancelClearObstacle();
+    resetProductionBatch();
     this.stopMiddlePan();
     this.pointerStart = null;
     this.box = null;
@@ -503,7 +538,8 @@ export class BattlefieldInput {
       !placing &&
       !clearing &&
       !placingTunnel() &&
-      targetingTrench() === undefined
+      targetingTrench() === undefined &&
+      !targetingAmbush()
     )
       return;
     const pointer = this.pointerClient;
@@ -512,6 +548,7 @@ export class BattlefieldInput {
       !pointer ||
       document.elementFromPoint(pointer.x, pointer.y) !== canvas
     ) {
+      updateAmbushHover(undefined);
       updateTunnelHover(undefined);
       if (placing) updatePlacementHover(undefined);
       if (clearing) updateClearHover(undefined);
@@ -539,6 +576,7 @@ export class BattlefieldInput {
     const world = this.roundWorld(matrix.applyInverse(x, y));
     if (placing) updatePlacementHover(world);
     if (clearing) updateClearHover(world);
+    updateAmbushHover(world);
     updateTrenchHover(world);
     updateTunnelHover(world);
   }
@@ -580,9 +618,12 @@ export class BattlefieldInput {
       handlePlacementClick(start.button, Boolean(this.box), destination) ||
       handleTrenchClick(start.button, Boolean(this.box), destination) ||
       handleAirstrikeClick(start.button, Boolean(this.box), destination) ||
+      handleSmokeClick(start.button, Boolean(this.box), destination) ||
       handleDroneClick(start.button, Boolean(this.box), destination) ||
+      handleCategoryRallyClick(start.button, Boolean(this.box), destination) ||
       handleReconClick(start.button, Boolean(this.box), destination) ||
       handleClearClick(start.button, Boolean(this.box), destination) ||
+      handleAmbushClick(start.button, Boolean(this.box), destination) ||
       handlePatrolClick(start.button, Boolean(this.box), destination) ||
       handleStormClick(start.button, Boolean(this.box), destination)
     ) {
@@ -598,7 +639,8 @@ export class BattlefieldInput {
         y <= box.y + box.height;
       const ids = view.state.entities
         .filter((e) => {
-          if (e.owner !== 0 || e.tunnel || !isUnit(e)) return false;
+          if (e.owner !== 0 || e.tunnel || !isUnit(e) || e.kind === "scout")
+            return false;
           // A flyer is selected by its drawn body, not its ground shadow.
           if (contains(e.x * scale, e.y * scale - altitudeOf(e.kind)))
             return true;
@@ -606,15 +648,24 @@ export class BattlefieldInput {
           return !!body && contains(body.x, body.y);
         })
         .map((e) => e.id);
-      view.selected = p.event.shiftKey
-        ? [...new Set([...view.selected, ...ids])]
-        : ids;
+      if (!p.event.shiftKey) view.selected = ids;
+      else if (ids.length) {
+        // A Scout selected directly stays independent when building a squad.
+        const retained = view.selected.filter(
+          (id) =>
+            view.state.entities.find((e) => e.id === id)?.kind !== "scout",
+        );
+        view.selected = [...new Set([...retained, ...ids])];
+      }
       this.box = null;
       return;
     }
     this.box = null;
     // Unexplored ground hides enemies, so a click there cannot pick one.
     const target = this.pickObservedAt(destination);
+    if (start.button === 0 && !view.attackMode && selectGarrisonAt(destination))
+      return;
+    if (start.button === 0) clearGarrisonSelection();
     if (start.button === 0 && !view.attackMode) {
       if (target?.owner === 0) {
         const now = performance.now();
@@ -675,6 +726,20 @@ export class BattlefieldInput {
       if (issueGroundOrder(destination, p.event.shiftKey))
         this.marker = { x: world.x, y: world.y, tick: view.state.tick };
       return;
+    }
+    // Right click on an enemy building sends the selected Engineers to
+    // capture it (#142); armed units still attack it below.
+    const engineers =
+      start.button === 2 && !view.attackMode && !p.event.shiftKey
+        ? engineersToCapture(units, target, 0)
+        : [];
+    if (engineers.length && target) {
+      issue({
+        type: "capture",
+        entityIds: engineers.map((e) => e.id),
+        buildingId: target.id,
+      });
+      if (!soldiers.length) return;
     }
     const plan = planEnemyClick(soldiers, target, 0);
     if (
@@ -813,3 +878,4 @@ export class BattlefieldInput {
     view.attackMode = false;
   }
 }
+import { selectGarrisonAt, clearGarrisonSelection } from "./garrison";

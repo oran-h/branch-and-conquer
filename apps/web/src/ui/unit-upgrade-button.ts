@@ -43,7 +43,7 @@ export function unitUpgradeButtonView(
     (e) => e.owner === 0 && e.health > 0 && e.kind === definition.appliesTo,
   );
   const bonus = `+${definition.damageBonus}`;
-  const base = DEFINITIONS[definition.appliesTo].damage;
+  const base = DEFINITIONS[definition.appliesTo].weapon!.damage;
   const hidden = own.length === 0;
   const summary = unitUpgradeSummary(
     state,

@@ -11,14 +11,9 @@ export const crystalExtractorDefinition: UnitDefinition = {
   health: 400,
   cost: 500,
   buildTicks: 300,
-  speed: 0,
   radius: 450,
-  damage: 0,
-  range: 0,
-  cooldown: 0,
   shield: 0,
   armor: "structure",
-  weapon: null,
   vision: 2500,
   // 10 crystals every 2 s from a field within 2 tiles. With its price, on a
   // far field it out-earns a Heavy Harvester for each credit; beside the

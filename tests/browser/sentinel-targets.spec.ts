@@ -92,7 +92,11 @@ for (const [name, wheelSteps] of [
         (e: { owner: number; kind: string }) =>
           e.owner === 0 && e.kind === "harvester",
       );
-      Object.assign(harvester, { x: 2500, y: 20500, path: [] });
+      Object.assign(harvester, {
+        x: 2500,
+        y: 20500,
+        movement: { path: [], pathGoal: "", blockedTicks: 0 },
+      });
       harvester.order = { type: "idle" };
     });
     await page.waitForFunction(() => window.__BAC__!.viewDrawn());

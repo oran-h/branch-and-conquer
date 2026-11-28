@@ -65,9 +65,13 @@ export interface AlmanacEntry {
  * contributors adding a kind should add a role sentence here.
  */
 const ROLES: Partial<Record<EntityKind, string>> = {
+  "jet-ski":
+    "A fast, affordable naval scout and raider. Its Sentinel fires a rifle at ships and shore targets, but its light hull cannot trade shots with a Gunboat. Built only at a Port in Naval Warfare.",
+  warship:
+    "Your heavy naval assault ship. Costs more than the other boats and builds slowly, but heavy armor and a long-range cannon help it break coastal defenses. Escort it with faster ships. Built only at a Port in Naval Warfare.",
   soldier:
     "Your core ground fighter. Cheap and quick to build: mass them to attack, hold ground or escort Harvesters, and pair them with Flak Trucks against air raids.",
-  tank: "Your heavy ground hitter. Costs over three times as much as a Sentinel and takes three times as long to build, but takes much more damage and lands far heavier shots: lead an assault with it or break a turret, and bring anti-air escort against flyers.",
+  tank: "Your heavy ground hitter. Costs over three times as much as a Sentinel and takes three times as long to build, but takes much more damage and lands far heavier shots: lead an assault with it or break a turret, and bring anti-air escort against flyers. Keep its front toward the enemy: direct shots at its rear hit twice as hard as at its front, so a second squad that reaches its flank or rear wins the trade.",
   "anti-tank-drone":
     "Flies over terrain. Right-click an enemy Tank for a single-target hit, or an enemy Sentinel, Shielded Sentinel or Medic to hit a cluster of infantry. Flak Trucks and Turrets can shoot it down; the drone is consumed on contact.",
   "shielded-sentinel":
@@ -85,6 +89,10 @@ const ROLES: Partial<Record<EntityKind, string>> = {
     "Holds a line against infantry. Once it has stood still for a moment it sets up and fires a stream of rounds that outshoots a Sentinel rush, from a little farther away. It cannot fire on the move and must set up again after every move, its rounds glance off a Tank's heavy armor, and a Tank outranges it, so catch it moving or bring vehicles.",
   medic:
     "Keeps your ground squad alive. It shoots ground enemies from behind the Sentinels, and every shot heals the most wounded troops in its circle. Between fights—or when raided from the air—it keeps treating the wounded.",
+  engineer:
+    "Turns the enemy's defenses against them. A cheap, slow, unarmed foot soldier that captures an enemy building once it is below half health: right-click it, and the first Engineer to arrive is used up and the building changes sides with its health. It cannot take the headquarters, a tunnel entrance or a building still under construction, and a tower taken on enemy ground cannot be sold there. Weaken the target first and escort the Engineers.",
+  "attack-dog":
+    "A cheap, fast, fragile dog that bites enemy infantry. A bite does little damage but pins the soldier for 3 seconds: it cannot move, though it keeps firing. Then no dog can pin that soldier again for 8 seconds. Send it at a dangerous infantry unit so your troops can focus it down or slip past; it never bites vehicles or buildings.",
   "rpg-soldier":
     "Hunts vehicles. Its rockets hit only Tanks, Flak Trucks, Artillery and Harvesters by themselves, and buildings when you order it, but it never fires at infantry, so keep Sentinels around it. It outranges a Tank yet reloads slowly: a Tank that charges it, or infantry, still wins.",
   grenadier:
@@ -97,6 +105,8 @@ const ROLES: Partial<Record<EntityKind, string>> = {
     "The Harvester 3000 Pro Max, a Heavy Harvester. It carries three loads per trip, so it makes fewer of the slow trips to a far crystal field, and its heavy armor shrugs off rifle fire. It is slower and much more expensive, and it fills up no faster than a Harvester, so close to your base a regular Harvester earns as much for far less.",
   headquarters:
     "Your base. Produces every unit and receives crystal deliveries. If it falls, the match is lost.",
+  "observation-tower":
+    "Eyes, not guns. It reveals a wide circle around it once built, so a raid on your Harvesters or base is seen well before it arrives. It cannot fight back, so put it where your army can answer what it spots. What it has revealed stays revealed after it falls.",
   "crystal-extractor":
     "An exposed money machine. Build it within 2 tiles of a crystal field no other extractor mines, and once finished it takes 10 crystals from that field every 2 seconds and credits them straight away, with no Harvester trips. It never moves to another field: when its field is empty it stands depleted, so sell it then. It costs a lot and cannot flee, so guard it or expect raids.",
   refinery:
@@ -193,10 +203,8 @@ export function targetsLabel(kind: EntityKind): string | undefined {
 
 /** Damage per second for kinds that can fire; undefined otherwise. */
 export function damagePerSecond(kind: EntityKind): number | undefined {
-  const def = DEFINITIONS[kind];
-  if (def.behavior === "intercept" || def.damage <= 0 || def.cooldown <= 0)
-    return undefined;
-  return (def.damage * TICKS_PER_SECOND) / def.cooldown;
+  const weapon = DEFINITIONS[kind].weapon;
+  return weapon && (weapon.damage * TICKS_PER_SECOND) / weapon.cooldown;
 }
 
 /** The escalating price of harvest units (#278), from the content rule. */
@@ -225,16 +233,18 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
     });
     note =
       "An infantry impact can hit nearby observed enemy infantry on the same tile or any adjoining tile, including diagonals. Shields absorb damage first.";
-  } else if (dps !== undefined) {
+  } else if (def.weapon && dps !== undefined) {
     headline.push(
       { label: "Damage / s", value: oneDecimal(dps) },
-      { label: "Range", value: tiles(def.range) },
+      { label: "Range", value: tiles(def.weapon.range) },
     );
     const targets = targetsLabel(kind);
     if (targets) headline.push({ label: "Targets", value: targets });
-    details.push({ label: "Time between shots", value: seconds(def.cooldown) });
-    if (def.weapon)
-      details.push({ label: "Weapon", value: WEAPON_LABELS[def.weapon] });
+    details.push({
+      label: "Time between shots",
+      value: seconds(def.weapon.cooldown),
+    });
+    details.push({ label: "Weapon", value: WEAPON_LABELS[def.weapon.class] });
     const heal = HEALERS[kind];
     if (heal) {
       details.push(
@@ -265,10 +275,10 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
   details.push({ label: "Armor", value: ARMOR_LABELS[def.armor] });
   if (kind === "headquarters")
     note = `Map scan costs ◆ ${SCAN_COST} and reveals the whole battlefield, including enemy units, for ${seconds(SCAN_TICKS)} without permanently exploring ground or giving Artillery a spotter.`;
-  if (isUnit) {
+  if (def.movement) {
     details.push({
       label: "Speed",
-      value: `${oneDecimal((def.speed * TICKS_PER_SECOND) / TILE)} tiles / s`,
+      value: `${oneDecimal((def.movement.speed * TICKS_PER_SECOND) / TILE)} tiles / s`,
     });
   }
   // How far it reveals the battlefield through the fog of war.
@@ -323,8 +333,8 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
   // Counter information sits with the class rows it explains: damage per shot
   // is before armor, from the weapon's side, then the piece's own armor.
   const counters = [
-    def.weapon ? weaponNote(def.weapon) : undefined,
-    armorNote(def.armor, def.weapon),
+    def.weapon ? weaponNote(def.weapon.class) : undefined,
+    armorNote(def.armor, def.weapon?.class ?? null),
   ].filter((text): text is string => text !== undefined);
   for (const counter of counters) note = note ? `${note} ${counter}` : counter;
 

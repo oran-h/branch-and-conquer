@@ -14,15 +14,12 @@ export const gunboatDefinition: UnitDefinition = {
   health: 260,
   cost: 250,
   buildTicks: 300,
-  speed: 60,
+  movement: { speed: 60 },
   radius: 420,
-  damage: 40,
-  range: 4000,
   vision: 5500,
-  cooldown: 30,
   shield: 0,
   armor: "light",
-  weapon: "cannon",
+  weapon: { class: "cannon", damage: 40, range: 4000, cooldown: 30 },
   // It hits ground-layer targets (ships, units on the bank or on a bridge
   // above it, buildings) and flyers (#372). A ship and a unit on the bridge
   // over it are both ground-layer targets, so each can shoot the other.

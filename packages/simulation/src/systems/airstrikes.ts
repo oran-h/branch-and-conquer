@@ -21,6 +21,8 @@ import { occupiesTile } from "../buildings/occupancy";
 import { applyDamage } from "../entities";
 import { shootDownStrikePlane } from "./interception";
 import { protectedTunnel } from "../tunnels/protection";
+import { garrisonCovers } from "../garrisons/state";
+import { damageGarrison } from "../garrisons/damage";
 
 export function airstrikeAvailability(
   state: GameState,
@@ -157,6 +159,9 @@ export function resolveAirstrikes(
       strike.downedAge = age;
     for (const drop of airstrikeDrops(strike, state.map.width)) {
       if (age !== drop.impactAge || !missileReleased(strike, drop)) continue;
+      for (const building of state.garrisons ?? [])
+        if (garrisonCovers(building, drop.tileX, drop.tileY))
+          damageGarrison(state, building, AIRSTRIKE_DAMAGE);
       // Units and buildings on the tile are hit; the headquarters is exempt,
       // so an airstrike can break defenses but cannot end the match.
       for (const target of state.entities) {

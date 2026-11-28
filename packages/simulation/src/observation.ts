@@ -8,6 +8,7 @@ import { inBuildArea } from "./buildings/placement";
 import { isCamouflaged } from "./systems/camouflage";
 import { reconSees } from "./systems/recon";
 import { observedUnitUpgrade } from "./commands/unit-upgrade";
+import { garrisonOccupants } from "./garrisons/state";
 
 /** The `entityId` of an observed event whose source is on unexplored ground. */
 export const HIDDEN_SOURCE = 0;
@@ -64,6 +65,8 @@ export function canObserve(
   entity: Entity,
 ): boolean {
   if (entity.owner === player) return true;
+  if (garrisonOccupants(state).some((unit) => unit.id === entity.id))
+    return false;
   // A camouflaged enemy is hidden even on explored ground (#321).
   if (isCamouflaged(state, entity)) return false;
   if (entity.tunnel)
@@ -200,12 +203,25 @@ export function observe(
         visible = { ...visible };
         delete visible.passageMove;
       }
+      if (e.owner !== player && e.scoutNavigation) {
+        visible = { ...visible };
+        delete visible.scoutNavigation;
+      }
+      // Where the enemy gathers each category (#544) is its own plan.
+      if (e.owner !== player && e.rallyOverrides) {
+        visible = { ...visible };
+        delete visible.rallyOverrides;
+      }
       // Who rides in an enemy Troop Transport (#392) is hidden.
       if (e.owner !== player && e.passengers) {
         visible = { ...visible };
         delete visible.passengers;
       }
       if (e.owner !== player) visible = observedUnitUpgrade(state, visible);
+      if (e.owner !== player && visible.ambush) {
+        visible = { ...visible };
+        delete visible.ambush;
+      }
       return visible;
     });
   return {
@@ -228,6 +244,13 @@ export function observe(
         }
       : {}),
     entities,
+    garrisons: (state.garrisons ?? [])
+      .filter((building) => building.owner === player || seen(building))
+      .map((building) =>
+        building.owner === player
+          ? building
+          : { ...building, occupants: [], exitBlocked: false },
+      ),
     tunnels: state.tunnels.filter((t) => knownTunnel(view, player, t)),
     mines: state.mines.filter(
       (m) => m.owner === player || inBuildArea(state, player, m.tileX, m.tileY),
@@ -238,6 +261,7 @@ export function observe(
     commands: state.commands.filter((c) => c.playerId === player),
     events: state.events.flatMap((e) => {
       if (e.owner === player) return [e];
+      if (e.type === "ambush-triggered") return [];
       if (concealed(e)) return [];
       // Which unit the other side healed is kept only while the player can
       // observe that unit, as for a remembered attacker, so no hidden unit's

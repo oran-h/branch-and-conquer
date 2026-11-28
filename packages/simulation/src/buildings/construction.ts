@@ -62,13 +62,13 @@ export function placeBuilding(state: GameState, command: BuildCommand): void {
   const blocked = new Set(footprint.map(({ x, y }) => y * state.map.width + x));
   for (const entity of state.entities)
     if (
-      entity.path.some((p) =>
+      entity.movement?.path.some((p) =>
         blocked.has(
           Math.floor(p.y / TILE) * state.map.width + Math.floor(p.x / TILE),
         ),
       )
     )
-      entity.path = [];
+      entity.movement.path = [];
 }
 
 function constructionSite(

@@ -8,13 +8,8 @@ export const reinforcementOutpostDefinition: UnitDefinition = {
   health: 500,
   cost: 450,
   buildTicks: 30 * TICKS_PER_SECOND,
-  speed: 0,
   radius: 600,
-  damage: 0,
-  range: 0,
-  cooldown: 0,
   vision: 5000,
   shield: 0,
   armor: "structure",
-  weapon: null,
 };

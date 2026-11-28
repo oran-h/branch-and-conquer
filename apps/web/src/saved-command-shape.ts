@@ -1,4 +1,5 @@
 import {
+  RALLY_CATEGORIES,
   RECON_MAX_WAYPOINTS,
   RECON_MIN_WAYPOINTS,
   isConstructibleKind,
@@ -7,7 +8,12 @@ import {
   isUpgradeKind,
 } from "@bac/content";
 import { validScatteredTargets } from "@bac/simulation";
-import { TILE, type GameCommand, type GameState } from "@bac/shared";
+import {
+  TILE,
+  type GameCommand,
+  type GameState,
+  type RallyCategory,
+} from "@bac/shared";
 
 /**
  * What each field of a saved pending command must be (issue #147). A pending
@@ -33,7 +39,9 @@ type FieldRule =
   | "unitKind"
   | "constructibleKind"
   | "upgrade"
-  | "unitUpgrade";
+  | "unitUpgrade"
+  | "rallyCategory"
+  | "optionalRallyCategory";
 
 type CommandType = GameCommand["type"];
 /** The fields of one command variant besides the common ones. */
@@ -59,6 +67,7 @@ const COMMAND_SHAPES: {
   "fill-trench": { sentinelId: "id", tileX: "tileX", tileY: "tileY" },
   "scattered-airstrike": { headquartersId: "id", targets: "strikeTargets" },
   airstrike: { headquartersId: "id", tileX: "tileX", tileY: "tileY" },
+  "smoke-screen": { headquartersId: "id", tileX: "tileX", tileY: "tileY" },
   "launch-drone": { headquartersId: "id", tileX: "tileX", tileY: "tileY" },
   "launch-recon": { headquartersId: "id", route: "route" },
   scan: { headquartersId: "id" },
@@ -69,15 +78,22 @@ const COMMAND_SHAPES: {
     queued: "optionalBoolean",
   },
   patrol: { entityIds: "ids", destination: "point" },
+  "set-ambush": { entityIds: "ids", center: "point" },
+  "cancel-ambush": { entityIds: "ids" },
   attack: { entityIds: "ids", targetId: "id" },
   escort: { entityIds: "ids", targetId: "id" },
   harvest: { entityIds: "ids", depositId: "id" },
   "clear-obstacle": { entityIds: "ids", tileX: "tileX", tileY: "tileY" },
   "return-cargo": { harvesterId: "id" },
   board: { entityIds: "ids", transportId: "id" },
+  "enter-garrison": { entityIds: "ids", garrisonId: "id" },
+  capture: { entityIds: "ids", buildingId: "id" },
+  "attack-garrison": { entityIds: "ids", garrisonId: "id" },
+  "exit-garrison": { garrisonId: "id" },
   unload: { entityIds: "ids" },
   rearm: { entityIds: "ids" },
   stop: { entityIds: "ids" },
+  "hold-position": { entityIds: "ids" },
   camouflage: { entityIds: "ids" },
   "board-cable-car": { station: "station", entityIds: "ids" },
   sell: { entityIds: "ids" },
@@ -88,7 +104,12 @@ const COMMAND_SHAPES: {
   "cancel-build": { buildingId: "id" },
   repair: { buildingId: "id" },
   research: { headquartersId: "id", upgrade: "upgrade" },
-  "set-rally": { headquartersId: "id", destination: "point" },
+  "set-rally": {
+    headquartersId: "id",
+    destination: "point",
+    category: "optionalRallyCategory",
+  },
+  "clear-rally": { headquartersId: "id", category: "rallyCategory" },
 };
 
 const int = (value: unknown, min = 0): value is number =>
@@ -157,6 +178,12 @@ function fieldOk(rule: FieldRule, value: unknown, state: GameState): boolean {
       );
     case "station":
       return value === 0 || value === 1;
+    case "rallyCategory":
+      return RALLY_CATEGORIES.includes(value as RallyCategory);
+    case "optionalRallyCategory":
+      return (
+        value === undefined || RALLY_CATEGORIES.includes(value as RallyCategory)
+      );
     case "unitKind":
       return isUnitKind(value);
     case "constructibleKind":

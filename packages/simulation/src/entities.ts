@@ -12,6 +12,21 @@ import {
   tileCenter,
 } from "@bac/content";
 import { distance } from "./geometry";
+import { isUnit } from "./buildings/occupancy";
+
+/**
+ * Whether an entity can accept a Hold Position order.
+ * Excludes non-combat units, underground units, and fixed-wing UAVs whose
+ * loiter/rearm flight controller manages movement and munitions separately.
+ */
+export function canHoldPosition(entity: Entity): boolean {
+  return (
+    !entity.tunnel &&
+    isUnit(entity) &&
+    DEFINITIONS[entity.kind].behavior === "combat" &&
+    !entity.uav
+  );
+}
 
 /** Where a new building's units gather until the player sets a rally point. */
 export function defaultRally(owner: PlayerId): Point {
@@ -39,11 +54,12 @@ export function spawnEntity(
         ? { type: "harvest", depositId: null }
         : { type: "idle" },
     waypoints: [],
-    path: [],
-    pathGoal: "",
-    blockedTicks: 0,
-    nextAttack: 0,
+    ...(def.movement && {
+      movement: { path: [], pathGoal: "", blockedTicks: 0 },
+    }),
+    ...(def.weapon && { weapon: { nextAttack: 0 } }),
     facing: owner === 0 ? 0 : Math.PI,
+    ...(def.directionalArmor && { hullFacing: owner === 0 ? 0 : Math.PI }),
     cargo: 0,
     harvestProgress: 0,
     queue: [],

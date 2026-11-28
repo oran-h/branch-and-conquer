@@ -156,7 +156,7 @@ describe("supplyOutcomeText", () => {
       }
       const { tileX, tileY } = state.supplyDrop!;
       const red = spawnEntity(state, "soldier", 1, tileCenter(tileX, tileY));
-      red.nextAttack = Number.MAX_SAFE_INTEGER;
+      red.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
       if (scouted) {
         // A Blue Sentinel four tiles away sees the site for one tick and
         // leaves; exploration is permanent.
@@ -164,7 +164,7 @@ describe("supplyOutcomeText", () => {
           x: tileCenter(tileX, tileY).x - 4000,
           y: tileCenter(tileX, tileY).y,
         });
-        blue.nextAttack = Number.MAX_SAFE_INTEGER;
+        blue.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
         step(state);
         state.entities = state.entities.filter((e) => e.id !== blue.id);
       }

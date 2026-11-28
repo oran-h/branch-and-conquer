@@ -61,7 +61,7 @@ function passive(state: GameState, owner: PlayerId, at: Point, dx = 0): Entity {
     x: at.x + dx,
     y: at.y,
   });
-  entity.nextAttack = Number.MAX_SAFE_INTEGER;
+  entity.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
   entity.order = { type: "idle" };
   return entity;
 }

@@ -1,6 +1,6 @@
 import { targetingScatteredAirstrike } from "../input/airstrike";
 import type { ConstructibleKind, Entity } from "@bac/shared";
-import { DEFINITIONS, isHarvester } from "@bac/content";
+import { DEFINITIONS, hasWeapon, isHarvester } from "@bac/content";
 import { canRideCableCar, isUnit } from "@bac/simulation";
 import { view } from "../game/session";
 import { targetingClearObstacle } from "../input/clearing";
@@ -81,7 +81,7 @@ function nextAction(
     return "Right-click an enemy Tank or infantry unit to intercept. Right-click ground to move. X cancels.";
   if (view.state.map.cableCar && selected.some(canRideCableCar))
     return "Right-click a cable car station to board infantry, or ground to move. X: stop.";
-  if (selected.some((e) => isUnit(e) && DEFINITIONS[e.kind].damage > 0))
+  if (selected.some((e) => isUnit(e) && hasWeapon(e.kind)))
     return "Right-click ground to move or an enemy to attack. E: attack-move. Shift + 1–9: save a group.";
   if (selected.some((e) => isHarvester(e.kind)))
     return "Right-click crystals to harvest or ground to move.";

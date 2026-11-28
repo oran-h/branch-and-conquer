@@ -68,11 +68,14 @@ function walk(
 
 /** Rain multiplies a ground unit's speed and rounds once (`movement.ts`). */
 const rainy = (kind: Walker) =>
-  Math.max(1, Math.round((DEFINITIONS[kind].speed * RAIN_SPEED_PERCENT) / 100));
+  Math.max(
+    1,
+    Math.round((DEFINITIONS[kind].movement!.speed * RAIN_SPEED_PERCENT) / 100),
+  );
 
 describe("rain slows ground units", () => {
   it("moves units at RAIN_SPEED_PERCENT while it rains and at full speed otherwise", () => {
-    const speed = DEFINITIONS.soldier.speed;
+    const speed = DEFINITIONS.soldier.movement!.speed;
     expect(walk(0)).toBe(20 * speed);
     expect(walk(CLEAR_TICKS)).toBe(20 * rainy("soldier"));
     expect(walk(CLEAR_TICKS + RAIN_TICKS)).toBe(20 * speed);
@@ -83,7 +86,7 @@ describe("rain slows ground units", () => {
       (kind) => [0, 1].map((owner) => [kind, owner as PlayerId] as const),
     ),
   )("slows a %s of player %i in rain", (kind, owner) => {
-    expect(walk(0, kind, owner)).toBe(20 * DEFINITIONS[kind].speed);
+    expect(walk(0, kind, owner)).toBe(20 * DEFINITIONS[kind].movement!.speed);
     expect(walk(CLEAR_TICKS, kind, owner)).toBe(20 * rainy(kind));
   });
 

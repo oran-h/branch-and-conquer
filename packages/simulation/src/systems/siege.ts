@@ -4,6 +4,8 @@ import { footprintCovers, isBuilding, tileOf } from "../buildings/occupancy";
 import { canObserve } from "../observation";
 import { seesTile } from "./vision";
 import { reconSees } from "./recon";
+import { garrisonOccupants, garrisonOf } from "../garrisons/state";
+import { shellSpotted } from "../garrisons/combat";
 
 /**
  * Whether one of `owner`'s living units or buildings currently sees
@@ -29,7 +31,7 @@ export function spotted(
         if (footprintCovers(target, x, y)) tiles.push([x, y]);
   }
   if (reconSees(state, owner, target)) return true;
-  return state.entities.some(
+  return [...state.entities, ...garrisonOccupants(state)].some(
     (e) =>
       e.owner === owner &&
       e.health > 0 &&
@@ -48,6 +50,13 @@ export function siegeStatus(
   entity: Entity,
 ): "firing" | "needs-spotter" | undefined {
   if (!DEFINITIONS[entity.kind].needsSpotter) return undefined;
+  if (entity.order.type === "attack-garrison") {
+    const building = garrisonOf(state, entity.order.garrisonId);
+    if (!building || building.health <= 0) return undefined;
+    return shellSpotted(state, entity.owner, building)
+      ? "firing"
+      : "needs-spotter";
+  }
   if (entity.order.type !== "attack") return undefined;
   const targetId = entity.order.targetId;
   const target = state.entities.find(

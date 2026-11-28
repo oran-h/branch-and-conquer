@@ -216,7 +216,9 @@ export function siteCheck(
   }
   // New recruits are ordered to the rally tile; a building there would leave
   // them pushing against it forever.
-  const rally = tileOf(hq.rally);
+  const rallies = [hq.rally, ...Object.values(hq.rallyOverrides ?? {})].map(
+    tileOf,
+  );
   const remote =
     kind === "port" || kind === "refinery" || kind === "tunnel-entrance";
   for (const { x, y } of tiles) {
@@ -236,7 +238,7 @@ export function siteCheck(
       return { ok: false, reason: "A trench blocks construction there." };
     if (blockedByStructure(state, x, y))
       return { ok: false, reason: "Another building is in the way." };
-    if (x === rally.tileX && y === rally.tileY)
+    if (rallies.some((rally) => x === rally.tileX && y === rally.tileY))
       return {
         ok: false,
         reason: "Move the rally point before building here.",

@@ -4,18 +4,19 @@ Choose checks that demonstrate the behavior you changed, then record the command
 
 ## Commands
 
-| Command                | Purpose                                                                          |
-| ---------------------- | -------------------------------------------------------------------------------- |
-| `pnpm check`           | Type checking, ESLint, formatting checks, simulation tests, and production build |
-| `pnpm test`            | Run headless scenarios once                                                      |
-| `pnpm test:watch`      | Rerun scenarios while developing                                                 |
-| `pnpm test:production` | Check built-game native controls and disabled-WebGL recovery                     |
-| `pnpm test:browser`    | Optional development native journey at both sizes                                |
-| `pnpm test:match`      | Run the accelerated complete-match browser check                                 |
-| `pnpm benchmark`       | Measure a fixed simulation workload                                              |
-| `pnpm build`           | Build the static game into `apps/web/dist`                                       |
-| `pnpm preview`         | Serve the production build locally after building                                |
-| `pnpm format`          | Format source and documentation                                                  |
+| Command                | Purpose                                                                             |
+| ---------------------- | ----------------------------------------------------------------------------------- |
+| `pnpm check`           | Type checking, ESLint, formatting checks, simulation tests, and production build    |
+| `pnpm test`            | Run headless scenarios once                                                         |
+| `pnpm test:watch`      | Rerun scenarios while developing                                                    |
+| `pnpm test:production` | Check built-game native controls and disabled-WebGL recovery                        |
+| `pnpm test:browser`    | Optional development native journey at both sizes                                   |
+| `pnpm test:match`      | Run the accelerated complete-match browser check                                    |
+| `pnpm benchmark`       | Measure a fixed simulation workload                                                 |
+| `pnpm lab`             | Run one combat laboratory fight headless, e.g. `pnpm lab tank,tank soldier,soldier` |
+| `pnpm build`           | Build the static game into `apps/web/dist`                                          |
+| `pnpm preview`         | Serve the production build locally after building                                   |
+| `pnpm format`          | Format source and documentation                                                     |
 
 ## Headless behavior
 
@@ -424,3 +425,29 @@ reproduced the HQ-edge failure independently of a new unit. Partial crowd fix
 criteria still fail. That gameplay limitation remains open on #228; bounding
 this fixture is not a movement fix or a passing claim for the nine-unit case.
 The executing 16-unit and two-wave crowd regressions remain unchanged.
+
+## Retained slow regressions under parallel load
+
+Two retained regressions exceeded the ten-second case limit in full
+`pnpm test` runs on a 16-thread Windows machine, where Vitest runs many
+workers at once. The Survival blocked-exit case took 11.3–12.1 s in all three
+runs (5.1 s alone), and the random-map Bulldozer supply-schedule case took
+9.0–10.2 s (4.4 s alone), timing out once. Both keep every assertion:
+
+- The Survival case blocks the 72 headquarters exit tiles with passive Walls
+  instead of Turrets. Turrets scanning for targets every tick, not blocked
+  production, made the case expensive.
+- The random-map case runs once per owner, and the tampered-catalogue and
+  fixed-map checks are a separate case. Both owners' clear-while-announced
+  scenarios start from one match stepped to the second announcement and
+  copied with `structuredClone`. The copy keeps the live in-memory state; it
+  does not go through serialize/restore, the path the case checks. The
+  engine's only identity-keyed cache (`allExplored`) does not depend on
+  terrain.
+
+In three full runs on the same machine afterwards, nothing failed. The Survival
+case took 4.3–4.5 s (2.0 s alone), and the two owner cases took 4.8–4.9 s and
+3.7–4.1 s (2.2 s and 1.8 s alone). Allowing production to spawn onto blocked
+exit tiles still fails the Survival case, and recomputing a random map's
+catalogue from current terrain still fails both owner cases. These are local
+measurements, not CPU time or a promise about the maintainer image.

@@ -50,9 +50,9 @@ export const GAME_SPEED_FACTORS: Record<GameSpeed, number> = {
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = {
   sound: true,
-  volume: 80,
-  // Music sits under the effects; effects at 100% keep their original levels.
-  musicVolume: 60,
+  volume: 100,
+  // Full source level by default. Saved manual levels are retained.
+  musicVolume: 100,
   combatVolume: 100,
   interfaceVolume: 100,
   panSpeed: "normal",

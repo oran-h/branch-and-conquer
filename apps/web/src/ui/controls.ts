@@ -1,6 +1,7 @@
 import type { BattleScene } from "../game/BattleScene";
 import { UNIT_KINDS } from "@bac/content";
 import { view, issue, togglePause } from "../game/session";
+import { bindAmbushButtons } from "./ambush-panel";
 import {
   cancelAirstrike,
   confirmScatteredAirstrike,
@@ -16,7 +17,12 @@ import {
 } from "../input/focused-control";
 import { toggleAttackMove } from "../input/attack-move";
 import { togglePatrol } from "../input/patrol";
-import { activeProducer, produceUnit } from "../input/production";
+import { holdSelected } from "../input/selection";
+import {
+  activeProducer,
+  produceUnit,
+  setProductionBatchSize,
+} from "../input/production";
 import { $ } from "./dom";
 import { downloadDiagnostics } from "../diagnostics";
 import { bindBuildButtons } from "./build-buttons";
@@ -28,6 +34,7 @@ import { bindProductionDetail } from "./production-detail";
 import { bindReturnCargoButton } from "./return-cargo-button";
 import { bindRearmButton } from "./rearm-button";
 import { bindUnloadButton } from "./unload-button";
+import { bindCategoryRallyButtons } from "./category-rally-buttons";
 import { bindCamouflageButton } from "./camouflage-button";
 import { bindClearObstacleButton } from "./clear-obstacle-button";
 import { bindResultInspection } from "./result-screen";
@@ -39,6 +46,7 @@ import { bindControlHint } from "./control-hint";
 import { bindPersonalBests } from "./personal-bests";
 import { bindResearchButton } from "./research-button";
 import { bindStormButton } from "./storm-status";
+import { toggleSmoke } from "../input/smoke";
 import { bindScanButton } from "./scan-button";
 import { bindIdleHarvestersButton } from "./idle-harvesters-button";
 import { selectIdleCombatUnits } from "../input/selection";
@@ -90,6 +98,9 @@ export function bindControls(battle: BattleScene): void {
     if (selectArmyShortcutAllowed(view)) selectIdleCombatUnits();
   });
   $("stop").addEventListener("click", () => battle.stopSelected());
+  $("hold-position").addEventListener("click", () => {
+    holdSelected();
+  });
   $("place-mine").addEventListener("click", () => {
     const [sentinelId] = view.selected;
     if (
@@ -102,6 +113,7 @@ export function bindControls(battle: BattleScene): void {
   $("dig-trench").addEventListener("click", () => toggleTrench("dig"));
   $("fill-trench").addEventListener("click", () => toggleTrench("fill"));
   $("airstrike").addEventListener("click", () => toggleAirstrike());
+  $("smoke-screen").addEventListener("click", toggleSmoke);
   $("scattered-airstrike").addEventListener("click", () =>
     toggleAirstrike(true),
   );
@@ -125,15 +137,21 @@ export function bindControls(battle: BattleScene): void {
   bindReturnCargoButton();
   bindRearmButton();
   bindUnloadButton();
+  bindCategoryRallyButtons();
   bindCamouflageButton();
   bindBaseBlastButton();
   bindClearObstacleButton();
+  bindAmbushButtons();
   $("attack-move").addEventListener("click", toggleAttackMove);
   $("patrol").addEventListener("click", togglePatrol);
   bindProductionGroups();
   bindProductionDetail();
+  $("batch-1").addEventListener("click", () => setProductionBatchSize(1));
+  $("batch-5").addEventListener("click", () => setProductionBatchSize(5));
   for (const kind of UNIT_KINDS)
-    $(`produce-${kind}`).addEventListener("click", () => produceUnit(kind));
+    $(`produce-${kind}`).addEventListener("click", (event) =>
+      produceUnit(kind, event.shiftKey),
+    );
   $("queue").addEventListener("click", (event) => {
     const button = (event.target as Element).closest<HTMLButtonElement>(
       "button[data-production-id]",

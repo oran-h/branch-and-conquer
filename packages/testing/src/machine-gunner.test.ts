@@ -75,7 +75,7 @@ function dummy(state: GameState, owner: PlayerId, at: Entity) {
     x: at.x + side * 3000,
     y: at.y,
   });
-  target.nextAttack = 1_000_000;
+  target.weapon!.nextAttack = 1_000_000;
   return target;
 }
 
@@ -102,15 +102,17 @@ describe("Machine Gunner (#253)", () => {
   });
 
   it("is ground infantry with a rifle that outranges a Sentinel but not a Tank", () => {
-    expect(gunner.weapon).toBe("rifle");
+    expect(gunner.weapon?.class).toBe("rifle");
     expect(gunner.armor).toBe("light");
     expect(isInfantry("machine-gunner")).toBe(true);
     expect(isDroneTarget("machine-gunner")).toBe(true);
     expect(canTarget({ kind: "machine-gunner" }, { kind: "aircraft" })).toBe(
       false,
     );
-    expect(gunner.range).toBeGreaterThan(DEFINITIONS.soldier.range);
-    expect(gunner.range).toBeLessThan(DEFINITIONS.tank.range);
+    expect(gunner.weapon!.range).toBeGreaterThan(
+      DEFINITIONS.soldier.weapon!.range,
+    );
+    expect(gunner.weapon!.range).toBeLessThan(DEFINITIONS.tank.weapon!.range);
     expect(setup).toBeGreaterThan(0);
   });
 
@@ -132,7 +134,7 @@ describe("Machine Gunner (#253)", () => {
       // Set up: one shot per reload from then on.
       expect(shotsOver(state, mg, 2)).toBe(1);
       expect(isSetUp(state, mg)).toBe(true);
-      expect(shotsOver(state, mg, gunner.cooldown * 4)).toBe(4);
+      expect(shotsOver(state, mg, gunner.weapon!.cooldown * 4)).toBe(4);
     },
   );
 
@@ -354,7 +356,7 @@ describe("Machine Gunner (#253)", () => {
           tileY: at.y,
         }).ok,
       ).toBe(true);
-      const reach = DEFINITIONS[kind].range + 2 * 360;
+      const reach = DEFINITIONS[kind].weapon!.range + 2 * 360;
       const shots = new Set<number>();
       for (let i = 0; i < 400; i++) {
         step(state);

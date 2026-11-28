@@ -15,11 +15,7 @@ export const ironDomeDefinition: UnitDefinition = {
   health: 250,
   cost: 300,
   buildTicks: 280,
-  speed: 0,
   radius: 450,
-  damage: 400,
-  range: 6000,
-  cooldown: 30,
   // Range plus 1500, like the Turret and the Sniper Tower: the dome sees every
   // flyer or airstrike plane its weapon can reach (fog of war rule).
   vision: 7500,
@@ -31,7 +27,7 @@ export const ironDomeDefinition: UnitDefinition = {
   // A concrete battery like the other defenses. One heavy shot, so a cannon:
   // full damage to the light armor of every flyer so far.
   armor: "structure",
-  weapon: "cannon",
+  weapon: { class: "cannon", damage: 400, range: 6000, cooldown: 30 },
   // Cannons cannot track a drone, but an anti-air battery is built to: it
   // shoots strike and recon drones down with the same shot and reload (#474).
   interceptsDrones: true,

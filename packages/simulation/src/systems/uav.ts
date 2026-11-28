@@ -92,15 +92,15 @@ export function updateUav(
     return;
   }
   const order = entity.order;
-  if (order.type === "attack") {
+  if (order.type === "attack" || order.type === "attack-garrison") {
     if (uav.munitions <= 0) {
       setOrder(entity, { type: "idle" });
       return;
     }
-    const before = entity.nextAttack;
+    const before = entity.weapon!.nextAttack;
     // The ordinary combat rules close in on the target and fire at it.
     updateCombatUnit(state, entity, observer);
-    if (entity.nextAttack !== before) {
+    if (entity.weapon!.nextAttack !== before) {
       uav.munitions--;
       if (uav.munitions === 0) startRearm(entity);
     }

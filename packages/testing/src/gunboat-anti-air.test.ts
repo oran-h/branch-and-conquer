@@ -112,7 +112,9 @@ describe("a Gunboat's cannon reaches flyers (#372)", () => {
     const boat = place(s, "gunboat", 0, row.x, row.y);
     const heli = place(s, "aircraft", 1, row.x, row.y - 2);
     const ship = place(s, "gunboat", 1, row.x + 2, row.y);
-    const air = Math.floor((BOAT.damage * BOAT.airDamagePercent! + 50) / 100);
+    const air = Math.floor(
+      (BOAT.weapon!.damage * BOAT.airDamagePercent! + 50) / 100,
+    );
     expect(shotDamage(s, boat, heli)).toBe(air);
     expect(shotDamage(s, boat, heli)).toBeLessThan(shotDamage(s, boat, ship));
   });
@@ -122,7 +124,7 @@ describe("a Gunboat's cannon reaches flyers (#372)", () => {
     const row = waterRow(s, 1);
     const boat = place(s, "gunboat", 0, row.x, row.y);
     const heli = place(s, "aircraft", 1, row.x, row.y - 3);
-    heli.nextAttack = Number.MAX_SAFE_INTEGER;
+    heli.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
     for (let t = 0; t < 40; t++) step(s);
     expect(heli.health).toBeLessThan(heli.maxHealth);
     expect(boat.order).toEqual({ type: "idle" });

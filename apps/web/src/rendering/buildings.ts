@@ -27,6 +27,42 @@ type Graphics = Phaser.GameObjects.Graphics;
 
 const VALID = 0xbad787;
 const INVALID = 0xf2735e;
+/** The Observation Tower's reveal ring (#351): amber dots, not a weapon ring. */
+const SIGHT = 0xf5d36b;
+const SIGHT_DOTS = 72;
+
+let drawnSight: { tileX: number; tileY: number; radius: number } | undefined;
+
+/** The reveal ring the last frame's tower preview drew, in world units. */
+export function drawnSightPreview():
+  { tileX: number; tileY: number; radius: number } | undefined {
+  return drawnSight;
+}
+
+/**
+ * Where an Observation Tower would explore once built: a faint disc under a
+ * ring of round dots, unlike the solid weapon-range circle and the dashed
+ * coverage of existing defenses.
+ */
+function drawSightRing(
+  g: Graphics,
+  tileX: number,
+  tileY: number,
+  vision: number,
+): void {
+  const x = (tileX + 0.5) * TILE_PIXELS,
+    y = (tileY + 0.5) * TILE_PIXELS,
+    radius = vision * scale;
+  g.fillStyle(SIGHT, 0.06);
+  g.fillCircle(x, y, radius);
+  g.fillStyle(SIGHT, 0.85);
+  for (let i = 0; i < SIGHT_DOTS; i++) {
+    const a = (i / SIGHT_DOTS) * Math.PI * 2;
+    g.fillCircle(x + Math.cos(a) * radius, y + Math.sin(a) * radius, 2);
+  }
+  drawnSight = { tileX, tileY, radius: vision };
+}
+
 /**
  * The reach of the player's finished defenses: blue dashes for those that
  * also protect the ground, violet dots for air-only ones like the Iron Dome,
@@ -39,13 +75,14 @@ function drawExistingCoverage(g: Graphics, state: GameState): void {
       entity.owner !== 0 ||
       entity.health <= 0 ||
       entity.construction > 0 ||
-      definition.behavior !== "defense"
+      definition.behavior !== "defense" ||
+      !definition.weapon
     )
       continue;
 
     const x = entity.x * scale;
     const y = entity.y * scale;
-    const radius = definition.range * scale;
+    const radius = definition.weapon.range * scale;
     const style = coverageStyle(entity.kind);
     const step = (Math.PI * 2) / style.marks;
     g.lineStyle(style.width, style.color, style.alpha);
@@ -79,6 +116,7 @@ export function drawPlacementPreview(
   kind: ConstructibleKind,
   hover: { tileX: number; tileY: number } | undefined,
 ): void {
+  drawnSight = undefined;
   drawnClaim = undefined;
   const hq = headquarters(state, 0);
   if (!hq) return;
@@ -107,6 +145,8 @@ export function drawPlacementPreview(
   if (!hover) return;
   const ok = siteCheck(state, 0, kind, hover.tileX, hover.tileY).ok;
   const color = ok ? VALID : INVALID;
+  if (kind === "observation-tower")
+    drawSightRing(g, hover.tileX, hover.tileY, DEFINITIONS[kind].vision);
   // A Crystal Extractor (#350): ring the field this site would claim.
   if (kind === "crystal-extractor" && ok) {
     const claim = extractorClaim(state, 0, hover.tileX, hover.tileY);
@@ -140,7 +180,7 @@ export function drawPlacementPreview(
       TILE_PIXELS - 4,
     );
   }
-  const baseRange = DEFINITIONS[kind].range;
+  const baseRange = DEFINITIONS[kind].weapon?.range ?? 0;
   if (baseRange > 0) {
     const range = maxEffectiveRange(
       state,
@@ -265,9 +305,12 @@ export function onBarrel(
 
 /** Fraction of the reload completed at `tick`; 1 when the next shot is ready. */
 export function reloadProgress(building: Entity, tick: number): number {
-  const cooldown = DEFINITIONS[building.kind].cooldown;
-  if (cooldown <= 0) return 1;
-  return Math.min(1, Math.max(0, 1 - (building.nextAttack - tick) / cooldown));
+  const weapon = DEFINITIONS[building.kind].weapon;
+  if (!weapon || !building.weapon) return 1;
+  return Math.min(
+    1,
+    Math.max(0, 1 - (building.weapon.nextAttack - tick) / weapon.cooldown),
+  );
 }
 
 function drawReloadRing(

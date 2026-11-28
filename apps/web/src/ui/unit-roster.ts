@@ -14,8 +14,14 @@ import { groupProductionUnits } from "./production-groups";
  * from its definition whether or not it has a tip, so a new unit can never be
  * missing from the manual (#346).
  */
+const TANK_ARMOR = DEFINITIONS.tank.directionalArmor!;
+
 export const TIPS: Partial<Record<UnitKind, string>> = {
-  tank: "It costs more and takes longer to build than a Sentinel, but hits harder.",
+  tank: `It costs more and takes longer to build than a Sentinel, but hits harder. Its armor depends on where a direct shot comes from: it takes ${TANK_ARMOR.front}% from the front, ${TANK_ARMOR.side}% from the sides and ${TANK_ARMOR.rear}% from the rear. The white chevron at its front edge shows which way the chassis points; it turns only when the Tank moves, not when it aims. Splash and other area damage ignore the direction.`,
+  engineer:
+    "Unarmed and used up when it captures. Right-click an enemy building with Engineers selected: once it is below half health, the first Engineer to reach it takes it whole. Weaken the building with your army first, and escort the Engineers, since defenders can shoot them down.",
+  "attack-dog":
+    "Its bite pins enemy infantry for 3 seconds: they keep firing but cannot move, and no dog can pin them again for 8 seconds. It never bites vehicles or buildings.",
   "rpg-soldier":
     "Its rockets hit enemy Tanks, Artillery and Harvesters, and buildings you order it to attack, but never infantry. Right-clicking enemy infantry with RPG soldiers selected sends them along with the rest of your selection without firing at it.",
   grenadier:
@@ -51,7 +57,7 @@ export function unitRoster(): RosterEntry[] {
       const def = DEFINITIONS[kind];
       // The Anti-Tank Drone has no weapon class: it damages by crashing.
       const weapon = def.weapon
-        ? WEAPON_LABELS[def.weapon]
+        ? WEAPON_LABELS[def.weapon.class]
         : def.behavior === "intercept"
           ? "Single-use impact"
           : "Unarmed";

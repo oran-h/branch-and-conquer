@@ -30,7 +30,7 @@ function encounter(owner: PlayerId = 0) {
     team: PlayerId = enemy,
   ) {
     const entity = spawnEntity(state, kind, team, { x: point.x, y: point.y });
-    entity.nextAttack = 1000;
+    if (entity.weapon) entity.weapon.nextAttack = 1000;
     return entity;
   }
   function attack(target: Entity) {

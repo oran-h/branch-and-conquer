@@ -35,10 +35,10 @@ describe("range rings", () => {
     const enemy = entity("tank", 2000, 2000, { owner: 1 });
     const visible = { hidden: rangeRingsHidden(true, false) };
     expect(rangeRings([own], visible)).toEqual([
-      { range: DEFINITIONS.soldier.range, x: 1000, y: 1000 },
+      { range: DEFINITIONS.soldier.weapon!.range, x: 1000, y: 1000 },
     ]);
     expect(enemyHoverRangeRing(enemy, visible)).toEqual({
-      range: DEFINITIONS.tank.range,
+      range: DEFINITIONS.tank.weapon!.range,
       x: 2000,
       y: 2000,
     });
@@ -52,7 +52,7 @@ describe("range rings", () => {
     const own = entity("soldier", 1000, 1000);
     const enemy = entity("tank", 2000, 2000, { owner: 1 });
     const expectedEnemy = {
-      range: DEFINITIONS.tank.range,
+      range: DEFINITIONS.tank.weapon!.range,
       x: 2000,
       y: 2000,
     };
@@ -85,7 +85,7 @@ describe("range rings", () => {
 
   test("a single Sentinel shows one ring of its definition range, centered on it", () => {
     expect(rangeRings([entity("soldier", 5000, 7000)], shown)).toEqual([
-      { range: DEFINITIONS.soldier.range, x: 5000, y: 7000 },
+      { range: DEFINITIONS.soldier.weapon!.range, x: 5000, y: 7000 },
     ]);
   });
 
@@ -128,9 +128,9 @@ describe("range rings", () => {
       shown,
     );
     expect(rings).toEqual([
-      { range: DEFINITIONS.soldier.range, x: 1000, y: 1000 },
-      { range: DEFINITIONS.tank.range, x: 9000, y: 9000 },
-      { range: DEFINITIONS["sniper-tower"].range, x: 20000, y: 20000 },
+      { range: DEFINITIONS.soldier.weapon!.range, x: 1000, y: 1000 },
+      { range: DEFINITIONS.tank.weapon!.range, x: 9000, y: 9000 },
+      { range: DEFINITIONS["sniper-tower"].weapon!.range, x: 20000, y: 20000 },
     ]);
   });
 
@@ -155,14 +155,16 @@ describe("range rings", () => {
       entity("artillery", 3000, 1000),
     ];
     expect(rangeRings(artillery, shown)).toEqual([
-      { range: DEFINITIONS.artillery.range, x: 1000, y: 1000 },
-      { range: DEFINITIONS.artillery.range, x: 3000, y: 1000 },
+      { range: DEFINITIONS.artillery.weapon!.range, x: 1000, y: 1000 },
+      { range: DEFINITIONS.artillery.weapon!.range, x: 3000, y: 1000 },
     ]);
     const mixed = rangeRings(
       [...artillery, entity("soldier", 5000, 5000)],
       shown,
     );
-    expect(mixed.map((r) => r.range)).toEqual([DEFINITIONS.soldier.range]);
+    expect(mixed.map((r) => r.range)).toEqual([
+      DEFINITIONS.soldier.weapon!.range,
+    ]);
     // A Harvester in the selection also means Artillery is not alone.
     expect(
       rangeRings([...artillery, entity("harvester", 0, 0)], shown),
@@ -194,12 +196,16 @@ describe("range rings", () => {
       tunnel: { id: 100, entry: 0, progress: 1000 },
     });
     expect(rangeRings([surface, traveller], shown)).toEqual([
-      { range: DEFINITIONS.tank.range, x: surface.x, y: surface.y },
+      { range: DEFINITIONS.tank.weapon!.range, x: surface.x, y: surface.y },
     ]);
     delete traveller.tunnel;
     expect(rangeRings([surface, traveller], shown)).toEqual([
-      { range: DEFINITIONS.soldier.range, x: traveller.x, y: traveller.y },
-      { range: DEFINITIONS.tank.range, x: surface.x, y: surface.y },
+      {
+        range: DEFINITIONS.soldier.weapon!.range,
+        x: traveller.x,
+        y: traveller.y,
+      },
+      { range: DEFINITIONS.tank.weapon!.range, x: surface.x, y: surface.y },
     ]);
   });
 
@@ -218,7 +224,7 @@ describe("enemy hover range preview", () => {
   test("shows the enemy's exact weapon range at its own position", () => {
     const tank = entity("tank", 12000, 8000, { owner: 1 });
     expect(enemyHoverRangeRing(tank, shown)).toEqual({
-      range: DEFINITIONS.tank.range,
+      range: DEFINITIONS.tank.weapon!.range,
       x: 12000,
       y: 8000,
     });
@@ -227,7 +233,7 @@ describe("enemy hover range preview", () => {
         hidden: false,
         position: () => ({ x: 12000.4, y: 7999.6 }),
       }),
-    ).toEqual({ range: DEFINITIONS.tank.range, x: 12000, y: 8000 });
+    ).toEqual({ range: DEFINITIONS.tank.weapon!.range, x: 12000, y: 8000 });
   });
 
   test("never previews friendly, destroyed, noncombat or absent entities", () => {
@@ -258,7 +264,7 @@ describe("high-ground attack range circle", () => {
     const state = createGame();
     const overlook = state.map.vantagePoints![0]!;
     const soldier = spawnEntity(state, "soldier", 0, overlook);
-    const baseRange = DEFINITIONS.soldier.range;
+    const baseRange = DEFINITIONS.soldier.weapon!.range;
     expect(highGroundRangeRadius(state, soldier, true)).toBe(5 * TILE);
     expect(highGroundRangeRadius(state, soldier, true)!).toBeGreaterThan(
       baseRange,

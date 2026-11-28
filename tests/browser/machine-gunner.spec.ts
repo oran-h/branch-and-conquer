@@ -111,8 +111,8 @@ test("produces a Machine Gunner that holds fire while setting up, then fires", a
         health: 110,
         maxHealth: 110,
         order: { type: "idle" },
-        path: [],
-        nextAttack: 1_000_000,
+        movement: { path: [], pathGoal: "", blockedTicks: 0 },
+        weapon: { nextAttack: 1_000_000 },
       };
       delete enemy.movedAt;
       s.entities.push(enemy);

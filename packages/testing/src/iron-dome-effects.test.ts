@@ -14,8 +14,12 @@ import { EffectsRenderer } from "../../../apps/web/src/rendering/EffectsRenderer
 import { strikePlaneY } from "../../../apps/web/src/rendering/airstrikes";
 import { muzzle } from "../../../apps/web/src/rendering/buildings";
 import { WORLD_TO_SCREEN as scale } from "../../../apps/web/src/rendering/metrics";
+import { playFiringSound } from "../../../apps/web/src/soundscape/weapon-player";
 
 vi.mock("../../../apps/web/src/audio", () => ({ sound: vi.fn() }));
+vi.mock("../../../apps/web/src/soundscape/weapon-player", () => ({
+  playFiringSound: vi.fn(),
+}));
 vi.mock("../../../apps/web/src/game/session", () => ({
   view: { started: true, paused: false },
 }));
@@ -45,6 +49,8 @@ function recorder() {
 let reducedMotion = false;
 beforeEach(() => {
   reducedMotion = false;
+  vi.clearAllMocks();
+  vi.stubGlobal("document", { hidden: false });
   vi.stubGlobal("window", {
     matchMedia: () => ({ matches: reducedMotion }),
   });
@@ -100,6 +106,7 @@ describe("Iron Dome interception effect", () => {
   it("draws a trail from the dome's tubes to the plane and a fireball on it", () => {
     const { state, dome, event } = shotDown();
     const calls = render(state);
+    expect(playFiringSound).toHaveBeenCalledExactlyOnceWith("iron-dome");
     const planeX = event.to.x * scale,
       planeY = strikePlaneY(event.to.y * scale);
     const trail = calls.find((c) => c.method === "lineBetween")!.args;
@@ -145,6 +152,7 @@ describe("Iron Dome interception effect", () => {
       expect(redacted.entityId).toBe(HIDDEN_SOURCE);
       expect(redacted.from).toEqual(redacted.to);
       const calls = render(seen);
+      expect(playFiringSound).toHaveBeenCalledExactlyOnceWith(undefined);
       expect(calls.some((c) => c.method === "lineBetween")).toBe(false);
       const planeX = event.to.x * scale,
         planeY = strikePlaneY(event.to.y * scale);

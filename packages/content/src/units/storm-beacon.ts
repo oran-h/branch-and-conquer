@@ -15,14 +15,9 @@ export const stormBeaconDefinition: UnitDefinition = {
   health: 900,
   cost: 2000,
   buildTicks: 600,
-  speed: 0,
   radius: 1300,
-  damage: 0,
-  range: 0,
-  cooldown: 0,
   shield: 0,
   armor: "structure",
-  weapon: null,
   // Sees about as far as a Turret, so the base around it stays watched.
   vision: 5500,
 };

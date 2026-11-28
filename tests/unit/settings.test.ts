@@ -74,8 +74,8 @@ test("an explicit range-ring choice survives a fresh load", () => {
   ).toBe(true);
 });
 test.each([
-  [NaN, 80],
-  [Infinity, 80],
+  [NaN, 100],
+  [Infinity, 100],
   [-5, 0],
   [101, 100],
   [34.6, 35],
@@ -99,10 +99,11 @@ test("settings saved before category volumes keep their values and gain the defa
     interfaceVolume: DEFAULT_SETTINGS.interfaceVolume,
   });
 });
-test("effects default to full level so existing sounds are unchanged; music sits below them", () => {
+test("recording and effect defaults use full gain; saved manual preferences still round-trip", () => {
   expect(DEFAULT_SETTINGS.combatVolume).toBe(100);
   expect(DEFAULT_SETTINGS.interfaceVolume).toBe(100);
-  expect(DEFAULT_SETTINGS.musicVolume).toBeLessThan(100);
+  expect(DEFAULT_SETTINGS.musicVolume).toBe(100);
+  expect(DEFAULT_SETTINGS.volume).toBe(100);
 });
 test.each(["musicVolume", "combatVolume", "interfaceVolume"] as const)(
   "%s is clamped, rounded, and falls back on bad values independently",
@@ -147,7 +148,7 @@ test("unavailable reads/writes do not stop preferences applying or listeners upd
   expect(settings().volume).toBe(35);
   stop();
   updateSettings({ volume: 60 }, unavailable);
-  expect(seen).toEqual([80, 35]);
+  expect(seen).toEqual([100, 35]);
 });
 
 test.each([undefined, "turbo", 2, null, "NORMAL"])(

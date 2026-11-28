@@ -3,14 +3,13 @@ import { HIDDEN_SOURCE } from "@bac/simulation";
 import type { EntityKind, GameState } from "@bac/shared";
 import { altitudeOf, PRESENTATION } from "../art/presentation";
 import { view } from "../game/session";
-import { sound } from "../audio";
+import { playObservedEventSound } from "../soundscape/event-sound";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
 import { muzzle } from "./buildings";
 import { sheetMuzzle } from "../art/units3d";
 import { drawArtilleryShot } from "./artillery-shot";
 import { shooterLiftOf, targetLiftOf } from "./shot-height";
 import { drawDroneImpact } from "./drone-impact";
-import { burstSound } from "./burst-sound";
 import { strikePlaneY } from "./airstrikes";
 import {
   drawBlast,
@@ -31,7 +30,7 @@ import {
   isHiddenTarget,
 } from "./combat-vfx";
 import { TEAM_SHOT } from "./team-shot";
-import { DEFINITIONS, SPLASH } from "@bac/content";
+import { SPLASH } from "@bac/content";
 
 const SHOT_LIFETIME = 8;
 /** Ticks a rifle tracer stays on screen (#493): long enough to follow. */
@@ -542,35 +541,11 @@ export class EffectsRenderer {
         event.tick >= this.nextSoundTick &&
         view.started &&
         !view.paused &&
-        (event.type === "shot" ||
-          event.type === "destroyed" ||
-          event.type === "wreck-impact" ||
-          event.type === "produced" ||
-          event.type === "strike-drone-impact" ||
-          event.type === "intercept" ||
-          event.type === "airstrike-intercepted" ||
-          event.type === "storm-impact") &&
-        (event.type !== "shot" ||
-          shooter === undefined ||
-          burstSound(
-            event.tick,
-            DEFINITIONS[shooter].cooldown,
-            PRESENTATION[shooter]?.soundEvery,
-          ))
+        state.outcome === "playing" &&
+        !document.hidden &&
+        event.tunnelId === undefined
       )
-        sound(
-          event.type === "strike-drone-impact" || event.type === "wreck-impact"
-            ? "destroyed"
-            : event.type === "intercept" ||
-                event.type === "airstrike-intercepted"
-              ? "shot"
-              : event.type === "storm-impact"
-                ? "storm"
-                : event.type === "shot" &&
-                    (heavy || artillery || rocket || salvo || grenade)
-                  ? "heavy-shot"
-                  : event.type,
-        );
+        playObservedEventSound(event, this.kinds);
     }
     // step() has finished every tick before state.tick when rendering begins.
     this.nextSoundTick = state.tick;

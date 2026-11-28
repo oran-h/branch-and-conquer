@@ -164,11 +164,11 @@ describe("Sniper Tower combat", () => {
     expect(shotTicks(s, tower!.id, SNIPER.buildTicks - 2)).toEqual([]);
     expect(tower!.construction).toBe(1);
     // One step finishes it; it fires from the next one, every reload.
-    const fired = shotTicks(s, tower!.id, SNIPER.cooldown * 4 + 2);
+    const fired = shotTicks(s, tower!.id, SNIPER.weapon!.cooldown * 4 + 2);
     expect(fired).toHaveLength(5);
     for (let i = 1; i < fired.length; i++)
-      expect(fired[i]! - fired[i - 1]!).toBe(SNIPER.cooldown);
-    expect(enemy.health).toBe(100_000 - SNIPER.damage * 5);
+      expect(fired[i]! - fired[i - 1]!).toBe(SNIPER.weapon!.cooldown);
+    expect(enemy.health).toBe(100_000 - SNIPER.weapon!.damage * 5);
     expect(tower).toMatchObject(tileCenter(13, 37));
   });
 
@@ -185,7 +185,9 @@ describe("Sniper Tower combat", () => {
     };
     expect(fires("sniper-tower", 6)).toBe(true);
     expect(fires("turret", 6)).toBe(false);
-    expect(fires("sniper-tower", SNIPER.range / TILE)).toBe(true);
-    expect(fires("sniper-tower", SNIPER.range / TILE + 0.5)).toBe(false);
+    expect(fires("sniper-tower", SNIPER.weapon!.range / TILE)).toBe(true);
+    expect(fires("sniper-tower", SNIPER.weapon!.range / TILE + 0.5)).toBe(
+      false,
+    );
   });
 });
