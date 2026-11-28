@@ -420,6 +420,55 @@ function navigate(
       ))
   )
     target = goal.destination;
+  const result = stepAlongWaypoint(
+    state,
+    entity,
+    target,
+    undefined,
+    goal,
+    speedLimit,
+  );
+  if (result === "arrived") return result;
+  if (accepts(entity)) {
+    route.path = [];
+    route.pathGoal = "";
+    return "arrived";
+  }
+  // An area route must enter the actual action range at its final waypoint.
+  if (
+    (goal.kind === "point" || route.path.length > 1) &&
+    distance(entity, target) < ARRIVAL_DISTANCE
+  )
+    route.path.shift();
+  return result;
+}
+
+/** Follow the Dog's chosen route without sidestepping onto a different tile. */
+export function advanceWaypoint(
+  state: GameState,
+  entity: Entity,
+  target: Point,
+  canEnterTile: (x: number, y: number) => boolean,
+): boolean {
+  if (distance(entity, target) < ARRIVAL_DISTANCE) return true;
+  stepAlongWaypoint(state, entity, target, canEnterTile);
+  return distance(entity, target) < ARRIVAL_DISTANCE;
+}
+
+function stepAlongWaypoint(
+  state: GameState,
+  entity: Entity,
+  target: Point,
+  canEnterTile?: (x: number, y: number) => boolean,
+  goal?: MovementGoal,
+  speedLimit?: number,
+): MovementResult {
+  const movement = DEFINITIONS[entity.kind].movement;
+  const route = entity.movement;
+  if (!movement || !route) return "unreachable";
+  const domain = domainOf(entity.kind);
+  const curTileX = Math.floor(entity.x / TILE);
+  const curTileY = Math.floor(entity.y / TILE);
   const length = distance(entity, target);
   const tileX = Math.floor(entity.x / TILE);
   const tileY = Math.floor(entity.y / TILE);
@@ -458,7 +507,11 @@ function navigate(
   const standable = (x: number, y: number): boolean => {
     const nextTileX = Math.floor(x / TILE);
     const nextTileY = Math.floor(y / TILE);
-    if (!canStand(state, domain, nextTileX, nextTileY, entity)) return false;
+    if (
+      !canStand(state, domain, nextTileX, nextTileY, entity) ||
+      (canEnterTile && !canEnterTile(nextTileX, nextTileY))
+    )
+      return false;
     return (
       domain !== "ground" ||
       canTraverseElevation(state, curTileX, curTileY, nextTileX, nextTileY)
@@ -491,6 +544,10 @@ function navigate(
     )
       route.blockedTicks = 0;
   } else {
+    if (canEnterTile) {
+      route.blockedTicks++;
+      return "blocked";
+    }
     // Deterministic sidesteps and backoff let head-on traffic yield without
     // physics timing. The side tried first alternates with the unit's place
     // among its own side's entities (in id order), so neighbours in a crowd
@@ -530,7 +587,7 @@ function navigate(
     // that really moved away would have let it get closer.
     const step = { x: entity.x + dx, y: entity.y + dy };
     if (
-      goal.kind === "point" &&
+      goal?.kind === "point" &&
       goal.settleInCrowd &&
       route.blockedTicks >= REPLAN_TICKS &&
       standable(step.x, step.y)
@@ -563,16 +620,5 @@ function navigate(
     entity.y = chosen.y;
     if (DEFINITIONS[entity.kind].setupTicks) entity.movedAt = state.tick;
   }
-  if (accepts(entity)) {
-    route.path = [];
-    route.pathGoal = "";
-    return "arrived";
-  }
-  // An area route must enter the actual action range at its final waypoint.
-  if (
-    (goal.kind === "point" || route.path.length > 1) &&
-    distance(entity, target) < ARRIVAL_DISTANCE
-  )
-    route.path.shift();
   return direct ? "moving" : "blocked";
 }

@@ -83,6 +83,8 @@ function nextAction(
     return "Right-click a cable car station to board infantry, or ground to move. X: stop.";
   if (selected.some((e) => isUnit(e) && hasWeapon(e.kind)))
     return "Right-click ground to move or an enemy to attack. E: attack-move. Shift + 1–9: save a group.";
+  if (selected.some((e) => e.kind === "robot-dog"))
+    return "Right-click an enemy mine to disarm it, or right-click ground to move. X stops the dog.";
   if (selected.some((e) => isHarvester(e.kind)))
     return "Right-click crystals to harvest or ground to move.";
   if (selected.some((e) => e.kind === "bulldozer"))

@@ -18,6 +18,7 @@ export type EntityKind =
   | "wall"
   | "tunnel-entrance"
   | "medic"
+  | "robot-dog"
   | "bulldozer"
   | "rpg-soldier"
   | "grenadier"
@@ -115,6 +116,7 @@ export interface UnitDefinition {
     | "beacon"
     | "clear"
     | "intercept"
+    | "disarm"
     | "transport"
     | "extract"
     | "capture";
@@ -258,6 +260,13 @@ export type Order =
   | { type: "move" | "attack-move"; destination: Point }
   | { type: "patrol"; origin: Point; destination: Point; returning: boolean }
   | { type: "attack"; targetId: number }
+  | {
+      type: "disarm-mine";
+      mineId: number;
+      mineTile: { tileX: number; tileY: number };
+      knownMineTiles?: { tileX: number; tileY: number }[];
+      completesAt: number | null;
+    }
   | { type: "escort"; targetId: number }
   | {
       type: "board-cable-car";

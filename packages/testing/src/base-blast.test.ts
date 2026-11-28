@@ -43,7 +43,7 @@ function siege() {
     friendlyTank: place("tank", 0, -2 * TILE),
     turret: place("turret", 0, 3 * TILE),
   };
-  state.mines.push({ owner: 0, tileX: 5, tileY: 11 });
+  state.mines.push({ id: state.nextId++, owner: 0, tileX: 5, tileY: 11 });
   return { state, hq, units };
 }
 
@@ -289,6 +289,7 @@ describe("Base Blast snapshot restore", () => {
   it("rejects an invalid owner, headquarters ID or start tick", () => {
     const { saved } = charging();
     const record = saved.baseBlasts[0]!;
+    delete saved.mines[0]!.id;
     const bad = [
       { owner: 2 },
       { owner: -1 },

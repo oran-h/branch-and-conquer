@@ -549,12 +549,16 @@ describe("fog of war: snapshots and replays", () => {
     delete old.explored;
     old.mines = [legacy, far];
     const restored = restore(JSON.stringify(old));
-    expect(restored.mines).toEqual([legacy, far]);
+    expect(restored.mines).toEqual([
+      { ...legacy, id: expect.any(Number) },
+      { ...far, id: expect.any(Number) },
+    ]);
+    const [restoredLegacy, restoredFar] = restored.mines;
     for (let i = 0; i < 20; i++) step(restored);
-    expect(restored.mines).toEqual([legacy, far]);
+    expect(restored.mines).toEqual([restoredLegacy, restoredFar]);
     // Blue sees the old mine at its base, and never the one on the route.
-    expect(observe(restored, 0).mines).toEqual([legacy]);
-    expect(observe(restored, 1).mines).toEqual([legacy, far]);
+    expect(observe(restored, 0).mines).toEqual([restoredLegacy]);
+    expect(observe(restored, 1).mines).toEqual([restoredLegacy, restoredFar]);
     // A new mine there is still refused.
     expect(inBuildArea(restored, 0, legacy.tileX, legacy.tileY)).toBe(true);
   });

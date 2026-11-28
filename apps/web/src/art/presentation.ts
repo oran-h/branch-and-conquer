@@ -18,6 +18,7 @@ import { drawObservationTower } from "./units/observation-tower";
 import { drawCrystalExtractor } from "./units/crystal-extractor";
 import { drawMedic } from "./units/medic";
 import { drawArtillery } from "./units/artillery";
+import { drawRobotDog } from "./units/robot-dog";
 import { drawStormBeacon } from "./units/storm-beacon";
 import { drawBulldozer } from "./units/bulldozer";
 import { drawRpgSoldier } from "./units/rpg-soldier";
@@ -269,6 +270,14 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     selectionRadius: 19,
     hitRadius: 500,
     symbol: "✚",
+  },
+  "robot-dog": {
+    draw: drawRobotDog,
+    textureSize: 64,
+    displaySize: 46,
+    selectionRadius: 18,
+    hitRadius: 550,
+    symbol: "◇",
   },
   harvester: {
     draw: drawHarvester,

@@ -667,11 +667,15 @@ describe("selling side effects (AC5)", () => {
       }),
     ).toEqual({ ok: true });
     step(s);
-    expect(s.mines).toEqual([{ owner: 0, tileX: 13, tileY: 39 }]);
+    expect(s.mines).toEqual([
+      { id: expect.any(Number), owner: 0, tileX: 13, tileY: 39 },
+    ]);
     expect(sell(s, [sentinel.id])).toEqual({ ok: true });
     step(s);
     expect(exists(s, sentinel.id)).toBe(false);
-    expect(s.mines).toEqual([{ owner: 0, tileX: 13, tileY: 39 }]);
+    expect(s.mines).toEqual([
+      { id: expect.any(Number), owner: 0, tileX: 13, tileY: 39 },
+    ]);
   });
 });
 

@@ -61,6 +61,7 @@ const COMMAND_SHAPES: {
   "build-tunnel": { start: "tunnelTile", end: "tunnelTile" },
   "enter-tunnel": { entityIds: "ids", entranceId: "id" },
   "place-mine": { sentinelId: "id" },
+  "disarm-mine": { dogId: "id", mineId: "id" },
   "base-blast": { headquartersId: "id" },
   "storm-strike": { beaconId: "id", tileX: "tileX", tileY: "tileY" },
   "dig-trench": { sentinelId: "id", tileX: "tileX", tileY: "tileY" },

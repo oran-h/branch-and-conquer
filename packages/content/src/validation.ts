@@ -72,6 +72,7 @@ export function validateDefinitions(
         "beacon",
         "clear",
         "intercept",
+        "disarm",
         "transport",
         "extract",
         "capture",

@@ -19,6 +19,7 @@ import { separateFlyers } from "./systems/flight";
 import { resolveDrones } from "./systems/drones";
 import { resolveRecons } from "./systems/recon";
 import { resolveRepairs } from "./buildings/repair";
+import { resolveDisarming } from "./systems/robot-dog";
 import { maintainTunnels, updateTunnelUnit } from "./tunnels/transit";
 import { resolveSupplyDrops } from "./systems/supply-drops";
 import { revealVision } from "./systems/vision";
@@ -88,6 +89,7 @@ export function step(
   updateCamouflage(state);
   revealVision(state);
   resolveBaseBlasts(state, observer);
+  resolveDisarming(state);
   if (state.tick % territory.updateIntervalTicks === 0)
     updateTerritory(state, territory);
   recordSurvivalUnits(state);

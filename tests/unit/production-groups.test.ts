@@ -16,6 +16,7 @@ test("classifies every trainable unit into Infantry, Vehicles & Siege, or Suppor
   expect(productionGroupOf("harvester")).toBe("support");
   expect(productionGroupOf("heavy-harvester")).toBe("support");
   expect(productionGroupOf("medic")).toBe("support");
+  expect(productionGroupOf("robot-dog")).toBe("support");
 });
 
 test("lists infantry by role, not weapon: the RPG Soldier's rockets are a cannon weapon but it is Infantry (#556)", () => {

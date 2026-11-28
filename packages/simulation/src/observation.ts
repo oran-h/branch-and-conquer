@@ -1,8 +1,14 @@
-import type { Entity, GameState, PlayerId, Point } from "@bac/shared";
+import type {
+  CrystalMine,
+  Entity,
+  GameState,
+  PlayerId,
+  Point,
+} from "@bac/shared";
 import { isBuilding, tileOf, footprintCovers } from "./buildings/occupancy";
 import { DEFINITIONS, FOOTPRINT } from "@bac/content";
 import { battleDistance } from "./layers";
-import { isExplored } from "./systems/vision";
+import { isExplored, seesTile } from "./systems/vision";
 import { scanActive } from "./scan";
 import { inBuildArea } from "./buildings/placement";
 import { isCamouflaged } from "./systems/camouflage";
@@ -96,6 +102,32 @@ export function canObserve(
   return false;
 }
 
+/** Enemy mines are disclosed only to live Dog sight, plus the legacy build-area case. */
+export function canObserveMine(
+  state: Readonly<GameState>,
+  player: PlayerId,
+  mine: CrystalMine,
+): boolean {
+  return mine.owner === player || canObserveEnemyMineTile(state, player, mine);
+}
+
+export function canObserveEnemyMineTile(
+  state: Readonly<GameState>,
+  player: PlayerId,
+  { tileX, tileY }: Pick<CrystalMine, "tileX" | "tileY">,
+): boolean {
+  return (
+    inBuildArea(state, player, tileX, tileY) ||
+    state.entities.some(
+      (entity) =>
+        entity.owner === player &&
+        entity.kind === "robot-dog" &&
+        entity.health > 0 &&
+        seesTile(entity, tileX, tileY),
+    )
+  );
+}
+
 /** Discovering either entrance reveals the shared connection and its paired exit. */
 function knownTunnel(
   state: Readonly<GameState>,
@@ -116,8 +148,8 @@ function knownTunnel(
  * - Enemy entities and crystal deposits appear only on explored tiles.
  * - An enemy unit's damage upgrade shows as installing or in effect, without
  *   its real ready tick (`observedUnitUpgrade`).
- * - Mines are hidden from the other player, even on explored tiles, except
- *   inside that player's own build area. No new mine may be laid there, so
+ * - Enemy mines are hidden outside live Robot Dog sight, even on explored
+ *   tiles, except inside the player's own build area. No new mine may be laid there, so
  *   this only shows mines from older snapshots, which building placement
  *   would otherwise detect.
  * - Another player's Base Blast is kept only while its headquarters is seen.
@@ -218,6 +250,15 @@ export function observe(
         delete visible.passengers;
       }
       if (e.owner !== player) visible = observedUnitUpgrade(state, visible);
+      if (
+        e.owner !== player &&
+        e.order.type === "disarm-mine" &&
+        e.order.knownMineTiles
+      ) {
+        const order = { ...e.order };
+        delete order.knownMineTiles;
+        visible = { ...visible, order };
+      }
       if (e.owner !== player && visible.ambush) {
         visible = { ...visible };
         delete visible.ambush;
@@ -252,9 +293,7 @@ export function observe(
           : { ...building, occupants: [], exitBlocked: false },
       ),
     tunnels: state.tunnels.filter((t) => knownTunnel(view, player, t)),
-    mines: state.mines.filter(
-      (m) => m.owner === player || inBuildArea(state, player, m.tileX, m.tileY),
-    ),
+    mines: state.mines.filter((mine) => canObserveMine(state, player, mine)),
     trenches: state.trenches.filter(
       (t) => t.owner === player || isExplored(view, player, t.tileX, t.tileY),
     ),

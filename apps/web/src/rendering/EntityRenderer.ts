@@ -15,6 +15,7 @@ import {
   protectedTunnel,
 } from "@bac/simulation";
 import { drawBarrel, drawConstruction, drawRepair } from "./buildings";
+import { RobotDogGait } from "./robot-dog-gait";
 import { highGroundRangeRadius } from "./range-rings";
 import { drawLoiterCircle, drawMunitionPips } from "./uav-overlay";
 import { DamageEffects } from "./damage";
@@ -73,6 +74,7 @@ function drawShieldOctagon(
 
 export class EntityRenderer {
   private sprites = new Map<number, Phaser.GameObjects.Image>();
+  private readonly dogGaits = new Map<number, RobotDogGait>();
   private spriteOwners = new Map<number, PlayerId>();
   private previousShields = new Map<number, number>();
   private shieldBreakTick = new Map<number, number>();
@@ -127,6 +129,7 @@ export class EntityRenderer {
       if (!current.has(id)) {
         sprite.destroy();
         this.cargo.remove(id);
+        this.dogGaits.delete(id);
         this.sprites.delete(id);
         this.spriteOwners.delete(id);
         this.previousShields.delete(id);
@@ -212,7 +215,23 @@ export class EntityRenderer {
           .setFrame(flight.frame)
           .setRotation(flight.bank);
       } else if (sheet) sprite.setFrame(sheetFrame(entity.kind, entity.facing));
-      else if (!isBuilding(entity)) orient(sprite, entity.kind, entity.facing);
+      else if (entity.kind === "robot-dog") {
+        let gait = this.dogGaits.get(entity.id);
+        if (!gait) {
+          gait = new RobotDogGait();
+          this.dogGaits.set(entity.id, gait);
+        }
+        const resting =
+          (entity.order.type === "disarm-mine" &&
+            entity.order.completesAt !== null) ||
+          (this.motion?.matches ?? false);
+        sprite.setFrame(gait.frame(previous, entity, interpolation, resting));
+        // Mirror the side profile for westward travel, keeping the paws below the body.
+        const west = Math.cos(entity.facing) < 0;
+        sprite.setFlipX(west);
+        sprite.setRotation(Math.sin(entity.facing) * (west ? -0.32 : 0.32));
+      } else if (!isBuilding(entity))
+        orient(sprite, entity.kind, entity.facing);
       if (typeof sprite.setCrop === "function") {
         if (entrenched && sprite.frame) {
           sprite.setCrop(
@@ -458,6 +477,7 @@ export class EntityRenderer {
       this.cargo.remove(id);
     }
     this.sprites.clear();
+    this.dogGaits.clear();
     this.spriteOwners.clear();
     this.rotors.reset();
     this.wrecks.reset();

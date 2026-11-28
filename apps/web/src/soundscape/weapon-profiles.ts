@@ -58,6 +58,8 @@ export const WEAPON_PROFILES: Readonly<
   headquarters: null,
   scout: null,
   harvester: null,
+  "robot-dog": null,
+
   "heavy-harvester": null,
   bulldozer: null,
   port: null,

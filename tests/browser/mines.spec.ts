@@ -41,7 +41,9 @@ test("places a mine from the Sentinel panel, spends once, and clears it on resta
   );
   const state = await page.evaluate(() => window.__BAC__!.snapshot().state);
   expect(state.players[0].credits).toBe(credits - 50);
-  expect(state.mines).toEqual([{ owner: 0, ...SENTINEL_TILE }]);
+  expect(state.mines).toEqual([
+    { id: expect.any(Number), owner: 0, ...SENTINEL_TILE },
+  ]);
   await page.getByRole("button", { name: /^Pause/ }).click();
   await restartFromPause(page);
   expect(

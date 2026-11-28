@@ -39,6 +39,7 @@ import {
   stopSelected,
 } from "./selection";
 import { toggleSelectedUnit } from "./selection-toggle";
+import { orderMineDisarm } from "./disarm";
 import { issueGroundOrder } from "./ground-order";
 import { engineersToCapture } from "./capture";
 import { focusedControl, isUsable, usesArrowKeys } from "./focused-control";
@@ -768,6 +769,15 @@ export class BattlefieldInput {
         entityIds: units.filter((e) => e.kind === "soldier").map((e) => e.id),
         transportId: target.id,
       });
+      return;
+    }
+    if (
+      start.button === 2 &&
+      !view.attackMode &&
+      !p.event.shiftKey &&
+      orderMineDisarm(units, destination)
+    ) {
+      this.marker = { x: world.x, y: world.y, tick: view.state.tick };
       return;
     }
     if (

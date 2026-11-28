@@ -17,6 +17,7 @@ import {
   HARVEST_AMOUNT,
   HARVEST_TICKS,
   HEADQUARTERS_CLEARANCE_TILES,
+  ROBOT_DOG_DISARM_TICKS,
   HARVESTER_PRICE_STEP,
   HEALERS,
   REFINERY_RADIUS_TILES,
@@ -89,6 +90,8 @@ const ROLES: Partial<Record<EntityKind, string>> = {
     "Holds a line against infantry. Once it has stood still for a moment it sets up and fires a stream of rounds that outshoots a Sentinel rush, from a little farther away. It cannot fire on the move and must set up again after every move, its rounds glance off a Tank's heavy armor, and a Tank outranges it, so catch it moving or bring vehicles.",
   medic:
     "Keeps your ground squad alive. It shoots ground enemies from behind the Sentinels, and every shot heals the most wounded troops in its circle. Between fights—or when raided from the air—it keeps treating the wounded.",
+  "robot-dog":
+    "Clear a route for Harvesters. The dog detects enemy mines within its five-tile sight. Right-click a detected mine and the dog takes the safest available approach before disarming it.",
   engineer:
     "Turns the enemy's defenses against them. A cheap, slow, unarmed foot soldier that captures an enemy building once it is below half health: right-click it, and the first Engineer to arrive is used up and the building changes sides with its health. It cannot take the headquarters, a tunnel entrance or a building still under construction, and a tower taken on enemy ground cannot be sold there. Weaken the target first and escort the Engineers.",
   "attack-dog":
@@ -270,6 +273,15 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
       value: seconds((cargoCapacity(kind) / HARVEST_AMOUNT) * HARVEST_TICKS),
     });
     note = `Gather rate counts only time spent at a deposit. Travel to the nearest reachable drop-off takes extra time, so income is lower the farther the crystals are. ${harvestPriceNote()}`;
+  }
+
+  if (def.behavior === "disarm") {
+    headline.push({
+      label: "Disarm time",
+      value: seconds(ROBOT_DOG_DISARM_TICKS),
+    });
+    note =
+      "If the dog is destroyed while disarming, the mine explodes without harming nearby units.";
   }
 
   details.push({ label: "Armor", value: ARMOR_LABELS[def.armor] });

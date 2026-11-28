@@ -167,6 +167,13 @@ export class EffectsRenderer {
         g.fillStyle(0xffcf72, (12 - age) / 16);
         g.fillCircle(x, y, reduced ? 13 : 8 + age);
       }
+      if (event.type === "mine-disarm-blast" && age < IMPACT_LIFETIME) {
+        const fade = 1 - age / IMPACT_LIFETIME;
+        g.fillStyle(0xffc275, 0.65 * fade);
+        g.fillCircle(x, y, reduced ? 9 : 6 + age * 0.5);
+        g.lineStyle(1.8, 0xffe3aa, fade);
+        g.strokeCircle(x, y, reduced ? 12 : 8 + age * 0.6);
+      }
       if (event.type === "airstrike-intercepted" && age < INTERCEPT_EXPLOSION) {
         // The dome hits the bomber at once: a bright trail from its tubes
         // fades while the plane breaks up in a fireball and its wings fall.

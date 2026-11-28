@@ -114,12 +114,24 @@ export function describeOrder(entity: Entity, state?: GameState): string {
   }
   if (entity.order.type === "escort")
     return `Escorting Harvester #${entity.order.targetId}`;
+  if (entity.order.type === "disarm-mine") {
+    if (entity.order.completesAt === null) return "Approaching enemy mine";
+    if (!state) return "Disarming mine";
+    const secondsLeft = Math.ceil(
+      (entity.order.completesAt - state.tick) / TICKS_PER_SECOND,
+    );
+    return `Disarming mine · ${Math.max(0, secondsLeft)} s remaining`;
+  }
+  if (entity.kind === "robot-dog" && entity.order.type === "idle")
+    return "Awaiting orders · Right-click a detected enemy mine";
   if (entity.order.type === "attack") {
     const siege = state && siegeStatus(state, entity);
     return siege ? SIEGE_LABELS[siege] : "Engaging enemy";
   }
   if (entity.order.type === "attack-move")
-    return "Advancing · engage on contact";
+    return entity.kind === "robot-dog"
+      ? "Moving to destination"
+      : "Advancing · engage on contact";
   if (entity.order.type === "patrol")
     return entity.order.returning
       ? "Patrolling · returning"

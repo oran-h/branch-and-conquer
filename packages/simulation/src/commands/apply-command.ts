@@ -22,6 +22,7 @@ import { applyPatrol } from "./patrol";
 import { applyClearRally, applyRally } from "./rally";
 import { productionRefund } from "../systems/production";
 import { placeMine } from "../systems/mines";
+import { orderDisarm } from "../systems/robot-dog";
 import { digTrench, fillTrench } from "../systems/trenches";
 
 import { scheduleAirstrike } from "../systems/airstrikes";
@@ -77,6 +78,7 @@ export function applyCommand(state: GameState, command: GameCommand): void {
     );
   if (command.type === "place-mine")
     return placeMine(state, command.playerId, command.sentinelId);
+  if (command.type === "disarm-mine") return orderDisarm(state, command);
   if (command.type === "dig-trench") return digTrench(state, command);
   if (command.type === "fill-trench") return fillTrench(state, command);
   if (command.type === "airstrike" || command.type === "scattered-airstrike")

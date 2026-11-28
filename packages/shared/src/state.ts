@@ -75,6 +75,7 @@ export type BattleEvent = {
         | "produced"
         | "crystal-pickup"
         | "airstrike-impact"
+        | "mine-disarm-blast"
         | "drone-launch"
         | "recon-launch"
         | "recon-down"
@@ -96,6 +97,8 @@ export type BattleEvent = {
 );
 
 export interface CrystalMine {
+  /** Absent only in older snapshots. */
+  id?: number;
   owner: PlayerId;
   tileX: number;
   tileY: number;

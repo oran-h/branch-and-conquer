@@ -262,7 +262,8 @@ describe.each([
     it("queues and executes the same build with or without a hidden enemy mine", () => {
       const { state: clean } = setup(owner);
       const { state: mined } = setup(owner);
-      const mine = { owner: enemy, tileX: x, tileY: y };
+      const mine = { id: mined.nextId++, owner: enemy, tileX: x, tileY: y };
+      clean.nextId++; // Compare the worlds with the same prior allocations.
       mined.mines.push(mine);
       const credits = clean.players[owner].credits;
       for (const state of [clean, mined]) {

@@ -31,6 +31,7 @@ import { hasScout, SCOUT_LIMIT_REASON } from "./scout-production";
 import { availableCredits } from "./available-credits";
 import { productionPrice } from "../production-price";
 import { validateMine } from "../systems/mines";
+import { disarmTarget } from "../systems/robot-dog";
 import { validateTrench, validateFillTrench } from "../systems/trenches";
 import {
   airstrikeAvailability,
@@ -88,6 +89,7 @@ export function validateCommand(
     "cancel-ambush": ["entityIds"],
     produce: ["headquartersId", "kind"],
     "place-mine": ["sentinelId"],
+    "disarm-mine": ["dogId", "mineId"],
     "dig-trench": ["sentinelId", "tileX", "tileY"],
     "fill-trench": ["sentinelId", "tileX", "tileY"],
     "scattered-airstrike": ["headquartersId", "targets"],
@@ -247,6 +249,10 @@ export function validateCommand(
   if (c.type === "repair") return repairCheck(state, c.playerId, c.buildingId);
   if (c.type === "place-mine")
     return validateMine(state, c.playerId, c.sentinelId);
+  if (c.type === "disarm-mine") {
+    const result = disarmTarget(state, c.playerId, c.dogId, c.mineId);
+    return result.ok ? { ok: true } : result;
+  }
   if (c.type === "dig-trench")
     return validateTrench(state, c.playerId, c.sentinelId, c.tileX, c.tileY);
   if (c.type === "fill-trench")

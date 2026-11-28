@@ -223,9 +223,10 @@ describe("the Hard opponent's mines (#91)", () => {
       creditsLeft: 1000 - MINE_COST,
     });
     expect(submitCommand(state, onSite.commands[0]!).ok).toBe(true);
+    const mineId = state.nextId;
     step(state);
     expect(redMines(state)).toEqual([
-      { owner: 1, tileX: site.tileX, tileY: site.tileY },
+      { id: mineId, owner: 1, tileX: site.tileX, tileY: site.tileY },
     ]);
     expect(state.players[1].credits).toBe(1000 - MINE_COST);
   });

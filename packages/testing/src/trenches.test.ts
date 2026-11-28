@@ -92,7 +92,7 @@ describe("trench digging", () => {
       state.entities = state.entities.filter((e) => e.kind === "headquarters");
       spawnEntity(state, "medic", owner, tileCenter(13, 13));
       state.trenches = [{ owner, tileX: 13, tileY: 13 }];
-      state.mines.push({ owner, tileX: 13, tileY: 13 });
+      state.mines.push({ id: state.nextId++, owner, tileX: 13, tileY: 13 });
       state.players[owner].credits = 0;
       const resumed = restore(serialize(state));
       expect(resumed).toEqual(state);
@@ -169,10 +169,13 @@ describe("trench digging", () => {
       expect(state.mines).toEqual([]);
 
       // Open ground beside the trench still accepts a mine.
+      const mineId = state.nextId;
       expect(submitCommand(state, mine(control.id))).toEqual({ ok: true });
       step(state);
       expect(state.players[owner].credits).toBe(credits - MINE_COST);
-      expect(state.mines).toEqual([{ owner, tileX: x + dx, tileY: y }]);
+      expect(state.mines).toEqual([
+        { id: mineId, owner, tileX: x + dx, tileY: y },
+      ]);
 
       // Mine first, then trench: digging on the friendly mine is still refused.
       expect(validateTrench(state, owner, control.id, x + dx, y)).toEqual({

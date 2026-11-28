@@ -112,6 +112,27 @@ describe("mixed movement through a narrow passage", () => {
     },
   );
 
+  it("advances a regrouped Sentinel at the slower Tank's pace", () => {
+    const { state, group, goal } = scenario();
+    const soldier = group.find((unit) => unit.kind === "soldier")!;
+    sendMove(state, group, goal);
+    for (let tick = 0; tick < 500; tick++) {
+      const previous = { x: soldier.x, y: soldier.y };
+      step(state);
+      const displacement = Math.hypot(
+        soldier.x - previous.x,
+        soldier.y - previous.y,
+      );
+      if (soldier.passageMove?.phase !== "advance" || displacement === 0)
+        continue;
+      expect(
+        Math.abs(displacement - DEFINITIONS.tank.movement!.speed),
+      ).toBeLessThanOrEqual(Math.SQRT1_2);
+      return;
+    }
+    throw new Error("The Sentinel never advanced after regrouping");
+  });
+
   it("forms the column when the first selected unit is already at the entrance", () => {
     const { state, group, goal, point, farSide } = scenario();
     Object.assign(group[0]!, point(18, gap));

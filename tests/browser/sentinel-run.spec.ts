@@ -26,6 +26,8 @@ test("Sentinels on both teams run only while covering ground", async ({
       /* @vite-ignore */ sessionPath
     );
     const { state } = view;
+    // Keep the opposing scout from taking a new order when its test leg ends.
+    state.explored[1].fill(1);
     const blue = state.entities.find(
       (e) => e.kind === "soldier" && e.owner === 0,
     )!;

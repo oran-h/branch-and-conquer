@@ -103,7 +103,9 @@ export class SelectionPanel {
                 ? `${holding} of ${selected.length} units holding position.`
                 : patrolling > 0
                   ? `${patrolling} of ${selected.length} units patrolling.`
-                  : "Move together. Right click an enemy to engage."
+                  : selected.some((entity) => entity.kind === "robot-dog")
+                    ? "Right-click a detected enemy mine to send a Robot Dog."
+                    : "Move together. Right click an enemy to engage."
         : isEntrenched(view.state, first)
           ? `${describeOrder(first, view.state)} · Entrenched (−35% damage)`
           : firstTerrain

@@ -90,14 +90,14 @@ export const TERRITORY: TerritoryRules = {
 const positive = (n: number) => Number.isSafeInteger(n) && n > 0;
 
 /**
- * Work units never push the border: Harvesters, the Bulldozer (#267) and
- * the Troop Transport (#392) do not fight, so they cannot take ground for
- * free.
+ * Unarmed work units cannot take territory by gathering, clearing, carrying
+ * passengers, or disarming mines behind enemy lines.
  */
 export const WORKER_BEHAVIORS: readonly string[] = [
   "harvest",
   "clear",
   "transport",
+  "disarm",
 ];
 
 /** Throws when the rules are inconsistent or let a flyer, ship or harvester count. */

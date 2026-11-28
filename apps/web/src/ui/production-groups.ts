@@ -33,7 +33,12 @@ export function productionGroupOf(
 ): ProductionGroupId {
   // Ships are trained at a port, so they have their own group.
   if (definition.domain === "water") return "ships";
-  if (definition.behavior === "harvest" || kind in HEALERS) return "support";
+  if (
+    definition.behavior === "harvest" ||
+    definition.behavior === "disarm" ||
+    kind in HEALERS
+  )
+    return "support";
   // Foot soldiers are Infantry by role, whatever their weapon: the RPG
   // Soldier's rockets are a cannon weapon for armor damage (#556).
   // Healers are caught above, so the Medic (also infantry) stays in

@@ -9,6 +9,7 @@ import {
   TILE,
   isDifficulty,
   isOpeningKind,
+  type CrystalMine,
   type Entity,
   type GameState,
   type Point,
@@ -16,8 +17,8 @@ import {
 import { trenchSiteCheck } from "./systems/trenches";
 import { camouflageStateValid } from "./systems/camouflage";
 import { uavStateValid } from "./systems/uav";
+import { MAX_WAYPOINTS, setOrder } from "./orders";
 import { scoutNavigationValid } from "./systems/scout";
-import { MAX_WAYPOINTS } from "./orders";
 import { revealVision, unexplored } from "./systems/vision";
 import { startTerritory } from "./systems/territory";
 import {
@@ -26,6 +27,7 @@ import {
   DEFINITIONS,
   airstrikeDuration,
   HARVESTER_PRICE_STEP,
+  ROBOT_DOG_DISARM_TICKS,
   STORM_CHARGE_TICKS,
   SMOKE_SCREEN_COOLDOWN_TICKS,
   STORM_WARNING_TICKS,
@@ -259,6 +261,113 @@ function restoreProductionPrices(state: GameState): void {
   }
 }
 
+/** Restore identities without letting an old order bind to a new mine. */
+function restoreMineOrders(
+  state: GameState,
+  entities: readonly Entity[],
+): void {
+  const savedNextId = state.nextId;
+  const issued = (id: unknown): id is number =>
+    typeof id === "number" &&
+    Number.isSafeInteger(id) &&
+    id > 0 &&
+    id < savedNextId;
+  const validTile = (tile: Pick<CrystalMine, "tileX" | "tileY"> | undefined) =>
+    !!tile &&
+    Number.isSafeInteger(tile.tileX) &&
+    tile.tileX >= 0 &&
+    tile.tileX < state.map.width &&
+    Number.isSafeInteger(tile.tileY) &&
+    tile.tileY >= 0 &&
+    tile.tileY < state.map.height;
+  const occupiedIds = new Set([
+    ...entities.map((entity) => entity.id),
+    ...state.drones.map((drone) => drone.id),
+    ...state.recons.map((recon) => recon.id),
+    ...state.wrecks.map((wreck) => wreck.id),
+    ...state.tunnels.flatMap((tunnel) => [tunnel.id, ...tunnel.entrances]),
+    ...state.map.deposits
+      .filter((deposit) => deposit.salvage)
+      .map((deposit) => deposit.id),
+  ]);
+  const byId = new Map<number, CrystalMine>();
+  for (const mine of state.mines) {
+    if (
+      !mine ||
+      typeof mine !== "object" ||
+      !validTile(mine) ||
+      (mine.owner !== 0 && mine.owner !== 1)
+    )
+      throw new Error("Invalid mine list");
+    if (!Object.hasOwn(mine, "id")) continue;
+    if (
+      !Number.isSafeInteger(savedNextId) ||
+      !issued(mine.id) ||
+      occupiedIds.has(mine.id) ||
+      byId.has(mine.id)
+    )
+      throw new Error("Invalid mine identity");
+    byId.set(mine.id, mine);
+  }
+
+  for (const entity of entities) {
+    const { order } = entity;
+    if (order?.type !== "disarm-mine") continue;
+    if (
+      entity.kind !== "robot-dog" ||
+      !Number.isSafeInteger(savedNextId) ||
+      !issued(order.mineId) ||
+      occupiedIds.has(order.mineId) ||
+      (order.completesAt !== null &&
+        (!Number.isSafeInteger(order.completesAt) ||
+          order.completesAt < state.tick ||
+          order.completesAt - state.tick > ROBOT_DOG_DISARM_TICKS))
+    )
+      throw new Error("Invalid disarm order in snapshot");
+
+    const mine = byId.get(order.mineId);
+    if (mine?.owner === entity.owner)
+      throw new Error("Invalid disarm target in snapshot");
+
+    // Older Dog orders stored only the target identity.
+    if (!Object.hasOwn(order, "mineTile")) {
+      if (mine) order.mineTile = { tileX: mine.tileX, tileY: mine.tileY };
+      else {
+        setOrder(entity, { type: "idle" });
+        continue;
+      }
+    }
+    if (
+      !validTile(order.mineTile) ||
+      (mine &&
+        (mine.tileX !== order.mineTile.tileX ||
+          mine.tileY !== order.mineTile.tileY))
+    )
+      throw new Error("Invalid mine destination");
+    if (
+      Object.hasOwn(order, "knownMineTiles") &&
+      (!Array.isArray(order.knownMineTiles) ||
+        !order.knownMineTiles.every(validTile))
+    )
+      throw new Error("Invalid known mine tiles");
+  }
+
+  // Older saves could contain mines inside the public vantage construction zone.
+  state.mines = state.mines.filter(
+    (mine) => !inVantageBuildRadius(state, mine.tileX, mine.tileY),
+  );
+  for (const mine of state.mines) {
+    if (Object.hasOwn(mine, "id")) continue;
+    if (
+      !Number.isSafeInteger(state.nextId + 1) ||
+      state.nextId <= 0 ||
+      occupiedIds.has(state.nextId)
+    )
+      throw new Error("Invalid mine identity");
+    mine.id = state.nextId++;
+  }
+}
+
 export function restore(snapshot: string): GameState {
   const state = JSON.parse(snapshot) as GameState;
   if (
@@ -473,10 +582,6 @@ export function restore(snapshot: string): GameState {
   )
     throw new Error("Invalid vantage points");
   restoreSalvagePiles(state);
-  // Older saves allowed hidden mines inside this public construction zone.
-  state.mines = state.mines.filter(
-    (mine) => !inVantageBuildRadius(state, mine.tileX, mine.tileY),
-  );
   restoreCableCar(state);
   restoreTransports(state);
   restoreRallyOverrides(state);
@@ -484,19 +589,18 @@ export function restore(snapshot: string): GameState {
   restoreExtractorClaims(state);
   // Riders of the cable car and Sentinels aboard a transport are entities
   // too: they get the same checks as everything on the field.
-  const passengers = [
+  const savedEntities = [
+    ...state.entities,
     ...(state.cableCar?.journey?.passengers ?? []),
     ...state.entities.flatMap((e) => e.passengers ?? []),
     ...garrisonOccupants(state),
   ];
   restorePins(
     state,
-    [...state.entities, ...passengers].filter(
-      (e) => e && typeof e === "object",
-    ),
+    savedEntities.filter((e) => e && typeof e === "object"),
   );
   // Version 1 snapshots made before building placement lack construction state.
-  for (const entity of [...state.entities, ...passengers]) {
+  for (const entity of savedEntities) {
     if (
       !entity ||
       typeof entity !== "object" ||
@@ -732,6 +836,7 @@ export function restore(snapshot: string): GameState {
   // After the entities are checked, since a wreck's id may not be a living
   // entity's. Snapshots made before crashing wrecks (#328) have no list.
   restoreWrecks(state);
+  restoreMineOrders(state, savedEntities);
   // Runs after the other migrations so it can put every migrated player field
   // back in createGame order before hashState serializes the state.
   restoreScan(state);

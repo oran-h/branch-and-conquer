@@ -368,6 +368,7 @@ describe("RPG soldier", () => {
       scout: { auto: false, ordered: false },
       "shielded-sentinel": { auto: false, ordered: false },
       medic: { auto: false, ordered: false },
+      "robot-dog": { auto: false, ordered: false },
       grenadier: { auto: false, ordered: false },
       "machine-gunner": { auto: false, ordered: false },
       engineer: { auto: false, ordered: false },

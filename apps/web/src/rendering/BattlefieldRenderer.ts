@@ -189,7 +189,7 @@ export class BattlefieldRenderer {
       }
     }
     drawTrenches(this.groundMarks, state.trenches);
-    drawMines(g, state.mines);
+    drawMines(g, state);
     drawTunnels(g, state, view.selected);
     drawTunnelPreview(g, state);
     drawSupplyDrop(g, state);
