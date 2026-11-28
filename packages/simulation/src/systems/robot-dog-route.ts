@@ -85,16 +85,19 @@ export function nextDisarmWaypoint(
         e.construction === 0 &&
         canObserve(state, dog.owner, e),
     )
-    .map((e) => ({
-      x: e.x,
-      y: e.y,
-      radius:
-        DEFINITIONS[e.kind].damage > 0
-          ? DEFINITIONS[e.kind].range + dogRadius
-          : isUnit(e)
-            ? 2 * TILE
-            : 0,
-    }))
+    .map((e) => {
+      const weapon = DEFINITIONS[e.kind].weapon;
+      return {
+        x: e.x,
+        y: e.y,
+        radius:
+          weapon && weapon.damage > 0
+            ? weapon.range + dogRadius
+            : isUnit(e)
+              ? 2 * TILE
+              : 0,
+      };
+    })
     .filter((e) => e.radius > 0);
   const exposure = (tile: number) => {
     const cached = danger[tile]!;
@@ -111,7 +114,9 @@ export function nextDisarmWaypoint(
   };
 
   const exposureWeight = size + 1;
-  const tileTravelTicks = Math.ceil(TILE / DEFINITIONS[dog.kind].speed);
+  const tileTravelTicks = Math.ceil(
+    TILE / DEFINITIONS[dog.kind].movement!.speed,
+  );
   const frontier: Candidate[] = [{ tile: start, cost: 0 }];
   cost[start] = 0;
   firstStep[start] = start;

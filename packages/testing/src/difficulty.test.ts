@@ -348,7 +348,7 @@ describe("opponent difficulty and snapshot persistence", () => {
       expect(canObserve(airOnly, owner, enemyHq)).toBe(false);
       expect(
         distance(gun, aircraft) <=
-          DEFINITIONS.artillery.range + DEFINITIONS.aircraft.radius,
+          DEFINITIONS.artillery.weapon!.range + DEFINITIONS.aircraft.radius,
       ).toBe(true);
 
       const idleCmds = opponent.commands(airOnly, owner);
@@ -430,11 +430,11 @@ describe("opponent difficulty and snapshot persistence", () => {
       expect(canObserve(mixed, owner, distantTurret)).toBe(true);
       expect(
         distance(mixedGun, nearAircraft) <=
-          DEFINITIONS.artillery.range + DEFINITIONS.aircraft.radius,
+          DEFINITIONS.artillery.weapon!.range + DEFINITIONS.aircraft.radius,
       ).toBe(true);
       expect(
         distance(mixedGun, distantTurret) >
-          DEFINITIONS.artillery.range + DEFINITIONS.turret.radius,
+          DEFINITIONS.artillery.weapon!.range + DEFINITIONS.turret.radius,
       ).toBe(true);
 
       const mixedCmds = opponent.commands(mixed, owner);

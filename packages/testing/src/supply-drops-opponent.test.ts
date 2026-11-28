@@ -295,7 +295,7 @@ describe("computer opponent and supply drops", () => {
             x: site.x + dx,
             y: site.y,
           });
-          unit.nextAttack = Number.MAX_SAFE_INTEGER;
+          unit.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
         }
         if (phase === "landed")
           hidden.supplyDrop = { ...crate, holder: other(owner), progress: 20 };

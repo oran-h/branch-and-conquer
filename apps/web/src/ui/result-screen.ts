@@ -1,6 +1,7 @@
 import { OPENINGS } from "@bac/content";
 import type { GameState } from "@bac/shared";
 import { survivalResult } from "./survival";
+import { laboratoryResultText } from "./laboratory-result";
 import { view } from "../game/session";
 import { $ } from "./dom";
 import { matchSummary, SUMMARY_ROWS } from "./match-summary";
@@ -82,16 +83,29 @@ export function showResult(state: GameState): void {
         : "Your headquarters was destroyed. Regroup and try another approach.";
   const survival = survivalResult(state);
   if (survival) $("result-description").textContent = survival;
+  const laboratory = laboratoryResultText(state);
+  if (laboratory) {
+    $("result-kicker").textContent = laboratory.kicker;
+    $("result-title").textContent = laboratory.title;
+    $("result-description").textContent = laboratory.description;
+  }
+  // Play again starts the identical laboratory fight, so it is a rerun (#629).
+  $("restart").innerHTML =
+    `${laboratory ? "Rerun" : "Play again"} <span>↗</span>`;
   // One heading per mode; a tutorial-origin match is practice (#297).
   $("result-eyebrow").textContent = survival
     ? "SURVIVAL COMPLETE"
-    : view.practice
-      ? "PRACTICE MATCH COMPLETE"
-      : state.mode === "naval"
-        ? "NAVAL WARFARE COMPLETE"
-        : "SKIRMISH COMPLETE";
-  // Personal bests compare skirmishes only; survival is not recorded (#140).
-  $("result-bests").hidden = !!survival || state.mode === "naval";
+    : laboratory
+      ? "COMBAT LABORATORY"
+      : view.practice
+        ? "PRACTICE MATCH COMPLETE"
+        : state.mode === "naval"
+          ? "NAVAL WARFARE COMPLETE"
+          : "SKIRMISH COMPLETE";
+  // Personal bests compare skirmishes only; survival is not recorded (#140),
+  // and neither is a laboratory fight (#629).
+  $("result-bests").hidden =
+    !!survival || !!laboratory || state.mode === "naval";
   const summary = matchSummary(state);
   $("result-time").textContent = summary.time;
   for (const row of summary.rows) {

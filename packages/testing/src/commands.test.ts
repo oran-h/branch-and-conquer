@@ -101,13 +101,16 @@ describe("commands scenarios", () => {
     expect(() =>
       validateDefinitions({
         ...DEFINITIONS,
-        soldier: { ...DEFINITIONS.soldier, cooldown: 0 },
+        soldier: {
+          ...DEFINITIONS.soldier,
+          weapon: { ...DEFINITIONS.soldier.weapon!, cooldown: 0 },
+        },
       }),
     ).toThrow();
     expect(() =>
       validateDefinitions({
         ...DEFINITIONS,
-        harvester: { ...DEFINITIONS.harvester, speed: -2 },
+        harvester: { ...DEFINITIONS.harvester, movement: { speed: -2 } },
       }),
     ).toThrow();
   });

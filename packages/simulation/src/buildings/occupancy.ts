@@ -2,6 +2,7 @@ import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
 import { FOOTPRINT, isBuildingKind } from "@bac/content";
 import type { BuildingKind } from "@bac/shared";
 import { isAirborne } from "../targeting";
+import { garrisonAt } from "../garrisons/state";
 
 /** True for stationary entities that occupy tiles (headquarters, turrets, …). */
 export function isBuilding(
@@ -68,6 +69,7 @@ export function blockedByStructure(
 ): boolean {
   return (
     structureAt(state, x, y) !== undefined ||
+    garrisonAt(state, x, y) !== undefined ||
     state.trenches.some((t) => t.tileX === x && t.tileY === y)
   );
 }

@@ -20,7 +20,7 @@ export function updateDamageStat(selected: Entity[]): void {
     DEFINITIONS[unit.kind].behavior === "intercept";
   if (stat.hidden || !unit) return;
   const damage = weaponDamage(view.state, unit);
-  const bonus = damage - DEFINITIONS[unit.kind].damage;
+  const bonus = damage - (DEFINITIONS[unit.kind].weapon?.damage ?? 0);
   const shot = bonus > 0 ? `${damage} / shot (+${bonus})` : `${damage} / shot`;
   const text = damage > 0 ? `${shot} before armor` : "No attack";
   stat.title = damage > 0 ? BEFORE_ARMOR_TITLE : "";

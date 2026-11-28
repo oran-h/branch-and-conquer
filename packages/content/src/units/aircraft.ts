@@ -20,18 +20,15 @@ export const aircraftDefinition: UnitDefinition = {
   health: 350,
   cost: 550,
   buildTicks: 400,
-  speed: 150,
+  movement: { speed: 150 },
   radius: 250,
-  damage: 50,
-  range: 3200,
-  cooldown: 30,
   // Sees like a Tank, past its own 3200 range, as the fog of war rules require.
   vision: 5000,
   shield: 0,
   // Rockets are a cannon-class weapon: strong against a Tank's heavy armor,
   // the tank hunter's role.
   armor: "light",
-  weapon: "cannon",
+  weapon: { class: "cannon", damage: 50, range: 3200, cooldown: 30 },
   splash: { percent: 50, tileRadius: 1, maxTargets: 3 },
   // Shot down, it spins and falls for 1.5 s, then the wreck hits everything
   // under it, friend or foe.

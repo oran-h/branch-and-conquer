@@ -1,6 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import { restartFromPause } from "./match-controls";
+import { wheelZoomFactor } from "../../apps/web/src/camera/wheel-zoom";
+
+/** One wheel event's zoom factor (#500): `deltaY` > 0 zooms out. */
+const wheelStep = (deltaY: number) =>
+  wheelZoomFactor({ deltaX: 0, deltaY, deltaMode: 0 });
 
 /** Screen position of a tile centre, derived from two known entity positions. */
 async function tilePoint(page: Page, tileX: number, tileY: number) {
@@ -163,7 +168,7 @@ test("zoom refreshes the placement preview and leaving the field clears it", asy
     });
   let expectedZoom = await zoom();
   for (let i = 0; i < 4; i++) {
-    expectedZoom *= 0.9;
+    expectedZoom *= wheelStep(500);
     await page.mouse.wheel(0, 500);
     await expect.poll(zoom).toBeCloseTo(expectedZoom, 10);
     await page.waitForFunction(

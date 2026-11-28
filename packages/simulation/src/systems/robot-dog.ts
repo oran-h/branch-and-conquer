@@ -66,6 +66,7 @@ export function updateRobotDog(state: GameState, dog: Entity): void {
   }
   if (order.type !== "disarm-mine" || order.completesAt !== null) return;
   const { mineTile } = order;
+  const route = dog.movement!;
   if (
     canObserveEnemyMineTile(state, dog.owner, mineTile) &&
     !state.mines.some(
@@ -80,16 +81,16 @@ export function updateRobotDog(state: GameState, dog: Entity): void {
     return;
   }
   const blockedMines = updateKnownMineTiles(state, dog, order);
-  let waypoint = dog.path[0];
+  let waypoint = route.path[0];
   if (!waypoint) {
-    if (dog.blockedTicks > 0 && (state.tick + dog.id) % RETRY_TICKS !== 0)
+    if (route.blockedTicks > 0 && (state.tick + dog.id) % RETRY_TICKS !== 0)
       return;
     const next = nextDisarmWaypoint(state, dog, mineTile, blockedMines);
     if (!next) {
-      dog.blockedTicks = 1;
+      route.blockedTicks = 1;
       return;
     }
-    dog.blockedTicks = 0;
+    route.blockedTicks = 0;
     if (distance(dog, next) < ARRIVAL_DISTANCE) {
       const target = tileCenter(mineTile.tileX, mineTile.tileY);
       dog.facing = Math.atan2(target.y - dog.y, target.x - dog.x);
@@ -98,7 +99,7 @@ export function updateRobotDog(state: GameState, dog: Entity): void {
       return;
     }
     waypoint = next;
-    dog.path = [next];
+    route.path = [next];
   }
   const reached = advanceWaypoint(
     state,
@@ -108,7 +109,7 @@ export function updateRobotDog(state: GameState, dog: Entity): void {
       (x !== mineTile.tileX || y !== mineTile.tileY) &&
       !blockedMines.has(y * state.map.width + x),
   );
-  if (reached || dog.blockedTicks > 0) dog.path = [];
+  if (reached || route.blockedTicks > 0) route.path = [];
 }
 
 /** Finish after damage resolves so a lethal hit on the last tick can detonate the mine. */

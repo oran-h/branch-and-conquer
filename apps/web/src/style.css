@@ -10,7 +10,9 @@
 @import "./styles/dialogs.css";
 @import "./styles/main-menu.css";
 @import "./styles/almanac.css";
+@import "./styles/laboratory.css";
 @import "./styles/tutorial.css";
 @import "./styles/responsive.css";
 @import "./styles/tunnels.css";
+@import "./styles/ambush.css";
 @import "./styles/replay.css";

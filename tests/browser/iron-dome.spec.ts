@@ -44,7 +44,10 @@ function lateInterception(strike: { x: number; y: number }) {
   for (let age = 1; age <= airstrikeDuration(MAP_WIDTH) && engaged < 0; age++) {
     const x = aircraftColumn(1, MAP_WIDTH, age) * 1000;
     if (x < 0 || x >= MAP_WIDTH * 1000) continue;
-    if (Math.abs((DOME_TILE.x + 0.5) * 1000 - x) <= ironDomeDefinition.range)
+    if (
+      Math.abs((DOME_TILE.x + 0.5) * 1000 - x) <=
+      ironDomeDefinition.weapon!.range
+    )
       engaged = age;
   }
   return {

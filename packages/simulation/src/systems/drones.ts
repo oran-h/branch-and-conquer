@@ -22,12 +22,15 @@ import {
   tileCenter,
 } from "@bac/content";
 import { applyDamage } from "../entities";
+import { garrisonCovers } from "../garrisons/state";
+import { damageGarrison } from "../garrisons/damage";
 import { occupiesTile } from "../buildings/occupancy";
 import { weaponDamage } from "../research";
 import { validStrikeTile } from "./airstrikes";
 import { isExplored } from "./vision";
 import { reveal } from "./camouflage";
 import { protectedTunnel } from "../tunnels/protection";
+import { isSetUp } from "./combat";
 
 /**
  * Strike drones (#159). Each player holds a small stock that renews over
@@ -183,18 +186,25 @@ export function interceptor(state: GameState, entity: Entity): boolean {
   const definition = DEFINITIONS[entity.kind];
   return (
     entity.health > 0 &&
+    !entity.ambush &&
     !entity.tunnel &&
     entity.construction === 0 &&
     (definition.behavior === "combat" || definition.behavior === "defense") &&
-    definition.weapon !== null &&
-    // The weapon class alone decides, not `targets`: a rifle tracks a small,
-    // low drone even where it cannot reach an Attack Helicopter (#328), whose
+    definition.weapon !== undefined &&
+    entity.weapon !== undefined &&
+    // The weapon class decides, not `targets`: a rifle tracks a small, low
+    // drone even where it cannot reach an Attack Helicopter (#328), whose
     // rifle-armed ground-only pieces (Sentinels, Medics) still stop a drone.
-    DRONE_INTERCEPT_WEAPONS.includes(definition.weapon) &&
+    // Explicit overrides admit the Iron Dome (#474) and exclude the Attack
+    // Dog's rifle-class bite (#696); other weapons keep the class rule.
+    (definition.interceptsDrones ??
+      DRONE_INTERCEPT_WEAPONS.includes(definition.weapon.class)) &&
     // Ground-attack aircraft fly above the strike drone and only aim downward.
     (definition.layer ?? "ground") === "ground" &&
     weaponDamage(state, entity) > 0 &&
-    entity.nextAttack <= state.tick
+    entity.weapon.nextAttack <= state.tick &&
+    // A weapon that needs setting up holds fire at drones too (#253).
+    isSetUp(state, entity)
   );
 }
 
@@ -209,6 +219,18 @@ function explode(
   tileY: number,
   observer?: DamageObserver,
 ): void {
+  for (const building of state.garrisons ?? []) {
+    let damage = garrisonCovers(building, tileX, tileY)
+      ? DRONE_CENTER_DAMAGE
+      : 0;
+    for (let dy = -DRONE_BLAST_TILES; dy <= DRONE_BLAST_TILES && !damage; dy++)
+      for (let dx = -DRONE_BLAST_TILES; dx <= DRONE_BLAST_TILES; dx++)
+        if (garrisonCovers(building, tileX + dx, tileY + dy)) {
+          damage = DRONE_EDGE_DAMAGE;
+          break;
+        }
+    if (damage) damageGarrison(state, building, damage);
+  }
   for (const target of state.entities) {
     if (
       !droneBlastCanHit(target) ||
@@ -243,8 +265,8 @@ function explode(
 
 /**
  * One tick for every drone in flight, in launch order: rifle-armed enemies
- * in range fire at it first (spending their shot), then it flies on and
- * explodes when it reaches its target.
+ * and anti-air defenses in range fire at it first (spending their shot),
+ * then it flies on and explodes when it reaches its target.
  */
 export function resolveDrones(
   state: GameState,
@@ -266,14 +288,15 @@ export function resolveDrones(
         )
       )
         continue;
-      const range = DEFINITIONS[entity.kind].range;
+      const range = DEFINITIONS[entity.kind].weapon!.range;
       const dx = drone.x - entity.x,
         dy = drone.y - entity.y;
       if (dx * dx + dy * dy > range * range) continue;
       entity.facing = Math.atan2(dy, dx);
       // Firing at a drone gives a camouflaged unit away, like any shot (#321).
       reveal(entity);
-      entity.nextAttack = state.tick + DEFINITIONS[entity.kind].cooldown;
+      entity.weapon!.nextAttack =
+        state.tick + DEFINITIONS[entity.kind].weapon!.cooldown;
       drone.health -= weaponDamage(state, entity);
       state.events.push({
         tick: state.tick,

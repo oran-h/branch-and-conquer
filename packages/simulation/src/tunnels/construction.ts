@@ -172,7 +172,7 @@ export function buildTunnel(
   for (const e of state.entities)
     if (
       !e.tunnel &&
-      e.path.some((p) =>
+      e.movement?.path.some((p) =>
         tiles.some(
           (t) =>
             t.tileX === Math.floor(p.x / TILE) &&
@@ -180,7 +180,7 @@ export function buildTunnel(
         ),
       )
     )
-      e.path = [];
+      e.movement.path = [];
 }
 
 export function tunnelRefund(

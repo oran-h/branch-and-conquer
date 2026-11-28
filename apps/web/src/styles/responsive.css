@@ -45,7 +45,7 @@
     height: 36px;
   }
   .production-group-grid {
-    max-height: 224px;
+    height: 224px;
   }
   .production-button {
     height: 102px;
@@ -54,8 +54,8 @@
     margin-top: 10px;
   }
   .queue {
-    flex: 1 0 88px;
-    min-height: 88px;
+    flex: 1 100 88px;
+    min-height: 48px;
     margin-top: 6px;
   }
   .minimap {
@@ -133,9 +133,6 @@
     animation: none !important;
   }
 }
-.paused-banner {
-  pointer-events: auto;
-}
 /* Keep the command queue in reach when the roster spans three rows. */
 @media (max-height: 899px) {
   .sidebar {
@@ -203,19 +200,20 @@
     font-size: 9.5px;
   }
   .production-group-grid {
-    max-height: 160px;
+    height: 160px;
     gap: 3px;
     padding: 3px;
   }
   .production-button {
-    height: 74px;
+    /* Two full rows of tiles fit the grid at 1366×768 (#663). */
+    height: 72px;
     gap: 0;
     padding: 0;
   }
   .production-button strong {
     font-size: 11px;
     min-height: 2.25em;
-    padding: 6px 2px 1px;
+    padding: 6px 6px 1px;
   }
   .unit-symbol {
     inset: 1px 1px 15px 1px;
@@ -228,7 +226,7 @@
   .production-detail {
     margin-top: 3px;
     padding: 2px 5px;
-    min-height: 2.4em;
+    height: 4em;
     font-size: 9px;
     line-height: 1.15;
   }
@@ -236,8 +234,8 @@
     margin-top: 3px;
   }
   .queue {
-    flex: 1 0 54px;
-    min-height: 54px;
+    flex: 1 100 54px;
+    min-height: 48px;
     margin-top: 2px;
   }
   .queue-item {

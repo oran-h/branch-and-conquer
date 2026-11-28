@@ -32,6 +32,7 @@ function planDelivery(
   order: HarvestOrder,
   depots: Depot[],
 ): void {
+  const route = entity.movement!;
   delete order.delivery;
   const { width } = state.map;
   const goals = new Map<number, Depot>();
@@ -54,9 +55,7 @@ function planDelivery(
     Math.floor(point.y / TILE) * width + Math.floor(point.x / TILE);
   const isGoal = (point: Point) => goals.has(indexOf(point));
   const occupied =
-    entity.blockedTicks >= 20
-      ? occupiedTiles(state, entity)
-      : new Set<number>();
+    route.blockedTicks >= 20 ? occupiedTiles(state, entity) : new Set<number>();
   const path =
     occupied.size > 0
       ? findPathTo(
@@ -66,14 +65,14 @@ function planDelivery(
           occupied,
         )
       : [];
-  entity.path = path.length > 0 ? path : findPathTo(state, entity, isGoal);
-  entity.blockedTicks = 0;
-  const destination = entity.path.at(-1);
+  route.path = path.length > 0 ? path : findPathTo(state, entity, isGoal);
+  route.blockedTicks = 0;
+  const destination = route.path.at(-1);
   if (!destination) return;
   const x = Math.floor(destination.x / TILE);
   const y = Math.floor(destination.y / TILE);
   order.delivery = { buildingId: goals.get(y * width + x)!.id, destination };
-  entity.pathGoal = `${x},${y}`;
+  route.pathGoal = `${x},${y}`;
 }
 
 export function deliverCargo(
@@ -81,10 +80,11 @@ export function deliverCargo(
   entity: Entity,
   order: HarvestOrder,
 ): boolean {
+  const route = entity.movement;
+  if (!route) return false;
   const depots = state.entities.filter(
     (candidate): candidate is Depot =>
-      (candidate.kind === "headquarters" ||
-        (order.type === "harvest" && candidate.kind === "refinery")) &&
+      (candidate.kind === "headquarters" || candidate.kind === "refinery") &&
       candidate.owner === entity.owner &&
       candidate.health > 0 &&
       candidate.construction === 0,
@@ -94,7 +94,7 @@ export function deliverCargo(
   );
   if (
     !depot ||
-    ((entity.path.length === 0 || entity.blockedTicks >= 20) &&
+    ((route.path.length === 0 || route.blockedTicks >= 20) &&
       !canDeliver(entity, depot))
   ) {
     planDelivery(state, entity, order, depots);
@@ -113,9 +113,9 @@ export function deliverCargo(
   state.players[entity.owner].gathered += amount;
   entity.cargo = 0;
   entity.cargoValue = 0;
-  entity.path = [];
-  entity.pathGoal = "";
-  entity.blockedTicks = 0;
+  route.path = [];
+  route.pathGoal = "";
+  route.blockedTicks = 0;
   delete order.delivery;
   event(
     state,

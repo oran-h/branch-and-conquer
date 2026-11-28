@@ -65,18 +65,19 @@ async function expectMenuFits(page: Page, info: TestInfo, name: string) {
   // Guard against a silently empty selector match.
   const names = layout.controls.map((control) => control.name).join(", ");
   for (const id of [
+    "mode-skirmish",
+    "mode-survival",
+    "mode-naval",
     "difficulty-normal",
     "difficulty-hard",
-    "battlefield-choice",
+    "change-map",
     "start",
-    "start-survival",
     "start-tutorial",
     "menu-settings",
     "menu-help",
     "menu-almanac",
   ])
     expect(names, `#${id} visible (${where})`).toContain(`#${id}`);
-  expect(names, `footnote visible (${where})`).toContain(".start-footnote");
 
   // List every clipped control at once so a failure names all of them.
   const visible = layout.overlay;

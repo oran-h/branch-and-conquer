@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { selectBattlefield, startMode } from "./menu-helpers";
 import {
   DEFINITIONS,
   SURVIVAL_WAVES,
@@ -37,12 +38,10 @@ test("explores, builds and delivers mixed standard+rich credits (145) to a centr
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/?seed=2026");
-  await page
-    .getByRole("combobox", { name: "Battlefield", exact: true })
-    .selectOption("verdant-divide");
+  await selectBattlefield(page, "verdant-divide");
   // Survival provides a scheduled opening before the first raid. It uses
   // normal placement, movement, harvesting and combat rules.
-  await page.getByRole("button", { name: /^Survival/ }).click();
+  await startMode(page, "survival");
   await expect(page.locator("#survival-hud")).toBeVisible();
   const workerId = await page.evaluate(
     () =>

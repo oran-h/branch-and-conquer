@@ -5,6 +5,7 @@ import { distance } from "../geometry";
 import { setOrder } from "../orders";
 import { walkable } from "../pathfinding";
 import { ARRIVAL_DISTANCE, move } from "./movement";
+import { releasePin } from "./pin";
 
 /** Only a Sentinel boards a Troop Transport (#392). */
 export function canBoard(entity: Entity): boolean {
@@ -56,6 +57,7 @@ export function approachTransport(state: GameState, unit: Entity): void {
     ARRIVAL_DISTANCE;
   if (distance(unit, transport) <= reach) {
     setOrder(unit, { type: "idle" });
+    releasePin(state, unit);
     (transport.passengers ??= []).push(unit);
     state.entities = state.entities.filter((e) => e !== unit);
     return;

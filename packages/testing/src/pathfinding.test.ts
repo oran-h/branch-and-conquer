@@ -137,7 +137,7 @@ describe("pathfinding: A* with diagonal moves (#221)", () => {
       }
       return fastest;
     };
-    const limit = DEFINITIONS.soldier.speed;
+    const limit = DEFINITIONS.soldier.movement!.speed;
     // Rounding to integer positions can add under one unit per axis.
     expect(speed(tileCenter(20, 15))).toBeLessThanOrEqual(limit + 1);
     expect(speed(tileCenter(20, 5))).toBeLessThanOrEqual(limit + 1);
@@ -180,7 +180,7 @@ describe("Harvesters and their own side's units (#221, #222)", () => {
     let deepest = 0;
     for (let t = 0; t < 400 && harvester.order.type === "move"; t++) {
       step(state);
-      if (harvester.blockedTicks > 0) blocked++;
+      if (harvester.movement!.blockedTicks > 0) blocked++;
       for (const unit of units)
         deepest = Math.max(
           deepest,
@@ -207,13 +207,13 @@ describe("Harvesters and their own side's units (#221, #222)", () => {
     const turret = at("turret", 0, 25);
     const hq = headquarters(state, 0)!;
     for (const blocked of [0, HARVESTER_UNSTICK_TICKS - 1]) {
-      harvester.blockedTicks = blocked;
+      harvester.movement!.blockedTicks = blocked;
       expect(passesThrough(harvester, ownHarvester)).toBe(true);
       expect(passesThrough(harvester, sentinel)).toBe(false);
     }
     // From the threshold on, still only its own units.
     for (const blocked of [HARVESTER_UNSTICK_TICKS, 1000]) {
-      harvester.blockedTicks = blocked;
+      harvester.movement!.blockedTicks = blocked;
       expect(passesThrough(harvester, sentinel)).toBe(true);
       expect(passesThrough(harvester, ownHarvester)).toBe(true);
       for (const other of [
@@ -226,7 +226,7 @@ describe("Harvesters and their own side's units (#221, #222)", () => {
         expect(passesThrough(harvester, other)).toBe(false);
     }
     // A combat unit passes nothing, however long it has been blocked.
-    sentinel.blockedTicks = 1000;
+    sentinel.movement!.blockedTicks = 1000;
     for (const other of [harvester, ownHarvester, turret, enemySentinel])
       expect(passesThrough(sentinel, other)).toBe(false);
   });
@@ -255,16 +255,16 @@ describe("Harvesters and their own side's units (#221, #222)", () => {
       slidWhileCounting = 0;
     for (let t = 0; t < 200 && firstOverlap < 0; t++) {
       const before = { x: harvester.x, y: harvester.y };
-      const count = harvester.blockedTicks;
+      const count = harvester.movement!.blockedTicks;
       step(state);
       const moved = harvester.x !== before.x || harvester.y !== before.y;
-      if (harvester.blockedTicks === count + 1) {
+      if (harvester.movement!.blockedTicks === count + 1) {
         if (firstBlocked < 0) firstBlocked = state.tick;
         if (moved) slidWhileCounting++;
       }
       if (allowed < 0 && passesThrough(harvester, wall[1]!)) {
         allowed = state.tick;
-        expect(harvester.blockedTicks).toBe(HARVESTER_UNSTICK_TICKS);
+        expect(harvester.movement!.blockedTicks).toBe(HARVESTER_UNSTICK_TICKS);
       }
       if (overlaps()) firstOverlap = state.tick;
     }
@@ -276,13 +276,13 @@ describe("Harvesters and their own side's units (#221, #222)", () => {
 
     // A new order resets the count, and with it the permission.
     setOrder(harvester, { type: "move", destination: tileCenter(12, 10) });
-    expect(harvester.blockedTicks).toBe(0);
+    expect(harvester.movement!.blockedTicks).toBe(0);
     expect(passesThrough(harvester, wall[1]!)).toBe(false);
     // So does replanning to a new destination tile.
-    harvester.blockedTicks = HARVESTER_UNSTICK_TICKS + 3;
+    harvester.movement!.blockedTicks = HARVESTER_UNSTICK_TICKS + 3;
     harvester.order = { type: "move", destination: tileCenter(14, 4) };
     step(state);
-    expect(harvester.blockedTicks).toBeLessThanOrEqual(1);
+    expect(harvester.movement!.blockedTicks).toBeLessThanOrEqual(1);
     expect(passesThrough(harvester, wall[1]!)).toBe(false);
   });
 
@@ -309,7 +309,7 @@ describe("Harvesters and their own side's units (#221, #222)", () => {
       refusedAtSecond = -1,
       insideSecond = -1;
     for (let t = 0; t < 800 && harvester.order.type === "move"; t++) {
-      const count = harvester.blockedTicks;
+      const count = harvester.movement!.blockedTicks;
       step(state);
       if (inside(first)) passedFirst = true;
       // Between the walls, after slipping through the first.
@@ -320,13 +320,13 @@ describe("Harvesters and their own side's units (#221, #222)", () => {
         harvester.x > first[0]!.x
       ) {
         clearedFirst = state.tick;
-        expect(harvester.blockedTicks).toBe(0);
+        expect(harvester.movement!.blockedTicks).toBe(0);
         expect(passesThrough(harvester, second[1]!)).toBe(false);
       }
       if (
         clearedFirst > 0 &&
         refusedAtSecond < 0 &&
-        harvester.blockedTicks === count + 1
+        harvester.movement!.blockedTicks === count + 1
       )
         refusedAtSecond = state.tick;
       if (insideSecond < 0 && inside(second)) insideSecond = state.tick;
@@ -351,7 +351,7 @@ describe("Harvesters and their own side's units (#221, #222)", () => {
     expect(occupied.has(key(8, 12))).toBe(true);
     expect(occupied.has(key(8, 14))).toBe(true);
     // Stuck long enough, it may pass its own Sentinel too.
-    harvester.blockedTicks = HARVESTER_UNSTICK_TICKS;
+    harvester.movement!.blockedTicks = HARVESTER_UNSTICK_TICKS;
     expect(occupiedTiles(state, harvester).has(key(8, 12))).toBe(false);
     expect(occupiedTiles(state, harvester).has(key(8, 14))).toBe(true);
   });
@@ -369,7 +369,7 @@ describe("Harvesters and their own side's units (#221, #222)", () => {
     const apart = (a: { x: number; y: number }, b: { x: number; y: number }) =>
       Math.hypot(a.x - b.x, a.y - b.y);
     // Deep inside, not just touching: two Harvester steps past the edge.
-    const deep = touching - 2 * DEFINITIONS.harvester.speed;
+    const deep = touching - 2 * DEFINITIONS.harvester.movement!.speed;
     let overlapped: (typeof wall)[number] | undefined;
     for (let t = 0; t < 400 && !overlapped; t++) {
       step(state);
@@ -467,7 +467,8 @@ describe("Harvesters and their own side's units (#221, #222)", () => {
     let unstuck = false;
     for (let t = 0; t < 400; t++) {
       step(state);
-      if (harvester.blockedTicks >= HARVESTER_UNSTICK_TICKS) unstuck = true;
+      if (harvester.movement!.blockedTicks >= HARVESTER_UNSTICK_TICKS)
+        unstuck = true;
       expect(
         Math.hypot(harvester.x - enemy.x, harvester.y - enemy.y),
       ).toBeGreaterThan(reach);
@@ -517,11 +518,11 @@ describe("Harvesters and their own side's units (#221, #222)", () => {
       };
     for (
       let t = 0;
-      t < 200 && harvester.blockedTicks < HARVESTER_UNSTICK_TICKS;
+      t < 200 && harvester.movement!.blockedTicks < HARVESTER_UNSTICK_TICKS;
       t++
     )
       step(state);
-    expect(harvester.blockedTicks).toBe(HARVESTER_UNSTICK_TICKS);
+    expect(harvester.movement!.blockedTicks).toBe(HARVESTER_UNSTICK_TICKS);
     const copy = restore(serialize(state));
     advance(state, 200);
     advance(copy, 200);

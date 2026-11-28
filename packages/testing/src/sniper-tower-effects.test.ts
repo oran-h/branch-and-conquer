@@ -7,6 +7,9 @@ import { muzzle } from "../../../apps/web/src/rendering/buildings";
 import { WORLD_TO_SCREEN } from "../../../apps/web/src/rendering/metrics";
 
 vi.mock("../../../apps/web/src/audio", () => ({ sound: vi.fn() }));
+vi.mock("../../../apps/web/src/soundscape/weapon-player", () => ({
+  playFiringSound: vi.fn(),
+}));
 vi.mock("../../../apps/web/src/game/session", () => ({
   view: { started: true, paused: false },
 }));
@@ -55,6 +58,7 @@ function later(state: GameState, age: number, without?: number): GameState {
 let reducedMotion = false;
 beforeEach(() => {
   reducedMotion = false;
+  vi.stubGlobal("document", { hidden: false });
   vi.stubGlobal("window", {
     matchMedia: () => ({ matches: reducedMotion }),
   });

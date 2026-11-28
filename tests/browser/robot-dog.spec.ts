@@ -8,14 +8,14 @@ import {
 } from "../../packages/content/src";
 import { TILE } from "../../packages/shared/src";
 
-import { resumeMatch } from "./match-controls";
 import { clickCanvasAt } from "./canvas-input";
 
-const mineTile = { tileX: 16, tileY: 34 };
+// Just outside the blue headquarters’ build area in Verdant Divide.
+const mineTile = { tileX: 17, tileY: 34 };
 const mineCenter = tileCenter(mineTile.tileX, mineTile.tileY);
 const dogDefinition = DEFINITIONS["robot-dog"];
 
-test("trains a Robot Dog and right-clicks a visible enemy mine to disarm it", async ({
+test("trains a Robot Dog and resumes disarming a detected mine after Continue", async ({
   page,
 }, info) => {
   test.setTimeout(60_000);
@@ -30,6 +30,11 @@ test("trains a Robot Dog and right-clicks a visible enemy mine to disarm it", as
   // open ground through the standard placement command, then put its Sentinel
   // back so the disarm has no combat interference.
   const pause = page.getByRole("button", { name: /^Pause/ });
+  const resume = async () => {
+    await page.getByRole("button", { name: /Resume match$/ }).click();
+    await expect(page.locator("#paused-banner")).toBeHidden();
+    await page.waitForFunction(() => window.__BAC__!.viewDrawn());
+  };
   await pause.click();
   const mine = await page.evaluate(
     async ({ at, mineTile }) => {
@@ -80,7 +85,7 @@ test("trains a Robot Dog and right-clicks a visible enemy mine to disarm it", as
     { at: mineCenter, mineTile },
   );
   expect(mine).toMatchObject({ id: expect.any(Number), owner: 1, ...mineTile });
-  await resumeMatch(page);
+  await resume();
 
   // Train through the actual production panel. Track spending independently
   // of any Harvester income arriving during the scenario.
@@ -125,7 +130,7 @@ test("trains a Robot Dog and right-clicks a visible enemy mine to disarm it", as
     dog.y = 32500;
     window.__BAC__!.advance(1);
   }, dogId);
-  await resumeMatch(page);
+  await resume();
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());
   const dogPoint = await page.evaluate(
     (id) => window.__BAC__!.screenPoint(id)!,
@@ -253,8 +258,28 @@ test("trains a Robot Dog and right-clicks a visible enemy mine to disarm it", as
     return Number(dog.frame.name);
   });
   expect(disarmPose).toBe(0);
-  // Capture the unit with the native pause banner out of the battlefield.
-  await resumeMatch(page);
+  const saved = await page.evaluate(() => window.__BAC__!.snapshot().state);
+  expect(saved.mines).toContainEqual(mine);
+  await page.getByRole("button", { name: "Save and leave" }).click();
+  const continueMatch = page.getByRole("button", {
+    name: /Continue saved match/,
+  });
+  await expect(continueMatch).toBeInViewport();
+  await continueMatch.click();
+  await expect(page.locator("#paused-banner")).toBeVisible();
+  const restored = await page.evaluate(() => window.__BAC__!.snapshot().state);
+  expect(restored).toEqual(saved);
+
+  // Capture the restored action with the native pause banner out of the way.
+  await resume();
+  const restoredDogPoint = await page.evaluate(
+    (id) => window.__BAC__!.screenPoint(id)!,
+    dogId,
+  );
+  await clickCanvasAt(page, restoredDogPoint);
+  await expect(page.locator("#selection-description")).toContainText(
+    /Disarming mine/,
+  );
   await page.screenshot({ path: info.outputPath("robot-dog-disarming.png") });
   await pause.click();
 

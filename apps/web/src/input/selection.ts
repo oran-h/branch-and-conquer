@@ -1,6 +1,6 @@
 import type { Entity } from "@bac/shared";
-import { DEFINITIONS } from "@bac/content";
-import { headquarters, isUnit } from "@bac/simulation";
+import { canMove, DEFINITIONS } from "@bac/content";
+import { canHoldPosition, headquarters } from "@bac/simulation";
 import { view, issue } from "../game/session";
 import { idleCombatUnits } from "./idle-combat-units";
 export function stopSelected(): void {
@@ -8,9 +8,26 @@ export function stopSelected(): void {
   if (ids.length) issue({ type: "stop", entityIds: ids });
 }
 
+/**
+ * Orders eligible selected combat units to hold position (shared by the Hold
+ * button and Shift+X). Non-combat units and loitering UAVs keep their current
+ * orders untouched.
+ */
+export function holdSelected(): boolean {
+  const ids = selectedUnits()
+    .filter(canHoldPosition)
+    .map((e) => e.id);
+  if (!ids.length) return false;
+  view.attackMode = false;
+  view.patrolMode = false;
+  const accepted = issue({ type: "hold-position", entityIds: ids });
+  if (accepted) view.message = "Holding position.";
+  return accepted;
+}
+
 export function selectedUnits(): Entity[] {
   return view.state.entities.filter(
-    (e) => view.selected.includes(e.id) && !e.tunnel && isUnit(e),
+    (e) => view.selected.includes(e.id) && !e.tunnel && canMove(e.kind),
   );
 }
 
@@ -20,7 +37,7 @@ export function selectArmy(): void {
       (e) =>
         e.owner === 0 &&
         !e.tunnel &&
-        isUnit(e) &&
+        canMove(e.kind) &&
         DEFINITIONS[e.kind].behavior === "combat",
     )
     .map((e) => e.id);

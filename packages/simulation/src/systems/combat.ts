@@ -1,6 +1,8 @@
+import { smokeBlocks } from "./smoke";
 import type { DamageObserver } from "../entities";
 import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
 import { applyDamage, escortTarget } from "../entities";
+import { pinOnHit } from "./pin";
 import { DEFINITIONS, RETALIATION_TICKS, SPLASH } from "@bac/content";
 import { distance } from "../geometry";
 import { event } from "../events";
@@ -24,6 +26,12 @@ import { spotted } from "./siege";
 import { shotDamage } from "../damage";
 import { isEntrenched } from "./trenches";
 import { reveal } from "./camouflage";
+import {
+  attackGarrison,
+  nearestEnemyGarrison,
+  updateGarrisonAttack,
+} from "../garrisons/combat";
+import { weaponSplash } from "../garrisons/weapon-splash";
 
 /** Distance within which an idle combat unit assists a friendly unit taking fire (#509). */
 export const IDLE_ASSIST_RADIUS = 4 * TILE;
@@ -55,7 +63,7 @@ function allyUnderFireAttacker(
       ev.tick >= state.tick ||
       state.tick - ev.tick > IDLE_ASSIST_WINDOW_TICKS ||
       ev.hit.targetId === entity.id ||
-      DEFINITIONS[ev.hit.targetKind].speed <= 0
+      !DEFINITIONS[ev.hit.targetKind].movement
     )
       continue;
     const victim = state.entities.find((u) => u.id === ev.hit!.targetId);
@@ -74,7 +82,8 @@ function allyUnderFireAttacker(
         inRange(
           anchor,
           e,
-          effectiveAttackRange(state, entity, e, def.range) + IDLE_GUARD_LEASH,
+          effectiveAttackRange(state, entity, e, def.weapon?.range ?? 0) +
+            IDLE_GUARD_LEASH,
         ),
     )
     .sort(
@@ -95,7 +104,7 @@ export function inRange(entity: Point, target: Entity, range: number): boolean {
  * ordinary target acquisition follows.
  */
 function autoAcquirable(state: GameState, entity: Entity, e: Entity): boolean {
-  const weapon = DEFINITIONS[entity.kind].range;
+  const range = DEFINITIONS[entity.kind].weapon?.range ?? 0;
   return (
     e.owner !== entity.owner &&
     e.health > 0 &&
@@ -103,6 +112,8 @@ function autoAcquirable(state: GameState, entity: Entity, e: Entity): boolean {
     !protectedTunnel(state, e) &&
     canTarget(entity, e) &&
     canObserve(state, entity.owner, e) &&
+    // Smoke (#630): never across a cloud's edge.
+    !smokeBlocks(state, entity, e) &&
     // A ground unit shoots a flyer that comes into weapon range but never
     // picks one it cannot already hit: it would have to leave its post or
     // route to chase something faster that ignores the terrain. Leaving the
@@ -110,7 +121,7 @@ function autoAcquirable(state: GameState, entity: Entity, e: Entity): boolean {
     // ground target that is in range. An explicit attack order still chases.
     (!isAirborne(e) ||
       isAirborne(entity) ||
-      inRange(entity, e, effectiveAttackRange(state, entity, e, weapon))) &&
+      inRange(entity, e, effectiveAttackRange(state, entity, e, range))) &&
     autoTargetable(entity.kind, e.kind)
   );
 }
@@ -171,6 +182,9 @@ export function fireShot(
   observer?: DamageObserver,
 ): void {
   const def = DEFINITIONS[attacker.kind];
+  const weapon = def.weapon;
+  const weaponState = attacker.weapon;
+  if (!weapon || !weaponState) return;
   const shield = target.shield;
   // Firing gives a camouflaged unit away (#321).
   reveal(attacker);
@@ -193,13 +207,15 @@ export function fireShot(
         state,
         attacker,
         target,
-        shotDamage(state, attacker, target),
+        shotDamage(state, attacker, target, true),
       ),
       observer,
     );
+  // An Attack Dog's bite also pins the infantry it hits (#423).
+  pinOnHit(state, attacker, target);
   target.lastAttackerId = attacker.id;
   target.lastAttackedTick = state.tick;
-  attacker.nextAttack = state.tick + def.cooldown;
+  weaponState.nextAttack = state.tick + weapon.cooldown;
   event(state, "shot", attacker, target, {
     shooterKind: attacker.kind,
     targetId: target.id,
@@ -214,7 +230,15 @@ export function fireShot(
   // The splash belongs to the main weapon; a secondary anti-air gun's shot
   // at a flyer does not splash.
   if (def.splash && !(def.airDamagePercent !== undefined && isAirborne(target)))
-    splashShot(state, attacker, target, def.splash, observer);
+    weaponSplash(
+      state,
+      attacker,
+      target,
+      layerOf(target.kind),
+      def.splash,
+      { entityId: target.id },
+      observer,
+    );
 }
 
 /**
@@ -248,41 +272,6 @@ export function splashTargets(
 }
 
 /**
- * Splash damage: a share of a direct shot against that victim, so armor,
- * shields and the height between shooter and victim apply as for a direct hit.
- */
-function splashShot(
-  state: GameState,
-  attacker: Entity,
-  target: Entity,
-  splash: { percent: number; tileRadius: number; maxTargets: number },
-  observer?: DamageObserver,
-): void {
-  for (const victim of splashTargets(state, attacker, target, splash)) {
-    const direct = effectiveAttackDamage(
-      state,
-      attacker,
-      victim,
-      shotDamage(state, attacker, victim),
-    );
-    applyDamage(
-      victim,
-      Math.max(1, Math.floor((direct * splash.percent + 50) / 100)),
-      observer,
-    );
-    // From the impact point to the neighbor, so the effect spreads outwards.
-    state.events.push({
-      tick: state.tick,
-      type: "splash-hit",
-      entityId: attacker.id,
-      from: { x: target.x, y: target.y },
-      to: { x: victim.x, y: victim.y },
-      owner: attacker.owner,
-    });
-  }
-}
-
-/**
  * Fires at `target` when it is in range ("arrived"), and otherwise closes in
  * on it ("unreachable" when no route leads into range).
  */
@@ -293,14 +282,24 @@ function engage(
   observer?: DamageObserver,
 ): MovementResult {
   const def = DEFINITIONS[entity.kind];
+  const { weapon } = def;
+  const reload = entity.weapon;
+  if (!weapon || !reload) return "unreachable";
   // High ground lengthens the reach and low ground shortens it (#225).
-  const range = effectiveAttackRange(state, entity, target, def.range);
+  const range = effectiveAttackRange(state, entity, target, weapon.range);
   if (inRange(entity, target, range)) {
     entity.facing = Math.atan2(target.y - entity.y, target.x - entity.x);
     // No spotter, no fire: a weapon that needs a spotter keeps its order
     // but holds fire until its side currently sees the target.
-    const clear = !def.needsSpotter || spotted(state, entity.owner, target);
-    if (clear && entity.nextAttack <= state.tick) {
+    // A weapon that needs setting up keeps its order but holds fire until
+    // the unit has stood still long enough (see `isSetUp`).
+    // Across a smoke edge (#630) it keeps its order but holds fire until
+    // both are on the same side of it.
+    const clear =
+      (!def.needsSpotter || spotted(state, entity.owner, target)) &&
+      isSetUp(state, entity) &&
+      !smokeBlocks(state, entity, target);
+    if (clear && reload.nextAttack <= state.tick) {
       fireShot(state, entity, target, observer);
       releaseHealPulse(state, entity);
     }
@@ -319,7 +318,7 @@ function engage(
             state,
             { ...point, owner: entity.owner, kind: entity.kind },
             target,
-            def.range,
+            weapon.range,
           ),
         ),
       target,
@@ -352,12 +351,54 @@ export function nearestAirThreat(
     )[0];
 }
 
+/** Fires at `target` in place if it is already within effective weapon range; never moves. */
+function fireIfInRange(
+  state: GameState,
+  entity: Entity,
+  target: Entity,
+  observer?: DamageObserver,
+): boolean {
+  const def = DEFINITIONS[entity.kind];
+  const { weapon } = def;
+  const reload = entity.weapon;
+  if (!weapon || !reload) return false;
+  const range = effectiveAttackRange(state, entity, target, weapon.range);
+  if (!inRange(entity, target, range)) return false;
+  entity.facing = Math.atan2(target.y - entity.y, target.x - entity.x);
+  const clear =
+    (!def.needsSpotter || spotted(state, entity.owner, target)) &&
+    isSetUp(state, entity);
+  if (clear && reload.nextAttack <= state.tick) {
+    fireShot(state, entity, target, observer);
+    releaseHealPulse(state, entity);
+  }
+  return true;
+}
+
 export function updateCombatUnit(
   state: GameState,
   entity: Entity,
   observer?: DamageObserver,
 ): void {
+  if (entity.ambush) return;
+  if (entity.order.type === "attack-garrison")
+    return updateGarrisonAttack(state, entity, observer);
   const def = DEFINITIONS[entity.kind];
+  const weapon = def.weapon;
+  if (!weapon || !entity.weapon) return;
+  // Hold Position: stay anchored on this spot. Never chase, never retaliate
+  // beyond weapon range, and never abandon post for air threats or ally assist.
+  // Healers still treat wounded allies already within heal range.
+  if (entity.order.type === "hold-position") {
+    if (def.prioritizesAirThreats) {
+      const threat = nearestAirThreat(state, entity);
+      if (threat && fireIfInRange(state, entity, threat, observer)) return;
+    }
+    const inReach = nearestEnemy(state, entity, weapon.range);
+    if (inReach && fireIfInRange(state, entity, inReach, observer)) return;
+    treatWounded(state, entity);
+    return;
+  }
   // An air duel comes first (#328): a unit with `prioritizesAirThreats`
   // fights an enemy flyer that can shoot it, whatever its order, except a
   // plain move (so a player can still pull it out). Its order is left as it
@@ -381,7 +422,7 @@ export function updateCombatUnit(
       move(state, entity, harvester);
       return;
     }
-    target = nearestEnemy(state, entity, def.range);
+    target = nearestEnemy(state, entity, weapon.range);
   } else if (entity.order.type === "attack") {
     target = state.entities.find(
       (e) =>
@@ -404,7 +445,7 @@ export function updateCombatUnit(
     // 2. Self-retaliation (#273) when hit from beyond weapon range
     // 3. Bounded nearby-ally assist (#509) within IDLE_GUARD_LEASH of guardPost
     target =
-      nearestEnemy(state, entity, def.range) ??
+      nearestEnemy(state, entity, weapon.range) ??
       retaliationTarget(state, entity);
     if (
       !target &&
@@ -427,7 +468,7 @@ export function updateCombatUnit(
       nearestEnemy(
         state,
         entity,
-        def.range + (entity.order.type === "attack-move" ? 2000 : 0),
+        weapon.range + (entity.order.type === "attack-move" ? 2000 : 0),
       ) ?? retaliationTarget(state, entity);
   // An attack-move walks past an enemy it found unreachable (#467) and tries
   // it again only on its replan tick; meanwhile it still fires at enemies
@@ -439,7 +480,15 @@ export function updateCombatUnit(
     walkingPast(state, entity, target.id)
   ) {
     passing = target.id;
-    target = nearestEnemy(state, entity, def.range);
+    target = nearestEnemy(state, entity, weapon.range);
+  }
+  if (
+    !target &&
+    entity.order.type !== "move" &&
+    entity.order.type !== "attack"
+  ) {
+    const shell = nearestEnemyGarrison(state, entity, weapon.range);
+    if (shell && attackGarrison(state, entity, shell, observer)) return;
   }
   const approach = target && engage(state, entity, target, observer);
   if (target && approach === "unreachable") {
@@ -473,4 +522,18 @@ export function updateCombatUnit(
         advanceMoveOrder(entity);
     }
   }
+}
+
+/**
+ * Whether `entity`'s weapon may fire as far as setting up goes: always for a
+ * weapon without `setupTicks`, otherwise once that many ticks have passed
+ * since the unit last moved (#253). Derived from the tick, so both players
+ * and every order follow the same rule.
+ */
+export function isSetUp(
+  state: Readonly<GameState>,
+  entity: Readonly<Entity>,
+): boolean {
+  const setup = DEFINITIONS[entity.kind].setupTicks;
+  return !setup || state.tick - (entity.movedAt ?? state.tick) >= setup;
 }

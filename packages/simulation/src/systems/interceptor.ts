@@ -15,11 +15,12 @@ import { advanceMoveOrder, setOrder } from "../orders";
 import { canTarget } from "../targeting";
 
 const drone = DEFINITIONS["anti-tank-drone"];
+const IMPACT_REACH = 180;
 
 function fly(entity: Entity, destination: Point): void {
   const remaining = distance(entity, destination);
   if (remaining === 0) return;
-  const fraction = Math.min(1, drone.speed / remaining);
+  const fraction = Math.min(1, drone.movement!.speed / remaining);
   const dx = destination.x - entity.x;
   const dy = destination.y - entity.y;
   entity.facing = Math.atan2(dy, dx);
@@ -95,7 +96,7 @@ export function updateInterceptor(
     return;
   }
   fly(entity, target);
-  if (distance(entity, target) > drone.range + DEFINITIONS[target.kind].radius)
+  if (distance(entity, target) > IMPACT_REACH + DEFINITIONS[target.kind].radius)
     return;
 
   const infantry = isInfantry(target.kind);

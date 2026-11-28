@@ -1,7 +1,12 @@
 import type { BattleScene } from "../game/BattleScene";
 import { UNIT_KINDS } from "@bac/content";
 import { view, issue, togglePause } from "../game/session";
-import { toggleAirstrike } from "../input/airstrike";
+import { bindAmbushButtons } from "./ambush-panel";
+import {
+  cancelAirstrike,
+  confirmScatteredAirstrike,
+  toggleAirstrike,
+} from "../input/airstrike";
 import { toggleTrench } from "../input/trench";
 import { toggleDrone } from "../input/drone";
 import { toggleRecon } from "../input/recon";
@@ -12,7 +17,12 @@ import {
 } from "../input/focused-control";
 import { toggleAttackMove } from "../input/attack-move";
 import { togglePatrol } from "../input/patrol";
-import { activeProducer, produceUnit } from "../input/production";
+import { holdSelected } from "../input/selection";
+import {
+  activeProducer,
+  produceUnit,
+  setProductionBatchSize,
+} from "../input/production";
 import { $ } from "./dom";
 import { downloadDiagnostics } from "../diagnostics";
 import { bindBuildButtons } from "./build-buttons";
@@ -24,6 +34,7 @@ import { bindProductionDetail } from "./production-detail";
 import { bindReturnCargoButton } from "./return-cargo-button";
 import { bindRearmButton } from "./rearm-button";
 import { bindUnloadButton } from "./unload-button";
+import { bindCategoryRallyButtons } from "./category-rally-buttons";
 import { bindCamouflageButton } from "./camouflage-button";
 import { bindClearObstacleButton } from "./clear-obstacle-button";
 import { bindResultInspection } from "./result-screen";
@@ -34,13 +45,15 @@ import { bindSettings } from "./settings-dialog";
 import { bindControlHint } from "./control-hint";
 import { bindPersonalBests } from "./personal-bests";
 import { bindResearchButton } from "./research-button";
+import { bindStormButton } from "./storm-status";
+import { toggleSmoke } from "../input/smoke";
 import { bindScanButton } from "./scan-button";
 import { bindIdleHarvestersButton } from "./idle-harvesters-button";
 import { selectIdleCombatUnits } from "../input/selection";
 import { selectArmyShortcutAllowed } from "../input/action-shortcuts";
 import { bindTunnelControls } from "./tunnel-panel";
 import { bindEventFeed } from "./event-feed-panel";
-import { bindRestartConfirmation } from "./restart-confirmation";
+import { bindRestartConfirmation, disarmRestart } from "./restart-confirmation";
 export function bindControls(battle: BattleScene): void {
   guardStaleFocus(document);
   trackPointerActivation(document);
@@ -79,12 +92,22 @@ export function bindControls(battle: BattleScene): void {
     battle.restart();
   });
   $("pause").addEventListener("click", togglePause);
+  const pauseBanner = $("paused-banner");
+  $("pause-resume").addEventListener("click", () => {
+    if (!view.paused || pauseBanner.hidden) return;
+    togglePause();
+    pauseBanner.hidden = true;
+    disarmRestart();
+  });
   $("home").addEventListener("click", () => battle.selectHeadquarters());
   $("select-army").addEventListener("click", () => battle.selectArmy());
   $("select-idle-combat").addEventListener("click", () => {
     if (selectArmyShortcutAllowed(view)) selectIdleCombatUnits();
   });
   $("stop").addEventListener("click", () => battle.stopSelected());
+  $("hold-position").addEventListener("click", () => {
+    holdSelected();
+  });
   $("place-mine").addEventListener("click", () => {
     const [sentinelId] = view.selected;
     if (
@@ -96,11 +119,24 @@ export function bindControls(battle: BattleScene): void {
   });
   $("dig-trench").addEventListener("click", () => toggleTrench("dig"));
   $("fill-trench").addEventListener("click", () => toggleTrench("fill"));
-  $("airstrike").addEventListener("click", toggleAirstrike);
+  $("airstrike").addEventListener("click", () => toggleAirstrike());
+  $("smoke-screen").addEventListener("click", toggleSmoke);
+  $("scattered-airstrike").addEventListener("click", () =>
+    toggleAirstrike(true),
+  );
+  $("confirm-scattered-airstrike").addEventListener(
+    "click",
+    confirmScatteredAirstrike,
+  );
+  $("cancel-scattered-airstrike").addEventListener("click", () => {
+    cancelAirstrike();
+    view.message = "Airstrike cancelled.";
+  });
   bindScanButton();
   $("strike-drone").addEventListener("click", toggleDrone);
   $("recon-drone").addEventListener("click", toggleRecon);
   bindResearchButton();
+  bindStormButton();
   bindBuildButtons();
   bindTunnelControls();
   bindSellButton();
@@ -108,15 +144,21 @@ export function bindControls(battle: BattleScene): void {
   bindReturnCargoButton();
   bindRearmButton();
   bindUnloadButton();
+  bindCategoryRallyButtons();
   bindCamouflageButton();
   bindBaseBlastButton();
   bindClearObstacleButton();
+  bindAmbushButtons();
   $("attack-move").addEventListener("click", toggleAttackMove);
   $("patrol").addEventListener("click", togglePatrol);
   bindProductionGroups();
   bindProductionDetail();
+  $("batch-1").addEventListener("click", () => setProductionBatchSize(1));
+  $("batch-5").addEventListener("click", () => setProductionBatchSize(5));
   for (const kind of UNIT_KINDS)
-    $(`produce-${kind}`).addEventListener("click", () => produceUnit(kind));
+    $(`produce-${kind}`).addEventListener("click", (event) =>
+      produceUnit(kind, event.shiftKey),
+    );
   $("queue").addEventListener("click", (event) => {
     const button = (event.target as Element).closest<HTMLButtonElement>(
       "button[data-production-id]",

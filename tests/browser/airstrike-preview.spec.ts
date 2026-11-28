@@ -1,4 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
+import { wheelZoomFactor } from "../../apps/web/src/camera/wheel-zoom";
+
+/** One wheel event's zoom factor (#500): `deltaY` > 0 zooms out. */
+const wheelStep = (deltaY: number) =>
+  wheelZoomFactor({ deltaX: 0, deltaY, deltaMode: 0 });
 
 const PLAYER_HQ = 1;
 const ENEMY_HQ = 6;
@@ -96,7 +101,14 @@ async function startAiming(page: Page, errors: string[]) {
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());
   const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
   await page.mouse.click(hq.x, hq.y);
-  const airstrike = page.getByRole("button", { name: /Airstrike/ });
+  const abilities = page.getByRole("button", {
+    name: "Abilities",
+    exact: true,
+  });
+  if ((await abilities.getAttribute("aria-expanded")) !== "true")
+    await abilities.click();
+  await expect(abilities).toHaveAttribute("aria-expanded", "true");
+  const airstrike = page.getByRole("button", { name: /^Airstrike/ });
   await expect(airstrike).toBeEnabled();
   // Nothing is outlined before aiming starts.
   await page.mouse.move(hq.x + 120, hq.y - 80);
@@ -104,7 +116,7 @@ async function startAiming(page: Page, errors: string[]) {
   expect(await aim(page)).toEqual([]);
   await airstrike.click();
   await expect(airstrike).toHaveAttribute("aria-pressed", "true");
-  return { airstrike, pointer: { x: hq.x + 160, y: hq.y - 80 } };
+  return { airstrike, hq, pointer: { x: hq.x + 160, y: hq.y - 80 } };
 }
 
 /**
@@ -162,7 +174,7 @@ async function minZoom(page: Page) {
 
 /**
  * Zooms out with native wheel steps until the camera's fit-to-map zoom limit,
- * one step at a time: each step must reach the exact expected zoom (0.9 times
+ * one step at a time: each step must reach the exact expected zoom (the wheel factor times
  * the previous one, clamped to the limit) before the next is sent, and no step
  * is sent once the limit is reached.
  */
@@ -173,7 +185,7 @@ async function zoomOutToLimit(page: Page) {
   let steps = 0;
   while (zoom > limit + 1e-3) {
     expect(steps++, "wheel steps to the zoom-out limit").toBeLessThan(20);
-    const expected = Math.max(limit, zoom * 0.9);
+    const expected = Math.max(limit, zoom * wheelStep(200));
     await page.mouse.wheel(0, 200);
     await expect
       .poll(async () => (await cameraTransform(page)).zoom, WAIT)
@@ -250,7 +262,7 @@ test("outlines the run under the pointer in every frame of a pan and after a whe
   await page.mouse.wheel(0, 200);
   await expect
     .poll(async () => (await cameraTransform(page)).zoom / zoomBefore, WAIT)
-    .toBeCloseTo(0.9, 3);
+    .toBeCloseTo(wheelStep(200), 3);
   await drawnSettled(page);
   const zoomed = await tileUnder(page, pointer);
   await expect.poll(() => aim(page)).toEqual(around(zoomed));
@@ -329,9 +341,8 @@ test("the outline is visibly drawn, is free, and clears on Escape, right click, 
   const { airstrike, pointer } = await startAiming(page, errors);
   const before = await page.evaluate(() => window.__BAC__!.snapshot().state);
 
-  // Visible: while paused the scene is still, so two captures with the outline
-  // match each other and differ from one without it. Page screenshots do not
-  // read the WebGL canvas back (see #68).
+  // While paused, measure background rendering variation with two captures
+  // of the same outline. Compare that baseline with removing the outline.
   await page.mouse.move(pointer.x, pointer.y);
   await expect.poll(async () => (await aim(page)).length).toBe(3);
   await page.getByRole("button", { name: /^Pause/ }).click();
@@ -390,8 +401,45 @@ test("the outline is visibly drawn, is free, and clears on Escape, right click, 
     contentType: "image/png",
   });
   await testInfo.attach("plain", { body: plain, contentType: "image/png" });
-  expect(outlinedA.equals(outlinedB)).toBe(true);
-  expect(outlinedA.equals(plain)).toBe(false);
+  const { variation, outlineChange } = await page.evaluate(
+    async (screenshots) => {
+      const pixels = await Promise.all(
+        screenshots.map(async (png) => {
+          const response = await fetch(`data:image/png;base64,${png}`);
+          const bitmap = await createImageBitmap(await response.blob());
+          const canvas = document.createElement("canvas");
+          canvas.width = bitmap.width;
+          canvas.height = bitmap.height;
+          const context = canvas.getContext("2d")!;
+          context.drawImage(bitmap, 0, 0);
+          bitmap.close();
+          return context.getImageData(0, 0, canvas.width, canvas.height).data;
+        }),
+      );
+      const [a, b, without] = pixels;
+      function changed(first: Uint8ClampedArray, second: Uint8ClampedArray) {
+        let count = 0;
+        for (let i = 0; i < first.length; i += 4)
+          if (
+            [0, 1, 2].some(
+              (channel) =>
+                Math.abs(first[i + channel]! - second[i + channel]!) > 16,
+            )
+          )
+            count++;
+        return count;
+      }
+      return {
+        variation: changed(a!, b!),
+        outlineChange: Math.min(changed(a!, without!), changed(b!, without!)),
+      };
+    },
+    [outlinedA, outlinedB, plain].map((png) => png.toString("base64")),
+  );
+  expect(
+    outlineChange,
+    "removing the outline visibly changes the tiles",
+  ).toBeGreaterThan(Math.max(20, 2 * variation));
   await page.getByRole("button", { name: /^Resume/ }).click();
 
   // Right click cancels.
@@ -406,7 +454,9 @@ test("the outline is visibly drawn, is free, and clears on Escape, right click, 
   await airstrike.click();
   await page.mouse.move(pointer.x, pointer.y);
   await expect.poll(async () => (await aim(page)).length).toBe(3);
+  await page.getByRole("button", { name: "Buildings", exact: true }).click();
   await page.getByRole("button", { name: /Build Turret/ }).click();
+  await page.getByRole("button", { name: "Abilities", exact: true }).click();
   await expect(airstrike).toHaveAttribute("aria-pressed", "false");
   await page.mouse.move(pointer.x, pointer.y);
   await drawnSettled(page);
@@ -431,5 +481,57 @@ test("the outline is visibly drawn, is free, and clears on Escape, right click, 
   expect(after.players[0].gathered - after.players[0].credits).toBe(
     before.players[0].gathered - before.players[0].credits,
   );
+  expect(errors).toEqual([]);
+});
+
+test("marks three scattered targets, cancels for free, then schedules those exact tiles", async ({
+  page,
+}, info) => {
+  const errors: string[] = [];
+  const { hq } = await startAiming(page, errors);
+  await page.keyboard.press("Escape");
+  const center = await tileUnder(page, hq);
+  const targets = [
+    { tileX: center.tileX + 2, tileY: center.tileY - 2 },
+    { tileX: center.tileX + 4, tileY: center.tileY },
+    { tileX: center.tileX + 2, tileY: center.tileY + 2 },
+  ];
+  const button = page.getByRole("button", { name: /^Scattered Airstrike/ });
+  const abilities = page.locator("#production-group-body-abilities");
+  const confirm = abilities.getByRole("button", { name: "Confirm strike" });
+  const initial = await spent(page);
+  const clickTile = async (tile: Tile) => {
+    const { x, y } = await screenOfTile(page, tile);
+    await page.mouse.click(x, y);
+  };
+
+  await button.click();
+  await clickTile(targets[0]!);
+  await clickTile(targets[0]!);
+  await expect(
+    abilities.getByText("1/3 targets", { exact: true }),
+  ).toBeVisible();
+  await expect(confirm).toBeDisabled();
+  await abilities.getByRole("button", { name: "Cancel targeting" }).click();
+  await expect(confirm).toBeHidden();
+  await expect.poll(() => aim(page)).toEqual([]);
+  expect(await spent(page)).toBe(initial);
+
+  await button.click();
+  for (const tile of targets) await clickTile(tile);
+  await expect(
+    abilities.getByText("3/3 targets", { exact: true }),
+  ).toBeVisible();
+  await expect.poll(() => aim(page)).toEqual(targets);
+  await page.screenshot({ path: info.outputPath("scattered-targets.png") });
+  await confirm.click();
+  await expect.poll(() => spent(page)).toBe(initial + 225);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => window.__BAC__!.snapshot().state.airstrikes[0]?.targets,
+      ),
+    )
+    .toEqual(targets);
   expect(errors).toEqual([]);
 });

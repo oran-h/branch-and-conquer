@@ -35,9 +35,9 @@ test("each selected unit shows a faint ring of its own range, centered on itself
   await page.getByRole("button", { name: /Select combat units/ }).click();
   await ui.poll(async () => (await rings(page)).length).toBe(3);
   expect((await rings(page)).map((r) => r.range)).toEqual([
-    DEFINITIONS.soldier.range,
-    DEFINITIONS.soldier.range,
-    DEFINITIONS.soldier.range,
+    DEFINITIONS.soldier.weapon!.range,
+    DEFINITIONS.soldier.weapon!.range,
+    DEFINITIONS.soldier.weapon!.range,
   ]);
   expect(centers(await rings(page))).toEqual(centers(await sentinels(page)));
 

@@ -35,6 +35,7 @@ import {
   parseSavedGame,
   peekSavedGame,
   rulesFingerprint,
+  savedRulesMatch,
   saveGame,
   type SaveStore,
 } from "../../apps/web/src/saved-game";
@@ -127,6 +128,14 @@ function tamperedMove(edit: (command: Record<string, unknown>) => void) {
 
 /** One well-formed command of every type the engine accepts. */
 const SAMPLES: GameCommand[] = [
+  {
+    type: "set-ambush",
+    playerId: 0,
+    tick: 100,
+    entityIds: [3],
+    center: tileCenter(10, 10),
+  },
+  { type: "cancel-ambush", playerId: 0, tick: 100, entityIds: [3] },
   {
     type: "build-tunnel",
     playerId: 0,
@@ -271,6 +280,13 @@ const SAMPLES: GameCommand[] = [
     headquartersId: 1,
     destination: { x: 20000, y: 12000 },
   },
+  {
+    type: "clear-rally",
+    playerId: 0,
+    tick: 100,
+    headquartersId: 1,
+    category: "vehicles",
+  },
 ];
 /** Fields the engine lets a command leave out. */
 const OPTIONAL_FIELDS = new Set(["queued", "productionId"]);
@@ -368,6 +384,17 @@ describe("saved pending command shapes", () => {
         false,
       );
     }
+  });
+
+  it("takes an optional infantry or vehicles category on set-rally (#544)", () => {
+    const set = sample("set-rally");
+    for (const category of ["infantry", "vehicles"])
+      expect(commandShapeOk(state, { ...set, category })).toBe(true);
+    for (const category of ["ships", null, 1])
+      expect(commandShapeOk(state, { ...set, category })).toBe(false);
+    expect(
+      commandShapeOk(state, { ...sample("clear-rally"), category: "air" }),
+    ).toBe(false);
   });
 
   it("checks points against the battlefield, as the engine does", () => {
@@ -635,6 +662,13 @@ describe("saved game round trip", () => {
     expect(loadSavedGame(damaged).ok).toBe(false);
   });
 
+  it("admits the pre-capability rules only on the matching migrated roster", () => {
+    expect(savedRulesMatch("0a9d0c0c", "413a7097")).toBe(true);
+    expect(savedRulesMatch("0a9d0c0c", "00000000")).toBe(false);
+    expect(savedRulesMatch("00000000", "413a7097")).toBe(false);
+    expect(savedRulesMatch("413a7097", "0a9d0c0c")).toBe(false);
+  });
+
   it("identifies the rules with a stable fingerprint", () => {
     expect(rulesFingerprint()).toMatch(/^[0-9a-f]{8}$/);
     expect(rulesFingerprint()).toBe(rulesFingerprint());
@@ -886,6 +920,114 @@ describe("loading refuses what it cannot trust", () => {
     expect(SAVE_FORMAT).toBe(1);
     expect(SAVE_KEY).toBe("bac-saved-game");
   });
+});
+
+describe("saved Ambush commands", () => {
+  function pending(owner: 0 | 1, cancel: boolean) {
+    const state = createGame(353);
+    const unit = state.entities.find(
+      (entity) => entity.owner === owner && entity.kind === "soldier",
+    )!;
+    const center = { x: unit.x, y: unit.y };
+    if (cancel) {
+      expect(
+        submitCommand(state, {
+          type: "set-ambush",
+          playerId: owner,
+          tick: state.tick,
+          entityIds: [unit.id],
+          center,
+        }).ok,
+      ).toBe(true);
+      step(state);
+    }
+    const command: GameCommand = cancel
+      ? {
+          type: "cancel-ambush",
+          playerId: owner,
+          tick: state.tick + 10,
+          entityIds: [unit.id],
+        }
+      : {
+          type: "set-ambush",
+          playerId: owner,
+          tick: state.tick + 10,
+          entityIds: [unit.id],
+          center,
+        };
+    expect(submitCommand(state, command).ok).toBe(true);
+    return { state, unit, command };
+  }
+
+  it.each([0, 1] as const)(
+    "continues player %i's future arm and cancel deterministically",
+    (owner) => {
+      for (const cancel of [false, true]) {
+        const { state } = pending(owner, cancel);
+        const store = memoryStore();
+        expect(saveGame(state, store)).toBe(true);
+        const loaded = loadSavedGame(store);
+        expect(loaded.ok).toBe(true);
+        if (!loaded.ok) throw new Error(loaded.reason);
+        expect(hashState(loaded.state)).toBe(hashState(state));
+        for (let tick = 0; tick < 20; tick++) {
+          step(state);
+          step(loaded.state);
+          expect(hashState(loaded.state)).toBe(hashState(state));
+        }
+        const units = loaded.state.entities.filter(
+          (entity) => entity.owner === owner && entity.kind === "soldier",
+        );
+        expect(units.some((entity) => entity.ambush)).toBe(!cancel);
+      }
+    },
+  );
+
+  it("keeps an accepted pending order after its source dies, with execution rechecking legality", () => {
+    const { state, unit } = pending(0, false);
+    state.entities = state.entities.filter((entity) => entity.id !== unit.id);
+    const store = memoryStore();
+    expect(saveGame(state, store)).toBe(true);
+    const loaded = loadSavedGame(store);
+    expect(loaded.ok).toBe(true);
+    if (!loaded.ok) throw new Error(loaded.reason);
+    for (let tick = 0; tick < 20; tick++) {
+      step(state);
+      step(loaded.state);
+    }
+    expect(hashState(loaded.state)).toBe(hashState(state));
+    expect(loaded.state.entities.some((entity) => entity.ambush)).toBe(false);
+  });
+
+  it.each([
+    null,
+    { x: -1, y: 0 },
+    { x: 1000.5, y: 1000 },
+    { x: 1000, y: 1000, extra: true },
+  ])("refuses a malformed pending center %j", (center) => {
+    const { state } = pending(0, false);
+    const text = tampered(state, (snapshot) => {
+      const command = snapshot.commands.find(
+        (command) => command.type === "set-ambush",
+      )!;
+      Object.assign(command, { center });
+    });
+    expect(parseSavedGame(text).ok).toBe(false);
+  });
+
+  it.each([[], [0], [1.5], null])(
+    "refuses malformed pending cancel ids %j",
+    (entityIds) => {
+      const { state } = pending(0, true);
+      const text = tampered(state, (snapshot) => {
+        const command = snapshot.commands.find(
+          (command) => command.type === "cancel-ambush",
+        )!;
+        Object.assign(command, { entityIds });
+      });
+      expect(parseSavedGame(text).ok).toBe(false);
+    },
+  );
 });
 
 describe("saved recon drone orders (#370)", () => {

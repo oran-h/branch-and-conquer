@@ -165,11 +165,11 @@
   margin-block: auto;
 }
 .start-card.start-card-wide {
-  width: min(760px, 92vw);
-  padding: 26px 32px 22px;
+  width: min(820px, 92vw);
+  padding: 22px 28px 18px;
 }
 .start-header {
-  padding-bottom: 14px;
+  padding-bottom: 12px;
   border-bottom: 1px solid #444f40;
 }
 .start-heading-row {
@@ -177,24 +177,24 @@
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px 20px;
-  margin-top: 6px;
+  gap: 6px 20px;
+  margin-top: 4px;
 }
 .start-card-wide h2 {
-  font-size: 46px;
+  font-size: 42px;
   margin: 0;
 }
 .start-card-wide .start-intro {
   font-size: 13px;
   line-height: 1.4;
-  max-width: 360px;
+  max-width: 390px;
 }
 .start-columns {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
-  gap: 24px;
-  align-items: stretch;
-  margin-top: 18px;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+  margin-top: 16px;
 }
 .start-briefing-col {
   display: flex;
@@ -253,28 +253,54 @@
   margin: 14px 0 0;
 }
 .paused-banner {
-  pointer-events: none;
   position: absolute;
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  background: linear-gradient(180deg, #1d231c, #131712);
-  border: 1px solid #4c5848;
-  border-radius: 4px;
+  width: min(570px, calc(100% - 32px));
+  padding: 24px clamp(16px, 3vw, 28px) 28px;
+  background: linear-gradient(
+    180deg,
+    var(--surface-card),
+    var(--surface-recessed)
+  );
+  border: 1px solid var(--border-panel);
+  border-radius: var(--radius-md);
   box-shadow:
     inset 0 1px 0 #ffffff18,
     0 16px 48px #00000080;
-  padding: 22px 38px;
   text-align: center;
-  letter-spacing: 3px;
+}
+.paused-banner h2 {
+  margin: 0 0 16px;
+  color: #eff3e7;
+  font: 700 clamp(30px, 3vw, 42px) / 1 var(--font-display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.paused-banner .pause-resume {
+  width: min(100%, 330px);
+  justify-content: center;
+  margin: 0 auto;
+  min-height: 50px;
+  font-size: 25px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.pause-shortcut {
+  margin: 12px 0 20px;
+  color: #a8b996;
   font-size: 16px;
 }
-.paused-banner span {
-  display: block;
-  font-size: 10px;
-  letter-spacing: 0.3px;
-  color: #a8b996;
-  margin-top: 10px;
+.pause-shortcut kbd {
+  display: inline-block;
+  margin-inline: 3px;
+  padding: 2px 8px;
+  border: 1px solid var(--border-panel);
+  border-radius: var(--radius-sm);
+  color: #eff3e7;
+  font: inherit;
+  font-weight: 700;
 }
 /* The result card is taller than the menu card: when it does not fit, scroll
    the overlay instead of clipping the card. Auto block margins center it like

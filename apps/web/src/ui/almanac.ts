@@ -61,8 +61,13 @@ function fillPortraits(scene: Phaser.Scene): void {
  * drawn once the scene is ready, whether the guide is open or not.
  */
 export function bindAlmanac(battle: BattleScene): void {
-  for (const id of ["menu-almanac", "pause-almanac"])
-    $(id).addEventListener("click", () => openPausingDialog("almanac-dialog"));
+  $("menu-almanac").addEventListener("click", () =>
+    openPausingDialog("almanac-dialog"),
+  );
+  const pauseAlmanac = $("pause-almanac");
+  pauseAlmanac.addEventListener("click", () =>
+    openPausingDialog("almanac-dialog", pauseAlmanac),
+  );
   void battle.ready.then(() => {
     fillPortraits(battle);
     $("almanac-loading").hidden = true;

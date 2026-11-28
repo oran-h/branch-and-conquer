@@ -1,5 +1,6 @@
 import { mkdir } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
+import { exploreBattlefield } from "./fog";
 
 const READY_TITLE =
   "Sentinels and Shielded Sentinels deal +3 damage per shot (13 → 16). Researches in 30 s alongside production. Bought once; no refund.";
@@ -179,7 +180,8 @@ test("researches Sentinel Weapons from headquarters alongside production and upg
     path: `output/playwright/research-damage-${testInfo.project.name}.png`,
   });
 
-  // Damage is shown for own units only.
+  // Stage an observed enemy so this checks damage visibility, independent of scouting.
+  await exploreBattlefield(page);
   await selectIds(page, [enemySoldierId]);
   await expect(page.locator("#selection-title")).toContainText("Sentinel");
   await expect(damage).toBeHidden();

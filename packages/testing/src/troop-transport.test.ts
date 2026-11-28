@@ -59,9 +59,10 @@ describe("the Troop Transport's definition (#392)", () => {
   it("is a fast, fragile, unarmed unit with room for four Sentinels", () => {
     expect(TRANSPORT.behavior).toBe("transport");
     expect(TRANSPORT.transport).toEqual({ capacity: 4 });
-    expect(TRANSPORT.damage).toBe(0);
-    expect(TRANSPORT.weapon).toBeNull();
-    expect(TRANSPORT.speed).toBeGreaterThan(DEFINITIONS.soldier.speed);
+    expect(TRANSPORT.weapon).toBeUndefined();
+    expect(TRANSPORT.movement!.speed).toBeGreaterThan(
+      DEFINITIONS.soldier.movement!.speed,
+    );
     expect(TRANSPORT.layer ?? "ground").toBe("ground");
     expect(() => validateDefinitions(DEFINITIONS)).not.toThrow();
   });
@@ -69,7 +70,9 @@ describe("the Troop Transport's definition (#392)", () => {
   it("rejects a transport that fights, flies, has no room, or is not one", () => {
     expect(() =>
       validateDefinitions(
-        withKind(KIND, { damage: 5, range: 3000, cooldown: 10 }),
+        withKind(KIND, {
+          weapon: { class: "rifle", damage: 5, range: 3000, cooldown: 10 },
+        }),
       ),
     ).toThrow(`Invalid ${KIND}.transport`);
     expect(() => validateDefinitions(withKind(KIND, { layer: "air" }))).toThrow(
@@ -120,7 +123,7 @@ describe("a Troop Transport on the field (#392)", () => {
       hy = Math.floor(hq.y / 1000);
     const jeep = place(state, KIND, 0, hx + 4, hy);
     const enemy = place(state, "tank", 1, hx + 6, hy);
-    enemy.nextAttack = Number.MAX_SAFE_INTEGER;
+    enemy.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
     const point = tileCenter(hx + 10, hy);
     expect(
       submitCommand(state, {
@@ -619,6 +622,39 @@ describe("a Troop Transport in a snapshot (#392)", () => {
     expect(copy.entities.find((e) => e.kind === KIND)!.passengers).toHaveLength(
       1,
     );
+  });
+
+  it("migrates a boarded Sentinel's reload before unloading it", () => {
+    const state = carrying(1);
+    const transport = state.entities.find((e) => e.kind === KIND)!;
+    const passenger = transport.passengers![0]!;
+    const reloadAt = state.tick + 28;
+    passenger.weapon!.nextAttack = reloadAt;
+    const { movement, weapon, ...rest } = passenger;
+    const legacy = {
+      ...rest,
+      ...movement,
+      nextAttack: weapon!.nextAttack,
+    };
+    const copy = restore(
+      JSON.stringify({
+        ...state,
+        entities: state.entities.map((entity) =>
+          entity === transport ? { ...entity, passengers: [legacy] } : entity,
+        ),
+      }),
+    );
+    unloadAll(copy, transport.id);
+    step(copy);
+    const unloaded = copy.entities.find(
+      (entity) => entity.id === passenger.id,
+    )!;
+    expect(unloaded.weapon?.nextAttack).toBe(reloadAt);
+    expect(unloaded.movement).toEqual({
+      path: [],
+      pathGoal: "",
+      blockedTicks: 0,
+    });
   });
 
   it("refuses a snapshot with passengers the game cannot produce", () => {

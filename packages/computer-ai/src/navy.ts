@@ -6,9 +6,15 @@ import type {
   Point,
 } from "@bac/shared";
 import { TILE } from "@bac/shared";
-import { DEFINITIONS, MAX_SHIPS_PER_PORT, isHarvester } from "@bac/content";
+import {
+  DEFINITIONS,
+  MAX_SHIPS_PER_PORT,
+  domainOf,
+  isHarvester,
+} from "@bac/content";
 import {
   canStand,
+  canTarget,
   connectedTerritory,
   distance,
   siteCheck,
@@ -151,7 +157,7 @@ export function navyPlan(
 
 /** How much a piece is worth to a ship: other ships and the port, then Harvesters, then buildings. */
 function worth(e: Entity): number {
-  if (e.kind === "gunboat" || e.kind === "port") return 4;
+  if (domainOf(e.kind) === "water" || e.kind === "port") return 4;
   if (isHarvester(e.kind)) return 3;
   if (DEFINITIONS[e.kind].category === "building") return 2;
   return 1;
@@ -170,7 +176,7 @@ function waterTiles(seen: GameState): Point[] {
 
 /**
  * The water tile from which ships can hit the most that is worth hitting: the
- * pieces it has seen, within the Gunboat's range of the tile, weighted by what
+ * pieces it has seen, within the fleet's shortest range of the tile, weighted by what
  * they are. A tile with nothing in reach scores nothing, so the ships are not
  * sent to a bank where they could only sit (an enemy base far from the river
  * is out of their reach). Ties go to the tile nearest the ships.
@@ -180,11 +186,17 @@ export function firingPosition(
   playerId: PlayerId,
   ships: readonly Entity[],
 ): { point: Point; score: number } | undefined {
+  if (!ships.length) return undefined;
   const targets = seen.entities.filter(
-    (e) => e.owner !== playerId && e.health > 0,
+    (e) =>
+      e.owner !== playerId &&
+      e.health > 0 &&
+      ships.every((ship) => canTarget(ship, e)),
   );
   if (!targets.length) return undefined;
-  const reach = DEFINITIONS.gunboat.range - RANGE_MARGIN;
+  const reach =
+    Math.min(...ships.map((ship) => DEFINITIONS[ship.kind].weapon!.range)) -
+    RANGE_MARGIN;
   const center = {
     x: ships.reduce((sum, e) => sum + e.x, 0) / ships.length,
     y: ships.reduce((sum, e) => sum + e.y, 0) / ships.length,
@@ -219,6 +231,18 @@ export function shipOrders(
   ships: readonly Entity[],
   enemy: Point,
 ): GameCommand[] {
+  // Each hull type uses its own range: a rifle craft must close in while the
+  // Warship can bombard from farther out.
+  const kinds = [...new Set(ships.map((ship) => ship.kind))];
+  if (kinds.length > 1)
+    return kinds.flatMap((kind) =>
+      shipOrders(
+        seen,
+        playerId,
+        ships.filter((ship) => ship.kind === kind),
+        enemy,
+      ),
+    );
   const base = { playerId, tick: seen.tick };
   const position = firingPosition(seen, playerId, ships);
   if (position) {
@@ -227,7 +251,7 @@ export function shipOrders(
         !(
           e.order.type === "attack-move" &&
           distance(e.order.destination, position.point) < 2 * TILE
-        ) && distance(e, position.point) > 1.5 * TILE,
+        ) && distance(e, position.point) > RANGE_MARGIN / 2,
     );
     return idle.length
       ? [

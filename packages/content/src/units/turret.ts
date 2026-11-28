@@ -10,15 +10,11 @@ export const turretDefinition: UnitDefinition = {
   health: 400,
   cost: 270,
   buildTicks: 240,
-  speed: 0,
   radius: 450,
-  damage: 12,
-  range: 4000,
-  cooldown: 10,
+  weapon: { class: "rifle", damage: 12, range: 4000, cooldown: 10 },
   vision: 5500,
   shield: 0,
   armor: "structure",
-  weapon: "rifle",
   // Baseline base defense hits both ground and air (#429), with shorter range
   // and lower anti-air DPS than the dedicated mobile Flak Truck.
   targets: ["ground", "air"],

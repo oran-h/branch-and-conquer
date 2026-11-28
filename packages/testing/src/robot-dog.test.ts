@@ -87,7 +87,7 @@ function stop(state: GameState, unit: Entity) {
 
 function guard(state: GameState, x: number, y: number, suppressFire = true) {
   const sentinel = spawnEntity(state, "soldier", 1, tileCenter(x, y));
-  if (suppressFire) sentinel.nextAttack = 10_000;
+  if (suppressFire) sentinel.weapon!.nextAttack = 10_000;
   return sentinel;
 }
 
@@ -389,11 +389,23 @@ describe("Robot Dog", () => {
   it("restores a legacy approach using the original mine ID", () => {
     const { state, dog, mine } = guardedCorridors(false, true);
     step(state);
-    const snapshot = JSON.stringify(state, (key, value) =>
-      key === "mineTile" ? undefined : value,
+    expect(dog.movement!.path).not.toHaveLength(0);
+    const snapshot = JSON.stringify(
+      {
+        ...state,
+        entities: state.entities.map(({ movement, weapon, ...entity }) => ({
+          ...entity,
+          path: movement?.path ?? [],
+          pathGoal: movement?.pathGoal ?? "",
+          blockedTicks: movement?.blockedTicks ?? 0,
+          nextAttack: weapon?.nextAttack ?? 0,
+        })),
+      },
+      (key, value) => (key === "mineTile" ? undefined : value),
     );
     const resumed = restore(snapshot);
     const resumedDog = resumed.entities.find((entity) => entity.id === dog.id)!;
+    expect(resumedDog.movement).toEqual(dog.movement);
     expect(resumedDog.order).toMatchObject({
       type: "disarm-mine",
       mineId: mine.id,
@@ -494,7 +506,7 @@ describe("Robot Dog", () => {
     expect(dog.order).toMatchObject({ type: "disarm-mine", completesAt: null });
 
     const enemy = guard(state, 16, 12, false);
-    dog.health = DEFINITIONS.soldier.damage;
+    dog.health = DEFINITIONS.soldier.weapon!.damage;
     expect(
       submitCommand(state, {
         type: "attack",
@@ -525,7 +537,7 @@ describe("Robot Dog", () => {
       if (finalTick) advance(state, finish - state.tick);
 
       const enemy = guard(state, 16, 12, false);
-      dog.health = DEFINITIONS.soldier.damage;
+      dog.health = DEFINITIONS.soldier.weapon!.damage;
       expect(
         submitCommand(state, {
           type: "attack",
@@ -752,7 +764,7 @@ describe("Robot Dog snapshot validation", () => {
     expect(() => restore(serialize(state))).toThrow("Invalid mine identity");
   });
 
-  it("reserves shared IDs of boarded Sentinels and active recon flights when restoring mines", () => {
+  it("reserves IDs of transport riders, strongpoint occupants and active recon flights when restoring mines", () => {
     const { state } = snapshotWithDisarm();
     const transport = spawnEntity(
       state,
@@ -785,9 +797,23 @@ describe("Robot Dog snapshot validation", () => {
     for (let i = 0; i < 20 && !transport.passengers?.length; i++) step(state);
     expect(transport.passengers?.[0]?.id).toBe(soldier.id);
     expect(state.recons).toHaveLength(1);
+    const strongpoint = state.garrisons![0]!;
+    const occupant = spawnEntity(state, "soldier", 0, tileCenter(29, 5));
+    expect(
+      submitCommand(state, {
+        type: "enter-garrison",
+        playerId: 0,
+        tick: state.tick,
+        entityIds: [occupant.id],
+        garrisonId: strongpoint.id,
+      }).ok,
+    ).toBe(true);
+    step(state);
+    expect(strongpoint.occupants.map((unit) => unit.id)).toEqual([occupant.id]);
+    expect(state.entities.some((unit) => unit.id === occupant.id)).toBe(false);
     const snapshot = serialize(state);
     expect(restore(snapshot).mines).toEqual(state.mines);
-    for (const id of [soldier.id, state.recons[0]!.id]) {
+    for (const id of [soldier.id, occupant.id, state.recons[0]!.id]) {
       const corrupted = JSON.parse(snapshot);
       corrupted.mines[0].id = id;
       expect(() => restore(JSON.stringify(corrupted))).toThrow(
@@ -823,6 +849,7 @@ describe("Robot Dog snapshot validation", () => {
         );
       }
       dog.kind = "soldier";
+      dog.weapon = { nextAttack: 0 };
       expect(() => restore(serialize(state))).toThrow("Invalid disarm order");
       const restored = restore(snapshot);
       step(restored);

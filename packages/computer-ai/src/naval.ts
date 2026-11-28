@@ -5,7 +5,8 @@ import {
   type OpponentStrategy,
   type PlayerId,
 } from "@bac/shared";
-import { DEFINITIONS } from "@bac/content";
+import { DEFINITIONS, domainOf } from "@bac/content";
+import { navalRecruit } from "./naval-roster";
 import {
   distance,
   headquarters,
@@ -33,7 +34,7 @@ export class NavalOpponent implements OpponentStrategy {
       (entity) => entity.owner === playerId && entity.health > 0,
     );
     const harvesters = units.filter((entity) => entity.kind === "harvester");
-    const ships = units.filter((entity) => entity.kind === "gunboat");
+    const ships = units.filter((entity) => domainOf(entity.kind) === "water");
     const port = units.find((entity) => entity.kind === "port");
     const result: GameCommand[] = [];
     const add = (command: GameCommand) => {
@@ -71,12 +72,12 @@ export class NavalOpponent implements OpponentStrategy {
     const homeThreat = seen.entities.some(
       (entity) =>
         entity.owner !== playerId &&
-        entity.kind === "gunboat" &&
+        domainOf(entity.kind) === "water" &&
         distance(entity, hq) < 12 * TILE,
     );
     const finalSortie =
       port?.queue.length === 0 &&
-      seen.players[playerId].credits < DEFINITIONS.gunboat.cost &&
+      seen.players[playerId].credits < DEFINITIONS["jet-ski"].cost &&
       !seen.map.deposits.some(
         (source) => source.amount > 0 && distance(source, hq) < 15 * TILE,
       );
@@ -106,15 +107,18 @@ export class NavalOpponent implements OpponentStrategy {
     } else if (
       port.construction === 0 &&
       port.queue.length === 0 &&
-      ships.length < (hard ? 8 : 6) &&
-      credits >= DEFINITIONS.gunboat.cost
+      ships.length < (hard ? 8 : 6)
     ) {
-      add({
-        ...base,
-        type: "produce",
-        headquartersId: port.id,
-        kind: "gunboat",
-      });
+      let kind = navalRecruit(ships);
+      const incomeRemaining = seen.map.deposits.some(
+        (source) => source.amount > 0 && distance(source, hq) < 15 * TILE,
+      );
+      // Save for the heavy ship while income remains. With depleted deposits,
+      // spend the remainder on an affordable hull rather than wait forever.
+      if (!incomeRemaining && credits < DEFINITIONS[kind].cost)
+        kind = credits >= DEFINITIONS.gunboat.cost ? "gunboat" : "jet-ski";
+      if (credits >= DEFINITIONS[kind].cost)
+        add({ ...base, type: "produce", headquartersId: port.id, kind });
     }
     return result;
   }

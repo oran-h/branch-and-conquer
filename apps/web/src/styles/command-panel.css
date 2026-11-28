@@ -45,7 +45,12 @@
   color: #b7c6ad;
 }
 .selection-panel {
-  flex-shrink: 0;
+  flex: 0 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  scrollbar-width: thin;
   margin-top: 6px;
   padding: 8px;
   border: 1px solid #4a5546;
@@ -54,6 +59,9 @@
   box-shadow:
     inset 0 1px 0 #ffffff14,
     0 2px 6px #00000059;
+}
+.selection-panel > :not(.order-actions) {
+  flex-shrink: 0;
 }
 .selection-hero {
   display: grid;
@@ -222,6 +230,8 @@
   margin-top: 3px;
 }
 .order-actions {
+  flex: 0 1 auto;
+  min-height: 24px;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 5px;
@@ -230,10 +240,25 @@
   overflow-y: auto;
   scrollbar-width: thin;
 }
+#scattered-airstrike-actions {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+#scattered-airstrike-actions[hidden] {
+  display: none;
+}
+#scattered-airstrike-count {
+  grid-column: 1 / -1;
+  color: #ffcf86;
+  font-weight: 700;
+}
 .order-actions:empty {
   margin: 0;
 }
-.order-actions button {
+.order-actions button,
+#scattered-airstrike-actions button {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -245,6 +270,17 @@
   font-size: 11.5px;
   font-weight: 600;
 }
+#hold-position.active {
+  border-color: #e4b856;
+  background: linear-gradient(#4c3e20, #382c16);
+  color: #ffe8a8;
+}
+#hold-position.partial {
+  border-color: #c29d4c;
+  background: linear-gradient(#3c3b2a, #2b2c22);
+  color: #f0dfa8;
+}
+.order-actions #call-storm,
 .order-actions #cancel-build,
 .order-actions #repair,
 .order-actions #return-cargo,
@@ -349,7 +385,8 @@
   font-weight: 500;
 }
 .production-panel {
-  flex: 1 1 0;
+  /* Reserve the fixed roster and the queue before shrinking unit actions. */
+  flex: 1 0 auto;
   min-height: 0;
   overflow: hidden;
   display: flex;
@@ -363,7 +400,44 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
   margin-bottom: 6px;
+}
+.production-heading-actions {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+}
+.batch-toggle {
+  display: inline-flex;
+  border: 1px solid #455c54;
+  border-radius: 3px;
+  overflow: hidden;
+  background: #182321;
+}
+.batch-choice {
+  padding: 2px 7px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #9ab0a3;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  cursor: pointer;
+}
+.batch-choice + .batch-choice {
+  border-left: 1px solid #455c54;
+}
+.batch-choice.active {
+  background: #365249;
+  color: #e6f5cc;
+}
+.batch-choice:focus-visible {
+  outline: 2px solid #bad787;
+  outline-offset: -2px;
 }
 .section-heading h2 {
   margin: 0;
@@ -379,7 +453,7 @@
   color: #9cb092;
 }
 .production-groups {
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   min-height: 0;
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -511,7 +585,7 @@
   grid-column: 1 / -1;
   grid-row: 2;
   min-height: 0;
-  max-height: 204px;
+  height: 204px;
   overflow-y: auto;
   scrollbar-width: thin;
   align-content: start;
@@ -559,7 +633,8 @@
   position: relative;
   z-index: 1;
   width: 100%;
-  padding: 12px 3px 1px;
+  /* Side inset keeps neighbouring titles visibly apart (#663). */
+  padding: 12px 8px 1px;
   background: linear-gradient(
     180deg,
     transparent 0%,
@@ -595,9 +670,20 @@
   white-space: nowrap;
 }
 .unit-time {
-  font-size: 9.5px;
+  /* 11px is the smallest footer size that stays readable (#663). */
+  font-size: 11px;
   font-weight: 700;
   color: #c2d1b8;
+}
+/* The Buildings tab already says "build", so the tile shows only the name;
+   the verb stays in the accessible name ("Build Iron Dome") (#663). */
+.build-button .build-verb {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 /* The reason is read out and shown in the detail line, not on the tile. */
 .production-button small.production-reason {
@@ -614,8 +700,10 @@
   border: 1px solid #3c4639;
   border-radius: 3px;
   background: #121612cc;
-  /* A focus change must not move the queue between pointer-down and click. */
-  min-height: 3.6em;
+  /* Long descriptions and credit hints scroll without moving the queue. */
+  height: 4.8em;
+  overflow-y: auto;
+  scrollbar-width: thin;
   font-size: 10.5px;
   line-height: 1.3;
   color: #adbca6;
@@ -687,8 +775,10 @@
   color: #a6b89b;
 }
 .queue {
-  flex: 1 0 60px;
-  min-height: 60px;
+  /* The queue's spare reservation gives way before the production grid, so
+     the grid keeps whole rows (cost and time visible); 48px always stays (#663). */
+  flex: 1 100 60px;
+  min-height: 48px;
   margin-top: 4px;
   overflow-y: auto;
   scrollbar-width: thin;
@@ -920,6 +1010,10 @@
   line-height: 1.35;
   margin: 0.25rem 0;
   font-variant-numeric: tabular-nums;
+}
+#call-storm.active {
+  border-color: #ffd27a;
+  box-shadow: inset 0 0 0 1px #ffd27a66;
 }
 
 /* The emergency Base Blast: red, and brighter once armed for confirmation. */

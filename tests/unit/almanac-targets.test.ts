@@ -49,6 +49,10 @@ describe("Almanac Targets row", () => {
     },
   );
 
+  it("lists the Gunboat as targeting ground and regular air units", () => {
+    expect(targetsRow("gunboat")).toBe("Ground and air");
+  });
+
   it("leaves the row off pieces without a weapon and the drone", () => {
     for (const kind of [
       "harvester",

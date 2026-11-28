@@ -17,6 +17,7 @@ import {
   buildPbrTurret,
 } from "./roster-3d.js";
 import { loadTacticalSoldier } from "./soldier-rig.js";
+import { buildJetSki, buildWarship, navalMaterials } from "./naval-3d.js";
 
 function yawForScreenAngle(angle) {
   return Math.PI / 2 - angle;
@@ -103,11 +104,23 @@ async function bakeGrid({
   sheet.width = frameSize * columns;
   sheet.height = frameSize * rows;
   const sc = sheet.getContext("2d");
+  // Where a model's "Muzzle" marker lands in each heading of the first row,
+  // as 0..1 fractions of the frame, so shots start at the drawn barrel.
+  const muzzles = [];
 
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < columns; c++) {
       const obj = buildCell(c, r);
       scene.add(obj);
+      const tip = r === 0 ? obj.getObjectByName("Muzzle") : undefined;
+      if (tip) {
+        obj.updateMatrixWorld(true);
+        const at = tip.getWorldPosition(new THREE.Vector3()).project(camera);
+        muzzles.push([
+          Math.round(((at.x + 1) / 2) * 1000) / 1000,
+          Math.round(((1 - at.y) / 2) * 1000) / 1000,
+        ]);
+      }
       renderer.render(scene, camera);
       sc.drawImage(renderer.domElement, c * frameSize, r * frameSize);
       scene.remove(obj);
@@ -121,10 +134,16 @@ async function bakeGrid({
     frameSize,
     columns,
     rows,
+    ...(muzzles.length ? { muzzles } : {}),
   };
 }
 
 async function run() {
+  const only = new URLSearchParams(window.location.search).get("only");
+  const filterSet = only ? new Set(only.split(",")) : null;
+  const navalOnly =
+    filterSet &&
+    [...filterSet].every((kind) => kind === "jet-ski" || kind === "warship");
   let resolveAssets;
   const assetsLoaded = new Promise((r) => {
     resolveAssets = r;
@@ -132,11 +151,10 @@ async function run() {
   const manager = new THREE.LoadingManager(() => resolveAssets());
   const loader = new THREE.TextureLoader(manager);
 
-  const teamMats = [
-    createMilitaryMaterials(loader, 0),
-    createMilitaryMaterials(loader, 1),
-  ];
-  await assetsLoaded;
+  const teamMats = navalOnly
+    ? [navalMaterials(0), navalMaterials(1)]
+    : [createMilitaryMaterials(loader, 0), createMilitaryMaterials(loader, 1)];
+  if (!navalOnly) await assetsLoaded;
   await new Promise((r) => setTimeout(r, 250));
 
   const soldierPoses = [
@@ -185,9 +203,36 @@ async function run() {
       lookY: 0.74,
       columns: 16,
     },
+    // Held low at the hip, the rotary gun reaches past the others' rifles.
+    {
+      key: "machine-gunner",
+      frameSize: 96,
+      frustum: 1.36,
+      lookY: 0.7,
+      columns: 16,
+      poses: [{ clip: "Walk_Shoot", time: 0.25 }],
+    },
   ];
 
   const specs = [
+    {
+      key: "jet-ski",
+      build: buildJetSki,
+      frameSize: 112,
+      frustum: 1.62,
+      lookY: 0.48,
+      columns: 16,
+      castGroundShadow: false,
+    },
+    {
+      key: "warship",
+      build: buildWarship,
+      frameSize: 192,
+      frustum: 2.78,
+      lookY: 0.66,
+      columns: 16,
+      castGroundShadow: false,
+    },
     // Ground Vehicles & Economy (16 headings, unified ~34.5 px/unit)
     {
       key: "heavy-harvester",
@@ -303,8 +348,6 @@ async function run() {
     },
   ];
 
-  const only = new URLSearchParams(window.location.search).get("only");
-  const filterSet = only ? new Set(only.split(",")) : null;
   const results = {};
   for (const team of [0, 1]) {
     const mats = teamMats[team];
@@ -339,7 +382,11 @@ async function run() {
         castGroundShadow: s.castGroundShadow ?? true,
         shadowOpacity: s.shadowOpacity ?? 0.38,
         buildCell: (col) => {
-          const obj = s.build(mats);
+          const obj = s.build(
+            s.key === "jet-ski" || s.key === "warship"
+              ? navalMaterials(team)
+              : mats,
+          );
           if (s.columns > 1) {
             obj.rotation.y = yawForScreenAngle((col * Math.PI * 2) / s.columns);
           } else {

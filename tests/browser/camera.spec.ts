@@ -115,7 +115,7 @@ test("starts near the base, navigates by minimap, zooms out to the whole map, an
 
   // Zooming all the way out shows both headquarters.
   await page.locator("#game").hover();
-  // Each wheel step zooms by 0.9; 18 steps go from the maximum zoom past the full-map fit.
+  // 18 wheel steps go from the maximum zoom past the full-map fit.
   for (let i = 0; i < 18; i++) await page.mouse.wheel(0, 200);
   await expect
     .poll(async () => {

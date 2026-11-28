@@ -14,13 +14,8 @@ export const portDefinition: UnitDefinition = {
   health: 500,
   cost: 300,
   buildTicks: 300,
-  speed: 0,
   radius: 600,
-  damage: 0,
-  range: 0,
-  cooldown: 0,
   vision: 5000,
   shield: 0,
   armor: "structure",
-  weapon: null,
 };

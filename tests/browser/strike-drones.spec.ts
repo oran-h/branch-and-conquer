@@ -136,7 +136,7 @@ test("a launch spends the stock, blocks the button with a reason, and explodes o
         x: tileX * 1000 + 500,
         y: tileY * 1000 + 500,
         order: { type: "idle" },
-        path: [],
+        movement: { path: [], pathGoal: "", blockedTicks: 0 },
       });
     },
     { tileX: target.tileX, tileY: target.tileY },

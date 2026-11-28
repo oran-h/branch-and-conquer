@@ -1,5 +1,10 @@
 import type { PlayerId, Point } from "./world";
-import type { ConstructibleKind, UnitKind, UnitUpgradeKind } from "./entities";
+import type {
+  ConstructibleKind,
+  RallyCategory,
+  UnitKind,
+  UnitUpgradeKind,
+} from "./entities";
 import type { TunnelTile } from "./tunnels";
 import type { CableCarStation, UpgradeKind } from "./state";
 
@@ -9,6 +14,26 @@ export interface CommandBase {
 }
 
 export type GameCommand =
+  | (CommandBase & {
+      type: "smoke-screen";
+      headquartersId: number;
+      tileX: number;
+      tileY: number;
+    })
+  | (CommandBase & { type: "capture"; entityIds: number[]; buildingId: number })
+  | (CommandBase & { type: "set-ambush"; entityIds: number[]; center: Point })
+  | (CommandBase & { type: "cancel-ambush"; entityIds: number[] })
+  | (CommandBase & {
+      type: "enter-garrison";
+      entityIds: number[];
+      garrisonId: number;
+    })
+  | (CommandBase & {
+      type: "attack-garrison";
+      entityIds: number[];
+      garrisonId: number;
+    })
+  | (CommandBase & { type: "exit-garrison"; garrisonId: number })
   | (CommandBase & { type: "build-tunnel"; start: TunnelTile; end: TunnelTile })
   | (CommandBase & {
       type: "enter-tunnel";
@@ -33,6 +58,17 @@ export type GameCommand =
   | (CommandBase & {
       type: "airstrike";
       headquartersId: number;
+      tileX: number;
+      tileY: number;
+    })
+  | (CommandBase & {
+      type: "scattered-airstrike";
+      headquartersId: number;
+      targets: { tileX: number; tileY: number }[];
+    })
+  | (CommandBase & {
+      type: "storm-strike";
+      beaconId: number;
       tileX: number;
       tileY: number;
     })
@@ -75,6 +111,7 @@ export type GameCommand =
   /** Sends UAVs home to rearm before their munitions run out (#589). */
   | (CommandBase & { type: "rearm"; entityIds: number[] })
   | (CommandBase & { type: "stop"; entityIds: number[] })
+  | (CommandBase & { type: "hold-position"; entityIds: number[] })
   | (CommandBase & { type: "camouflage"; entityIds: number[] })
   | (CommandBase & {
       type: "board-cable-car";
@@ -114,6 +151,14 @@ export type GameCommand =
       type: "set-rally";
       headquartersId: number;
       destination: Point;
+      /** Set only this category's rally point (#544), not the default. */
+      category?: RallyCategory;
+    })
+  | (CommandBase & {
+      /** Drops a category's rally point (#544): it uses the default again. */
+      type: "clear-rally";
+      headquartersId: number;
+      category: RallyCategory;
     });
 
 export type CommandResult = { ok: true } | { ok: false; reason: string };

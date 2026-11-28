@@ -22,7 +22,7 @@ import { exploreAll } from "./explore";
  * the shared rule is the only thing that can explain the result.
  */
 
-const RANGE = DEFINITIONS["iron-dome"].range;
+const RANGE = DEFINITIONS["iron-dome"].weapon!.range;
 const STRIKE: AirstrikeFlight = {
   owner: 0,
   headquartersId: 1,

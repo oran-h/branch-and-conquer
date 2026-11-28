@@ -65,7 +65,7 @@ test("pickup shards and load stages follow both Harvesters through a gather and 
       e.x = e.owner === 0 ? 11900 : 13100;
       e.y = 6500;
       e.order = { type: "harvest", depositId: 1 };
-      e.path = [];
+      e.movement!.path = [];
       e.cargo = 0;
       e.harvestProgress = 0;
     }

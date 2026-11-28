@@ -68,7 +68,7 @@ export function harvesting(
   }
   if (!deposit) return;
   if (distance(entity, deposit) <= 1000) {
-    entity.path = [];
+    if (entity.movement) entity.movement.path = [];
     if (!depositOpenTo(state, entity.owner, deposit, territory)) {
       entity.harvestProgress = 0;
       return;
