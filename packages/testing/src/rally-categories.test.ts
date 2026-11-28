@@ -23,6 +23,7 @@ describe("rally categories (#544)", () => {
       // Infantry, so it gathers with the foot soldiers (#142).
       engineer: "infantry",
       tank: "vehicles",
+      "attack-jeep": "vehicles",
       artillery: "vehicles",
       "flak-truck": "vehicles",
       aircraft: null,

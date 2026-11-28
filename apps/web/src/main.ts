@@ -41,7 +41,7 @@ if (game) {
   $("game").querySelector("canvas")?.setAttribute("aria-label", "Battlefield");
   bindControls(battle);
   const panel = new CommandPanel(battle, () => battle.camera);
-  const markerControls = new TacticalMarkerControls();
+  const markerControls = new TacticalMarkerControls(() => battle.camera);
   const tutorialCard = new TutorialCard(battle, () => returnToMenu(battle));
   const uiTimer = window.setInterval(() => {
     panel.update();

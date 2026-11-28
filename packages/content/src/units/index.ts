@@ -29,6 +29,7 @@ import { bulldozerDefinition } from "./bulldozer";
 import { antiTankDroneDefinition } from "./anti-tank-drone";
 import { ironDomeDefinition } from "./iron-dome";
 import { uavDefinition } from "./uav";
+import { attackJeepDefinition } from "./attack-jeep";
 import { troopTransportDefinition } from "./troop-transport";
 import { attackDogDefinition } from "./attack-dog";
 import { engineerDefinition } from "./engineer";
@@ -60,6 +61,7 @@ export const DEFINITIONS: Record<EntityKind, UnitDefinition> = {
   "iron-dome": ironDomeDefinition,
   uav: uavDefinition,
   "troop-transport": troopTransportDefinition,
+  "attack-jeep": attackJeepDefinition,
   refinery: refineryDefinition,
   "tunnel-entrance": tunnelEntranceDefinition,
   bulldozer: bulldozerDefinition,

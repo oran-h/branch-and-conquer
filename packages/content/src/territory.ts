@@ -70,6 +70,7 @@ export const TERRITORY: TerritoryRules = {
     medic: INFANTRY,
     "machine-gunner": INFANTRY,
     tank: VEHICLE,
+    "attack-jeep": VEHICLE,
     artillery: VEHICLE,
     "flak-truck": VEHICLE,
     headquarters: { weight: 4, radiusTiles: 3 },

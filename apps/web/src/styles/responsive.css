@@ -133,9 +133,6 @@
     animation: none !important;
   }
 }
-.paused-banner {
-  pointer-events: auto;
-}
 /* Keep the command queue in reach when the roster spans three rows. */
 @media (max-height: 899px) {
   .sidebar {

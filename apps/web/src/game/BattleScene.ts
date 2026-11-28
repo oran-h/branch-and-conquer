@@ -1,3 +1,4 @@
+import { resetEventHistoryFilter } from "../ui/event-feed-panel";
 import Phaser from "phaser";
 import { isDifficulty, type Difficulty, type OpeningKind } from "@bac/shared";
 import {
@@ -323,6 +324,7 @@ export class BattleScene extends Phaser.Scene {
     view.patrolMode = false;
     this.audio.reset();
     this.loop.reset(this.mode === "tutorial" ? new Tutorial(view.state) : null);
+    resetEventHistoryFilter();
     resetDiagnostics();
     this.controls.reset();
     this.battlefieldRenderer.reset();

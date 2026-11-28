@@ -107,3 +107,28 @@ for (const owner of [0, 1] as const) {
     },
   );
 }
+
+it.each(["strike", "recon"] as const)(
+  "keeps the Attack Jeep ready while a %s drone passes",
+  (type) => {
+    const { state, defender, enemy, flight, health } = encounter(
+      0,
+      type,
+      "attack-jeep",
+    );
+    step(state);
+    expect(flight()?.health).toBe(health);
+    expect(defender.weapon).toEqual({ nextAttack: 0 });
+    expect(state.events.some((event) => event.type === "intercept")).toBe(
+      false,
+    );
+
+    const infantry = spawnEntity(state, "soldier", enemy, {
+      x: defender.x + 200,
+      y: defender.y,
+    });
+    step(state);
+    expect(infantry.health).toBeLessThan(infantry.maxHealth);
+    expect(defender.weapon?.burstShotsFired).toBe(1);
+  },
+);

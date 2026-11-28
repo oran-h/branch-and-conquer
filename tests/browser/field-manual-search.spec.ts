@@ -147,6 +147,19 @@ test("search finds unit and gameplay entries from main", async ({ page }) => {
   }
 });
 
+test("unit searches show one exact Field Manual heading per unit (#695)", async ({
+  page,
+}) => {
+  await openFromMenu(page);
+  for (const title of ["Tank", "Engineer", "Attack Dog"]) {
+    await search(page).fill(title);
+    const exactHeadings = terms(page).filter({
+      hasText: new RegExp(`^${title}$`),
+    });
+    expect.soft(await exactHeadings.count(), title).toBe(1);
+  }
+});
+
 test("an Escape delivered while composing text does not dismiss the manual", async ({
   page,
 }) => {

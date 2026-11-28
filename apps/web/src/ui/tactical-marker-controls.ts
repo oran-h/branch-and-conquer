@@ -1,3 +1,5 @@
+import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
+import { jumpToPoint } from "../input/view-return";
 import { tacticalMarkers } from "../game/tactical-markers";
 import { view } from "../game/session";
 import { enterTargeting, registerTargeting } from "../input/targeting";
@@ -26,7 +28,7 @@ export class TacticalMarkerControls {
   private readonly list = $("tactical-marker-list");
   private lastRevision = -1;
 
-  constructor() {
+  constructor(camera: () => BattlefieldCamera) {
     this.placeButton.addEventListener("click", () => {
       if (!this.canEdit()) return;
 
@@ -47,7 +49,18 @@ export class TacticalMarkerControls {
     });
 
     this.list.addEventListener("click", (event) => {
-      const button = (event.target as Element).closest<HTMLButtonElement>(
+      const target = event.target as Element;
+      const jump = target.closest<HTMLButtonElement>(
+        "button[data-jump-marker-id]",
+      );
+      if (jump && view.started) {
+        const marker = tacticalMarkers.markers.find(
+          ({ id }) => id === Number(jump.dataset.jumpMarkerId),
+        );
+        if (marker) jumpToPoint(camera(), marker);
+        return;
+      }
+      const button = target.closest<HTMLButtonElement>(
         "button[data-marker-id]",
       );
       if (!button || !this.canEdit()) return;
@@ -100,8 +113,12 @@ export class TacticalMarkerControls {
       item.className = "tactical-marker-item";
       item.setAttribute("role", "listitem");
 
-      const label = document.createElement("span");
+      const label = document.createElement("button");
+      label.type = "button";
+      label.dataset.jumpMarkerId = String(marker.id);
+      label.className = "tactical-marker-jump";
       label.textContent = `Flag ${index + 1}`;
+      label.title = "Jump to this flag";
 
       const remove = document.createElement("button");
       remove.type = "button";

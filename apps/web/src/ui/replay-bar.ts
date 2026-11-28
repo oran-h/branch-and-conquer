@@ -3,6 +3,7 @@ import { togglePause, view } from "../game/session";
 import { REPLAY_SPEEDS } from "../replay/playback";
 import { matchRecorder } from "../replay/record";
 import { $ } from "./dom";
+import { keyShortcuts } from "./key-hint";
 import { formatMatchTime } from "./match-summary";
 import { showResult } from "./result-screen";
 
@@ -24,7 +25,7 @@ export function replayBar(): string {
   ).join("");
   return `<section id="replay-bar" class="replay-bar" aria-label="Match replay" hidden>
     <span class="eyebrow">REPLAY</span>
-    <button id="replay-toggle" type="button" class="small-button">Pause <kbd>SPACE</kbd></button>
+    <button id="replay-toggle" type="button" class="small-button"${keyShortcuts("Space")}>Pause <kbd>SPACE</kbd></button>
     <input id="replay-seek" type="range" min="0" max="1" step="1" value="0" aria-label="Replay position" />
     <span id="replay-time" class="replay-time" aria-hidden="true">00:00 / 00:00</span>
     <span class="replay-speeds" role="group" aria-label="Replay speed">${speeds}</span>

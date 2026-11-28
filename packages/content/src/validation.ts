@@ -116,6 +116,13 @@ export function validateDefinitions(
           !positiveInteger(weapon.range)))
     )
       throw new Error(`Invalid ${kind} weapon`);
+    if (
+      weapon?.burst &&
+      (!positiveInteger(weapon.burst.shots) ||
+        weapon.burst.shots < 2 ||
+        !positiveInteger(weapon.burst.interval))
+    )
+      throw new Error(`Invalid ${kind} weapon burst`);
     if (!(ARMOR_CLASSES as readonly unknown[]).includes(definition.armor))
       throw new Error(`Invalid ${kind}.armor: expected a known armor class`);
     const layers = ["ground", "air"];

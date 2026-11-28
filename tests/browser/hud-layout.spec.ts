@@ -92,7 +92,7 @@ test("checks HUD geometry above the fold and verifies visible native focus on VI
   // buildings live in their centralized command tabs above the fold.
   const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
   await page.mouse.click(hq.x, hq.y);
-  await expect(page.locator(".order-actions")).toBeHidden();
+  await expect(page.locator(".selection-panel > .order-actions")).toBeHidden();
   await page.locator("#production-group-toggle-abilities").click();
   await expect(page.locator("#airstrike")).toBeVisible();
   expect(await bottomEdge(page.locator("#airstrike"))).toBeLessThanOrEqual(

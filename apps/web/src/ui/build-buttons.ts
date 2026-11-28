@@ -1,5 +1,6 @@
 import { availableInMode } from "@bac/content";
 import { pieceStatsText } from "./piece-stats";
+import { keyShortcuts } from "./key-hint";
 import {
   TICKS_PER_SECOND,
   type ConstructibleKind,
@@ -63,11 +64,17 @@ function shortcutHint(kind: ConstructibleKind): string {
     : "";
 }
 
+/** Exposes the same key to assistive technology (#476), if there is one. */
+function shortcutAttribute(kind: ConstructibleKind): string {
+  const key = BUILD_SHORTCUTS[kind];
+  return key ? keyShortcuts(key) : "";
+}
+
 /** Construction cards shown inside the Buildings command tab. */
 export function buildConstructionButtons(): string {
   return CONSTRUCTIBLE_KINDS.map(
     (kind) =>
-      `<button id="build-${kind}" class="production-button build-button" aria-pressed="false" hidden><span class="unit-symbol" aria-hidden="true"><canvas id="build-portrait-${kind}"></canvas></span>${shortcutHint(kind)}<strong><span class="build-verb">Build </span>${DEFINITIONS[kind].name}</strong><span class="unit-meta"><span id="build-${kind}-cost" class="unit-cost">◆ ${DEFINITIONS[kind].cost}</span><span class="unit-time">${DEFINITIONS[kind].buildTicks / TICKS_PER_SECOND} sec</span></span></button>`,
+      `<button id="build-${kind}" class="production-button build-button" aria-pressed="false"${shortcutAttribute(kind)} hidden><span class="unit-symbol" aria-hidden="true"><canvas id="build-portrait-${kind}"></canvas></span>${shortcutHint(kind)}<strong><span class="build-verb">Build </span>${DEFINITIONS[kind].name}</strong><span class="unit-meta"><span id="build-${kind}-cost" class="unit-cost">◆ ${DEFINITIONS[kind].cost}</span><span class="unit-time">${DEFINITIONS[kind].buildTicks / TICKS_PER_SECOND} sec</span></span></button>`,
   ).join("");
 }
 

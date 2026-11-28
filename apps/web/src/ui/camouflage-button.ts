@@ -5,12 +5,13 @@ import { isSentinel, validateCommand } from "@bac/simulation";
 import { CAMOUFLAGE_SHORTCUT } from "../input/action-shortcuts";
 import { issue, view } from "../game/session";
 import { $ } from "./dom";
+import { keyShortcuts } from "./key-hint";
 
 /** A small leaf, the camouflage icon beside the side's stock (#321). */
 const LEAF = `<svg class="camouflage-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 14C2 7 6 2 14 2c0 8-5 12-12 12Z" fill="currentColor"/><path d="M3 13 11 5" stroke="#1d2b22" stroke-width="1.4" fill="none"/></svg>`;
 
 export function camouflageButton(): string {
-  return `<button id="camouflage" type="button" hidden disabled><span>Camouflage <kbd>${CAMOUFLAGE_SHORTCUT}</kbd></span><span id="camouflage-stock">${LEAF}<span id="camouflage-count">×0</span></span></button>`;
+  return `<button id="camouflage" type="button"${keyShortcuts(CAMOUFLAGE_SHORTCUT)} hidden disabled><span>Camouflage <kbd>${CAMOUFLAGE_SHORTCUT}</kbd></span><span id="camouflage-stock">${LEAF}<span id="camouflage-count">×0</span></span></button>`;
 }
 
 /** The player's selected Sentinels, the units camouflage applies to. */

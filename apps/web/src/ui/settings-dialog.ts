@@ -68,7 +68,10 @@ export function settingsDialog(): string {
 }
 
 /** Opens a modal dialog, pausing the match until it closes. */
-export function openPausingDialog(id: string): void {
+export function openPausingDialog(
+  id: string,
+  returnFocusTo?: HTMLElement,
+): void {
   const dialog = $<HTMLDialogElement>(id);
   if (dialog.open) return;
   const pausedBefore = view.paused;
@@ -86,7 +89,9 @@ export function openPausingDialog(id: string): void {
     if (dialog.open) return;
     observer.disconnect();
     view.paused = pausedBefore;
-    if (releaseOpener && document.activeElement === opener) {
+    if (returnFocusTo?.checkVisibility()) {
+      returnFocusTo.focus();
+    } else if (releaseOpener && document.activeElement === opener) {
       (opener as HTMLElement).blur();
     }
   });

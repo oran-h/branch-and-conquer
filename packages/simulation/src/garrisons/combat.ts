@@ -26,7 +26,9 @@ import { weaponSplash } from "./weapon-splash";
 
 export function canAttackGarrison(unit: Entity): boolean {
   const def = DEFINITIONS[unit.kind];
+  // Strongpoint attacks damage the shell, even when infantry occupy it.
   return (
+    unit.kind !== "attack-jeep" &&
     !unit.tunnel &&
     unit.weapon !== undefined &&
     def.weapon !== undefined &&

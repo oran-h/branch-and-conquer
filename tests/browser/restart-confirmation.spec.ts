@@ -157,7 +157,7 @@ test("Escape, Space, a press or focus elsewhere, a double-click and a resumed ma
   await restart(page).click();
   await expectArmed(page);
   await page.keyboard.press("Tab");
-  await expect(page.locator("#pause-settings")).toBeFocused();
+  await expect(page.locator("#pause-save")).toBeFocused();
   await expectDisarmed(page);
   await expectUnchanged(page, before);
 

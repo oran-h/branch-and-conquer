@@ -254,8 +254,9 @@ export function bindMainMenu(battle: BattleScene): void {
   );
   bindAlmanac(battle);
   bindLaboratory(battle);
-  $("pause-settings").addEventListener("click", () =>
-    openPausingDialog("settings-dialog"),
+  const pauseSettings = $("pause-settings");
+  pauseSettings.addEventListener("click", () =>
+    openPausingDialog("settings-dialog", pauseSettings),
   );
   const toMenu = () => returnToMenu(battle);
   $("pause-menu").addEventListener("click", toMenu);

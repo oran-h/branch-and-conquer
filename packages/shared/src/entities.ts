@@ -32,6 +32,7 @@ export type EntityKind =
   | "storm-beacon"
   | "uav"
   | "troop-transport"
+  | "attack-jeep"
   | "attack-dog"
   | "observation-tower"
   | "crystal-extractor"
@@ -98,6 +99,7 @@ export interface WeaponCapability {
   damage: number;
   range: number;
   cooldown: number;
+  burst?: { shots: number; interval: number };
 }
 
 export interface UnitDefinition {
@@ -218,6 +220,7 @@ export interface UnitDefinition {
    * it resumes once the threat is gone.
    */
   prioritizesAirThreats?: boolean;
+  firesWhileMoving?: boolean;
   /**
    * When this unit is destroyed it falls for `ticks` and then deals `damage`
    * to every ground entity, of either side, within `tileRadius` tiles.
@@ -340,7 +343,7 @@ export interface Entity extends Point {
   };
   passageMove?: PassageMove;
   movement?: { path: Point[]; pathGoal: string; blockedTicks: number };
-  weapon?: { nextAttack: number };
+  weapon?: { nextAttack: number; burstShotsFired?: number };
   /**
    * Re-plans around units within the crowd settling distance of the current
    * move or attack-move order's destination that brought the unit no closer

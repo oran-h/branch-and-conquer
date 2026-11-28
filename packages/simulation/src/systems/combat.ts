@@ -185,6 +185,12 @@ export function fireShot(
   const weapon = def.weapon;
   const weaponState = attacker.weapon;
   if (!weapon || !weaponState) return;
+  if (
+    weapon.burst &&
+    (!spotted(state, attacker.owner, target) ||
+      smokeBlocks(state, attacker, target))
+  )
+    return;
   const shield = target.shield;
   // Firing gives a camouflaged unit away (#321).
   reveal(attacker);
@@ -215,7 +221,14 @@ export function fireShot(
   pinOnHit(state, attacker, target);
   target.lastAttackerId = attacker.id;
   target.lastAttackedTick = state.tick;
-  weaponState.nextAttack = state.tick + weapon.cooldown;
+  const shotsFired = (weaponState.burstShotsFired ?? 0) + 1;
+  if (weapon.burst && shotsFired < weapon.burst.shots) {
+    weaponState.burstShotsFired = shotsFired;
+    weaponState.nextAttack = state.tick + weapon.burst.interval;
+  } else {
+    delete weaponState.burstShotsFired;
+    weaponState.nextAttack = state.tick + weapon.cooldown;
+  }
   event(state, "shot", attacker, target, {
     shooterKind: attacker.kind,
     targetId: target.id,
@@ -386,6 +399,15 @@ export function updateCombatUnit(
   const def = DEFINITIONS[entity.kind];
   const weapon = def.weapon;
   if (!weapon || !entity.weapon) return;
+  if (
+    def.firesWhileMoving &&
+    entity.order.type === "move" &&
+    entity.weapon.nextAttack <= state.tick &&
+    isSetUp(state, entity)
+  ) {
+    const target = nearestEnemy(state, entity, weapon.range);
+    if (target) fireShot(state, entity, target, observer);
+  }
   // Hold Position: stay anchored on this spot. Never chase, never retaliate
   // beyond weapon range, and never abandon post for air threats or ally assist.
   // Healers still treat wounded allies already within heal range.

@@ -5,6 +5,7 @@ import { drawSoldier } from "./units/soldier";
 import { drawScout } from "./units/scout";
 import { drawAircraft } from "./units/aircraft";
 import { drawUav } from "./units/uav";
+import { drawAttackJeep } from "./units/attack-jeep";
 import { drawTroopTransport } from "./units/troop-transport";
 import { drawHarvester } from "./units/harvester";
 import { drawAntiTankDrone } from "./units/anti-tank-drone";
@@ -190,6 +191,15 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     selectionRadius: 24,
     hitRadius: 550,
     symbol: "▣",
+  },
+  "attack-jeep": {
+    draw: drawAttackJeep,
+    textureSize: 96,
+    displaySize: 64,
+    selectionRadius: 24,
+    hitRadius: 550,
+    symbol: "▣",
+    tracer: "light",
   },
   artillery: {
     draw: drawArtillery,

@@ -189,6 +189,18 @@ function restoreCapabilities(entity: Entity, map: GameState["map"]): void {
       `Invalid weapon state for entity ${entity.id} (${entity.kind}): unexpected weapon or invalid reload tick`,
     );
 
+  const burstShotsFired = entity.weapon?.burstShotsFired;
+  if (
+    burstShotsFired !== undefined &&
+    (!definition.weapon?.burst ||
+      !Number.isSafeInteger(burstShotsFired) ||
+      burstShotsFired < 1 ||
+      burstShotsFired >= definition.weapon.burst.shots)
+  )
+    throw new Error(
+      `Invalid burst state for entity ${entity.id} (${entity.kind})`,
+    );
+
   delete stored.path;
   delete stored.pathGoal;
   delete stored.blockedTicks;
