@@ -442,6 +442,17 @@ export interface Entity extends Point {
    */
   lastAttackerId: number | null;
   lastAttackedTick: number;
+  /**
+   * Return to post after retaliation (#843): the original integer tile an
+   * idle combat unit was on when retaliation pulled it off, walked back to
+   * once no target remains. Absent until then; cleared on completion, on
+   * unreachable/occupied post, on any new order (`setOrder`/`apply-command`),
+   * garrison enter/exit and repair-depot stay. Serializable; older snapshots
+   * omit it. Distinct from `guardPost` (#509 bounded ally-assist).
+   */
+  retaliationPost?: Point;
+  /** True while an idle unit is walking back to `retaliationPost`. */
+  returningToPost?: boolean;
   /** Ticks accumulated toward clearing the current obstacle tile. */
   clearProgress: number;
   /**

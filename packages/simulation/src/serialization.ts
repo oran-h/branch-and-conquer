@@ -679,6 +679,29 @@ export function restore(snapshot: string): GameState {
         entity.guardPost.y > state.map.height * TILE)
     )
       throw new Error("Unsupported or invalid snapshot");
+    // Return to post after retaliation (#843): `retaliationPost`, when
+    // present, is an in-bounds integer tile on a combat unit; `returningToPost`
+    // is a boolean. Legacy snapshots omit both. Not validated for `idle` here
+    // (combat re-checks every tick); must not stall restore.
+    if (
+      Object.hasOwn(entity, "retaliationPost") &&
+      entity.retaliationPost !== undefined &&
+      (!entity.retaliationPost ||
+        typeof entity.retaliationPost !== "object" ||
+        !Number.isSafeInteger(entity.retaliationPost.x) ||
+        entity.retaliationPost.x < 0 ||
+        entity.retaliationPost.x > state.map.width * TILE ||
+        !Number.isSafeInteger(entity.retaliationPost.y) ||
+        entity.retaliationPost.y < 0 ||
+        entity.retaliationPost.y > state.map.height * TILE)
+    )
+      throw new Error("Unsupported or invalid snapshot");
+    if (
+      Object.hasOwn(entity, "returningToPost") &&
+      entity.returningToPost !== undefined &&
+      typeof entity.returningToPost !== "boolean"
+    )
+      throw new Error("Unsupported or invalid snapshot");
     // Older snapshots omit `crowdStall` (#228); a present one must hold
     // non-negative integers.
     if (
