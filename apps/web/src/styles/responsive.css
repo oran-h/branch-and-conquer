@@ -62,6 +62,22 @@
     max-height: 170px;
   }
 }
+/* Survival adds its wave clock to the telemetry, which squeezed the control
+   hint to a sliver up to and including 1366 px (#762, as in #465). While the
+   clock shows, the small CREDITS / UNITS / TIME captions give their room to
+   the hint. They stay in the accessibility tree, so the values keep their
+   names for screen readers. 1440 px and wider have room for everything. */
+@media (max-width: 1439px) {
+  .topbar-telemetry:has(#survival-hud:not([hidden]))
+    :is(.credit-label, .population-label, .match-clock > span:first-child) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
 /* Below the 1366 px desktop size the wordmark gives its room to the control
    hint, which otherwise shrinks to a sliver (#465). The B mark stays, and the
    link keeps its accessible name. */
