@@ -5,6 +5,7 @@ import {
   headquarters,
   hashState,
   isEntrenched,
+  walkable,
   restore,
   serialize,
   shotDamage,
@@ -385,6 +386,63 @@ describe("Hard defensive-trench planner (planTrenches)", () => {
     expect(shotDamage(state, attacker, defender)).toBeLessThan(
       shotDamage(state, attacker, control),
     );
+  });
+
+  it("a Sentinel that digs from beside the site ends up standing in the trench, not an empty one", () => {
+    // DavidSerfatyCS (#618): digging is legal from an adjacent tile, but digTrench
+    // does not move the digger, so a dig from beside the site would leave the
+    // trench empty and the defender without cover. The planner must walk the
+    // Sentinel onto the site and dig only there, then keep it on the trench.
+    const state = field();
+    const enemy = headquarters(state, 0)!;
+    const site = trenchSites(state, RED, headquarters(state, RED)!, enemy)[0]!;
+    // Start the digger on a walkable tile BESIDE the site, never on it.
+    const neighbours = [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const;
+    const spot = neighbours
+      .map(([dx, dy]) => ({ tileX: site.tileX + dx, tileY: site.tileY + dy }))
+      .find((t) => walkable(state, t.tileX, t.tileY))!;
+    const digger = spawnEntity(
+      state,
+      "soldier",
+      RED,
+      tileCenter(spot.tileX, spot.tileY),
+    );
+    homeSquad(state, 5); // reach the fighter threshold
+
+    const drive = () => {
+      for (const command of planTrenches(
+        state,
+        RED,
+        headquarters(state, RED)!,
+        enemy,
+        redFighters(state),
+        new Set<number>(),
+        HARD,
+        state.players[RED].credits,
+        false,
+      ).commands)
+        expect(submitCommand(state, command)).toEqual({ ok: true });
+      step(state);
+    };
+
+    // Run the planner until a red trench exists.
+    let ticks = 0;
+    while (ticks < 300 && !state.trenches.some((t) => t.owner === RED)) {
+      drive();
+      ticks++;
+    }
+    expect(state.trenches.some((t) => t.owner === RED)).toBe(true);
+    // The digger now actually stands in the trench it dug — real cover.
+    const after = () => state.entities.find((e) => e.id === digger.id)!;
+    expect(isEntrenched(state, after())).toBe(true);
+    // And it is not pulled off to dig elsewhere: it holds the trench.
+    for (let t = 0; t < 40; t++) drive();
+    expect(isEntrenched(state, after())).toBe(true);
   });
 });
 

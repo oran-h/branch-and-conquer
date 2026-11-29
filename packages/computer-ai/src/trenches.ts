@@ -18,6 +18,7 @@ import {
   footprintCovers,
   inBuildArea,
   inVantageBuildRadius,
+  isEntrenched,
   nearestWalkable,
   other,
   tileOf,
@@ -175,12 +176,15 @@ export function planTrenches(
   const target = tileCenter(site.tileX, site.tileY);
   const base = { playerId, tick: seen.tick };
 
-  // A Sentinel already on, or beside, the site digs it. A Sentinel may dig a
-  // tile within range and may stand on the very tile it digs, so standing on
-  // the site is enough. validateCommand is the safety net: it re-checks range,
-  // the site and the limit, so an invalid dig is never queued.
+  // Only a Sentinel standing on the exact site tile digs it, so once the trench
+  // is dug it is already standing in it and gains the cover. Digging from an
+  // adjacent tile is legal but would leave the trench empty, so it is not done.
+  // validateCommand is the safety net: it re-checks the site and the limit, so
+  // an invalid dig is never queued.
   const onSite = diggers.find((e) => {
     if (e.order.type !== "idle") return false;
+    const at = tileOf(e);
+    if (at.tileX !== site.tileX || at.tileY !== site.tileY) return false;
     const command: GameCommand = {
       ...base,
       type: "dig-trench",
@@ -217,6 +221,7 @@ export function planTrenches(
     .filter(
       (e) =>
         e.order.type === "idle" &&
+        !isEntrenched(seen, e) &&
         distance(e, hq) < TRENCH_RING_TILES.max * TILE + 2 * TILE,
     )
     .sort((a, b) => distance(a, target) - distance(b, target) || a.id - b.id);
