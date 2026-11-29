@@ -255,6 +255,12 @@ export class Minimap {
       this.terrainObstacles = obstacles;
       this.canvas.width = this.terrain.width;
       this.canvas.height = this.terrain.height;
+      // The stylesheet sizes the canvas from this ratio so every map keeps its
+      // proportions and still fills the dock (#786).
+      this.canvas.style.setProperty(
+        "--minimap-ratio",
+        String(this.terrain.width / this.terrain.height),
+      );
     }
     const toMini = TILE_SIZE / TILE;
     c.drawImage(this.terrain!, 0, 0);
