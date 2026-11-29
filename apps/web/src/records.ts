@@ -31,11 +31,45 @@ export interface PersonalBests {
   fastest?: MatchRecord;
   /** Victory with the fewest units and buildings lost; time breaks a tie. */
   fewestLost?: MatchRecord;
+  /**
+   * True when earlier matches of this ruleset may have been dropped before
+   * they were counted (#779), so these are not all-time totals and bests.
+   */
+  partial: boolean;
+}
+
+/** The kept totals and bests of one ruleset (#779). */
+export interface RulesetBests extends PersonalBests {
+  ruleset: string;
+}
+
+/**
+ * Per-ruleset totals and bests, kept apart from the recent-match list so a
+ * best outlives it (#779). Only the newest `RULESET_LIMIT` rulesets are kept.
+ */
+export interface StoredBests {
+  /** Least recently played first. */
+  rulesets: RulesetBests[];
+  /** Rulesets whose entry was dropped by the cap, newest last. */
+  evicted: string[];
+  /**
+   * Some entry was lost beyond what `evicted` remembers, or could not be
+   * read, so any ruleset without an entry may have older matches.
+   */
+  lostHistory: boolean;
 }
 
 export const RECORDS_KEY = "bac-records";
 /** The oldest records are dropped beyond this many. */
 export const RECORD_LIMIT = 20;
+/** The per-ruleset totals and bests (#779). */
+export const BESTS_KEY = "bac-records-bests";
+/** Totals and bests are kept for this many most recently played rulesets. */
+export const RULESET_LIMIT = 10;
+/** Dropped rulesets remembered so their totals are never shown as all-time. */
+const EVICTED_LIMIT = 50;
+const BESTS_VERSION = 1;
+const MAX_RULESET_CHARS = 200;
 
 const OUTCOMES: readonly Outcome[] = ["blue", "red", "draw"];
 
@@ -195,38 +229,139 @@ export function addRecord(
   return [...records, record].slice(-RECORD_LIMIT);
 }
 
+export type BestKind = "fastest" | "fewestLost";
+
 /**
- * Bests among the records of one ruleset. On a tie the earlier record keeps
- * the best, so only a strictly better match is a new best.
+ * Whether a victory ranks above the current best. On a full tie the earlier
+ * match keeps the best, so only a strictly better match replaces it.
  */
-export function personalBests(
+const RANKS_ABOVE: Record<
+  BestKind,
+  (a: MatchRecord, b: MatchRecord) => boolean
+> = {
+  fastest: (a, b) =>
+    a.tick < b.tick || (a.tick === b.tick && a.you.lost < b.you.lost),
+  fewestLost: (a, b) =>
+    a.you.lost < b.you.lost || (a.you.lost === b.you.lost && a.tick < b.tick),
+};
+
+/** Totals and bests with one more finished match of their ruleset. */
+function withMatch<T extends PersonalBests>(bests: T, record: MatchRecord): T {
+  const next = { ...bests, played: bests.played + 1 };
+  if (record.outcome !== "blue") return next;
+  next.won += 1;
+  for (const kind of ["fastest", "fewestLost"] as const) {
+    const current = next[kind];
+    if (!current || RANKS_ABOVE[kind](record, current)) next[kind] = record;
+  }
+  return next;
+}
+
+/** Totals and bests of the given records of one ruleset, oldest first. */
+function bestsOfRecords(
   records: readonly MatchRecord[],
   ruleset: string,
+  partial: boolean,
+): RulesetBests {
+  return records
+    .filter((record) => record.ruleset === ruleset)
+    .reduce(withMatch, { ruleset, played: 0, won: 0, partial });
+}
+
+const noBests = (): StoredBests => ({
+  rulesets: [],
+  evicted: [],
+  lostHistory: false,
+});
+
+/**
+ * Totals and bests of one ruleset. A ruleset without an entry has none,
+ * marked partial when an entry for it may have been dropped.
+ */
+export function personalBests(
+  bests: StoredBests,
+  ruleset: string,
 ): PersonalBests {
-  const same = records.filter((record) => record.ruleset === ruleset),
-    wins = same.filter((record) => record.outcome === "blue");
-  const best = (better: (a: MatchRecord, b: MatchRecord) => boolean) =>
-    wins.reduce<MatchRecord | undefined>(
-      (current, record) =>
-        !current || better(record, current) ? record : current,
-      undefined,
-    );
+  const entry = bests.rulesets.find((kept) => kept.ruleset === ruleset);
+  if (entry) {
+    const { played, won, fastest, fewestLost, partial } = entry;
+    return won > 0
+      ? { played, won, fastest, fewestLost, partial }
+      : { played, won, partial };
+  }
   return {
-    played: same.length,
-    won: wins.length,
-    fastest: best(
-      (a, b) =>
-        a.tick < b.tick || (a.tick === b.tick && a.you.lost < b.you.lost),
-    ),
-    fewestLost: best(
-      (a, b) =>
-        a.you.lost < b.you.lost ||
-        (a.you.lost === b.you.lost && a.tick < b.tick),
-    ),
+    played: 0,
+    won: 0,
+    partial: bests.lostHistory || bests.evicted.includes(ruleset),
   };
 }
 
-export type BestKind = "fastest" | "fewestLost";
+/** Keeps the newest `RULESET_LIMIT` entries and remembers the dropped ones. */
+function capped(bests: StoredBests): StoredBests {
+  const dropped = bests.rulesets.slice(0, -RULESET_LIMIT).map((e) => e.ruleset);
+  const evicted = [
+    ...bests.evicted.filter((id) => !dropped.includes(id)),
+    ...dropped,
+  ];
+  return {
+    rulesets: bests.rulesets.slice(-RULESET_LIMIT),
+    evicted: evicted.slice(-EVICTED_LIMIT),
+    lostHistory: bests.lostHistory || evicted.length > EVICTED_LIMIT,
+  };
+}
+
+/**
+ * Seeds totals and bests from known records only (#779). Earlier matches
+ * were never counted, so nothing is invented: with `partial` the totals are
+ * marked as not all-time.
+ */
+export function seedBests(
+  records: readonly MatchRecord[],
+  partial: boolean,
+): StoredBests {
+  const order: string[] = [];
+  for (const record of records) {
+    const at = order.indexOf(record.ruleset);
+    if (at >= 0) order.splice(at, 1);
+    order.push(record.ruleset);
+  }
+  return capped({
+    rulesets: order.map((ruleset) => bestsOfRecords(records, ruleset, partial)),
+    evicted: [],
+    lostHistory: partial,
+  });
+}
+
+/**
+ * Adds a finished match to its ruleset's totals and bests, making that ruleset
+ * the most recently played. `recent` is the recent-match list before this
+ * match: a ruleset without an entry starts from its matches still listed
+ * there, and is partial when an entry for it may have been dropped.
+ */
+export function addToBests(
+  bests: StoredBests,
+  record: MatchRecord,
+  recent: readonly MatchRecord[],
+): StoredBests {
+  const entry = bests.rulesets.find((kept) => kept.ruleset === record.ruleset);
+  const start =
+    entry ??
+    bestsOfRecords(
+      recent,
+      record.ruleset,
+      bests.lostHistory ||
+        bests.evicted.includes(record.ruleset) ||
+        recent.some((known) => known.ruleset === record.ruleset),
+    );
+  return capped({
+    rulesets: [
+      ...bests.rulesets.filter((kept) => kept !== entry),
+      withMatch(start, record),
+    ],
+    evicted: bests.evicted.filter((id) => id !== record.ruleset),
+    lostHistory: bests.lostHistory,
+  });
+}
 
 /** The value each best is measured by; lower is better. */
 const MEASURE: Record<BestKind, (record: MatchRecord) => number> = {
@@ -241,14 +376,15 @@ const MEASURE: Record<BestKind, (record: MatchRecord) => number> = {
  * tie-break ranks the new match first, is not a new personal best.
  */
 export function bestsSetBy(
-  earlier: readonly MatchRecord[],
+  before: PersonalBests,
   record: MatchRecord,
 ): { first: BestKind[]; beaten: BestKind[] } {
-  const before = personalBests(earlier, record.ruleset),
-    kinds =
-      record.outcome === "blue" ? (["fastest", "fewestLost"] as const) : [];
+  const kinds =
+    record.outcome === "blue" ? (["fastest", "fewestLost"] as const) : [];
   return {
-    first: kinds.filter((kind) => !before[kind]),
+    // With partial totals an older victory may have been dropped, so a first
+    // remembered victory is not claimed as a first best (#779).
+    first: before.partial ? [] : kinds.filter((kind) => !before[kind]),
     beaten: kinds.filter(
       (kind) =>
         before[kind] && MEASURE[kind](record) < MEASURE[kind](before[kind]),
@@ -305,13 +441,201 @@ export function saveRecords(
   }
 }
 
-/** Removes every stored record; returns false when storage refuses. */
-export function clearRecords(store: RecordStore | undefined): boolean {
+/** A stored best: a victory of the same ruleset. */
+function parseBest(raw: unknown, ruleset: string): MatchRecord | undefined {
+  const record = parseRecord(raw);
+  return record?.outcome === "blue" && record.ruleset === ruleset
+    ? record
+    : undefined;
+}
+
+/** One ruleset's totals and bests from untrusted data, or undefined. */
+function parseRulesetBests(raw: unknown): RulesetBests | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const value = raw as Record<string, unknown>;
+  const { ruleset, played, won, partial } = value;
+  if (
+    typeof ruleset !== "string" ||
+    !ruleset ||
+    ruleset.length > MAX_RULESET_CHARS ||
+    !count(played) ||
+    !count(won) ||
+    won > played ||
+    typeof partial !== "boolean"
+  )
+    return undefined;
+  const fastest = parseBest(value.fastest, ruleset),
+    fewestLost = parseBest(value.fewestLost, ruleset);
+  // A ruleset with a victory has both bests; one without has neither.
+  if (won > 0 ? !fastest || !fewestLost : value.fastest || value.fewestLost)
+    return undefined;
+  return won > 0
+    ? { ruleset, played, won, partial, fastest, fewestLost }
+    : { ruleset, played, won, partial };
+}
+
+/**
+ * Totals and bests from untrusted stored data, or undefined when it is not
+ * a container this version wrote. Invalid entries are skipped, and then any
+ * ruleset without an entry counts as having lost history.
+ */
+export function parseBests(raw: unknown): StoredBests | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const value = raw as Record<string, unknown>;
+  if (
+    value.version !== BESTS_VERSION ||
+    !Array.isArray(value.rulesets) ||
+    !Array.isArray(value.evicted) ||
+    typeof value.lostHistory !== "boolean"
+  )
+    return undefined;
+  let lostHistory = value.lostHistory;
+  const rulesets: RulesetBests[] = [];
+  for (const raw of value.rulesets) {
+    const entry = parseRulesetBests(raw);
+    if (!entry || rulesets.some((kept) => kept.ruleset === entry.ruleset))
+      lostHistory = true;
+    else rulesets.push(entry);
+  }
+  const evicted = value.evicted.filter(
+    (id): id is string =>
+      typeof id === "string" && !!id && id.length <= MAX_RULESET_CHARS,
+  );
+  if (evicted.length !== value.evicted.length) lostHistory = true;
+  return capped({ rulesets, evicted, lostHistory });
+}
+
+export interface LoadedBests {
+  bests: StoredBests;
+  /** False when storage cannot be read. */
+  available: boolean;
+}
+
+/**
+ * Reads stored totals and bests. Storage from before #779 has none: they
+ * are seeded from `records`, the matches still listed, and marked partial
+ * when the full list may already have dropped older matches. Unreadable
+ * data is seeded the same way, always partial.
+ */
+export function loadBests(
+  store: RecordStore | undefined,
+  records: readonly MatchRecord[],
+): LoadedBests {
+  if (!store) return { bests: noBests(), available: false };
+  let text: string | null;
+  try {
+    text = store.getItem(BESTS_KEY);
+  } catch {
+    return { bests: noBests(), available: false };
+  }
+  if (text === null)
+    return {
+      bests: seedBests(records, records.length >= RECORD_LIMIT),
+      available: true,
+    };
+  let parsed: StoredBests | undefined;
+  try {
+    parsed = parseBests(JSON.parse(text));
+  } catch {
+    parsed = undefined;
+  }
+  return { bests: parsed ?? seedBests(records, true), available: true };
+}
+
+/** Persists totals and bests; returns false when storage refuses them. */
+export function saveBests(
+  bests: StoredBests,
+  store: RecordStore | undefined,
+): boolean {
   if (!store) return false;
   try {
-    store.removeItem(RECORDS_KEY);
+    store.setItem(
+      BESTS_KEY,
+      JSON.stringify({ version: BESTS_VERSION, ...bests }),
+    );
     return true;
   } catch {
     return false;
   }
+}
+
+export interface RecordedMatch {
+  records: MatchRecord[];
+  bests: StoredBests;
+  /** The ruleset's totals and bests before this match. */
+  before: PersonalBests;
+  /** The bests this match sets; see `bestsSetBy`. */
+  set: { first: BestKind[]; beaten: BestKind[] };
+  /** False when storage could not keep the match; nothing was changed. */
+  saved: boolean;
+}
+
+/**
+ * Adds a finished match to the recent list and to its ruleset's totals and
+ * bests. Both are written or, when storage refuses, neither is.
+ */
+export function recordMatch(
+  store: RecordStore | undefined,
+  record: MatchRecord,
+): RecordedMatch {
+  const loaded = loadRecords(store),
+    stored = loadBests(store, loaded.records),
+    before = personalBests(stored.bests, record.ruleset),
+    bests = addToBests(stored.bests, record, loaded.records),
+    records = addRecord(loaded.records, record);
+  let saved = false;
+  if (store && loaded.available && stored.available) {
+    let previous: string | null = null;
+    try {
+      previous = store.getItem(BESTS_KEY);
+    } catch {
+      // Unreadable just now: the write below is refused too.
+    }
+    saved = saveBests(bests, store) && saveRecords(records, store);
+    if (!saved) restoreBests(store, previous);
+  }
+  return { records, bests, before, set: bestsSetBy(before, record), saved };
+}
+
+function restoreBests(store: RecordStore, previous: string | null): void {
+  try {
+    if (previous === null) store.removeItem(BESTS_KEY);
+    else store.setItem(BESTS_KEY, previous);
+  } catch {
+    // Storage refuses: the aggregate may keep this match, which is harmless.
+  }
+}
+
+/**
+ * Records each finished match once. The result card is refreshed every
+ * frame after a match ends and shown again after a replay or inspection, but
+ * a match is one state object: a restart or Play again starts a new one.
+ */
+export function createMatchRecorder(): (
+  match: object,
+  record: MatchRecord,
+  store: RecordStore | undefined,
+) => RecordedMatch | undefined {
+  const recorded = new WeakSet<object>();
+  return (match, record, store) => {
+    if (recorded.has(match)) return undefined;
+    recorded.add(match);
+    return recordMatch(store, record);
+  };
+}
+
+/**
+ * Removes every stored record and the totals and bests; returns false when
+ * storage refuses either.
+ */
+export function clearRecords(store: RecordStore | undefined): boolean {
+  if (!store) return false;
+  let cleared = true;
+  for (const key of [RECORDS_KEY, BESTS_KEY])
+    try {
+      store.removeItem(key);
+    } catch {
+      cleared = false;
+    }
+  return cleared;
 }

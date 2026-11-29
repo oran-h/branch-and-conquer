@@ -1,3 +1,4 @@
+import { isFrozen } from "./pin";
 import type { DamageObserver } from "../entities";
 import {
   TILE,
@@ -30,6 +31,7 @@ function placement(
   const sentinel = state.entities.find(
     (e) =>
       e.id === sentinelId &&
+      !isFrozen(state, e) &&
       e.owner === owner &&
       !e.tunnel &&
       (e.kind === "soldier" || e.kind === "shielded-sentinel") &&

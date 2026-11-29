@@ -29,6 +29,7 @@ export function canAttackGarrison(unit: Entity): boolean {
   // Strongpoint attacks damage the shell, even when infantry occupy it.
   return (
     unit.kind !== "attack-jeep" &&
+    unit.kind !== "cryo-trooper" &&
     unit.kind !== "flame-trooper" &&
     !unit.tunnel &&
     unit.weapon !== undefined &&

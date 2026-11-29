@@ -79,10 +79,11 @@
   }
 }
 /* Below the 1366 px desktop size the wordmark gives its room to the control
-   hint, which otherwise shrinks to a sliver (#465). The B mark stays, and the
-   link keeps its accessible name. */
+   hint, which otherwise shrinks to a sliver (#465). The crest stays, and the
+   link keeps its accessible name from its aria-label. Named directly so a
+   change to the logo markup cannot silently stop matching (#760). */
 @media (max-width: 1365px) {
-  .brand > span:not(.brand-mark) {
+  .brand .brand-wordmark {
     display: none;
   }
 }

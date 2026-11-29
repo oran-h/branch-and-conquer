@@ -1,3 +1,4 @@
+import { isFrozen } from "./pin";
 import {
   TILE,
   type CommandResult,
@@ -98,6 +99,7 @@ function findSentinel(
   return state.entities.find(
     (e) =>
       e.id === sentinelId &&
+      !isFrozen(state, e) &&
       e.owner === owner &&
       (e.kind === "soldier" || e.kind === "shielded-sentinel") &&
       e.health > 0 &&

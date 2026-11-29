@@ -1,3 +1,4 @@
+import { refreshFreezeShotButton } from "../input/freeze-shot";
 import { updateAmbushPanel } from "./ambush-panel";
 import { targetingAmbush } from "../input/ambush";
 import { pieceAbilityStat } from "./piece-stats";
@@ -363,6 +364,7 @@ export class SelectionPanel {
       !selected.some((e) => !e.tunnel && isUnit(e)) ||
       view.paused ||
       !view.started;
+    refreshFreezeShotButton(selected);
     const holdButton = $<HTMLButtonElement>("hold-position");
     const holdEligible = selected.filter(canHoldPosition);
     const holdingCombat = holdEligible.filter(

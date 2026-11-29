@@ -98,6 +98,14 @@ export * from "./territory";
 export * from "./garrisons";
 
 export {
+  FREEZE_TICKS,
+  FREEZE_IMMUNITY_TICKS,
+  FREEZE_COOLDOWN_TICKS,
+  FREEZE_FLIGHT_TICKS,
+  FREEZE_RANGE,
+} from "./units/cryo-trooper";
+
+export {
   FLAME_HALF_ANGLE,
   FLAME_BURN_TICKS,
   FLAME_BURN_INTERVAL,

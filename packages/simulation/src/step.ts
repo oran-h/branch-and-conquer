@@ -1,3 +1,5 @@
+import { resolveFreezeShots } from "./systems/freeze-shot";
+import { isFrozen } from "./systems/pin";
 import type { DamageObserver } from "./entities";
 import type { GameState } from "@bac/shared";
 import { TERRITORY, type TerritoryRules } from "@bac/content";
@@ -52,6 +54,7 @@ export function step(
   // A Smoke Screen whose cooldown has ended leaves the list before this
   // tick's commands, so its side may lay the next one now (#630).
   updateSmokeScreens(state);
+  resolveFreezeShots(state);
   for (const command of ready) applyCommand(state, command);
   resolveFortification(state);
   if (state.tunnels.length) maintainTunnels(state, true);
@@ -69,7 +72,8 @@ export function step(
     if (
       entity.kind !== "headquarters" &&
       entity.kind !== "tunnel-entrance" &&
-      entity.health > 0
+      entity.health > 0 &&
+      !isFrozen(state, entity)
     ) {
       if (entity.tunnel || entity.order.type === "enter-tunnel")
         updateTunnelUnit(state, entity, observer);

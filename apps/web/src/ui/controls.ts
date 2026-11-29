@@ -1,3 +1,4 @@
+import { toggleFreezeShot } from "../input/freeze-shot";
 import type { BattleScene } from "../game/BattleScene";
 import { UNIT_KINDS } from "@bac/content";
 import { view, issue, togglePause } from "../game/session";
@@ -109,6 +110,7 @@ export function bindControls(battle: BattleScene): void {
     if (selectArmyShortcutAllowed(view)) selectIdleCombatUnits();
   });
   $("stop").addEventListener("click", () => battle.stopSelected());
+  $("freeze-shot").addEventListener("click", toggleFreezeShot);
   $("hold-position").addEventListener("click", () => {
     holdSelected();
   });

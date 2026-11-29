@@ -12,8 +12,12 @@ type View = Pick<GameState, "tick" | "entities" | "events">;
 const entity = (id: number, kind: Entity["kind"]) =>
   ({ id, kind, x: id * 1000, y: 2000 }) as Entity;
 
+// Plain positional events only: a delivery carries its own presentation
+// fields, so it is not built by this factory.
+type PositionalEvent = Exclude<BattleEvent["type"], "delivered">;
+
 const happened = (
-  type: BattleEvent["type"],
+  type: PositionalEvent,
   id: number,
   tick: number,
 ): BattleEvent => ({

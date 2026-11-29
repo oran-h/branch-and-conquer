@@ -1,3 +1,4 @@
+import { isFrozen } from "./pin";
 import type { DamageObserver } from "../entities";
 import {
   TILE,
@@ -187,6 +188,7 @@ export function interceptor(state: GameState, entity: Entity): boolean {
   return (
     entity.health > 0 &&
     !entity.ambush &&
+    !isFrozen(state, entity) &&
     !entity.tunnel &&
     entity.construction === 0 &&
     (definition.behavior === "combat" || definition.behavior === "defense") &&

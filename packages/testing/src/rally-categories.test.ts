@@ -16,6 +16,7 @@ describe("rally categories (#544)", () => {
       "shielded-sentinel": "infantry",
       medic: "infantry",
       grenadier: "infantry",
+      "cryo-trooper": "infantry",
       "flame-trooper": "infantry",
       "rpg-soldier": "infantry",
       "machine-gunner": "infantry",

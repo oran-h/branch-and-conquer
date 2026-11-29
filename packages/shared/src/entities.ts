@@ -21,6 +21,7 @@ export type EntityKind =
   | "bulldozer"
   | "rpg-soldier"
   | "grenadier"
+  | "cryo-trooper"
   | "flame-trooper"
   | "flak-truck"
   | "port"
@@ -411,6 +412,8 @@ export interface Entity extends Point {
    * this tick, though it keeps its orders and keeps firing.
    */
   pinnedUntil?: number;
+  frozenUntil?: number;
+  freezeImmuneUntil?: number;
   burn?: { until: number; nextDamage: number };
   /** No pinning weapon can pin this unit again before this tick (#423). */
   pinImmuneUntil?: number;

@@ -71,6 +71,7 @@ export type BattleEvent = {
       type:
         | "ambush-triggered"
         | "shot"
+        | "freeze-launch"
         | "destroyed"
         | "crushed"
         | "produced"
@@ -262,6 +263,13 @@ export interface TerritoryState {
   progress: number[];
 }
 
+export interface FreezeShot {
+  owner: PlayerId;
+  targetId: number;
+  from: Point;
+  launchTick: number;
+}
+
 export interface GameState {
   /** Absent in old snapshots: those games keep their original, shelter-free map. */
   garrisons?: import("./garrisons").Garrison[];
@@ -296,6 +304,7 @@ export interface GameState {
   players: [PlayerState, PlayerState];
   commands: GameCommand[];
   events: BattleEvent[];
+  freezeShots?: FreezeShot[];
   outcome: "playing" | "blue" | "red" | "draw";
   /**
    * Game mode. Absent means a skirmish, so skirmish states and snapshots made

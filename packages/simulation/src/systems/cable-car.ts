@@ -16,7 +16,7 @@ import { canObserve, pointExplored } from "../observation";
 import { setOrder } from "../orders";
 import { findPath, walkable } from "../pathfinding";
 import { ARRIVAL_DISTANCE, move } from "./movement";
-import { releasePin } from "./pin";
+import { isFrozen, releasePin } from "./pin";
 
 export const CABLE_CAR_CAPACITY = 4;
 const TRAVEL_TICKS = 5 * TICKS_PER_SECOND;
@@ -199,6 +199,7 @@ function readyToBoard(state: GameState, station: CableCarStation): Entity[] {
   return state.entities
     .filter(
       (unit) =>
+        !isFrozen(state, unit) &&
         canRideCableCar(unit) &&
         unit.order.type === "board-cable-car" &&
         unit.order.station === station &&

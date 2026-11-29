@@ -1,3 +1,4 @@
+import { launchFreezeShot } from "../systems/freeze-shot";
 import { applyAmbush } from "../systems/ambush";
 import { availableInMode } from "@bac/content";
 import { applyGarrisonEntry, exitGarrison } from "../garrisons/entry";
@@ -58,6 +59,7 @@ import { laySmokeScreen } from "../systems/smoke";
 export function applyCommand(state: GameState, command: GameCommand): void {
   if (command.type === "set-ambush" || command.type === "cancel-ambush")
     return applyAmbush(state, command);
+  if (command.type === "freeze-shot") return launchFreezeShot(state, command);
   if (command.type === "capture") return applyCapture(state, command);
   if (command.type === "smoke-screen") return laySmokeScreen(state, command);
   if (command.type === "enter-garrison")

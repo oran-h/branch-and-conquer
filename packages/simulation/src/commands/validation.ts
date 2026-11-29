@@ -1,3 +1,4 @@
+import { freezeShotCheck } from "../systems/freeze-shot";
 import { ambushCheck } from "../systems/ambush";
 import { availableInMode, SCATTERED_AIRSTRIKE_COST } from "@bac/content";
 import {
@@ -109,6 +110,7 @@ export function validateCommand(
     "attack-move": ["entityIds", "destination", "lineEnd", "queued"],
     patrol: ["entityIds", "destination"],
     attack: ["entityIds", "targetId"],
+    "freeze-shot": ["trooperId", "targetId"],
     escort: ["entityIds", "targetId"],
     harvest: ["entityIds", "depositId"],
     "clear-obstacle": ["entityIds", "tileX", "tileY"],
@@ -161,6 +163,8 @@ export function validateCommand(
       ok: false,
       reason: "The combat laboratory only takes movement and attack orders.",
     };
+  if (c.type === "freeze-shot")
+    return freezeShotCheck(state, c.playerId, c.trooperId, c.targetId);
   if (c.type === "capture")
     return validateCapture(state, c.playerId, c.entityIds, c.buildingId);
   if (c.type === "enter-garrison")

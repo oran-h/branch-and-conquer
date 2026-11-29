@@ -29,6 +29,7 @@ export function playObservedEventSound(
       playFiringSound(shooter);
       break;
     }
+    case "freeze-launch":
     case "intercept":
     case "airstrike-intercepted":
       playFiringSound(observedShooter(event, known));

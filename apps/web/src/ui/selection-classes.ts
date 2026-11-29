@@ -21,8 +21,8 @@ export function updateClassesStat(selected: Entity[]): void {
       ? DEFINITIONS[unit.kind]
       : undefined;
   const stat = $("selection-classes");
-  stat.hidden = !def?.weapon;
-  if (!def?.weapon) return;
+  stat.hidden = !def?.weapon || unit?.kind === "cryo-trooper";
+  if (stat.hidden || !def?.weapon) return;
   const effect = weaponEffect(def.weapon.class);
   const text = `${WEAPON_LABELS[def.weapon.class]} · ${armorText(def)}${effect ? ` · ${effect}` : ""}`;
   const value = $("classes-value");

@@ -45,15 +45,19 @@ export class MatchPanel {
       $("objective-title").textContent =
         state.mode === "naval"
           ? "Command the sea."
-          : laboratory
-            ? "Watch the engagement."
-            : "Break their command.";
+          : state.mode === "survival"
+            ? "Hold the line."
+            : laboratory
+              ? "Watch the engagement."
+              : "Break their command.";
       $("objective-detail").textContent =
         state.mode === "naval"
           ? "Build Ports · Train Gunboats · Destroy red HQ."
-          : laboratory
-            ? "Both squads fight on their own · Rerun to compare."
-            : "Destroy red HQ · Protect harvesters.";
+          : state.mode === "survival"
+            ? "Survive 3 waves · Protect your HQ."
+            : laboratory
+              ? "Both squads fight on their own · Rerun to compare."
+              : "Destroy red HQ · Protect harvesters.";
       $("operation-map").textContent = name;
       $("map-name").textContent = name;
       $("map-details").textContent =
@@ -120,6 +124,8 @@ export class MatchPanel {
     if (bannerHidden) disarmRestart();
     // The tutorial's director lives outside the saved state (#147).
     $("pause-save").hidden = view.practice;
+    // A laboratory fight is never saved (#629), so Save is not offered (#722).
+    $("pause-checkpoint").hidden = view.practice || state.mode === "laboratory";
     $("pause").innerHTML = `${paused ? "Resume" : "Pause"} <kbd>SPACE</kbd>`;
     $("message").textContent = view.patrolMode
       ? "Click the far end of the patrol route. Esc cancels."

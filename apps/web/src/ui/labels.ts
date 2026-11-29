@@ -27,6 +27,13 @@ const SIEGE_LABELS = {
  * order also says why it is or is not firing.
  */
 export function describeOrder(entity: Entity, state?: GameState): string {
+  if (state && (entity.frozenUntil ?? 0) > state.tick)
+    return "Frozen · cannot move or fire";
+  if (
+    entity.kind === "cryo-trooper" &&
+    (entity.order.type === "idle" || entity.order.type === "hold-position")
+  )
+    return "Select Freeze Shot to aim at an enemy ground unit.";
   if (entity.owner === 0 && entity.ambush)
     return "Ambush armed · holding position and fire";
   // In a Smoke Screen (#630): it fights only what is in the smoke with it.

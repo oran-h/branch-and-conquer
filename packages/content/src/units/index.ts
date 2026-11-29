@@ -34,6 +34,7 @@ import { troopTransportDefinition } from "./troop-transport";
 import { attackDogDefinition } from "./attack-dog";
 import { engineerDefinition } from "./engineer";
 import { rpgSoldierDefinition } from "./rpg-soldier";
+import { cryoTrooperDefinition } from "./cryo-trooper";
 import { flameTrooperDefinition } from "./flame-trooper";
 import { grenadierDefinition } from "./grenadier";
 import { flakTruckDefinition } from "./flak-truck";
@@ -67,6 +68,7 @@ export const DEFINITIONS: Record<EntityKind, UnitDefinition> = {
   bulldozer: bulldozerDefinition,
   "rpg-soldier": rpgSoldierDefinition,
   grenadier: grenadierDefinition,
+  "cryo-trooper": cryoTrooperDefinition,
   "flame-trooper": flameTrooperDefinition,
   "flak-truck": flakTruckDefinition,
   port: portDefinition,

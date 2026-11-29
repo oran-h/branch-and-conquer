@@ -87,6 +87,7 @@ const COMMAND_SHAPES: {
   patrol: { entityIds: "ids", destination: "point" },
   "set-ambush": { entityIds: "ids", center: "point" },
   "cancel-ambush": { entityIds: "ids" },
+  "freeze-shot": { trooperId: "id", targetId: "id" },
   attack: { entityIds: "ids", targetId: "id" },
   escort: { entityIds: "ids", targetId: "id" },
   harvest: { entityIds: "ids", depositId: "id" },

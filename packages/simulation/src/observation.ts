@@ -308,6 +308,12 @@ export function observe(
         ? [{ ...strike, targets, tileX: targets[0]!.tileX }]
         : [];
     }),
+    ...(state.freezeShots && {
+      freezeShots: state.freezeShots.filter((shot) => {
+        const target = entities.find((unit) => unit.id === shot.targetId);
+        return target && (shot.owner === player || seen(shot.from));
+      }),
+    }),
     wrecks: state.wrecks.filter((w) => w.owner === player || seen(w)),
     // Strike drones (#159): your own always; an enemy drone while it flies
     // over explored ground or is aimed at an explored tile, so the warning
