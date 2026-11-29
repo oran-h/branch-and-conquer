@@ -1,3 +1,4 @@
+import { RETURN_TO_POST_MAX_TICKS } from "./systems/combat";
 import { restoreFreezeShots } from "./systems/freeze-shot";
 import { FLAME_BURN_TICKS } from "@bac/content";
 import { validScatteredTargets } from "./systems/airstrikes";
@@ -679,29 +680,26 @@ export function restore(snapshot: string): GameState {
         entity.guardPost.y > state.map.height * TILE)
     )
       throw new Error("Unsupported or invalid snapshot");
-    // Return to post after retaliation (#843): `retaliationPost`, when
-    // present, is an in-bounds integer tile on a combat unit; `returningToPost`
-    // is a boolean. Legacy snapshots omit both. Not validated for `idle` here
-    // (combat re-checks every tick); must not stall restore.
+    const post = entity.retaliationPost;
     if (
-      Object.hasOwn(entity, "retaliationPost") &&
-      entity.retaliationPost !== undefined &&
-      (!entity.retaliationPost ||
-        typeof entity.retaliationPost !== "object" ||
-        !Number.isSafeInteger(entity.retaliationPost.x) ||
-        entity.retaliationPost.x < 0 ||
-        entity.retaliationPost.x > state.map.width * TILE ||
-        !Number.isSafeInteger(entity.retaliationPost.y) ||
-        entity.retaliationPost.y < 0 ||
-        entity.retaliationPost.y > state.map.height * TILE)
+      post !== undefined &&
+      (!post ||
+        typeof post !== "object" ||
+        entity.order?.type !== "idle" ||
+        !entity.weapon ||
+        !entity.movement ||
+        !Number.isSafeInteger(post.x) ||
+        post.x < 0 ||
+        post.x >= state.map.width * TILE ||
+        !Number.isSafeInteger(post.y) ||
+        post.y < 0 ||
+        post.y >= state.map.height * TILE ||
+        (post.returnTicks !== undefined &&
+          (!Number.isSafeInteger(post.returnTicks) ||
+            post.returnTicks < 0 ||
+            post.returnTicks >= RETURN_TO_POST_MAX_TICKS)))
     )
-      throw new Error("Unsupported or invalid snapshot");
-    if (
-      Object.hasOwn(entity, "returningToPost") &&
-      entity.returningToPost !== undefined &&
-      typeof entity.returningToPost !== "boolean"
-    )
-      throw new Error("Unsupported or invalid snapshot");
+      throw new Error("Invalid retaliation post in snapshot");
     // Older snapshots omit `crowdStall` (#228); a present one must hold
     // non-negative integers.
     if (

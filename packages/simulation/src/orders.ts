@@ -22,7 +22,6 @@ export function setOrder(
   delete entity.guardPost;
   // Any order replacement cancels return-to-post after retaliation (#843).
   delete entity.retaliationPost;
-  delete entity.returningToPost;
   if (clearWaypoints) entity.waypoints = [];
 }
 

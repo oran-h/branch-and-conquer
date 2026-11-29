@@ -43,15 +43,7 @@ import { weaponSplash } from "../garrisons/weapon-splash";
 export const IDLE_ASSIST_RADIUS = 4 * TILE;
 /** Maximum distance an idle combat unit may step away from its guard post (#509). */
 export const IDLE_GUARD_LEASH = 3 * TILE;
-/**
- * Return to post after retaliation (#843): an idle combat unit pulled off its
- * tile to chase a retaliation target walks back to its original integer
- * position once nothing is in range and no ally-assist remains. A bound on
- * blocked ticks (`navigate` resets on progress) plus `unreachable` guarantees
- * an inaccessible or newly occupied post ends the attempt (fallback: stop at
- * a legal reachable spot, clear `retaliationPost`/`returningToPost`) instead
- * of stalling or oscillating. No randomness, no wall-clock; serializable.
- */
+/** Maximum active return ticks per remembered post, independent of replanning. */
 export const RETURN_TO_POST_MAX_TICKS = 600;
 /** Recent shot window (ticks) that triggers nearby idle ally assistance (#509). */
 const IDLE_ASSIST_WINDOW_TICKS = 20;
@@ -548,10 +540,8 @@ export function updateCombatUnit(
     // unit is pulled off, only when retaliation (not an in-range enemy or a
     // player order) starts the chase and no post is already remembered (a
     // re-engagement keeps the original post; independent of #509 `guardPost`).
-    if (retaliation && !entity.retaliationPost) {
+    if (retaliation && !entity.retaliationPost)
       entity.retaliationPost = { x: entity.x, y: entity.y };
-      entity.returningToPost = false;
-    }
     if (
       !target &&
       !def.needsSpotter &&
@@ -610,7 +600,7 @@ export function updateCombatUnit(
     if (entity.order.type === "idle" && entity.retaliationPost) {
       // Return to post after retaliation (#843): no target in range, no
       // retaliation, no #509 ally-assist -> walk back; `setOrder` cancels.
-      returnToPost(state, entity);
+      returnToPost(state, entity, entity.retaliationPost);
     } else if (entity.order.type === "idle" && entity.guardPost) {
       const result = move(state, entity, entity.guardPost, {
         settleInCrowd: true,
@@ -633,74 +623,22 @@ export function updateCombatUnit(
   }
 }
 
-/**
- * Walk an idle combat unit back to its remembered `retaliationPost` (#843)
- * using the ordinary `navigate` movement (walkable, elevation, occupancy,
- * body spacing, deterministic sidesteps; no `settleInCrowd` so the original
- * tile is reclaimed exactly, not merely approached). Completes on exact
- * arrival; **falls back** (stops at a legal reachable spot, clears
- * `retaliationPost`/`returningToPost`, order stays `idle`) when the original
- * tile can no longer be reached (`unreachable`) or blocking persists past
- * `RETURN_TO_POST_MAX_TICKS`; transient `blocked`/`moving` retries. Never
- * stalls, loops, `NaN`s, stacks on another unit, or re-triggers a new
- * retaliation post. Re-engagement is handled before this by the caller.
- */
-function returnToPost(state: GameState, entity: Entity): void {
-  const post = entity.retaliationPost;
-  if (!post) {
-    entity.returningToPost = undefined;
+function returnToPost(
+  state: GameState,
+  entity: Entity,
+  post: NonNullable<Entity["retaliationPost"]>,
+): void {
+  const result = move(state, entity, post, { exact: true });
+  if (result === "arrived" || result === "unreachable") {
+    delete entity.retaliationPost;
     return;
   }
-  // A re-engagement or order clears `returningToPost`; (re)set for state.
-  entity.returningToPost = true;
-  // Original tile now occupied by another living entity/blocker -> fallback.
-  if (
-    state.entities.some(
-      (e) =>
-        e.id !== entity.id && e.health > 0 && e.x === post.x && e.y === post.y,
-    )
-  ) {
-    entity.retaliationPost = undefined;
-    entity.returningToPost = undefined;
-    return;
-  }
-  if (entity.x === post.x && entity.y === post.y) {
-    entity.retaliationPost = undefined;
-    entity.returningToPost = undefined;
-    return;
-  }
-  const result = move(state, entity, post);
-  // `navigate` can report `arrived` a sub-tile short of the goal; reclaim the
-  // exact original tile when `navigate` found it standable and it is not
-  // occupied by another living unit. Otherwise fall back.
-  if (result === "arrived") {
-    const occupied = state.entities.some(
-      (e) =>
-        e.id !== entity.id && e.health > 0 && e.x === post.x && e.y === post.y,
-    );
-    if (!occupied && (entity.x !== post.x || entity.y !== post.y)) {
-      entity.x = post.x;
-      entity.y = post.y;
-    }
-  }
-  if (entity.x === post.x && entity.y === post.y) {
-    entity.retaliationPost = undefined;
-    entity.returningToPost = undefined;
-    return;
-  }
-  // Fallback: no route, or `arrived` without reclaiming the original tile
-  // (e.g. it is now occupied/blocked), or blocking persists past the bound.
-  // Stop at a legal reachable spot, clear `retaliationPost`/`returningToPost`,
-  // order stays `idle`; never stall, loop, or displace another unit. Transient
-  // `moving` retries next tick; `navigate` resets `blockedTicks` on progress.
-  if (
-    result === "unreachable" ||
-    result === "arrived" ||
-    (entity.movement?.blockedTicks ?? 0) >= RETURN_TO_POST_MAX_TICKS
-  ) {
-    entity.retaliationPost = undefined;
-    entity.returningToPost = undefined;
-  }
+
+  // Replanning resets the movement counter. Charge the post's own budget
+  // on every return tick, including sidesteps that briefly reduce distance.
+  post.returnTicks = (post.returnTicks ?? 0) + 1;
+  if (post.returnTicks >= RETURN_TO_POST_MAX_TICKS)
+    delete entity.retaliationPost;
 }
 
 /**

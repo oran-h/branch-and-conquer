@@ -1,14 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
   createGame,
+  distance,
   hashState,
   restore,
   serialize,
   spawnEntity,
   submitCommand,
 } from "@bac/simulation";
-import type { GameState, Point } from "@bac/shared";
-import { RETALIATION_TICKS, tileCenter } from "@bac/content";
+import { TILE, type GameState, type PlayerId, type Point } from "@bac/shared";
+import { DEFINITIONS, RETALIATION_TICKS, tileCenter } from "@bac/content";
 import { advance } from "./index";
 import { exploreAll } from "./explore";
 
@@ -24,12 +25,12 @@ const alive = (state: GameState, id: number) =>
   state.entities.find((e) => e.id === id);
 
 /** An idle combat unit `unit`, a start tile, and an observed enemy `gap` away. */
-function retaliationSetup(gap = 4000, kind: "soldier" | "tank" = "soldier") {
+function retaliationSetup(owner: PlayerId = 0) {
   const state = emptyField();
-  const unit = spawnEntity(state, kind, 0, tileCenter(15, 10));
+  const unit = spawnEntity(state, "soldier", owner, tileCenter(15, 10));
   const start: Point = { x: unit.x, y: unit.y };
-  const enemy = spawnEntity(state, "soldier", 1, {
-    x: start.x + gap,
+  const enemy = spawnEntity(state, "soldier", owner === 0 ? 1 : 0, {
+    x: start.x + 4000,
     y: start.y,
   });
   unit.order = { type: "idle" };
@@ -55,7 +56,6 @@ describe("return to post after retaliation (#843)", () => {
     expect(after.y).toBe(start.y);
     expect(after.order.type).toBe("idle");
     expect(after.retaliationPost).toBeUndefined();
-    expect(after.returningToPost).toBeUndefined();
   });
 
   it("returns when the attacker escapes (no longer observable/targetable)", () => {
@@ -63,11 +63,20 @@ describe("return to post after retaliation (#843)", () => {
     advance(state, 20);
     expect(alive(state, unit.id)!.x).toBeGreaterThan(start.x);
 
-    // Attacker is still alive but hidden; cannot be acquired/observed.
-    const e = alive(state, enemy.id)!;
-    e.camouflagedUntil = state.tick + 5000;
-
+    // The attacker leaves under camouflage. Moving prevents it from
+    // firing and revealing itself again while the Sentinel is returning.
+    enemy.camouflagedUntil = state.tick + 5000;
+    expect(
+      submitCommand(state, {
+        type: "move",
+        playerId: enemy.owner,
+        tick: state.tick,
+        entityIds: [enemy.id],
+        destination: { x: enemy.x + 4000, y: enemy.y },
+      }).ok,
+    ).toBe(true);
     advance(state, 80);
+    expect(enemy.health).toBeGreaterThan(0);
     const after = alive(state, unit.id)!;
     expect(after.x).toBe(start.x);
     expect(after.y).toBe(start.y);
@@ -88,6 +97,24 @@ describe("return to post after retaliation (#843)", () => {
     expect(after.x).toBe(start.x);
     expect(after.y).toBe(start.y);
     expect(after.retaliationPost).toBeUndefined();
+  });
+
+  it("an aircraft can fly back to its exact post above terrain", () => {
+    const state = emptyField();
+    const post = { x: 15537, y: 10500 };
+    const unit = spawnEntity(state, "aircraft", 0, post);
+    const attacker = spawnEntity(state, "turret", 1, { x: 19900, y: post.y });
+    unit.lastAttackerId = attacker.id;
+    unit.lastAttackedTick = state.tick;
+
+    advance(state, 5);
+    expect(unit.x).toBeGreaterThan(post.x);
+    expect(unit.retaliationPost).toEqual(post);
+
+    attacker.health = 0;
+    advance(state, 15);
+    expect(unit).toMatchObject(post);
+    expect(unit.retaliationPost).toBeUndefined();
   });
 
   it("a player order during retaliation cancels return-to-post and is honored", () => {
@@ -111,7 +138,6 @@ describe("return to post after retaliation (#843)", () => {
     const after = alive(state, unit.id)!;
     // not forced back to `start`; player's move wins
     expect(after.retaliationPost).toBeUndefined();
-    expect(after.returningToPost).toBeUndefined();
     expect(after.lastAttackerId).toBeNull();
     expect(after.x === start.x && after.y === start.y).toBe(false);
   });
@@ -150,7 +176,6 @@ describe("return to post after retaliation (#843)", () => {
     advance(state, 800);
     const after = alive(state, unit.id)!;
     expect(after.retaliationPost).toBeUndefined(); // cleared (fallback)
-    expect(after.returningToPost).toBeUndefined();
     expect(after.order.type).toBe("idle");
     expect(Number.isFinite(after.x)).toBe(true);
     expect(Number.isFinite(after.y)).toBe(true);
@@ -161,47 +186,112 @@ describe("return to post after retaliation (#843)", () => {
     expect(after.x === wall.x && after.y === wall.y).toBe(false);
   });
 
-  it("re-engagement during return cancels the walk back and engages first", () => {
-    const { state, unit, enemy } = retaliationSetup();
-    advance(state, 20);
-    alive(state, enemy.id)!.health = 0;
-    advance(state, 3); // beginning to return
-    const u0 = alive(state, unit.id)!;
-    expect(u0.retaliationPost).toBeDefined();
+  it.each([0, 1] as const)(
+    "never overlaps a friendly Sentinel 300 units from the post (owner %i)",
+    (owner) => {
+      const { state, unit, enemy, start } = retaliationSetup(owner);
+      advance(state, 20);
+      expect(unit.x).toBeGreaterThan(start.x);
+      enemy.health = 0;
+      const heldAt = { x: start.x - 300, y: start.y };
+      const blocker = spawnEntity(state, "soldier", owner, heldAt);
+      blocker.order = { type: "hold-position" };
 
-    // A new enemy appears in weapon range while returning.
-    spawnEntity(state, "soldier", 1, { x: u0.x + 1500, y: u0.y });
+      const spacing = 2 * DEFINITIONS.soldier.radius;
+      for (let tick = 0; tick < 80; tick++) {
+        advance(state, 1);
+        expect(distance(unit, blocker)).toBeGreaterThanOrEqual(spacing);
+      }
+      expect(blocker).toMatchObject(heldAt);
+    },
+  );
 
+  it.each([0, 1] as const)(
+    "abandons the return at an occupied post despite replanning (owner %i)",
+    (owner) => {
+      const { state, unit, enemy, start } = retaliationSetup(owner);
+      advance(state, 20);
+      expect(unit.retaliationPost).toEqual(start);
+      enemy.health = 0;
+      const heldAt = { x: start.x - 100, y: start.y };
+      const blocker = spawnEntity(state, "soldier", owner, heldAt);
+      blocker.order = { type: "hold-position" };
+
+      advance(state, 599);
+      expect(unit.retaliationPost).toEqual({ ...start, returnTicks: 599 });
+      const restored = restore(serialize(state));
+
+      advance(restored, 1);
+      advance(state, 1);
+      expect(hashState(restored)).toBe(hashState(state));
+      expect(unit.retaliationPost).toBeUndefined();
+      expect(unit.order.type).toBe("idle");
+      expect(distance(unit, blocker)).toBeGreaterThanOrEqual(
+        2 * DEFINITIONS.soldier.radius,
+      );
+      expect(blocker).toMatchObject(heldAt);
+      const stopped = { x: unit.x, y: unit.y };
+      advance(state, 400);
+      expect(unit).toMatchObject(stopped);
+    },
+  );
+
+  it("fires instead of returning while a new enemy is in range", () => {
+    const { state, unit, enemy, start } = retaliationSetup();
     advance(state, 20);
-    const u = alive(state, unit.id)!;
-    expect(u.retaliationPost).toBeDefined(); // original post retained
-    // engaged something / not necessarily back yet; no loop
+    enemy.health = 0;
+    advance(state, 3);
+    const returningFrom = { x: unit.x, y: unit.y };
+    expect(unit.retaliationPost).toEqual({ ...start, returnTicks: 3 });
+
+    const newEnemy = spawnEntity(state, "soldier", enemy.owner, {
+      x: unit.x + 1500,
+      y: unit.y,
+    });
+    newEnemy.order = { type: "hold-position" };
+    unit.weapon!.nextAttack = state.tick;
+    advance(state, 1);
+
+    expect(newEnemy.health).toBeLessThan(newEnemy.maxHealth);
+    expect(unit).toMatchObject(returningFrom);
+    expect(unit.retaliationPost).toEqual({ ...start, returnTicks: 3 });
+
+    newEnemy.health = 0;
+    advance(state, 80);
+    expect(unit).toMatchObject(start);
+    expect(unit.retaliationPost).toBeUndefined();
   });
 
-  it("composes with #509 bounded ally-assist without clearing its guardPost", () => {
-    const state = emptyField();
-    const unit = spawnEntity(state, "soldier", 0, tileCenter(15, 10));
-    unit.order = { type: "idle" };
-    // #509 anchor independent of #843 `retaliationPost`
-    unit.guardPost = { x: unit.x, y: unit.y };
-    const start = { x: unit.x, y: unit.y };
-    const enemy = spawnEntity(state, "soldier", 1, {
-      x: start.x + 4000,
-      y: start.y,
-    });
-    unit.lastAttackerId = enemy.id;
-    unit.lastAttackedTick = state.tick;
-
+  it("assists an ally taking fire before resuming its return", () => {
+    const { state, unit, enemy, start } = retaliationSetup();
     advance(state, 20);
-    expect(alive(state, unit.id)!.retaliationPost).toEqual(start);
+    enemy.health = 0;
+    advance(state, 3);
 
-    alive(state, enemy.id)!.health = 0;
-    advance(state, 100);
-    const after = alive(state, unit.id)!;
-    expect(after.x).toBe(start.x);
-    expect(after.y).toBe(start.y);
-    // #843 returned; #509 guardPost lifecycle not broken
-    expect(after.retaliationPost).toBeUndefined();
+    const ally = spawnEntity(state, "soldier", unit.owner, {
+      x: unit.x + 2500,
+      y: unit.y,
+    });
+    ally.order = { type: "hold-position" };
+    const attacker = spawnEntity(state, "soldier", enemy.owner, {
+      x: unit.x + 4400,
+      y: unit.y,
+    });
+    attacker.order = { type: "hold-position" };
+    advance(state, 1);
+    expect(ally.health).toBeLessThan(ally.maxHealth);
+    const assistPost = { x: unit.x, y: unit.y };
+
+    advance(state, 1);
+    expect(unit.x).toBeGreaterThan(assistPost.x);
+    expect(unit.guardPost).toEqual(assistPost);
+    expect(unit.retaliationPost).toEqual({ ...start, returnTicks: 4 });
+
+    attacker.health = 0;
+    while (unit.retaliationPost && state.tick < 60) advance(state, 1);
+    expect(unit).toMatchObject(start);
+    expect(unit.retaliationPost).toBeUndefined();
+    expect(unit.guardPost).toEqual(assistPost);
   });
 
   it("hold-position is unchanged: it never chases and gains no retaliationPost", () => {
@@ -265,45 +355,65 @@ describe("return to post after retaliation (#843)", () => {
     }
   });
 
-  it("save/load and deterministic replay consistency", () => {
-    const { state, unit, enemy, start } = retaliationSetup();
+  it("continues through snapshots taken during chase and exact return", () => {
+    const { state, unit, enemy } = retaliationSetup();
+    unit.x -= 23;
+    unit.y += 17;
+    const post = { x: unit.x, y: unit.y };
     advance(state, 20);
-    alive(state, enemy.id)!.health = 0;
-    advance(state, 3); // mid-return
+    const chased = restore(serialize(state));
+    expect(hashState(chased)).toBe(hashState(state));
 
-    const snap = serialize(state); // JSON string
-    const restored = restore(snap);
-    expect(hashState(restored)).toBe(hashState(state));
-    expect(
-      restored.entities.find((e) => e.id === unit.id)?.retaliationPost,
-    ).toEqual(start);
+    enemy.health = 0;
+    alive(chased, enemy.id)!.health = 0;
+    advance(state, 3);
+    advance(chased, 3);
+    expect(hashState(chased)).toBe(hashState(state));
 
-    // Continue both in lockstep.
-    advance(state, 80);
-    advance(restored, 80);
-    expect(hashState(restored)).toBe(hashState(state));
-    expect(alive(restored, unit.id)!.x).toBe(start.x);
-    expect(alive(restored, unit.id)!.y).toBe(start.y);
-
-    // Deterministic: identical setup -> identical hash.
-    const a = retaliationSetup();
-    const b = retaliationSetup();
-    advance(a.state, 25);
-    advance(b.state, 25);
-    expect(hashState(a.state)).toBe(hashState(b.state));
+    const returning = restore(serialize(state));
+    expect(alive(returning, unit.id)!.retaliationPost).toEqual({
+      ...post,
+      returnTicks: 3,
+    });
+    for (let tick = 0; tick < 30; tick++) {
+      advance(returning, 1);
+      advance(state, 1);
+      expect(hashState(returning)).toBe(hashState(state));
+    }
+    expect(unit).toMatchObject(post);
+    expect(unit.retaliationPost).toBeUndefined();
   });
 
-  it("legacy snapshots without the new fields still restore", () => {
+  it("restores snapshots without a retaliation post", () => {
     const { state } = retaliationSetup();
-    advance(state, 20);
-    const snap = JSON.parse(serialize(state)) as {
-      entities: Record<string, unknown>[];
-    };
-    // strip #843 fields from entities
-    for (const e of snap.entities) {
-      delete e.retaliationPost;
-      delete e.returningToPost;
-    }
-    expect(() => restore(JSON.stringify(snap))).not.toThrow();
+    expect(hashState(restore(serialize(state)))).toBe(hashState(state));
+  });
+
+  it.each([
+    { x: -1, y: 0 },
+    { x: 1.5, y: 0 },
+    { x: 0, y: 0, returnTicks: -1 },
+    { x: 0, y: 0, returnTicks: 600 },
+    { x: 0, y: 0, returnTicks: "10" },
+    null,
+  ])("rejects an invalid retaliation post (%j)", (post) => {
+    const { state, unit } = retaliationSetup();
+    Object.assign(unit, { retaliationPost: post });
+    expect(() => restore(serialize(state))).toThrow(
+      "Invalid retaliation post in snapshot",
+    );
+  });
+
+  it("rejects a retaliation post outside the map or on a unit under orders", () => {
+    const { state, unit } = retaliationSetup();
+    unit.retaliationPost = { x: state.map.width * TILE, y: 0 };
+    expect(() => restore(serialize(state))).toThrow(
+      "Invalid retaliation post in snapshot",
+    );
+    unit.retaliationPost = { x: unit.x, y: unit.y };
+    unit.order = { type: "hold-position" };
+    expect(() => restore(serialize(state))).toThrow(
+      "Invalid retaliation post in snapshot",
+    );
   });
 });

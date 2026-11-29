@@ -89,8 +89,6 @@ export function approachGarrison(state: GameState, unit: Entity): void {
   unit.camouflagedUntil = 0;
   unit.camouflageProgress = 0;
   delete unit.guardPost;
-  delete unit.retaliationPost;
-  delete unit.returningToPost;
   unit.lastAttackerId = null;
   unit.lastAttackedTick = -1;
   unit.x = building.x;

@@ -175,9 +175,6 @@ export function applyCommand(state: GameState, command: GameCommand): void {
     if (command.type === "hold-position" && !canHoldPosition(entity)) continue;
     entity.lastAttackerId = null;
     entity.lastAttackedTick = -1;
-    // A new order is the player's decision: cancel return-to-post (#843).
-    delete entity.retaliationPost;
-    delete entity.returningToPost;
   }
   if (command.type === "move" || command.type === "attack-move")
     return applyMoveOrders(state, command, entities);

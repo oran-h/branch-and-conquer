@@ -99,8 +99,6 @@ export function approachRepairDepot(
   unit.camouflagedUntil = 0;
   unit.camouflageProgress = 0;
   unit.lastAttackerId = null;
-  delete unit.retaliationPost;
-  delete unit.returningToPost;
   unit.lastAttackedTick = -1;
   unit.x = depot.x;
   unit.y = depot.y;
