@@ -19,6 +19,7 @@ import {
 
 const restart = (page: Page) => page.locator("#restart-match");
 const nuke = (page: Page) => page.locator("#restart-nuke");
+const lava = (page: Page) => page.locator("#restart-lava");
 const note = (page: Page) => page.locator("#restart-note");
 const banner = (page: Page) => page.locator("#paused-banner");
 
@@ -375,7 +376,9 @@ test("Tab from armed Confirm restart reaches Restart Nuke without disarming", as
   expect(errors).toEqual([]);
 });
 
-test("armed tutorial pause does not offer Restart Nuke", async ({ page }) => {
+test("armed tutorial pause does not offer Restart Nuke or Lava", async ({
+  page,
+}) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Learn to play" }).click();
   await page.keyboard.press("Space");
@@ -383,6 +386,50 @@ test("armed tutorial pause does not offer Restart Nuke", async ({ page }) => {
   await restart(page).click();
   await expectArmed(page);
   await expect(nuke(page)).toBeHidden();
+  await expect(lava(page)).toBeHidden();
   await page.keyboard.press("Escape");
   await expectDisarmed(page);
+});
+
+test("Restart Lava appears under Save when armed (skirmish)", async ({
+  page,
+}) => {
+  const errors = await startMatch(page);
+  await pauseFromButton(page);
+  await expect(lava(page)).toBeHidden();
+  await restart(page).click();
+  await expectArmed(page);
+  await expect(lava(page)).toBeVisible();
+  await expect(lava(page)).toHaveText("Restart Lava");
+  expect(errors).toEqual([]);
+});
+
+test("armed Restart Lava spreads from center during the effect", async ({
+  page,
+}, info) => {
+  test.setTimeout(KEYBOARD_TEST_BUDGET + 8000);
+  const errors = await startMatch(page);
+  await pauseFromButton(page);
+  await restart(page).click();
+  await expectArmed(page);
+  await lava(page).click();
+  await page.waitForFunction(
+    () => {
+      const spread = document.getElementById("restart-lava-spread");
+      if (!spread) return false;
+      const layer = document.getElementById("restart-lava-layer");
+      if (!layer || layer.classList.contains("restart-lava--hidden"))
+        return false;
+      return spread.getAnimations().some((animation) => {
+        const progress = animation.effect?.getComputedTiming().progress;
+        return typeof progress === "number" && progress > 0.12;
+      });
+    },
+    { timeout: 12_000 },
+  );
+  await page.screenshot({
+    path: info.outputPath("restart-lava-spread-visible.png"),
+  });
+  await expectRestarted(page);
+  expect(errors).toEqual([]);
 });

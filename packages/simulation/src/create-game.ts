@@ -27,7 +27,8 @@ import { createGarrisons } from "./garrisons/state";
 /**
  * A new match on the chosen battlefield. In Survival (issue #230) red keeps
  * only its headquarters, with no harvester, army or credits: its waves are
- * funded by the wave schedule instead.
+ * funded by the wave schedule instead. `liveSight` turns on live sight
+ * (#358) for both players; without it the shroud is permanent.
  */
 export function createGame(
   seed = 2026,
@@ -35,6 +36,7 @@ export function createGame(
   mode: GameMode = "skirmish",
   difficulty: Difficulty = DEFAULT_DIFFICULTY,
   opening: OpeningKind = "standard",
+  liveSight = false,
 ): GameState {
   if (!isDifficulty(difficulty))
     throw new RangeError("Unsupported opponent difficulty");
@@ -92,9 +94,17 @@ export function createGame(
     recons: [],
     explored: unexplored(map),
     baseBlasts: [],
+    visible: unexplored(map),
+    rememberedBuildings: [[], []],
+    // The map is public, so every crystal field starts known.
+    rememberedDeposits: [
+      map.deposits.map(({ id, amount }) => ({ id, amount })),
+      map.deposits.map(({ id, amount }) => ({ id, amount })),
+    ],
     supplyDrop: null,
   };
   if (opening !== "standard") state.opening = opening;
+  if (liveSight) state.liveSight = true;
   if (mode === "naval") state.mode = "naval";
   const survival = mode === "survival";
   if (survival) {
@@ -123,6 +133,13 @@ export function createGame(
   }
   state.territory = startTerritory(state);
   state.garrisons = createGarrisons(state);
+  // Live sight remembers the border as last seen; the starting territory is
+  // public, since it follows from where the headquarters stand (#365).
+  if (liveSight)
+    state.rememberedTerritory = [
+      [...state.territory.owner],
+      [...state.territory.owner],
+    ];
   revealVision(state);
   return state;
 }

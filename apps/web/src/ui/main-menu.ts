@@ -11,6 +11,11 @@ import { $ } from "./dom";
 import { bindFullscreen, fullscreenButton } from "./fullscreen";
 import { closeDialogsOnEscape, openPausingDialog } from "./settings-dialog";
 import { bindAlmanac } from "./almanac";
+import {
+  bindSightChoice,
+  renderSightChoice,
+  SIGHT_CHOICE_MARKUP,
+} from "./sight-choice";
 import { bindLaboratory } from "./laboratory";
 import { startScreenBrand } from "./brand-logo";
 import {
@@ -91,6 +96,7 @@ export function mainMenu(): string {
               </div>
               <p id="difficulty-hint" class="setup-hint"></p>
             </div>
+            ${SIGHT_CHOICE_MARKUP}
             <div class="start-cta-block">
               <p id="setup-summary" class="setup-summary" aria-live="polite"></p>
               <button id="start" type="button" class="primary-button" aria-describedby="setup-summary" disabled>
@@ -145,6 +151,7 @@ export function bindMainMenu(battle: BattleScene): void {
   const difficultySection = $("difficulty-section");
   const difficultyHint = $("difficulty-hint");
   bindSkirmishOpenings();
+  bindSightChoice(battle);
   const difficultyButtons = document.querySelectorAll<HTMLButtonElement>(
     "button[data-difficulty]",
   );
@@ -172,6 +179,7 @@ export function bindMainMenu(battle: BattleScene): void {
       );
     }
     difficultyHint.textContent = setup.difficultyDescription();
+    renderSightChoice(battle);
     setupSummary.textContent = setup.summaryText();
     startLabel.textContent = startingMatch
       ? "Preparing battlefield…"

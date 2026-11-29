@@ -76,10 +76,10 @@ function deliveryText(amount: number, count: number): string {
 /**
  * Keeps the player's event feed. It reads only the observation of player 0
  * (`observe(state, 0)`), once per simulation tick after the step, so an event
- * on ground the player has not explored never reaches it: observe has already
- * removed it, and the kind of an enemy that died is remembered only from
- * earlier observations. Browser presentation state; it never enters the game
- * state, commands or snapshots.
+ * on ground the player does not see at the time never reaches it (#358):
+ * observe has already removed it, and the kind of an enemy that died is
+ * remembered only from earlier observations. Browser presentation state; it
+ * never enters the game state, commands or snapshots.
  */
 export class EventFeed {
   private lines: FeedLine[] = [];

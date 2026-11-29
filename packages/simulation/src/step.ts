@@ -28,6 +28,7 @@ import { resolveRepairDepots } from "./systems/repair-depot";
 import { maintainTunnels, updateTunnelUnit } from "./tunnels/transit";
 import { resolveSupplyDrops } from "./systems/supply-drops";
 import { revealVision } from "./systems/vision";
+import { rememberTerritory } from "./systems/sight-memory";
 import { updateCamouflage } from "./systems/camouflage";
 import { updateTerritory } from "./systems/territory";
 import { passageActions, updatePassageMove } from "./systems/passage-move";
@@ -103,8 +104,11 @@ export function step(
   updateCamouflage(state);
   revealVision(state);
   resolveBaseBlasts(state, observer);
-  if (state.tick % territory.updateIntervalTicks === 0)
+  if (state.tick % territory.updateIntervalTicks === 0) {
     updateTerritory(state, territory);
+    // A border change the player saw this tick is remembered (#358).
+    rememberTerritory(state);
+  }
   recordSurvivalUnits(state);
   protectSurvivalHeadquarters(state);
   resolveOutcome(state);

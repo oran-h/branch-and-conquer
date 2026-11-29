@@ -117,6 +117,18 @@
 .pause-restart-followup .pause-restart-nuke {
   width: 100%;
 }
+.pause-lava-followup {
+  display: none;
+  grid-column: 2;
+  grid-row: 3;
+  min-width: 0;
+}
+.pause-lava-followup:has(#restart-lava:not([hidden])) {
+  display: block;
+}
+.pause-lava-followup .pause-restart-lava {
+  width: 100%;
+}
 .pause-card {
   min-height: 48px;
   padding: 6px 8px;
@@ -188,6 +200,24 @@
 }
 .pause-restart-nuke:focus-visible {
   outline: 2px solid #e0a040;
+  outline-offset: 2px;
+}
+
+.pause-restart-lava {
+  border-color: #a04820;
+  border-top-color: #e87830;
+  background: linear-gradient(180deg, #3a1c10, #140c08);
+  color: #ffc8a0;
+  box-shadow:
+    inset 0 1px 0 #ffaa6633,
+    0 0 10px #ff550022;
+}
+.pause-restart-lava:hover {
+  border-color: #ff8840;
+  color: #ffe8d0;
+}
+.pause-restart-lava:focus-visible {
+  outline: 2px solid #ff8840;
   outline-offset: 2px;
 }
 
@@ -266,6 +296,46 @@
   inset: 0;
   opacity: 0;
   pointer-events: none;
+}
+
+/* Skirmish six-second lava restart cinematic (#824). */
+.restart-lava--hidden {
+  display: none !important;
+}
+.restart-lava-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 51;
+  pointer-events: none;
+  overflow: hidden;
+  /* No fill — battlefield stays visible outside the clipped lava spread. */
+  background: transparent;
+}
+.restart-lava-layer.restart-lava-blocking {
+  pointer-events: auto;
+}
+.restart-lava-spread {
+  position: absolute;
+  /* Overscan so bleed clip-path still paints the physical screen edge. */
+  inset: -10%;
+  background: url(/restart-lava.jpg) repeat;
+  background-size: 128px 128px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  clip-path: inset(49% 49% 49% 49%);
+  will-change: clip-path;
+}
+.restart-lava-wash {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at 50% 50%,
+    #fff8eecc 0%,
+    #ffcc8844 45%,
+    transparent 70%
+  );
 }
 
 #settings-dialog {

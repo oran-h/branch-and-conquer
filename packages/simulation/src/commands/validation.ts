@@ -503,8 +503,13 @@ export function validateCommand(
           d.id === c.depositId &&
           d.amount > 0 &&
           // A salvage pile exists only where the player has explored, so an
-          // order on a hidden pile is refused like a missing deposit.
-          (!d.salvage || pointExplored(state, player, d)),
+          // order on a hidden pile is refused like a missing deposit. With
+          // live sight a pile is known once seen (#358): it appears where a
+          // Harvester was destroyed, so an unseen one would give that away.
+          (!d.salvage ||
+            (state.liveSight
+              ? state.rememberedDeposits[player].some((m) => m.id === d.id)
+              : pointExplored(state, player, d))),
       )
     )
       return {

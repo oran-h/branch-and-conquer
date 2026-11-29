@@ -769,7 +769,7 @@ export class BattlefieldInput {
       return;
     }
     this.box = null;
-    // Unexplored ground hides enemies, so a click there cannot pick one.
+    // Enemies out of sight are not observed, so a click there cannot pick one.
     const target = this.pickObservedAt(destination);
     // Like other targeting modes, a right-click only cancels an armed shot.
     if (start.button !== 0 ? cancelFreezeShot() : fireFreezeShotAt(target))

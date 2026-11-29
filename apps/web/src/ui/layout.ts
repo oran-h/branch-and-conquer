@@ -95,9 +95,20 @@ export function mountLayout(root: HTMLElement): void {
                 class="pause-card pause-restart-nuke"
                 type="button"
                 hidden
-                title="Nuclear restart (one click while restart is armed; skirmish only)"
+                title="Cinematic restart · about 5 seconds (skirmish, armed only)"
               >
                 Restart Nuke
+              </button>
+            </div>
+            <div class="pause-lava-followup" aria-live="polite">
+              <button
+                id="restart-lava"
+                class="pause-card pause-restart-lava"
+                type="button"
+                hidden
+                title="Cinematic restart · about 6 seconds (skirmish, armed only)"
+              >
+                Restart Lava
               </button>
             </div>
           </div>
@@ -140,7 +151,7 @@ export function mountLayout(root: HTMLElement): void {
         <summary class="army-button">More selection options</summary>
         <button id="select-damaged-combat" class="army-button" type="button" disabled>Select damaged combat units <span id="damaged-combat-count">00</span></button>
       </details>
-      <div class="minimap-panel">${tacticalMarkerMarkup()}<div class="camera-guide">WASD <span>Pan</span> · ALT+DRAG <span>Pan</span> · SCROLL <span>Zoom</span></div><div class="minimap-dock"><canvas id="minimap" class="minimap" role="img" aria-label="Minimap of the battlefield; unexplored ground is dark. Click or drag to move the camera."></canvas>${cameraControlsMarkup()}</div></div>
+      <div class="minimap-panel">${tacticalMarkerMarkup()}<div class="camera-guide">WASD <span>Pan</span> · ALT+DRAG <span>Pan</span> · SCROLL <span>Zoom</span></div><div class="minimap-dock"><canvas id="minimap" class="minimap" role="img" aria-label="Minimap of the battlefield; ground you cannot see is covered, or washed out with live sight. Click or drag to move the camera."></canvas>${cameraControlsMarkup()}</div></div>
     </aside>
     ${sidebarDivider()}
   </main>
@@ -168,6 +179,10 @@ export function mountLayout(root: HTMLElement): void {
       />
     </div>
     <div id="restart-nuke-flash" class="restart-nuke-flash"></div>
+  </div>
+  <div id="restart-lava-layer" class="restart-lava-layer restart-lava--hidden" aria-hidden="true">
+    <div id="restart-lava-spread" class="restart-lava-spread"></div>
+    <div id="restart-lava-wash" class="restart-lava-wash"></div>
   </div>
 `;
 }

@@ -24,7 +24,7 @@ import { weaponDamage } from "../research";
 import { validStrikeTile } from "./airstrikes";
 import { reveal } from "./camouflage";
 import { interceptor } from "./drones";
-import { isExplored } from "./vision";
+import { isVisible } from "./vision";
 
 /**
  * Recon drones (#370). A headquarters ability: the player chooses a route of
@@ -152,9 +152,10 @@ export function resolveRecons(state: GameState): void {
     for (const entity of state.entities) {
       if (recon.health <= 0) break;
       if (entity.owner === recon.owner || !interceptor(state, entity)) continue;
-      // Like any shot, only at what the shooter's side can observe.
+      // Like any shot, only at what the shooter's side can observe: a recon
+      // drone over ground it sees now (#358), or in its own recon's sight.
       if (
-        !isExplored(
+        !isVisible(
           state,
           entity.owner,
           Math.floor(recon.x / TILE),

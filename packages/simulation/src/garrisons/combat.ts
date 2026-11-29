@@ -11,7 +11,7 @@ import {
   type Point,
 } from "@bac/shared";
 import type { DamageObserver } from "../entities";
-import { pointExplored } from "../observation";
+import { pointVisible } from "../systems/sight-memory";
 import { setOrder } from "../orders";
 import { effectiveAttackRange } from "../topography";
 import { fireShot, inRange, isSetUp, nearestEnemy } from "../systems/combat";
@@ -48,7 +48,7 @@ export function validateGarrisonAttack(
   if (
     !building ||
     building.health <= 0 ||
-    !pointExplored(state, owner, building)
+    !pointVisible(state, owner, building)
   )
     return { ok: false, reason: "Choose an explored, intact strongpoint." };
   if (building.owner === owner)
@@ -132,7 +132,7 @@ export function nearestEnemyGarrison(
         building.owner !== null &&
         building.owner !== unit.owner &&
         building.health > 0 &&
-        pointExplored(state, unit.owner, building) &&
+        pointVisible(state, unit.owner, building) &&
         garrisonDistance(building, unit) <=
           effectiveAttackRange(state, unit, building, range) &&
         // Smoke (#630): never across a cloud's edge, judged at its centre.
@@ -162,7 +162,7 @@ export function attackGarrison(
     building.health <= 0 ||
     building.owner === unit.owner ||
     !canAttackGarrison(unit) ||
-    !pointExplored(state, unit.owner, building)
+    !pointVisible(state, unit.owner, building)
   )
     return false;
   const range = effectiveAttackRange(state, unit, building, weapon.range);

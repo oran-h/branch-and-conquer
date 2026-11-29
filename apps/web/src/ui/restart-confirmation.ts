@@ -27,6 +27,7 @@ let swallowingEscape = false;
 
 const button = () => $<HTMLButtonElement>("restart-match");
 const nukeButton = () => $<HTMLButtonElement>("restart-nuke");
+const lavaButton = () => $<HTMLButtonElement>("restart-lava");
 const restartCluster = () => $<HTMLElement>("pause-restart-cluster");
 
 /**
@@ -42,11 +43,17 @@ function focusWithinRestartCluster(target: EventTarget | null): boolean {
   return target instanceof Node && restartCluster().contains(target);
 }
 
+function syncArmedDramaticButtons(): void {
+  const show =
+    stillArmed() &&
+    dramaticSkirmishRestartEligible() &&
+    !isRestartEffectPending();
+  nukeButton().hidden = !show;
+  lavaButton().hidden = !show;
+}
+
 export function syncRestartNukeButton(): void {
-  nukeButton().hidden =
-    !stillArmed() ||
-    !dramaticSkirmishRestartEligible() ||
-    isRestartEffectPending();
+  syncArmedDramaticButtons();
 }
 
 function arm(): void {
@@ -55,7 +62,7 @@ function arm(): void {
   button().textContent = ARMED_LABEL;
   button().classList.add("armed");
   $("restart-note").textContent = NOTE;
-  syncRestartNukeButton();
+  syncArmedDramaticButtons();
 }
 
 /** Puts the button back to its first step. Safe to call at any time. */
@@ -68,7 +75,7 @@ export function disarmRestart(): void {
     button().classList.remove("armed");
     $("restart-note").textContent = "";
   }
-  syncRestartNukeButton();
+  syncArmedDramaticButtons();
 }
 
 /**
@@ -87,7 +94,7 @@ function stillArmed(): boolean {
 }
 
 function bindRestartClusterFocusOut(disarm: () => void): void {
-  for (const control of [button(), nukeButton()]) {
+  for (const control of [button(), nukeButton(), lavaButton()]) {
     control.addEventListener("focusout", (event) => {
       if (focusWithinRestartCluster(event.relatedTarget)) return;
       disarm();
@@ -172,6 +179,27 @@ export function bindRestartNuke(onNuke: () => void): void {
       return;
     disarmRestart();
     onNuke();
+  });
+  control.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && event.repeat) {
+      event.preventDefault();
+    }
+  });
+}
+
+/** Skirmish-only lava restart while the ordinary control is armed (#824). */
+export function bindRestartLava(onLava: () => void): void {
+  const control = lavaButton();
+  control.addEventListener("click", (event) => {
+    if (event.detail > 1) return;
+    if (
+      !stillArmed() ||
+      !dramaticSkirmishRestartEligible() ||
+      isRestartEffectPending()
+    )
+      return;
+    disarmRestart();
+    onLava();
   });
   control.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && event.repeat) {

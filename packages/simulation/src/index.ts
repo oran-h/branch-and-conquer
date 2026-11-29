@@ -103,7 +103,14 @@ export {
   chargingBaseBlasts,
 } from "./systems/base-blast";
 export { serialize, restore, hashState } from "./serialization";
-export { isExplored, revealVision, seesTile, visionOf } from "./systems/vision";
+export {
+  isExplored,
+  isVisible,
+  revealVision,
+  seesTile,
+  sightOf,
+  visionOf,
+} from "./systems/vision";
 export {
   captureRate,
   connectedTerritory,
@@ -122,6 +129,7 @@ export {
   HIDDEN_SOURCE,
   observe,
   pointExplored,
+  pointVisible,
 } from "./observation";
 export {
   researchCheck,
