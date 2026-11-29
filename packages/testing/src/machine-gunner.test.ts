@@ -395,6 +395,9 @@ describe("Machine Gunner (#253)", () => {
     function cableCarField() {
       const state = field();
       state.map.terrain.fill(0);
+      // The terrain no longer has bridge tiles, so it has no bridge spans
+      // either (#594); otherwise a snapshot of it is refused on restore.
+      state.bridges = [];
       state.map.cableCar = { stations: [...stations] };
       for (let y = 6; y <= 9; y++)
         for (let x = 11; x <= 27; x++)

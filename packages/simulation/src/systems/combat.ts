@@ -32,6 +32,7 @@ import { spotted } from "./siege";
 import { shotDamage } from "../damage";
 import { isEntrenched } from "./trenches";
 import { reveal } from "./camouflage";
+import { updateBridgeAttack } from "./bridges";
 import {
   attackGarrison,
   nearestEnemyGarrison,
@@ -481,6 +482,11 @@ export function updateCombatUnit(
       engage(state, entity, threat, observer);
       return;
     }
+  }
+  // An explicit bridge order (#594) fires only at the bridge.
+  if (entity.order.type === "attack-bridge") {
+    updateBridgeAttack(state, entity);
+    return;
   }
   let target: Entity | undefined;
   if (entity.order.type === "escort") {

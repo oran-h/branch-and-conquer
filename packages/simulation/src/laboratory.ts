@@ -68,6 +68,8 @@ export function createLaboratory(input: unknown): GameState {
   const state = createGame(undefined, DEFAULT_BATTLEFIELD);
   const { map } = state;
   map.terrain = Array<number>(map.width * map.height).fill(TERRAIN_OPEN);
+  // The open arena has no bridge tiles, so no bridge spans (#594).
+  state.bridges = [];
   map.elevation = Array<number>(map.width * map.height).fill(0);
   map.deposits = [];
   map.vantagePoints = [];

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { DEFINITIONS, UPGRADES, tileCenter } from "@bac/content";
+import {
+  DEFINITIONS,
+  UPGRADES,
+  tileCenter,
+  findBridgeSpans,
+} from "@bac/content";
 import type { GameState, PlayerId, UnitKind } from "@bac/shared";
 import {
   createGame,
@@ -23,6 +28,8 @@ function scenario(owner: PlayerId = 0) {
   state.map.terrain.fill(0);
   state.map.elevation?.fill(0);
   state.map.vantagePoints = [];
+  // The staged terrain decides which bridges exist (#594).
+  state.bridges = findBridgeSpans(state.map);
   state.players[owner].credits = 10000;
   return { state, owner, hq: headquarters(state, owner)! };
 }

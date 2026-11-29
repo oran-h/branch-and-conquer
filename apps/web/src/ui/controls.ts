@@ -38,6 +38,7 @@ import { bindUnloadButton } from "./unload-button";
 import { bindCategoryRallyButtons } from "./category-rally-buttons";
 import { bindCamouflageButton } from "./camouflage-button";
 import { bindClearObstacleButton } from "./clear-obstacle-button";
+import { bindDemolishBridgeButton } from "./demolish-bridge-button";
 import { bindResultInspection } from "./result-screen";
 import { bindReplay } from "./replay-bar";
 import { bindMainMenu, returnToMenu } from "./main-menu";
@@ -153,6 +154,7 @@ export function bindControls(battle: BattleScene): void {
   bindCamouflageButton();
   bindBaseBlastButton();
   bindClearObstacleButton();
+  bindDemolishBridgeButton();
   bindAmbushButtons();
   $("attack-move").addEventListener("click", toggleAttackMove);
   $("patrol").addEventListener("click", togglePatrol);

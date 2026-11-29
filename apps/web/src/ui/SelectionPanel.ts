@@ -35,6 +35,7 @@ import { updateUnloadButton } from "./unload-button";
 import { updateCategoryRallyButtons } from "./category-rally-buttons";
 import { updateCamouflageButton } from "./camouflage-button";
 import { updateClearObstacleButton } from "./clear-obstacle-button";
+import { updateDemolishBridgeButton } from "./demolish-bridge-button";
 import { placingBuilding } from "../input/building";
 import {
   scatteredTargets,
@@ -343,6 +344,7 @@ export class SelectionPanel {
     updateCategoryRallyButtons(selected);
     updateCamouflageButton(selected);
     updateClearObstacleButton(selected);
+    updateDemolishBridgeButton(selected);
     updateAmbushPanel(selected);
     const onlyHqSelected =
       selected.length === 1 && first?.kind === "headquarters";

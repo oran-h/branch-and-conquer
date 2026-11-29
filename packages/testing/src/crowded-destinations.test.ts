@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFINITIONS, tileCenter } from "@bac/content";
+import { DEFINITIONS, findBridgeSpans, tileCenter } from "@bac/content";
 import {
   createGame,
   distance,
@@ -47,6 +47,9 @@ function emptyMatch(): GameState {
       map.terrain[y * map.width + x] = 0;
       if (map.elevation) map.elevation[y * map.width + x] = 0;
     }
+  // Opening the area removes some bridge tiles: keep only the spans that
+  // are left (#594), or a snapshot of it is refused on restore.
+  state.bridges = findBridgeSpans(map);
   // Idle Artillery reach the enemy headquarters from almost anywhere on the
   // map. Keep it standing so the match cannot end during a scenario.
   for (const hq of state.entities) hq.health = hq.maxHealth = 1_000_000;

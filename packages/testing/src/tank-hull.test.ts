@@ -21,6 +21,8 @@ function field(): GameState {
   const state = createGame();
   state.entities = state.entities.filter((e) => e.kind === "headquarters");
   state.map.terrain.fill(0);
+  // The open field has no bridge tiles, so no bridge spans (#594).
+  state.bridges = [];
   state.map.elevation?.fill(0);
   state.explored[0].fill(1);
   state.explored[1].fill(1);

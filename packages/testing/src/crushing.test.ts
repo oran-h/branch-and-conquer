@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { DEFINITIONS, isInfantry, tileCenter } from "@bac/content";
+import {
+  DEFINITIONS,
+  findBridgeSpans,
+  isInfantry,
+  tileCenter,
+} from "@bac/content";
 import type { Entity, EntityKind, GameState, PlayerId } from "@bac/shared";
 import {
   createGame,
@@ -31,6 +36,8 @@ function scenario(owner: PlayerId = 0, kind: EntityKind = "soldier") {
       state.map.terrain[mirror] = 0;
       state.map.elevation![mirror] = 1;
     }
+  // Only the bridge tiles left outside the cleared area remain spans (#594).
+  state.bridges = findBridgeSpans(state.map);
   const tank = spawnEntity(state, "tank", owner, tileCenter(20, 20));
   const victim = spawnEntity(state, kind, owner === 0 ? 1 : 0, {
     x: tank.x + 500,

@@ -22,6 +22,8 @@ it.each([0, 1] as const)(
       (entity) => entity.kind === "headquarters",
     );
     state.map.terrain.fill(0);
+    // The open field has no bridge tiles, so no bridge spans (#594).
+    state.bridges = [];
     state.map.elevation!.fill(0);
     const origin = tileCenter(25, 22);
     const trooper = spawnEntity(state, "flame-trooper", owner, origin);
@@ -125,6 +127,8 @@ function burstAgainstSquad(owner: PlayerId, offsets: readonly number[]) {
     (entity) => entity.kind === "headquarters",
   );
   state.map.terrain.fill(0);
+  // The open field has no bridge tiles, so no bridge spans (#594).
+  state.bridges = [];
   state.map.elevation!.fill(0);
   const origin = tileCenter(25, 22);
   const trooper = spawnEntity(state, "flame-trooper", owner, origin);

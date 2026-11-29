@@ -22,6 +22,8 @@ export class TerrainRenderer {
   private rocks = new Map<number, Phaser.GameObjects.Image[]>();
   private alpine?: ReturnType<typeof alpineScenery>;
   private bridges: Phaser.GameObjects.Image[] = [];
+  /** Collapsed bridges (#594) when the decks were last built; -1 before. */
+  private collapsedBridges = -1;
   /** Crystal images of each deposit, with the frame each shows while full. */
   private crystals = new Map<
     number,
@@ -363,6 +365,15 @@ export class TerrainRenderer {
    * crystals on those that have run out, and removes sprites of cleared rocks.
    */
   render(state: GameState): void {
+    // A collapsed bridge (#594) is water now: rebuild the decks drawn over
+    // ships from the current terrain, so its deck is no longer among them.
+    const collapsed = state.bridges.filter((span) => span.health === 0).length;
+    if (this.collapsedBridges >= 0 && collapsed !== this.collapsedBridges) {
+      for (const image of this.bridges) image.destroy();
+      this.bridges = [];
+      this.buildBridgeDecks(state.map);
+    }
+    this.collapsedBridges = collapsed;
     for (const [index, images] of this.rocks) {
       if (state.map.terrain[index] === 0) {
         for (const image of images) image.destroy();
@@ -443,6 +454,7 @@ export class TerrainRenderer {
     this.vantageStateKey = "";
     this.rocks.clear();
     this.bridges = [];
+    this.collapsedBridges = -1;
     this.crystals.clear();
     this.depleted.clear();
     this.shown.clear();

@@ -6,6 +6,8 @@ import {
   crystalCreditValue,
   depositTierOf,
   isClearableTerrain,
+  TERRAIN_BRIDGE,
+  TERRAIN_WATER,
 } from "@bac/content";
 import {
   DEFAULT_DIFFICULTY,
@@ -213,17 +215,22 @@ const fail = (reason: string): LoadResult => ({ ok: false, reason });
 
 /**
  * The saved battlefield is the real one: same size, terrain, elevation,
- * vantage points, supply-site catalogue and deposit positions. Three things
+ * vantage points, supply-site catalogue and deposit positions. Four things
  * legitimately change during play. What a deposit still holds is only
  * bounded by what it started with, a Bulldozer turns a clearable obstacle
- * tile into open ground (`systems/clearing.ts`), so a tile may differ from
- * the fresh map only in that one way, and a destroyed loaded Harvester adds a
+ * tile into open ground (`systems/clearing.ts`), a destroyed bridge turns its
+ * span into water (`systems/bridges.ts`, #594), so a tile may differ from the
+ * fresh map only in those two ways, and a destroyed loaded Harvester adds a
  * salvage pile (`systems/outcome.ts`).
  */
 function sameLayout(state: GameState, fresh: GameState): boolean {
   const a = state.map,
     b = fresh.map;
   const clearable = a.id !== "copper-spring";
+  // `restore` has already checked each span against the saved terrain.
+  const collapsed = new Set(
+    state.bridges.filter((s) => s.health === 0).flatMap((s) => s.tiles),
+  );
   // Salvage piles (#136) are added during play where a loaded Harvester is
   // destroyed; restore has already checked each one (`restoreSalvagePiles`).
   // The map's own crystal fields keep their order and positions.
@@ -235,7 +242,10 @@ function sameLayout(state: GameState, fresh: GameState): boolean {
     a.terrain.every(
       (tile, i) =>
         tile === b.terrain[i] ||
-        (clearable && tile === 0 && isClearableTerrain(b.terrain[i] ?? 0)),
+        (clearable && tile === 0 && isClearableTerrain(b.terrain[i] ?? 0)) ||
+        (tile === TERRAIN_WATER &&
+          b.terrain[i] === TERRAIN_BRIDGE &&
+          collapsed.has(i)),
     ) &&
     JSON.stringify(a.elevation) === JSON.stringify(b.elevation) &&
     JSON.stringify(a.vantagePoints) === JSON.stringify(b.vantagePoints) &&

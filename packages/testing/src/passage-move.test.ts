@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFINITIONS, tileCenter } from "@bac/content";
+import { DEFINITIONS, tileCenter, findBridgeSpans } from "@bac/content";
 import {
   createGame,
   hashState,
@@ -33,6 +33,8 @@ function scenario(owner: PlayerId = 0, blocked = true) {
   if (blocked)
     for (let y = 0; y < state.map.height; y++)
       if (y !== gap) state.map.terrain[y * state.map.width + wall] = 1;
+  // The staged terrain decides which bridges exist (#594).
+  state.bridges = findBridgeSpans(state.map);
   const point = (x: number, y: number) =>
     tileCenter(owner === 0 ? x : 2 * wall - x, y);
   const group = [

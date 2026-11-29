@@ -21,6 +21,13 @@ import {
   toggleClearObstacle,
   updateClearHover,
 } from "./clearing";
+import {
+  cancelDemolishBridge,
+  handleDemolishClick,
+  targetingDemolishBridge,
+  toggleDemolishBridge,
+  updateDemolishHover,
+} from "./demolish-bridge";
 import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
 import {
   cancelTunnelPlacement,
@@ -248,6 +255,11 @@ export class BattlefieldInput {
       if (event.repeat || !this.firstDelivery(event)) return;
       if (view.state.outcome === "playing") toggleAttackMove();
     });
+    this.scene.input.keyboard!.on("keydown-J", (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.repeat || !this.firstDelivery(event)) return;
+      if (view.state.outcome === "playing") toggleDemolishBridge();
+    });
     this.scene.input.keyboard!.on("keydown-X", (event: KeyboardEvent) => {
       if (isTextEntryTarget(event.target)) return;
       if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -359,6 +371,11 @@ export class BattlefieldInput {
       if (targetingClearObstacle()) {
         cancelClearObstacle();
         view.message = "Clear obstacle cancelled.";
+        return;
+      }
+      if (targetingDemolishBridge()) {
+        cancelDemolishBridge();
+        view.message = "Demolish bridge cancelled.";
         return;
       }
       if (targetingLineDeploy() || draggingLineDeploy()) {
@@ -561,6 +578,7 @@ export class BattlefieldInput {
     cancelCategoryRally();
     cancelPlacement();
     cancelClearObstacle();
+    cancelDemolishBridge();
     cancelLineDeploy();
     resetProductionBatch();
     this.stopMiddlePan();
@@ -612,10 +630,12 @@ export class BattlefieldInput {
   updatePlacement(): void {
     const placing = Boolean(placingBuilding());
     const clearing = targetingClearObstacle();
+    const demolishing = targetingDemolishBridge();
     const pickingLine = lineDeployPhase() === "picking-end";
     if (
       !placing &&
       !clearing &&
+      !demolishing &&
       !pickingLine &&
       !placingTunnel() &&
       targetingTrench() === undefined &&
@@ -632,6 +652,7 @@ export class BattlefieldInput {
       updateTunnelHover(undefined);
       if (placing) updatePlacementHover(undefined);
       if (clearing) updateClearHover(undefined);
+      if (demolishing) updateDemolishHover(undefined);
       if (pickingLine) updateLineDeployHover(undefined);
       updateTrenchHover(undefined);
       return;
@@ -657,6 +678,7 @@ export class BattlefieldInput {
     const world = this.roundWorld(matrix.applyInverse(x, y));
     if (placing) updatePlacementHover(world);
     if (clearing) updateClearHover(world);
+    if (demolishing) updateDemolishHover(world);
     if (pickingLine) updateLineDeployHover(world);
     updateAmbushHover(world);
     updateTrenchHover(world);
@@ -711,6 +733,7 @@ export class BattlefieldInput {
       handleCategoryRallyClick(start.button, Boolean(this.box), destination) ||
       handleReconClick(start.button, Boolean(this.box), destination) ||
       handleClearClick(start.button, Boolean(this.box), destination) ||
+      handleDemolishClick(start.button, Boolean(this.box), destination) ||
       handleLineDeployClick(
         start.button,
         Boolean(this.box),

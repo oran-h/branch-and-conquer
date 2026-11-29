@@ -88,6 +88,7 @@ const COMMAND_SHAPES: {
   "set-ambush": { entityIds: "ids", center: "point" },
   "cancel-ambush": { entityIds: "ids" },
   attack: { entityIds: "ids", targetId: "id" },
+  "attack-bridge": { entityIds: "ids", bridgeId: "id" },
   escort: { entityIds: "ids", targetId: "id" },
   harvest: { entityIds: "ids", depositId: "id" },
   "clear-obstacle": { entityIds: "ids", tileX: "tileX", tileY: "tileY" },

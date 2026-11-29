@@ -337,6 +337,9 @@ describe("a pin ends when its unit leaves the field (#423)", () => {
       const state = createGame();
       state.entities = state.entities.filter((e) => e.kind === "headquarters");
       state.map.terrain.fill(0);
+      // The terrain no longer has bridge tiles, so it has no bridge spans
+      // either (#594); otherwise a snapshot of it is refused on restore.
+      state.bridges = [];
       const stations = [tileCenter(10, 7), tileCenter(28, 8)] as const;
       state.map.cableCar = { stations: [...stations] };
       for (let y = 6; y <= 9; y++)
@@ -375,6 +378,9 @@ describe("a pin ends when its unit leaves the field (#423)", () => {
       const state = createGame(632);
       state.entities = state.entities.filter((e) => e.kind === "headquarters");
       state.map.terrain.fill(0);
+      // The terrain no longer has bridge tiles, so it has no bridge spans
+      // either (#594); otherwise a snapshot of it is refused on restore.
+      state.bridges = [];
       state.map.elevation!.fill(0);
       exploreAll(state);
       const building = state.garrisons![0]!;

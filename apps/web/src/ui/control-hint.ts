@@ -4,6 +4,7 @@ import { DEFINITIONS, hasWeapon, isHarvester } from "@bac/content";
 import { canRideCableCar, isUnit } from "@bac/simulation";
 import { view } from "../game/session";
 import { targetingClearObstacle } from "../input/clearing";
+import { targetingDemolishBridge } from "../input/demolish-bridge";
 import { settings, updateSettings } from "../settings";
 import { targetingDrone } from "../input/drone";
 import { lineDeployPhase } from "../input/line-deploy";
@@ -65,6 +66,8 @@ function nextAction(
         : "Click open ground near headquarters to build. Esc cancels.";
   if (targetingClearObstacle())
     return "Click a rock obstacle to clear it. Esc cancels.";
+  if (targetingDemolishBridge())
+    return "Click a bridge to demolish it. Esc cancels.";
   const linePhase = lineDeployPhase();
   if (linePhase === "armed")
     return "Click the start of the deployment line. Right-click or Esc cancels.";

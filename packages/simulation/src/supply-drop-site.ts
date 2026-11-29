@@ -1,4 +1,4 @@
-import type { Battlefield, BattlefieldId } from "@bac/shared";
+import type { Battlefield, BattlefieldId, BridgeSpan } from "@bac/shared";
 import {
   BATTLEFIELDS,
   DEFAULT_BATTLEFIELD,
@@ -32,13 +32,15 @@ function mix(seed: number, pair: number): number {
  * region tile chosen by hashing the seed with `p`, and drop 2p + 2 on its
  * half-turn mirror, so each side gets the nearer crate of a pair once. The
  * centre and region belong to `battlefield`; the site depends on the
- * battlefield, `seed` and `k` only.
+ * battlefield, `seed` and `k` only. `bridges` are the match's bridge spans
+ * (#594), so a destroyed bridge does not change the battlefield's region.
  */
 export function supplyDropSite(
   seed: number,
   k: number,
   battlefield: BattlefieldId | Battlefield = DEFAULT_BATTLEFIELD,
   legacyVerdant = false,
+  bridges: readonly Readonly<BridgeSpan>[] = [],
 ): { tileX: number; tileY: number } {
   const id =
     typeof battlefield === "string"
@@ -56,7 +58,7 @@ export function supplyDropSite(
   let region = currentRegion;
   if (id === DEFAULT_BATTLEFIELD) {
     if (typeof battlefield !== "string")
-      region = verdantSupplyRegion(battlefield);
+      region = verdantSupplyRegion(battlefield, bridges);
     else if (legacyVerdant) region = LEGACY_VERDANT_SUPPLY_REGION;
   }
   const mirror = (tile: { tileX: number; tileY: number }) => ({

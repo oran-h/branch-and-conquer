@@ -12,18 +12,21 @@ type View = Pick<GameState, "tick" | "entities" | "events">;
 const entity = (id: number, kind: Entity["kind"]) =>
   ({ id, kind, x: id * 1000, y: 2000 }) as Entity;
 
+// Past 25 event types TypeScript no longer checks a literal with a union
+// `type` member by member, so the literal is asserted as an event.
 const happened = (
   type: BattleEvent["type"],
   id: number,
   tick: number,
-): BattleEvent => ({
-  tick,
-  type,
-  entityId: id,
-  owner: 0,
-  from: { x: id * 1000, y: 2000 },
-  to: { x: id * 1000, y: 2000 },
-});
+): BattleEvent =>
+  ({
+    tick,
+    type,
+    entityId: id,
+    owner: 0,
+    from: { x: id * 1000, y: 2000 },
+    to: { x: id * 1000, y: 2000 },
+  }) as BattleEvent;
 
 /** Renders `frames` frames, one per tick, as the game loop would. */
 function play(tracker: SmokeTracker, view: View, frames: number) {

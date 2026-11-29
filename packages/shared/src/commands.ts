@@ -91,6 +91,11 @@ export type GameCommand =
     })
   | (CommandBase & { type: "patrol"; entityIds: number[]; destination: Point })
   | (CommandBase & { type: "attack"; entityIds: number[]; targetId: number })
+  | (CommandBase & {
+      type: "attack-bridge";
+      entityIds: number[];
+      bridgeId: number;
+    })
   | (CommandBase & { type: "escort"; entityIds: number[]; targetId: number })
   | (CommandBase & { type: "harvest"; entityIds: number[]; depositId: number })
   | (CommandBase & {

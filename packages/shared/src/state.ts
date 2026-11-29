@@ -3,6 +3,7 @@ import type { PlayerId, Point, Battlefield } from "./world";
 import type { Entity, EntityKind, UnitKind } from "./entities";
 import type { GameCommand } from "./commands";
 import type { TunnelConnection } from "./tunnels";
+import type { BridgeSpan } from "./bridges";
 
 /** How a match is played; a skirmish is the default. */
 export type GameMode = "skirmish" | "survival" | "naval" | "laboratory";
@@ -57,6 +58,8 @@ export type BattleEvent = {
    * have none.
    */
   healedId?: number;
+  /** For `bridge-destroyed`: the span that collapsed (#594). */
+  bridgeId?: number;
   from: Point;
   to: Point;
   owner: PlayerId;
@@ -92,7 +95,8 @@ export type BattleEvent = {
         | "airstrike-intercepted"
         | "base-blast"
         | "clear-unreachable"
-        | "obstacle-cleared";
+        | "obstacle-cleared"
+        | "bridge-destroyed";
     }
 );
 
@@ -276,6 +280,8 @@ export interface GameState {
   recons: ReconFlight[];
   mines: CrystalMine[];
   trenches: Trench[];
+  /** Destructible bridge spans (#594), intact and collapsed. */
+  bridges: BridgeSpan[];
   /**
    * Each player's explored tiles, row-major like `map.terrain`: 1 once any of
    * the player's entities has seen the tile. Exploration is permanent.

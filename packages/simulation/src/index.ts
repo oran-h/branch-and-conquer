@@ -116,6 +116,7 @@ export {
   HIDDEN_SOURCE,
   observe,
   pointExplored,
+  seesBridge,
 } from "./observation";
 export {
   researchCheck,
@@ -143,6 +144,7 @@ export {
   walkable,
 } from "./pathfinding";
 export { isClearableTile } from "./systems/clearing";
+export { bridgeAt, canDemolish, validateAttackBridge } from "./systems/bridges";
 export {
   blockedByStructure,
   footprintCovers,

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { tileCenter } from "@bac/content";
+import { tileCenter, findBridgeSpans } from "@bac/content";
 import {
   createGame,
   hashState,
@@ -14,6 +14,8 @@ import { advance } from "./index";
 function fixture(owner: PlayerId) {
   const state = createGame();
   state.map.terrain.fill(0);
+  // The staged terrain decides which bridges exist (#594).
+  state.bridges = findBridgeSpans(state.map);
   const units = state.entities.filter((entity) => entity.owner === owner);
   const soldiers = units.filter(({ kind }) => kind === "soldier");
   const harvester = units.find(({ kind }) => kind === "harvester")!;

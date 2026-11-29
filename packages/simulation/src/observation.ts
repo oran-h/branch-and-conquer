@@ -1,6 +1,17 @@
-import type { Entity, GameState, PlayerId, Point } from "@bac/shared";
+import type {
+  BridgeSpan,
+  Entity,
+  GameState,
+  PlayerId,
+  Point,
+} from "@bac/shared";
 import { isBuilding, tileOf, footprintCovers } from "./buildings/occupancy";
-import { DEFINITIONS, FOOTPRINT } from "@bac/content";
+import {
+  BRIDGE_HEALTH,
+  DEFINITIONS,
+  FOOTPRINT,
+  TERRAIN_BRIDGE,
+} from "@bac/content";
 import { battleDistance } from "./layers";
 import { isExplored } from "./systems/vision";
 import { scanActive } from "./scan";
@@ -96,6 +107,20 @@ export function canObserve(
   return false;
 }
 
+/**
+ * Whether `player` sees a bridge span's real state (#594): like a building's
+ * footprint, as soon as any of its tiles is explored. Bridge visibility is
+ * decided only here, so another sight rule changes this one function.
+ */
+export function seesBridge(
+  state: Readonly<GameState>,
+  player: PlayerId,
+  span: Readonly<BridgeSpan>,
+): boolean {
+  const explored = state.explored[player];
+  return span.tiles.some((tile) => explored[tile] === 1);
+}
+
 /** Discovering either entrance reveals the shared connection and its paired exit. */
 function knownTunnel(
   state: Readonly<GameState>,
@@ -123,6 +148,10 @@ function knownTunnel(
  * - Another player's Base Blast is kept only while its headquarters is seen.
  * - Only the player's own pending commands, credits, research and exploration
  *   are kept.
+ * - A bridge span (#594) shows its real health, and a collapsed span its
+ *   water, only while `seesBridge`: until then it stays intact at full
+ *   health in `bridges` and `map.terrain`. Its `bridge-destroyed` event
+ *   follows the same rule; shots at it follow the entity event rule below.
  * - The supply crate is a public objective: its tile, landing tick and so its
  *   phase and countdown are always kept. Who holds it, and for how long, is
  *   kept only once the player has explored the crate's tile; until then a
@@ -187,6 +216,7 @@ export function observe(
   const seen = (point: Point) => pointExplored(view, player, point);
   const car = state.cableCar;
   const journey = car?.journey;
+  const { bridges, terrain } = observedBridges(view, player);
   const entities = state.entities
     .filter((e) => canObserve(view, player, e))
     .map((e) => {
@@ -228,8 +258,10 @@ export function observe(
     ...state,
     map: {
       ...state.map,
+      terrain,
       deposits: state.map.deposits.filter(seen),
     },
+    bridges,
     ...(car && journey
       ? {
           cableCar: {
@@ -263,6 +295,10 @@ export function observe(
       if (e.owner === player) return [e];
       if (e.type === "ambush-triggered") return [];
       if (concealed(e)) return [];
+      if (e.type === "bridge-destroyed") {
+        const span = state.bridges.find((b) => b.id === e.bridgeId);
+        return span && seesBridge(view, player, span) ? [e] : [];
+      }
       // Which unit the other side healed is kept only while the player can
       // observe that unit, as for a remembered attacker, so no hidden unit's
       // id is given away.
@@ -349,6 +385,30 @@ export function observe(
       },
     }),
   };
+}
+
+/**
+ * Bridges and terrain as `player` knows them (#594): a span they do not see
+ * is intact at full health, so a collapse there leaves bridge tiles. Returns
+ * the state's own arrays when nothing is hidden; never mutates `state`.
+ */
+function observedBridges(
+  state: Readonly<GameState>,
+  player: PlayerId,
+): { bridges: BridgeSpan[]; terrain: number[] } {
+  let terrain = state.map.terrain;
+  let changed = false;
+  const bridges = state.bridges.map((span) => {
+    if (span.health === BRIDGE_HEALTH || seesBridge(state, player, span))
+      return span;
+    changed = true;
+    if (span.health === 0) {
+      if (terrain === state.map.terrain) terrain = [...terrain];
+      for (const tile of span.tiles) terrain[tile] = TERRAIN_BRIDGE;
+    }
+    return { ...span, health: BRIDGE_HEALTH };
+  });
+  return { bridges: changed ? bridges : state.bridges, terrain };
 }
 
 /** The crate as `player` knows it; see `observe`. Never mutates `state`. */

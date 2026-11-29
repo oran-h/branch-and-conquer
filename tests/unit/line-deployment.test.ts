@@ -21,6 +21,7 @@ import {
   tileOf,
   validateCommand,
 } from "../../packages/simulation/src";
+import { findBridgeSpans } from "../../packages/content/src";
 import { view } from "../../apps/web/src/game/session";
 import {
   activeLinePreview,
@@ -46,6 +47,8 @@ function cleanOpenMap(seed = 42) {
       if (state.map.elevation) state.map.elevation[idx] = 0;
     }
   }
+  // Only the bridge tiles left outside the cleared arena remain spans (#594).
+  state.bridges = findBridgeSpans(state.map);
   return state;
 }
 

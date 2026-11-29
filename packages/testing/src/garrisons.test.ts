@@ -34,6 +34,9 @@ function fixture(owner: PlayerId = 0, count = 3) {
     (unit) => unit.kind === "headquarters",
   );
   state.map.terrain.fill(0);
+  // The terrain no longer has bridge tiles, so it has no bridge spans
+  // either (#594); otherwise a snapshot of it is refused on restore.
+  state.bridges = [];
   state.map.elevation!.fill(0);
   state.explored[0].fill(1);
   state.explored[1].fill(1);

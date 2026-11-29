@@ -1,4 +1,5 @@
 import { drawLingeringFlames } from "./flame-effects";
+import type { GameState } from "@bac/shared";
 import { ownSelection } from "../input/own-selection";
 import { GarrisonRenderer } from "./garrisons";
 import type Phaser from "phaser";
@@ -31,6 +32,7 @@ import { DroneSprites } from "./drones";
 import { ReconSprites } from "./recons";
 import { planningRecon } from "../input/recon";
 import { TerrainRenderer } from "./TerrainRenderer";
+import { BridgeRenderer } from "./BridgeRenderer";
 import { AlpineTransit } from "./AlpineTransit";
 import { ShroudRenderer } from "./ShroudRenderer";
 import { TerritoryRenderer } from "./TerritoryRenderer";
@@ -68,6 +70,7 @@ export class BattlefieldRenderer {
   private readonly health: HealthOverlay;
   private readonly pins: PinOverlay;
   private readonly terrain: TerrainRenderer;
+  private readonly bridges: BridgeRenderer;
   private readonly shroud: ShroudRenderer;
   private readonly territory: TerritoryRenderer;
   private readonly alpine: AlpineTransit;
@@ -86,11 +89,8 @@ export class BattlefieldRenderer {
   constructor(private readonly scene: Phaser.Scene) {
     createEntityTextures(scene);
     this.ground = createGround(scene, drawnMap(view.state), view.state.seed);
-    this.terrain = new TerrainRenderer(
-      scene,
-      drawnMap(view.state),
-      view.state.seed,
-    );
+    this.terrain = new TerrainRenderer(scene, seenMap(), view.state.seed);
+    this.bridges = new BridgeRenderer(scene);
     this.alpine = new AlpineTransit(scene, view.state.map);
     this.shroud = new ShroudRenderer(scene);
     this.territory = new TerritoryRenderer(scene);
@@ -147,6 +147,7 @@ export class BattlefieldRenderer {
       reduced,
     );
     this.terrain.render(state);
+    this.bridges.render(state, g);
     this.territory.render(state);
     this.alpine.render(state, interpolation, reduced);
     this.shroud.render(state);
@@ -348,7 +349,7 @@ export class BattlefieldRenderer {
       drawnMap(view.state),
       view.state.seed,
     );
-    this.terrain.reset(drawnMap(view.state), view.state.seed);
+    this.terrain.reset(seenMap(), view.state.seed);
     this.terrain.render(observed());
   }
 
@@ -368,8 +369,19 @@ export class BattlefieldRenderer {
     this.scenery.reset();
     this.garrisons.reset();
     this.salvage.reset();
+    this.bridges.reset();
     this.rebuildTerrain();
     this.alpine.reset(view.state.map);
     this.rain.reset();
   }
+}
+
+/**
+ * The map as drawn (`drawnMap`, #629) with the terrain as the player knows
+ * it, for the bridge decks (#594): a span that collapsed out of sight is
+ * still drawn. Crystal sprites still need every deposit, so only the terrain
+ * comes from `observed`.
+ */
+function seenMap(): GameState["map"] {
+  return { ...drawnMap(view.state), terrain: observed().map.terrain };
 }

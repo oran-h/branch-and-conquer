@@ -96,7 +96,13 @@ export function resolveSupplyDrops(state: GameState): void {
   }
   if (!drop && announces(tick)) {
     const landTick = tick + SUPPLY_DROP.noticeTicks;
-    const site = supplyDropSite(state.seed, dropIndex(landTick), state.map);
+    const site = supplyDropSite(
+      state.seed,
+      dropIndex(landTick),
+      state.map,
+      false,
+      state.bridges,
+    );
     state.supplyDrop = drop = {
       tileX: site.tileX,
       tileY: site.tileY,
@@ -229,7 +235,13 @@ export function restoreSupplyDrop(state: GameState): void {
     // The site is a hash of the seed, so it must be a seed `createGame` sets.
     const seed: unknown = state.seed;
     if (!whole(seed) || seed > 0xffffffff) return false;
-    const site = supplyDropSite(seed, dropIndex(landTick), state.map);
+    const site = supplyDropSite(
+      seed,
+      dropIndex(landTick),
+      state.map,
+      false,
+      state.bridges,
+    );
     return site.tileX === tileX && site.tileY === tileY;
   };
   if (
