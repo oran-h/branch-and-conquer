@@ -31,6 +31,7 @@ import {
   createGame,
   hashState,
   headquarters,
+  inSmoke,
   navigable,
   restore,
   serialize,
@@ -41,7 +42,10 @@ import {
   supplyDropSite,
   walkable,
 } from "@bac/simulation";
-import { damageBridge } from "../../simulation/src/systems/bridges";
+import {
+  damageBridge,
+  inBridgeRange,
+} from "../../simulation/src/systems/bridges";
 import { exploreAll } from "./explore";
 
 /** Terrain codes (content/src/maps/terrain.ts). */
@@ -347,6 +351,137 @@ describe("Artillery against a bridge (#594)", () => {
       type: "attack-bridge",
       bridgeId: span.id,
     });
+  });
+});
+
+/** Shots `unit` fired during the tick just stepped. */
+const shotsThisTick = (state: GameState, unit: Entity) =>
+  state.events.filter(
+    (e) =>
+      e.tick === state.tick - 1 && e.type === "shot" && e.entityId === unit.id,
+  ).length;
+
+describe("weapon set-up before bridge fire (#594, #253)", () => {
+  it("holds fire until set up, keeping order and reload, and sets up again after moving", () => {
+    // Artillery has no set-up time, so the Machine Gunner, the one weapon
+    // with `setupTicks`, stands in for a set-up weapon here.
+    const setup = DEFINITIONS["machine-gunner"].setupTicks!;
+    const state = river();
+    const span = north(state);
+    // 4.5 tiles from the span's west edge: out of its 3400 range.
+    const gunner = spawnEntity(state, "machine-gunner", 0, tileCenter(21, 7));
+    const ordered = { type: "attack-bridge", bridgeId: span.id };
+
+    /** Walks into range, then checks the whole set-up wait tick by tick. */
+    const approachAndSetUp = () => {
+      expect(attackBridge(state, [gunner], span.id).ok).toBe(true);
+      // Closing in: no shot while moving, until it stops in range.
+      const range = DEFINITIONS["machine-gunner"].weapon!.range;
+      const inRange = () => inBridgeRange(gunner, span, state.map.width, range);
+      let moved = gunner.movedAt!;
+      for (
+        let t = 0;
+        t < 300 && !(inRange() && gunner.movedAt === moved);
+        t++
+      ) {
+        moved = gunner.movedAt!;
+        step(state);
+        expect(shotsThisTick(state, gunner)).toBe(0);
+      }
+      expect(inRange()).toBe(true);
+      expect(gunner.movedAt).toBe(moved);
+      // Stood still from `moved` on: it waits `setup` ticks without firing,
+      // its order and reload untouched, then fires on the tick it is set up.
+      const reload = gunner.weapon!.nextAttack;
+      const health = span.health;
+      while (state.tick < moved + setup) {
+        step(state);
+        expect(shotsThisTick(state, gunner)).toBe(0);
+        expect(gunner.movedAt).toBe(moved);
+        expect(gunner.order).toEqual(ordered);
+        expect(gunner.weapon!.nextAttack).toBe(reload);
+      }
+      expect(span.health).toBe(health);
+      step(state);
+      expect(shotsThisTick(state, gunner)).toBe(1);
+      expect(span.health).toBeLessThan(health);
+    };
+
+    approachAndSetUp();
+    // Pulled back out of range and ordered in again: set-up starts over.
+    expect(
+      submitCommand(state, {
+        type: "move",
+        playerId: 0,
+        tick: state.tick,
+        entityIds: [gunner.id],
+        destination: tileCenter(20, 7),
+      }).ok,
+    ).toBe(true);
+    stepUntil(state, () => gunner.order.type === "idle", 300);
+    approachAndSetUp();
+  });
+});
+
+describe("smoke and bridge fire (#594, #630)", () => {
+  // A Sentinel on tile (23,7) has the north span's nearest point, (26000,
+  // 7500) on its west edge, 2500 away: inside its 3000 range. That point is
+  // the aim point the smoke rule judges.
+  const aim = { x: 26 * TILE, y: 7 * TILE + TILE / 2 };
+
+  /** `kind` of blue's on tile (23,7), with a fresh cloud on `cloudTileX`. */
+  function setUp(kind: Entity["kind"], cloudTileX: number) {
+    const state = river();
+    const span = north(state);
+    const shooter = spawnEntity(state, kind, 0, tileCenter(23, 7));
+    state.smokeScreens.push({
+      owner: 1,
+      tileX: cloudTileX,
+      tileY: 7,
+      startTick: state.tick,
+    });
+    expect(attackBridge(state, [shooter], span.id).ok).toBe(true);
+    return { state, span, shooter };
+  }
+
+  it.each([
+    // Cloud on (21,7): the shooter 2000 from its centre, the aim point 4500.
+    ["the shooter is inside and the bridge outside", 21, true, false],
+    // Cloud on (27,7): the shooter 4000 from its centre, the aim point 1500.
+    ["the bridge is inside and the shooter outside", 27, false, true],
+  ] as const)(
+    "holds fire when %s, keeping order and reload",
+    (_, cloudTileX, shooterIn, aimIn) => {
+      const { state, span, shooter } = setUp("soldier", cloudTileX);
+      expect(inSmoke(state, shooter)).toBe(shooterIn);
+      expect(inSmoke(state, aim)).toBe(aimIn);
+      const reload = shooter.weapon!.nextAttack;
+      for (let t = 0; t < 60; t++) {
+        step(state);
+        expect(shotsThisTick(state, shooter)).toBe(0);
+      }
+      expect(span.health).toBe(BRIDGE_HEALTH);
+      expect(shooter.order).toEqual({
+        type: "attack-bridge",
+        bridgeId: span.id,
+      });
+      expect(shooter.weapon!.nextAttack).toBe(reload);
+    },
+  );
+
+  it("fires when shooter and bridge are inside the same cloud", () => {
+    // Cloud on (25,7): the shooter 2000 from its centre, the aim point 500.
+    const { state, span, shooter } = setUp("soldier", 25);
+    expect(inSmoke(state, shooter)).toBe(true);
+    expect(inSmoke(state, aim)).toBe(true);
+    stepUntil(state, () => span.health < BRIDGE_HEALTH, 60);
+  });
+
+  it("does not stop an airborne demolisher in the cloud", () => {
+    const { state, span, shooter } = setUp("aircraft", 21);
+    expect(inSmoke(state, shooter)).toBe(true);
+    expect(inSmoke(state, aim)).toBe(false);
+    stepUntil(state, () => span.health < BRIDGE_HEALTH, 60);
   });
 });
 

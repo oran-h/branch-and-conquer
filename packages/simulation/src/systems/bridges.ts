@@ -28,6 +28,8 @@ import { reveal } from "./camouflage";
 import { bridgeSpotted } from "./siege";
 import { event } from "../events";
 import { isAirborne } from "../targeting";
+import { isSetUp } from "./combat";
+import { smokeBlocksPoint } from "./smoke";
 
 /**
  * Destructible bridges (#594). A bridge span is not an entity: it belongs to
@@ -185,8 +187,9 @@ export function bridgeShotDamage(
  * Carries out an `attack-bridge` order: close in until the weapon reaches
  * the span, then fire on cooldown. A weapon that needs a spotter holds fire,
  * keeping the order, until its side currently sees a tile of the span, as it
- * would at any other target. The order ends when the span is gone or no
- * route brings the unit into range.
+ * would at any other target; it holds fire the same way until set up and
+ * while a smoke edge lies between it and the span. The order ends when the
+ * span is gone or no route brings the unit into range.
  */
 export function updateBridgeAttack(state: GameState, entity: Entity): void {
   if (entity.order.type !== "attack-bridge") return;
@@ -208,7 +211,15 @@ export function updateBridgeAttack(state: GameState, entity: Entity): void {
     }
     const aim = nearestBridgePoint(entity, span, width);
     entity.facing = Math.atan2(aim.y - entity.y, aim.x - entity.x);
+    // Each rule below keeps the order and the reload, as at any other target:
+    // a weapon that needs a spotter waits until its side sees the span; one
+    // that needs setting up waits until the unit has stood still long enough
+    // (see `isSetUp`); and across a smoke edge (#630) it waits until shooter
+    // and aim point are on the same side. The aim point is `aim`, the point
+    // of the span nearest the shooter, which is also where the shot lands.
     if (def.needsSpotter && !bridgeSpotted(state, entity.owner, span)) return;
+    if (!isSetUp(state, entity)) return;
+    if (smokeBlocksPoint(state, entity, aim)) return;
     if (reload.nextAttack > state.tick) return;
     // Firing gives a camouflaged unit away, as at any other target (#321).
     reveal(entity);
