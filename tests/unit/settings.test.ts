@@ -39,6 +39,7 @@ test("valid preferences survive saving and a fresh load, with legacy sound migra
     edgeScroll: false,
     gameSpeed: "slow" as const,
     showControlHints: false,
+    showNextSteps: false,
     teamMarkers: true,
     showAttackRangeRings: false,
   };
@@ -72,6 +73,12 @@ test("an explicit range-ring choice survives a fresh load", () => {
   expect(
     parseSettings({ showAttackRangeRings: "yes" }).showAttackRangeRings,
   ).toBe(true);
+});
+test("the next-steps checklist (#607) is on unless the player turned it off", () => {
+  expect(DEFAULT_SETTINGS.showNextSteps).toBe(true);
+  expect(parseSettings({ volume: 35 }).showNextSteps).toBe(true);
+  expect(parseSettings({ showNextSteps: false }).showNextSteps).toBe(false);
+  expect(parseSettings({ showNextSteps: "no" }).showNextSteps).toBe(true);
 });
 test.each([
   [NaN, 100],

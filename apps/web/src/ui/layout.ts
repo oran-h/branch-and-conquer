@@ -36,6 +36,7 @@ import { tunnelMarkup } from "./tunnel-panel";
 import { eventFeedSection } from "./event-feed-panel";
 import { survivalHud } from "./survival";
 import { tutorialCard } from "./tutorial-card";
+import { nextStepsPanel } from "./next-steps-panel";
 import { topbarBrand } from "./brand-logo";
 import { productionButtons } from "./production-buttons";
 export function mountLayout(root: HTMLElement): void {
@@ -59,6 +60,7 @@ export function mountLayout(root: HTMLElement): void {
       <div id="game" aria-label="Real-time strategy battlefield"></div>
       <div class="battlefield-info">
         <div class="map-heading"><span class="live-dot"></span><span><span id="map-name"></span><small id="map-details"></small><section class="objective"><span class="objective-icon" aria-hidden="true">◇</span><div><h2 id="objective-title">Break their command.</h2><p id="objective-detail">Destroy red HQ · Protect harvesters.</p></div></section></span></div>
+        ${nextStepsPanel()}
         ${eventFeedSection()}
       </div>
       <div class="battlefield-actions">

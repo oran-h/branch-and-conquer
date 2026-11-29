@@ -95,6 +95,39 @@ two-tab ownership handover at one size. It attaches checkpoint timing JSON
 for initial and staged full-army states using actual localStorage, without
 asserting a machine-specific latency threshold.
 
+### Tank crushing (#755)
+
+`systems/crushing.ts` supplies one eligibility predicate for Tank collision
+permission, replanning occupancy and damage. Only exposed, living enemy
+`isInfantry` units outside trenches are eligible. Ordinary terrain/vehicle and
+friendly collision remain. Tank and infantry positions are captured just before
+the unit loop. After all units act, each surviving moving Tank checks swept
+circle contact against eligible infantry, using relative start-to-end motion
+over that tick. Both paths use the same time interval: moving aside before
+contact can save a soldier; moving clear only after contact does not. Contact
+also requires legal ground between the bodies, including diagonal corners.
+A stationary Tank never crushes. A unit leaving containment has no surface
+trajectory until the next tick. There is no crush pursuit order or automatic
+evasion.
+
+Tanks and victims are resolved by stable ID, with health checked again before
+each hit. Damage equals remaining health plus shield and uses `applyDamage`;
+ordinary outcome cleanup counts each loss once. A victim-owned position-only
+`crushed` event drives a short tread/dust effect and annotates the normal
+death feed entry without exposing a hidden Tank ID. Tick-local positions are
+not serialized. Same-build replay and snapshot continuation remain deterministic;
+movement/combat outcomes intentionally differ from pre-crushing builds.
+Existing sequential combat/traffic ordering is not otherwise changed (#343).
+
+A bounded 200-tick control (seed 42, guns held, one moving Tank against nine
+Sentinels) left all standing infantry alive before this change; with crushing,
+nine spaced and nine compactly grouped infantry died. All nine survived when
+given a move-aside order before contact. These controlled cases establish
+avoidability, not overall combat balance. The existing Dog pin prevents that
+escape while it lasts, so Dog/Tank combinations need balance playtesting.
+Cryo freezing is not implemented on this base and its interaction remains
+unvalidated; immobilization must not be assumed to preserve the escape choice.
+
 ## Tick and state model
 
 A tick is 50 ms: the simulation runs at 20 ticks per second. Updates apply queued commands in submission order, process production, update mobile entities in stable entity order, remove destroyed entities, reveal what each side can see, and check the outcome. A unit killed earlier in a tick does not fire later in that tick.

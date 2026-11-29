@@ -14,6 +14,7 @@ import {
   BASE_BLAST_DAMAGE,
   BASE_BLAST_RADIUS,
   BASE_PRICE_HARVESTERS,
+  CLEAR_TICKS,
   DEFINITIONS,
   GARRISON,
   REFINERY_RADIUS_TILES,
@@ -25,6 +26,8 @@ import {
   DRONE_START_STOCK,
   HARVESTER_PRICE_STEP,
   HEALING_CRATE,
+  RAIN_SPEED_PERCENT,
+  RAIN_TICKS,
   RECON_COST,
   RECON_ENDURANCE_TICKS,
   SCAN_COST,
@@ -55,6 +58,15 @@ const WARSHIP = DEFINITIONS.warship;
 const PORT_REPAIR = REPAIR_STATIONS.port!;
 const EFFICIENCY = UPGRADES["production-efficiency"];
 const seconds = (ticks: number) => ticks / TICKS_PER_SECOND;
+/** A readable duration such as "2 min 30 s", "3 min" or "45 s". */
+const duration = (ticks: number) => {
+  const total = Math.round(seconds(ticks));
+  const min = Math.floor(total / 60);
+  const sec = total % 60;
+  return [min ? `${min} min` : "", sec || !min ? `${sec} s` : ""]
+    .filter(Boolean)
+    .join(" ");
+};
 
 export function helpDialog(): string {
   const droneCounters = `Surface units and defenses with drone-intercepting weapons (${escapeHtml(droneCounterNames().join(", "))}) can shoot it down when in range and ready to fire. Interception depends on weapon type, not ordinary air targeting.`;
@@ -77,6 +89,7 @@ export function helpDialog(): string {
       <dt>Dig trench</dt><dd>Select one Sentinel to dig a sandbagged trench on its tile or an open tile within 2 tiles for 60 credits (up to 8 per team). Friendly infantry can enter trenches for 35% damage reduction, while enemy units and vehicles are blocked and must route around. Select Fill trench and click an adjacent friendly trench to remove it and recover half its cost. Right click or Escape cancels targeting.</dd>
       <dt>Bulldozer + right click rock / C</dt><dd>Clear a loose rock into open ground over 3 seconds. Copper Spring cliffs are permanent.</dd>
       <dt>Lakes, forests, and mud</dt><dd>Lakes block ground units and construction, though units can fire across them. Dense forest blocks ground movement. Sparse forests slow ground movement by 30% and mud slows it by 45%. Aircraft fly over these tiles and ships use water and bridges. Buildings require open ground. Ground units can take diagonal steps and may route through slow terrain.</dd>
+      <dt>Rain and weather</dt><dd>The weather follows a fixed repeating cycle, the same for both sides: clear for ${duration(CLEAR_TICKS)}, then rain for ${duration(RAIN_TICKS)}. While it rains, every ground unit moves at ${RAIN_SPEED_PERCENT}% of its speed (${100 - RAIN_SPEED_PERCENT}% slower); ships and aircraft are not affected. Rain stacks with terrain slowdowns such as mud and forest. The header badge shows the current weather and the countdown to the next change.</dd>
       <dt>High ground &amp; vantage points</dt><dd>Units and defenses on high ground gain +1 tile range and +15% damage against lower targets, while uphill fire deals 20% less damage. Securing a hilltop Vantage Point grants +1 extra tile of range on that hill and lets you build Turrets and Sniper Towers within 3 tiles of the beacon.</dd>
       <dt>Rich crystal fields</dt><dd>Violet crystal fields marked with a diamond emblem on the battlefield and minimap appear on contested mid-map or distant ground. Each rich crystal pays 50% more credits (150 credits per Harvester load, 450 per Heavy Harvester load) than standard home crystals. Value is locked in when mined — including if a destroyed Harvester drops its load as salvage — so switching fields mid-load never reprices earlier crystals.</dd>
       <dt>Harvester price</dt><dd>Your first ${countWord(BASE_PRICE_HARVESTERS)} harvest units (Harvesters and Heavy Harvesters, alive or queued) cost their base price; each further one costs ${HARVESTER_PRICE_STEP} credits more than the one before. Losing, selling or cancelling one lowers the price again. The production button shows the next price.</dd>
@@ -110,6 +123,7 @@ export function helpDialog(): string {
       <dt>Supply drops</dt><dd>The first supply crate lands between the two bases, on one of two mirrored tiles that alternate from match to match (on Copper Spring, whose middle is a lake, on the northern or southern shelf), ${seconds(SUPPLY_DROP.firstLandTick)} seconds into the match, then another every ${seconds(SUPPLY_DROP.intervalTicks)} seconds somewhere in the middle of the map. Later crates come in mirrored pairs, so each side gets the nearer crate of a pair once; the sites change from match to match. The status above the minimap and a marker on the battlefield and minimap announce it ${seconds(SUPPLY_DROP.noticeTicks)} seconds before it lands. Keep combat units within ${SUPPLY_DROP.radius / TILE} tiles of the crate, with no enemy combat unit there, for ${seconds(SUPPLY_DROP.captureTicks)} seconds to gain ${SUPPLY_DROP.reward} credits; the count restarts when an enemy combat unit enters the ring or all of yours leave it. The status line and the ring show the crate's state: a solid gold ring when it is open, a dashed white ring when both sides are in it, and the holder's arc with a B or R badge, plus the seconds left, while one side holds it. Who holds a crate shows only once your units have explored its ground: until then it reads as open, and a computer capture as claimed. Harvesters and buildings neither capture nor block a crate. An unclaimed crate disappears after ${seconds(SUPPLY_DROP.lifetimeTicks)} seconds. The computer contests crates too.</dd>
       <dt>Healing crates</dt><dd>Every second crate, the first one ${seconds(SUPPLY_DROP.firstLandTick + SUPPLY_DROP.intervalTicks)} seconds into the match, is a healing crate: it carries a white cross, a green ring shows how far it heals, and the status line names it. Capturing it pays no credits. Instead each of your combat units within ${HEALING_CRATE.radius / TILE} tiles of the crate gains ${HEALING_CRATE.amount} health once, up to its maximum. Harvesters and buildings are not healed.</dd>
       <dt>Headquarters + R</dt><dd>Queue a Sentinel (same rules as its production button)</dd>
+      <dt>Tank crushing</dt><dd>A moving Tank crushes enemy foot soldiers it touches along its path, even through a shield. Move infantry out of its path or keep them in trenches. Friendly units, Attack Dogs and units inside transports, strongpoints, tunnels or cable cars are protected. A stationary Tank does not crush; ordinary movement cannot cross blocked terrain or vehicles.</dd>
       <dt>Headquarters + T</dt><dd>Queue a Tank (same rules as its production button)</dd>
       <dt>Headquarters + C</dt><dd>Queue a Harvester (same rules as its production button)</dd>
       <dt>Production ×1 / ×5 · Shift + click / Shift + R/T/C</dt><dd>Switch the production batch selector to ×5 or hold Shift while clicking or pressing a production shortcut to queue up to 5 units at once (respecting credits, queue limit, and population)</dd>

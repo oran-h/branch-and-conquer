@@ -44,6 +44,7 @@ import { bindMainMenu, returnToMenu } from "./main-menu";
 import { bindFieldManual } from "./help-dialog";
 import { bindSettings } from "./settings-dialog";
 import { bindControlHint } from "./control-hint";
+import { bindNextStepsPanel } from "./next-steps-panel";
 import { bindPersonalBests } from "./personal-bests";
 import { bindResearchButton } from "./research-button";
 import { bindStormButton } from "./storm-status";
@@ -77,6 +78,7 @@ export function bindControls(battle: BattleScene): void {
   bindSettings();
   bindFieldManual();
   bindControlHint();
+  bindNextStepsPanel();
   bindMainMenu(battle);
   bindIdleHarvestersButton(() => battle.camera);
   bindEventFeed(() => battle.camera);

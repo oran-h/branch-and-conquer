@@ -98,7 +98,18 @@ export class EventFeed {
       for (const e of state.events) {
         if (e.tick !== tick) continue;
         if (e.type === "destroyed")
-          this.destroyed(e.entityId, e.owner, e.from, tick);
+          this.destroyed(
+            e.entityId,
+            e.owner,
+            e.from,
+            tick,
+            state.events.some(
+              (c) =>
+                c.type === "crushed" &&
+                c.entityId === e.entityId &&
+                c.tick === tick,
+            ),
+          );
         else if (e.type === "produced" && e.owner === 0) {
           const unit = state.entities.find(
             (entity) => entity.id === e.entityId,
@@ -192,7 +203,13 @@ export class EventFeed {
       });
   }
 
-  private destroyed(id: number, owner: 0 | 1, at: Point, tick: number): void {
+  private destroyed(
+    id: number,
+    owner: 0 | 1,
+    at: Point,
+    tick: number,
+    crushed = false,
+  ): void {
     const known = this.known.get(id);
     if (owner === 0) {
       if (known?.kind === "headquarters") return;
@@ -202,11 +219,11 @@ export class EventFeed {
         });
       else
         this.add("unit-lost", tick, at, {
-          text: `${name(known?.kind, "Unit")} lost`,
+          text: `${name(known?.kind, "Unit")} ${crushed ? "crushed by a Tank" : "lost"}`,
         });
     } else if (known?.kind !== "headquarters")
       this.add("enemy-destroyed", tick, at, {
-        text: `Enemy ${name(known?.kind, "unit")} destroyed`,
+        text: `Enemy ${name(known?.kind, "unit")} ${crushed ? "crushed by a Tank" : "destroyed"}`,
       });
   }
 

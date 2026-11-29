@@ -22,6 +22,7 @@ import {
 } from "./rockets";
 import { drawRocketShot, ROCKET_LAUNCH_HEIGHT } from "./rocket-shot";
 import { drawGrenadeShot } from "./grenade-shot";
+import { drawCrush } from "./crush-effect";
 import { visualUpgradeFor } from "./upgrade-look";
 import {
   drawDestructionFireball,
@@ -75,6 +76,9 @@ export class EffectsRenderer {
     // Tower and the Tank), so a balance change to damage does not change how a
     // unit's shots look or sound.
     for (const e of state.entities) this.kinds.set(e.id, e.kind);
+    const crushed = new Set(
+      state.events.filter((e) => e.type === "crushed").map((e) => e.entityId),
+    );
     const flyers = state.entities.some((e) => altitudeOf(e.kind) > 0);
     for (const event of state.events) {
       if (event.tunnelId !== undefined) continue;
@@ -87,6 +91,10 @@ export class EffectsRenderer {
       );
       const x = event.to.x * scale,
         y = event.to.y * scale - targetLift;
+      if (event.type === "crushed") {
+        drawCrush(g, x, y, age, reduced);
+        continue;
+      }
       const shooter =
         event.type === "shot" ? this.kinds.get(event.entityId) : undefined;
       const shooterLift = shooterLiftOf(event, this.kinds);
@@ -559,7 +567,11 @@ export class EffectsRenderer {
           }
         }
       }
-      if (event.type === "destroyed" && age < DESTRUCTION_LIFETIME) {
+      if (
+        event.type === "destroyed" &&
+        !crushed.has(event.entityId) &&
+        age < DESTRUCTION_LIFETIME
+      ) {
         drawDestructionFireball(
           g,
           x,
