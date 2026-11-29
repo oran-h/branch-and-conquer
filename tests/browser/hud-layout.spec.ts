@@ -17,6 +17,27 @@ async function tabToId(page: Page, targetId: string, maxTabs = 25) {
   );
 }
 
+function resultBackwardActions(downloadAvailable: boolean): string[] {
+  return [
+    ...(downloadAvailable ? ["download-replay"] : []),
+    "watch-replay",
+    "inspect-battlefield",
+    "restart",
+  ];
+}
+
+async function expectShiftTabOrder(page: Page, ids: readonly string[]) {
+  for (const id of ids) {
+    await page.keyboard.press("Shift+Tab");
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe(id);
+    expect(
+      await page
+        .locator(`#${id}`)
+        .evaluate((el) => el.matches(":focus-visible")),
+    ).toBe(true);
+  }
+}
+
 test("checks HUD geometry above the fold and verifies visible native focus on VICTORY / DEFEAT actions", async ({
   page,
 }) => {
@@ -166,23 +187,32 @@ test("checks HUD geometry above the fold and verifies visible native focus on VI
   const menuFocused = await menuBtn.screenshot();
   expect(menuFocused.equals(menuUnfocused)).toBe(false);
 
-  await page.keyboard.press("Shift+Tab");
-  expect(await page.evaluate(() => document.activeElement?.id)).toBe(
+  expect(resultBackwardActions(true)).toEqual([
     "download-replay",
-  );
-  await page.keyboard.press("Shift+Tab");
-  expect(await page.evaluate(() => document.activeElement?.id)).toBe(
     "watch-replay",
-  );
-  await page.keyboard.press("Shift+Tab");
-  expect(await page.evaluate(() => document.activeElement?.id)).toBe(
     "inspect-battlefield",
-  );
-  await page.keyboard.press("Shift+Tab");
-  expect(await page.evaluate(() => document.activeElement?.id)).toBe("restart");
-  expect(await restartBtn.evaluate((el) => el.matches(":focus-visible"))).toBe(
-    true,
-  );
+    "restart",
+  ]);
+  expect(resultBackwardActions(false)).toEqual([
+    "watch-replay",
+    "inspect-battlefield",
+    "restart",
+  ]);
+  const identifiedBuild = await page.evaluate(async () => {
+    const buildInfoPath = "/src/build-info.ts";
+    const replayFilePath = "/src/replay/replay-file.ts";
+    const { BUILD_INFO } = (await import(/* @vite-ignore */ buildInfoPath)) as {
+      BUILD_INFO: { revision: string };
+    };
+    const { knownBuild } = (await import(
+      /* @vite-ignore */ replayFilePath
+    )) as { knownBuild: (build: string) => boolean };
+    return knownBuild(BUILD_INFO.revision);
+  });
+  const downloadReplay = page.locator("#download-replay");
+  if (identifiedBuild) await expect(downloadReplay).toBeVisible();
+  else await expect(downloadReplay).toBeHidden();
+  await expectShiftTabOrder(page, resultBackwardActions(identifiedBuild));
 
   // Play again via Space on natively focused #restart, then trigger DEFEAT.
   await page.keyboard.press("Space");
