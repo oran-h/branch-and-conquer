@@ -13,7 +13,11 @@ import { closeDialogsOnEscape, openPausingDialog } from "./settings-dialog";
 import { bindAlmanac } from "./almanac";
 import { bindLaboratory } from "./laboratory";
 import { startScreenBrand } from "./brand-logo";
-import { skirmishOpenings, chosenOpening } from "./skirmish-openings";
+import {
+  bindSkirmishOpenings,
+  chosenOpening,
+  skirmishOpenings,
+} from "./skirmish-openings";
 import { bindSavedGame, refreshContinue } from "./saved-game-ui";
 import {
   bindReplayFile,
@@ -55,7 +59,6 @@ export function mainMenu(): string {
         ${startScreenBrand()}
         <div class="start-heading-row">
           <h2 id="start-title">Take the field.</h2>
-          <p class="start-intro">Choose your mode, battlefield, and difficulty — then take command.</p>
         </div>
       </header>
       <nav class="start-menu-body" aria-label="Main menu">
@@ -89,7 +92,7 @@ export function mainMenu(): string {
             </div>
             <div class="start-cta-block">
               <p id="setup-summary" class="setup-summary" aria-live="polite"></p>
-              <button id="start" type="button" class="primary-button" disabled>
+              <button id="start" type="button" class="primary-button" aria-describedby="setup-summary" disabled>
                 <span id="start-label">Start skirmish</span>
                 <span class="primary-arrow" aria-hidden="true">↗</span>
               </button>
@@ -139,9 +142,7 @@ export function bindMainMenu(battle: BattleScene): void {
   const selectedMapCard = $("selected-map-card");
   const difficultySection = $("difficulty-section");
   const difficultyHint = $("difficulty-hint");
-  document
-    .querySelector(".skirmish-openings")!
-    .addEventListener("keydown", (event) => event.stopPropagation());
+  bindSkirmishOpenings();
   const difficultyButtons = document.querySelectorAll<HTMLButtonElement>(
     "button[data-difficulty]",
   );

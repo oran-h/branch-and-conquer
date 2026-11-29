@@ -423,9 +423,6 @@
   #start-screen .briefing {
     margin: 10px 0;
   }
-  #start-screen .start-intro {
-    line-height: 1.45;
-  }
   #start-screen .briefing p {
     margin: 6px 0;
   }
@@ -440,11 +437,14 @@
 }
 .skirmish-openings legend {
   color: #d5e3c4;
-  font-size: 12px;
+  font-family: var(--font-display);
+  font-size: 16px;
   font-weight: 600;
 }
 .skirmish-openings legend span {
   color: #a8b69e;
+  font-family: var(--font-body);
+  font-size: 12px;
   font-weight: 400;
   margin-left: 8px;
 }
@@ -461,50 +461,71 @@
   position: absolute;
   opacity: 0;
 }
-.opening-details {
+.opening-card-copy {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 3px;
   height: 100%;
-  padding: 9px;
-  border: 1px solid #a7bc8155;
-  border-radius: 3px;
-  background: #1f2b23;
-  color: #c4cebb;
-  font-size: 11px;
-  line-height: 1.4;
-}
-.opening-details strong {
-  color: #e0eacb;
+  padding: 8px;
+  border: 1px solid var(--border-panel);
+  border-radius: var(--radius-sm);
+  background: var(--surface-card);
+  color: #d5e3c4;
   font-size: 12px;
+  line-height: 1.25;
 }
-.opening-details b {
-  color: #d1e9a3;
-  font-weight: 600;
+.opening-card-copy strong {
+  font-family: var(--font-display);
+  font-size: 17px;
 }
-.opening-description {
-  color: #a8b69e;
+.opening-card-copy > span:not(.opening-check) {
+  padding-inline-end: 12px;
 }
-.opening-card input:checked + .opening-details {
-  border-color: #c9dfaa;
+.opening-check {
+  position: absolute;
+  inset-block-end: 8px;
+  inset-inline-end: 8px;
+  visibility: hidden;
+  color: var(--accent-active);
+}
+.opening-card input:checked + .opening-card-copy {
+  border-color: var(--accent-active);
   background: #33452a;
-  box-shadow: inset 0 3px #c9dfaa;
 }
-.opening-card input:focus-visible + .opening-details {
-  outline: 2px solid #e0eacb;
+.opening-card input:checked + .opening-card-copy .opening-check {
+  visibility: visible;
+}
+.opening-card input:focus-visible + .opening-card-copy {
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+.opening-summary {
+  display: grid;
+  gap: 2px;
+  margin-block-start: 7px;
+  padding: 7px 9px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--surface-recessed);
+  color: #e0eacb;
+  font-size: 14px;
+  line-height: 1.2;
+}
+.opening-summary strong {
+  font-family: var(--font-display);
+  font-size: 17px;
+}
+.opening-summary b {
+  color: var(--accent);
+}
 .skirmish-openings p {
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.4;
   color: #a8b69e;
   margin: 7px 0 0;
 }
 @media (max-height: 899px) {
   #start-screen .start-card[aria-labelledby="start-title"] .briefing {
-    display: none;
-  }
-  .opening-description {
     display: none;
   }
 }
@@ -519,9 +540,8 @@
   width: min(820px, calc(100vw - 48px));
 }
 @media (max-height: 740px) {
-  .opening-details {
+  .opening-card-copy {
     padding: 6px 8px;
-    gap: 3px;
   }
 }
 
@@ -530,13 +550,6 @@
   .start-card[aria-labelledby="start-title"]:has(#continue-game:not([hidden]))
   .briefing {
   display: none;
-}
-@media (max-height: 899px) {
-  #start-screen
-    .start-card[aria-labelledby="start-title"]:has(#continue-game:not([hidden]))
-    .start-intro {
-    display: none;
-  }
 }
 @media (max-height: 740px) {
   #start-screen
@@ -598,7 +611,7 @@
 
 .setup-label {
   font-family: var(--font-display);
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 700;
   letter-spacing: 1.2px;
   text-transform: uppercase;
@@ -607,9 +620,13 @@
 
 .setup-hint {
   margin: 0;
-  font-size: 11.5px;
+  font-size: 13px;
   line-height: 1.38;
   color: var(--muted);
+}
+
+#start-screen .difficulty-choice {
+  font-size: 14px;
 }
 
 /* Selected Battlefield Preview Card */
@@ -679,7 +696,7 @@
 .selected-map-text strong {
   display: block;
   font-family: var(--font-display);
-  font-size: 20px;
+  font-size: 24px;
   font-weight: 700;
   letter-spacing: 0.6px;
   text-transform: uppercase;
@@ -689,7 +706,7 @@
 
 .selected-map-text p {
   margin: 3px 0 0;
-  font-size: 11.5px;
+  font-size: 13px;
   line-height: 1.35;
   color: #c8d6bf;
 }
@@ -780,7 +797,7 @@
 
 .mode-name {
   font-family: var(--font-display);
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 700;
   letter-spacing: 0.4px;
   text-transform: uppercase;
@@ -846,24 +863,26 @@
   color: var(--gold-cost);
 }
 
-/* Unified Start CTA + Summary */
+/* The launch control keeps a spoken setup summary. */
 .start-cta-block {
   display: flex;
   flex-direction: column;
-  gap: 6px;
   margin-top: auto;
 }
 
 .setup-summary {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
   margin: 0;
-  font-family: var(--font-display);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 1px;
-  text-transform: uppercase;
-  color: var(--accent);
-  font-variant-numeric: tabular-nums;
-  text-align: center;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+#start-label {
+  font-size: 22px;
+  line-height: 1;
 }
 
 /* Secondary Utility Footer */
@@ -890,7 +909,7 @@
 
 #start-screen .menu-utility-bar .secondary-button {
   padding: 7px 12px;
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 #start-screen .learn-button {
@@ -1098,7 +1117,7 @@
     gap: 5px;
   }
   #start-screen .selected-map-text strong {
-    font-size: 18px;
+    font-size: 22px;
   }
   #start-screen .menu-utility-bar {
     margin-top: 10px;
@@ -1126,9 +1145,6 @@
   #start-screen .start-card-wide h2 {
     font-size: 28px;
   }
-  #start-screen .start-intro {
-    font-size: 12px;
-  }
   #start-screen .start-columns {
     gap: 14px;
     margin-top: 8px;
@@ -1154,7 +1170,7 @@
     gap: 5px;
   }
   #start-screen .selected-map-text strong {
-    font-size: 16px;
+    font-size: 20px;
   }
   #start-screen .setup-section {
     padding: 6px 9px;
@@ -1163,9 +1179,6 @@
   #start-screen .skirmish-openings {
     padding: 6px 9px;
     gap: 4px;
-  }
-  #start-screen .opening-option {
-    padding: 4px 8px;
   }
   #start-screen .continue-button {
     padding: 6px 10px;
@@ -1176,6 +1189,16 @@
   #start-screen .menu-utility-bar {
     margin-top: 7px;
     padding-top: 6px;
+  }
+}
+
+@media (max-height: 740px) {
+  #start-screen .selected-map-visual {
+    max-height: 106px;
+  }
+  .opening-summary {
+    margin-block-start: 5px;
+    padding-block: 5px;
   }
 }
 
