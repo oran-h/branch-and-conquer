@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { PlayerId } from "@bac/shared";
+import { TERRAIN_ROCK, type PlayerId } from "@bac/shared";
 import { tileCenter, tunnelLength } from "@bac/content";
 import {
   hashState,
@@ -113,5 +113,76 @@ describe("tunnel exits blocked by trenches (#826)", () => {
     advance(g.s, 200);
     expect(a.unit.tunnel?.progress).toBe(tunnelLength(g.t.route));
     expect(a.unit.tunnel?.entry).toBe(0);
+  });
+});
+
+describe("tunnels sealed at both ends (#826)", () => {
+  const ALL = [...CARDINAL, ...DIAGONAL];
+
+  it.each([0, 1] as const)(
+    "brings player %i's traveler up near the far end instead of bouncing forever",
+    (owner) => {
+      const g = tunnelGame(owner),
+        a = entrant(g, owner, 0);
+      expect(submitCommand(g.s, a.command).ok).toBe(true);
+      for (let i = 0; i < 20 && !a.unit.tunnel; i++) advance(g.s, 1);
+      expect(a.unit.tunnel).toBeDefined();
+      // Seal both ends once the unit is underground: the far end with the
+      // enemy's 8 trenches (its whole limit) and the near end with rock.
+      const enemy = owner === 0 ? 1 : 0;
+      trenchesAround(g, g.end, enemy, ALL);
+      const { width } = g.s.map;
+      for (const [dx, dy] of ALL)
+        g.s.map.terrain[(g.start.tileY + dy) * width + g.start.tileX + dx] =
+          TERRAIN_ROCK;
+      advance(g.s, 40);
+      const copy = restore(serialize(g.s));
+      advance(g.s, 400);
+      advance(copy, 400);
+      expect(hashState(copy)).toBe(hashState(g.s));
+      expect(a.unit.tunnel).toBeUndefined();
+      expect(a.unit.order.type).toBe("idle");
+      // It comes up beside the far end, outside the sealed ring.
+      const tileX = Math.floor(a.unit.x / 1000),
+        tileY = Math.floor(a.unit.y / 1000);
+      expect(
+        Math.max(Math.abs(tileX - g.end.tileX), Math.abs(tileY - g.end.tileY)),
+      ).toBeLessThanOrEqual(2);
+      // And it takes orders again.
+      expect(
+        submitCommand(g.s, {
+          type: "stop",
+          playerId: owner,
+          tick: g.s.tick,
+          entityIds: [a.unit.id],
+        }).ok,
+      ).toBe(true);
+    },
+  );
+
+  it("still turns back when only the far end is sealed", () => {
+    const g = tunnelGame(),
+      a = entrant(g, 0, 0);
+    trenchesAround(g, g.end, 1, ALL);
+    expect(submitCommand(g.s, a.command).ok).toBe(true);
+    advance(g.s, 400);
+    expect(a.unit.tunnel).toBeUndefined();
+    expect(
+      Math.abs(Math.floor(a.unit.x / 1000) - g.start.tileX),
+    ).toBeLessThanOrEqual(1);
+  });
+
+  it("brings survivors of a collapse up even when their origin end is sealed", () => {
+    const g = tunnelGame(),
+      a = entrant(g, 0, 0);
+    expect(submitCommand(g.s, a.command).ok).toBe(true);
+    for (let i = 0; i < 20 && !a.unit.tunnel; i++) advance(g.s, 1);
+    expect(a.unit.tunnel).toBeDefined();
+    trenchesAround(g, g.start, 1, ALL);
+    g.s.entities.find((e) => e.id === g.t.entrances[1])!.health = 0;
+    advance(g.s, 3);
+    expect(a.unit.tunnel).toBeUndefined();
+    expect(a.unit.health).toBeGreaterThan(0);
+    expect(g.s.tunnels).toHaveLength(0);
   });
 });

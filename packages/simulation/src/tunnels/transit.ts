@@ -20,7 +20,12 @@ import { event } from "../events";
 import { distance } from "../geometry";
 import { battleDistance, tunnelEligible } from "../layers";
 import { setOrder } from "../orders";
-import { findPath, walkable } from "../pathfinding";
+import {
+  findPath,
+  mirroredFor,
+  nearestWalkable,
+  walkable,
+} from "../pathfinding";
 import { moveIntoArea } from "../systems/movement";
 import { releaseHealPulse, treatWounded } from "../systems/healing";
 import { tunnelForEntrance } from "./construction";
@@ -130,13 +135,54 @@ const CORNER_EXITS = [
  */
 type ExitResult = "exited" | "occupied" | "sealed";
 
+function endPoint(t: TunnelConnection, end: 0 | 1) {
+  return end === 0 ? t.route[0]! : t.route.at(-1)!;
+}
+
+/** Whether `e` could stand on an exit tile of `end`, ignoring other units. */
+function endSealed(
+  state: GameState,
+  e: Entity,
+  t: TunnelConnection,
+  end: 0 | 1,
+): boolean {
+  const origin = endPoint(t, end);
+  const tx = Math.floor(origin.x / TILE),
+    ty = Math.floor(origin.y / TILE);
+  return ![...SIDE_EXITS, ...CORNER_EXITS].some(
+    ([dx, dy]) =>
+      walkable(state, tx + dx, ty + dy, e) &&
+      canTraverseElevation(state, tx, ty, tx + dx, ty + dy),
+  );
+}
+
+/**
+ * Brings `e` up on the nearest tile it can stand on around `end` (#826).
+ * Only for a traveler that can't use any exit tile at either end, so it
+ * isn't stuck underground and refusing orders for the rest of the match.
+ */
+function surfaceNear(
+  state: GameState,
+  e: Entity,
+  t: TunnelConnection,
+  end: 0 | 1,
+): boolean {
+  const spot = nearestWalkable(state, endPoint(t, end), e, mirroredFor(e));
+  if (!spot) return false;
+  delete e.tunnel;
+  e.x = spot.x;
+  e.y = spot.y;
+  setOrder(e, { type: "idle" });
+  return true;
+}
+
 function exitAt(
   state: GameState,
   e: Entity,
   t: TunnelConnection,
   end: 0 | 1,
 ): ExitResult {
-  const origin = end === 0 ? t.route[0]! : t.route.at(-1)!;
+  const origin = endPoint(t, end);
   const tx = Math.floor(origin.x / TILE),
     ty = Math.floor(origin.y / TILE);
   let standable = false;
@@ -181,8 +227,13 @@ export function maintainTunnels(state: GameState, construction = false): void {
     if (t.collapsed) {
       for (const e of entrances) if (e) e.health = 0;
       for (const e of state.entities)
-        if (e.health > 0 && e.tunnel?.id === t.id)
-          exitAt(state, e, t, e.tunnel.entry);
+        if (
+          e.health > 0 &&
+          e.tunnel?.id === t.id &&
+          exitAt(state, e, t, e.tunnel.entry) === "sealed"
+        )
+          // The tunnel is gone, so its origin end is the only way out.
+          surfaceNear(state, e, t, e.tunnel.entry);
     } else if (construction)
       for (const e of entrances) if (e && e.construction > 0) e.construction--;
   }
@@ -248,6 +299,11 @@ export function updateTunnelUnit(
     const result = exitAt(state, e, t, transit.entry === 0 ? 1 : 0);
     if (result === "exited") return;
     if (result === "sealed") {
+      // Both ends sealed: going back would only bounce forever (#826).
+      if (endSealed(state, e, t, transit.entry)) {
+        surfaceNear(state, e, t, transit.entry === 0 ? 1 : 0);
+        return;
+      }
       // The far end can never be left, so head back to the other end
       // instead of waiting underground forever (#826).
       transit.entry = transit.entry === 0 ? 1 : 0;
