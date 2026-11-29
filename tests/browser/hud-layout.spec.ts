@@ -246,11 +246,10 @@ test("keeps populated 5/5 production queue and Select combat units clear of the 
   for (let i = 0; i < 5; i++) {
     await page.locator("#produce-soldier").click();
   }
-
-  // Pause immediately so queue items stay at 5/5 while checking geometry
-  // across selections and tabs.
-  await page.getByRole("button", { name: /^Pause/ }).click();
   await expect(page.locator("#queue-count")).toHaveText("5 / 5");
+
+  // Pause so queue items stay at 5/5 while checking geometry across selections and tabs.
+  await page.getByRole("button", { name: /^Pause/ }).click();
 
   const sentinelId = await page.evaluate(async () => {
     const session = "/src/game/session.ts";
@@ -292,7 +291,7 @@ test("keeps populated 5/5 production queue and Select combat units clear of the 
   for (const selection of selections) {
     if (selection.label === "sentinel") {
       await page.getByRole("button", { name: /^Resume/ }).click();
-      await expect(page.locator("#pause-banner")).toBeHidden();
+      await expect(page.locator("#paused-banner")).toBeHidden();
     }
     const target = await page.evaluate(
       (id) => window.__BAC__!.screenPoint(id)!,
