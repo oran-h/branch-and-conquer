@@ -2,6 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import { restartFromPause } from "./match-controls";
 import { wheelZoomFactor } from "../../apps/web/src/camera/wheel-zoom";
+import { TICKS_PER_SECOND } from "../../packages/shared/src/index";
+import type { view as View } from "../../apps/web/src/game/session";
 
 /** One wheel event's zoom factor (#500): `deltaY` > 0 zooms out. */
 const wheelStep = (deltaY: number) =>
@@ -482,6 +484,68 @@ test("a finished turret guards the base", async ({ page }, testInfo) => {
   await page.screenshot({
     path: `output/playwright/turret-built-${testInfo.project.name}.png`,
   });
+});
+
+test("a selected building's repair countdown pauses and resumes with the match", async ({
+  page,
+}) => {
+  const turret = await finishedTurret(page);
+  await page.evaluate(async (id) => {
+    const session = "/src/game/session.ts";
+    const { view }: { view: typeof View } = await import(
+      /* @vite-ignore */ session
+    );
+    const building = view.state.entities.find((entity) => entity.id === id)!;
+    building.health = Math.floor(building.maxHealth / 2);
+    view.state.players[0].credits = 10000;
+  }, turret.id);
+
+  await page.getByRole("button", { name: /^Resume/ }).click();
+  await expect(page.locator("#paused-banner")).toBeHidden();
+  const point = await page.evaluate(
+    (id) => window.__BAC__!.screenPoint(id)!,
+    turret.id,
+  );
+  await page.mouse.click(point.x, point.y);
+  await expect(page.locator("#selection-description")).toHaveText(
+    "Guarding · fires at enemies in range",
+  );
+  await page.locator("#repair").click();
+  await expect(page.locator("#selection-description")).toContainText(
+    "Repairing · 10s remaining",
+  );
+
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await expect(page.getByRole("button", { name: /^Resume/ })).toBeVisible();
+  const paused = (await state(page)).entities.find(
+    (entity) => entity.id === turret.id,
+  )!;
+  const pausedRemaining = paused.repair!.remaining;
+  const pausedDescription = await page
+    .locator("#selection-description")
+    .textContent();
+  await page.waitForTimeout(100);
+  expect(
+    (await state(page)).entities.find((entity) => entity.id === turret.id)!
+      .repair!.remaining,
+  ).toBe(pausedRemaining);
+  await expect(page.locator("#selection-description")).toHaveText(
+    pausedDescription!,
+  );
+
+  await page.getByRole("button", { name: /^Resume/ }).click();
+  await expect(page.locator("#paused-banner")).toBeHidden();
+  await page.evaluate(
+    (ticks) => window.__BAC__!.advance(ticks),
+    TICKS_PER_SECOND,
+  );
+  const resumed = (await state(page)).entities.find(
+    (entity) => entity.id === turret.id,
+  )!;
+  expect(resumed.repair!.remaining).toBeLessThan(pausedRemaining);
+  await expect(page.locator("#selection-description")).toContainText(
+    `Repairing · ${Math.ceil(resumed.repair!.remaining / TICKS_PER_SECOND)}s remaining`,
+  );
 });
 
 test("restart clears a finished turret and the build cooldown", async ({

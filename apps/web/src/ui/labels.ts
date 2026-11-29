@@ -64,7 +64,8 @@ export function describeOrder(entity: Entity, state?: GameState): string {
     const done = Math.floor(((total - entity.construction) / total) * 100);
     return `Under construction · ${done}% · ${entity.kind === "tunnel-entrance" ? "protected from enemy attacks until both entrances finish" : "inactive until complete"}`;
   }
-  if (entity.repair) return "Repairing · health restores over time";
+  if (entity.repair)
+    return `Repairing · ${Math.max(1, Math.ceil(entity.repair.remaining / TICKS_PER_SECOND))}s remaining`;
   if (entity.kind === "storm-beacon")
     return (entity.charge ?? 0) > 0
       ? `Charging the storm · ready in ${Math.ceil((entity.charge ?? 0) / TICKS_PER_SECOND)} s`
