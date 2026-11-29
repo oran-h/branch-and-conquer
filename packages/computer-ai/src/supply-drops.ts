@@ -4,12 +4,21 @@ import {
   type GameCommand,
   type GameState,
   type PlayerId,
+  type Point,
 } from "@bac/shared";
 import { SUPPLY_DROP, tileCenter } from "@bac/content";
 import { distance } from "@bac/simulation";
 
 /** Fighters the opponent commits to an announced or landed crate. */
 const SQUAD_SIZE = 3;
+
+function orderedToSite(unit: Entity, site: Point): boolean {
+  return (
+    unit.order.type === "attack-move" &&
+    Math.abs(unit.order.destination.x - site.x) <= TILE &&
+    Math.abs(unit.order.destination.y - site.y) <= TILE
+  );
+}
 
 /** Existing crate orders/holders, derived from state so no AI memory is needed. */
 export function committedToSupplyDrop(
@@ -19,10 +28,34 @@ export function committedToSupplyDrop(
   if (!state.supplyDrop) return false;
   const site = tileCenter(state.supplyDrop.tileX, state.supplyDrop.tileY);
   return (
-    (unit.order.type === "attack-move" &&
-      Math.abs(unit.order.destination.x - site.x) <= TILE &&
-      Math.abs(unit.order.destination.y - site.y) <= TILE) ||
-    distance(unit, site) <= SUPPLY_DROP.radius
+    orderedToSite(unit, site) || distance(unit, site) <= SUPPLY_DROP.radius
+  );
+}
+
+/** Keep only the objective squad; incidental nearby fighters remain available. */
+export function retainedSupplyDropSquad(
+  state: Readonly<GameState>,
+  fighters: readonly Entity[],
+  busy: ReadonlySet<number>,
+): Set<number> {
+  if (!state.supplyDrop) return new Set();
+  const site = tileCenter(state.supplyDrop.tileX, state.supplyDrop.tileY);
+  return new Set(
+    fighters
+      .filter(
+        (e) =>
+          !busy.has(e.id) &&
+          (e.order.type === "idle" || e.order.type === "attack-move") &&
+          committedToSupplyDrop(state, e),
+      )
+      .sort(
+        (a, b) =>
+          Number(orderedToSite(b, site)) - Number(orderedToSite(a, site)) ||
+          distance(a, site) - distance(b, site) ||
+          a.id - b.id,
+      )
+      .slice(0, SQUAD_SIZE)
+      .map((e) => e.id),
   );
 }
 

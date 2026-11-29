@@ -62,6 +62,56 @@ const ordered = (commands: GameCommand[], id: number) =>
   );
 
 describe.each([0, 1] as const)("Hard crate contesting, owner %i", (owner) => {
+  it("retains only three at a live crate and leaves excess fighters available to combat", () => {
+    const { state, fighters, ai } = field(owner, 10);
+    // The second crate is live at both owners' next attack tick (2500/2700).
+    const landTick = SUPPLY_DROP.firstLandTick + SUPPLY_DROP.intervalTicks;
+    const tile = supplyDropSite(state.seed, 1);
+    const site = tileCenter(tile.tileX, tile.tileY);
+    state.supplyDrop = { ...tile, landTick, holder: null, progress: 0 };
+    const profile = DIFFICULTY_PROFILES.hard;
+    state.tick = firstPressureTick(state, owner, profile.firstAttackTick);
+    while (state.tick < landTick) state.tick += profile.attackIntervalTicks;
+    expect(state.tick).toBeLessThan(landTick + SUPPLY_DROP.lifetimeTicks);
+    fighters.forEach((unit, i) => {
+      unit.x = site.x + (i + 1) * 100;
+      unit.y = site.y;
+      unit.order = { type: "idle" };
+    });
+    // Existing objective orders outrank closer incidental holders. The two
+    // nearest idle holders tie on distance, so only the lower ID is retained.
+    fighters[0]!.x = site.x + 1200;
+    fighters[1]!.x = site.x - 1200;
+    fighters[0]!.order = { type: "attack-move", destination: site };
+    fighters[1]!.order = { type: "attack-move", destination: site };
+    fighters[3]!.x = fighters[2]!.x;
+    const retained = (commands: GameCommand[]) =>
+      fighters
+        .filter((unit) => ordered(commands, unit.id).length === 0)
+        .map((unit) => unit.id);
+    const commands = ai.commands(state, owner);
+    expect(retained(commands)).toEqual(fighters.slice(0, 3).map((e) => e.id));
+    const excess = fighters.slice(3).map((e) => e.id);
+    expect(
+      commands
+        .filter((c) => c.type === "attack-move")
+        .flatMap((c) => ("entityIds" in c ? c.entityIds : [])),
+    ).toEqual(expect.arrayContaining(excess));
+    // Selection survives restoration and reversed storage without changing
+    // the ordinary combat planners' own squad-size thresholds.
+    const restored = restore(serialize(state));
+    restored.entities.reverse();
+    expect(retained(ai.commands(restored, owner))).toEqual(retained(commands));
+    for (const command of commands)
+      expect(submitCommand(state, command)).toEqual({ ok: true });
+    step(state);
+    for (const unit of fighters.slice(3)) {
+      expect(unit.order.type).toBe("attack-move");
+      if (unit.order.type === "attack-move")
+        expect(distance(unit.order.destination, site)).toBeGreaterThan(1000);
+    }
+  });
+
   it("reserves a legal squad before scouting and retains it through landing and restore", () => {
     const { state, fighters, site, ai } = field(owner);
     const commands = ai.commands(state, owner);

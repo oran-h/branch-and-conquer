@@ -51,7 +51,7 @@ export {
   reconCommands,
   reconRoute,
 } from "./recon-route";
-import { committedToSupplyDrop, supplyDropCommands } from "./supply-drops";
+import { retainedSupplyDropSquad, supplyDropCommands } from "./supply-drops";
 import { withGarrisonPlan } from "./garrisons";
 import { navyPlan } from "./navy";
 import { frontierPlan } from "./frontier";
@@ -612,18 +612,9 @@ export class SkirmishOpponent implements OpponentStrategy {
     const crateDefense = Boolean(
       threat || homeAirThreat(hq, harvesters, airThreats),
     );
-    const crateSquad = new Set(
-      !crateDefense
-        ? fighters
-            .filter(
-              (e) =>
-                !busy.has(e.id) &&
-                (e.order.type === "idle" || e.order.type === "attack-move") &&
-                committedToSupplyDrop(seen, e),
-            )
-            .map((e) => e.id)
-        : [],
-    );
+    const crateSquad = crateDefense
+      ? new Set<number>()
+      : retainedSupplyDropSquad(seen, fighters, busy);
     const combatPlan = planHardCombatOrders(
       seen,
       base,
