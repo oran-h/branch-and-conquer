@@ -4,7 +4,13 @@ Real screenshots of the deployed game, newest first. Each distinct production co
 
 [Play production](https://branch-and-conquer.david-kalmanson.workers.dev/) · [Course repository](https://github.com/dk8827/branch-and-conquer)
 
-250 captured versions · Pages: [1](README.md) · [2](gallery-2.md) · [3](gallery-3.md) · [4](gallery-4.md) · **5** · [6](gallery-6.md) · [7](gallery-7.md) · [8](gallery-8.md) · [9](gallery-9.md) · [10](gallery-10.md) · [11](gallery-11.md) · [12](gallery-12.md) · [13](gallery-13.md)
+251 captured versions · Pages: [1](README.md) · [2](gallery-2.md) · [3](gallery-3.md) · [4](gallery-4.md) · **5** · [6](gallery-6.md) · [7](gallery-7.md) · [8](gallery-8.md) · [9](gallery-9.md) · [10](gallery-10.md) · [11](gallery-11.md) · [12](gallery-12.md) · [13](gallery-13.md)
+
+## 2026-11-25 · 4ab905f
+
+[Source revision](https://github.com/dk8827/branch-and-conquer/commit/4ab905f53352b5e0e9f07c51f1b736abeef21f1b) · [Capture metadata](captures/4ab905f53352b5e0e9f07c51f1b736abeef21f1b.json)
+
+![Production game at 4ab905f](images/4ab905f53352b5e0e9f07c51f1b736abeef21f1b.jpg)
 
 ## 2026-11-25 · d60b120
 
@@ -119,11 +125,5 @@ Real screenshots of the deployed game, newest first. Each distinct production co
 [Source revision](https://github.com/dk8827/branch-and-conquer/commit/441bc8206b059a5092d4bb91cdbbf094467cb3c0) · [Capture metadata](captures/441bc8206b059a5092d4bb91cdbbf094467cb3c0.json)
 
 ![Production game at 441bc82](images/441bc8206b059a5092d4bb91cdbbf094467cb3c0.jpg)
-
-## 2026-11-25 · a4d0549
-
-[Source revision](https://github.com/dk8827/branch-and-conquer/commit/a4d0549c9c6be84ea87ebe331a0b3cac5bf8cffd) · [Capture metadata](captures/a4d0549c9c6be84ea87ebe331a0b3cac5bf8cffd.json)
-
-![Production game at a4d0549](images/a4d0549c9c6be84ea87ebe331a0b3cac5bf8cffd.jpg)
 
 Pages: [1](README.md) · [2](gallery-2.md) · [3](gallery-3.md) · [4](gallery-4.md) · **5** · [6](gallery-6.md) · [7](gallery-7.md) · [8](gallery-8.md) · [9](gallery-9.md) · [10](gallery-10.md) · [11](gallery-11.md) · [12](gallery-12.md) · [13](gallery-13.md)
