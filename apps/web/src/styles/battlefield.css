@@ -139,12 +139,19 @@
   justify-content: space-between;
   gap: 5px;
 }
+/* The canvas keeps its drawing's proportions (#786): it takes its width from
+   its own aspect ratio, up to the dock's width, so when a narrow window caps
+   its height it narrows and centres instead of stretching sideways. Pointer
+   mapping measures the content box (#331), so clicks still match the tiles. */
 .minimap {
   display: block;
-  flex: 1 1 auto;
+  flex: 0 1 auto;
+  align-self: center;
   min-width: 0;
-  width: 100%;
+  max-width: 100%;
+  width: auto;
   height: auto;
+  margin-inline: auto;
   border: 2px solid #55614f;
   border-radius: 3px;
   background: #111c14;
