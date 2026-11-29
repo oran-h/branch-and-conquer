@@ -11,6 +11,7 @@ import {
   mountBoonieHat,
   mountMachineGun,
 } from "../sprite-baker/gunner-kit.js";
+import { mountFlameWand, mountFuelTanks } from "../sprite-baker/flame-kit.js";
 import { PROPS } from "../sprite-baker/props.js";
 
 const SOLDIER_URL = new URL(
@@ -688,6 +689,12 @@ export async function loadTacticalSoldier(
     mountBoonieHat(model);
     mountBandolier(model);
   } else mountTacticalHeadgear(model, kind, team, upgraded);
+  // The Flame Trooper (#718, #749): twin fuel tanks on the back and a
+  // flamethrower wand in place of the rifle.
+  if (kind === "flame-trooper") {
+    mountFlameWand(model);
+    mountFuelTanks(model);
+  }
   if (upgraded && (kind === "soldier" || kind === "shielded-sentinel")) {
     mountVeteranArmorKit(model, team);
   }
@@ -802,6 +809,9 @@ export async function loadTacticalSoldier(
         if (kind === "medic") {
           mat.color.set(pal.main);
           mat.roughness = 0.48;
+        } else if (kind === "flame-trooper") {
+          mat.color.set("#4a4b3c");
+          mat.roughness = 0.7;
         } else if (kind === "grenadier" || kind === "machine-gunner") {
           mat.color.set("#424b2d");
           mat.roughness = 0.68;

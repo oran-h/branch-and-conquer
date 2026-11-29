@@ -1,6 +1,6 @@
 @media (min-height: 900px) {
   .command-layout {
-    grid-template-columns: minmax(0, 1fr) 336px;
+    grid-template-columns: minmax(0, 1fr) var(--sidebar-width, 336px);
   }
   .sidebar {
     padding: 0 14px;
@@ -79,10 +79,11 @@
   }
 }
 /* Below the 1366 px desktop size the wordmark gives its room to the control
-   hint, which otherwise shrinks to a sliver (#465). The B mark stays, and the
-   link keeps its accessible name. */
+   hint, which otherwise shrinks to a sliver (#465). The crest stays, and the
+   link keeps its accessible name from its aria-label. Named directly so a
+   change to the logo markup cannot silently stop matching (#760). */
 @media (max-width: 1365px) {
-  .brand > span:not(.brand-mark) {
+  .brand .brand-wordmark {
     display: none;
   }
 }
@@ -104,7 +105,7 @@
     gap: 15px;
   }
   .command-layout {
-    grid-template-columns: minmax(0, 1fr) 260px;
+    grid-template-columns: minmax(0, 1fr) var(--sidebar-width, 260px);
   }
   .sidebar {
     padding: 0 15px;

@@ -16,6 +16,7 @@ export const PBR_OWNED_SHEETS = new Set([
   "rpg-soldier",
   "grenadier",
   "machine-gunner",
+  "flame-trooper",
   "shielded-sentinel",
   "heavy-harvester",
   "artillery",

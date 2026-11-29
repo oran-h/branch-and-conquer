@@ -203,6 +203,14 @@ async function run() {
       lookY: 0.74,
       columns: 16,
     },
+    // The flamethrower wand (#749) reaches a little past a rifle.
+    {
+      key: "flame-trooper",
+      frameSize: 96,
+      frustum: 1.34,
+      lookY: 0.74,
+      columns: 16,
+    },
     // Held low at the hip, the rotary gun reaches past the others' rifles.
     {
       key: "machine-gunner",

@@ -1,0 +1,24 @@
+/* One coaching tip between the match summary and the personal bests. */
+.result-tip {
+  margin: 0 0 12px;
+  padding-left: 8px;
+  border-left: 2px solid var(--accent);
+  color: #d5e5b8;
+  font-size: 11px;
+  line-height: 1.4;
+  text-align: left;
+}
+/* Keeps the existing 8px gap of dialogs.css' `.result-summary:has(+
+   .result-bests)`, which no longer matches once the tip (shown or hidden)
+   sits between the table and the bests. */
+.result-summary:has(+ .result-tip + .result-bests) {
+  margin-bottom: 8px;
+}
+/* With a tip on a short screen, a two-line title ("Mutual destruction.")
+   would push the actions below 768px. Only then, the title uses the size
+   responsive.css gives it below 730px, which fits it on one line. */
+@media (max-height: 800px) {
+  #result-screen > .start-card:has(> #result-tip:not([hidden])) h2 {
+    font-size: 53px;
+  }
+}

@@ -5,18 +5,24 @@ import { laboratoryResultText } from "./laboratory-result";
 import { view } from "../game/session";
 import { $ } from "./dom";
 import { matchSummary, SUMMARY_ROWS } from "./match-summary";
+import { matchTip } from "./match-tip";
+import {
+  announceResult,
+  resultAnnouncementRegion,
+} from "./result-announcement";
 import { personalBestsBlock, showPersonalBests } from "./personal-bests";
 
 /**
- * The end-of-match card: outcome styling, match time, a You vs Red comparison
- * and the personal bests remembered in this browser.
+ * The end-of-match card: outcome styling, match time, a You vs Red comparison,
+ * one coaching tip when a rule applies, and the personal bests remembered in
+ * this browser, followed by the live region that announces each result once.
  */
 export function resultScreen(): string {
   const rows = SUMMARY_ROWS.map(
     ({ key, label }) =>
       `<tr><th scope="row">${label}</th><td id="result-you-${key}">0</td><td id="result-red-${key}">0</td></tr>`,
   ).join("");
-  return `<div id="result-screen" class="screen-overlay result-overlay" hidden><section class="start-card result-card"><span id="result-eyebrow" class="eyebrow">SKIRMISH COMPLETE</span><span id="result-kicker" class="eyebrow result-kicker">MISSION ACCOMPLISHED</span><h2 id="result-title" class="result-title">Victory.</h2><p id="result-description"></p><p class="result-time">Match time <strong id="result-time">00:00</strong></p><table class="result-summary"><caption>Match summary</caption><thead><tr><td></td><th scope="col">You (Blue)</th><th scope="col">Red</th></tr></thead><tbody>${rows}</tbody></table>${personalBestsBlock()}<div class="result-actions"><button id="restart" class="primary-button">Play again <span>↗</span></button><button id="inspect-battlefield" class="secondary-button result-menu" type="button">Inspect battlefield</button><button id="result-menu" class="secondary-button result-menu">Main menu</button></div></section></div>`;
+  return `<div id="result-screen" class="screen-overlay result-overlay" hidden><section class="start-card result-card"><span id="result-eyebrow" class="eyebrow">SKIRMISH COMPLETE</span><span id="result-kicker" class="eyebrow result-kicker">MISSION ACCOMPLISHED</span><h2 id="result-title" class="result-title">Victory.</h2><p id="result-description"></p><p class="result-time">Match time <strong id="result-time">00:00</strong></p><table class="result-summary"><caption>Match summary</caption><thead><tr><td></td><th scope="col">You (Blue)</th><th scope="col">Red</th></tr></thead><tbody>${rows}</tbody></table><p id="result-tip" class="result-tip" hidden></p>${personalBestsBlock()}<div class="result-actions"><button id="restart" class="primary-button">Play again <span>↗</span></button><button id="inspect-battlefield" class="secondary-button result-menu" type="button">Inspect battlefield</button><button id="result-menu" class="secondary-button result-menu">Main menu</button></div></section></div>${resultAnnouncementRegion()}`;
 }
 
 export function bindResultInspection(): void {
@@ -116,5 +122,10 @@ export function showResult(state: GameState): void {
     state.opening && state.opening !== "standard"
       ? `Personal bests · ${OPENINGS[state.opening].name}`
       : "Personal bests";
+  const tip = matchTip(state);
+  const tipElement = $("result-tip");
+  tipElement.textContent = tip?.text ?? "";
+  tipElement.hidden = !tip;
   showPersonalBests(state);
+  announceResult(state);
 }

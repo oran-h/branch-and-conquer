@@ -1,7 +1,8 @@
 .command-layout {
   flex: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 308px;
+  /* --sidebar-width is the player's chosen panel width (#188). */
+  grid-template-columns: minmax(0, 1fr) var(--sidebar-width, 308px);
   min-height: 0;
 }
 .battlefield {

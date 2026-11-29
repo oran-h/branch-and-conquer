@@ -1,4 +1,6 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import type { MatchTip } from "../../apps/web/src/ui/match-tip";
+import { resultAnnouncementText } from "../../apps/web/src/ui/result-announcement";
 
 const KEYS = ["gathered", "produced", "lost"] as const;
 type Key = (typeof KEYS)[number];
@@ -14,6 +16,10 @@ interface Final {
   red: Record<Key, number>;
   /** Counters formatted by the page's own toLocaleString. */
   text: { you: Record<Key, string>; red: Record<Key, string> };
+  /** Blue's unspent credits, formatted by the page's own toLocaleString. */
+  creditsText: string;
+  /** The page's `matchTip` of the final snapshot (`null` when none applies). */
+  tip: MatchTip | null;
 }
 
 // Same tick-to-mm:ss convention as the HUD match clock (20 ticks/second).
@@ -23,7 +29,10 @@ const clock = (tick: number) => {
 };
 
 const finalState = (page: Page): Promise<Final> =>
-  page.evaluate(() => {
+  page.evaluate(async () => {
+    // Evaluated in the page, so the tip uses the browser's locale.
+    const path = "/src/ui/match-tip.ts";
+    const { matchTip } = await import(/* @vite-ignore */ path);
     const { state } = window.__BAC__!.snapshot();
     const pick = (p: (typeof state.players)[number]) => ({
       gathered: p.gathered,
@@ -41,8 +50,56 @@ const finalState = (page: Page): Promise<Final> =>
       you: pick(state.players[0]),
       red: pick(state.players[1]),
       text: { you: text(state.players[0]), red: text(state.players[1]) },
+      creditsText: state.players[0].credits.toLocaleString(),
+      tip: matchTip(state) as MatchTip | null,
     };
   });
+
+/**
+ * The snapshot numbers each rule's text must quote, formatted exactly as the
+ * summary table shows them.
+ */
+const tipNumbers = (final: Final, rule: MatchTip["rule"]): string[] => {
+  const { you, red } = final.text;
+  // A Blue that produced nothing is named in words rather than as "0".
+  const yours =
+    final.you.produced === 0 ? "you produced none" : `to your ${you.produced}`;
+  return {
+    "unspent-credits": [final.creditsText, red.produced, yours],
+    "production-gap": [red.produced, yours],
+    "economy-gap": [red.gathered, you.gathered],
+    losses: [you.lost, red.lost],
+  }[rule];
+};
+
+/**
+ * The tip below the summary table matches the final snapshot: the same text
+ * as `matchTip`, quoting that match's real numbers formatted like the table,
+ * or hidden when no rule applies.
+ */
+async function expectTip(page: Page, final: Final) {
+  const tip = page.locator("#result-tip");
+  expect(
+    await tip.evaluate((element) => [
+      element.previousElementSibling?.className,
+      element.nextElementSibling?.id,
+    ]),
+  ).toEqual(["result-summary", "result-bests"]);
+  // The table keeps its existing 8px gap above the tip or the bests.
+  await expect(page.locator(".result-summary")).toHaveCSS(
+    "margin-bottom",
+    "8px",
+  );
+  if (!final.tip) {
+    await expect(tip).toBeHidden();
+    await expect(tip).toHaveText("");
+    return;
+  }
+  await expect(tip).toBeVisible();
+  await expect(tip).toHaveText(final.tip.text);
+  for (const value of tipNumbers(final, final.tip.rule))
+    expect(final.tip.text).toContain(value);
+}
 
 /** Every displayed value must equal the final snapshot of this match. */
 async function expectSummary(page: Page, title: string): Promise<Final> {
@@ -80,6 +137,7 @@ async function expectSummary(page: Page, title: string): Promise<Final> {
       final.text.red[key],
     );
   }
+  await expectTip(page, final);
   return final;
 }
 
@@ -169,7 +227,7 @@ async function inspectFinalBattlefield(page: Page, keyboard = false) {
   await expect(back).toBeHidden();
 }
 
-/** The whole card, its actions included, fits the current viewport. */
+/** The whole card, all three of its actions included, fits the current viewport. */
 async function expectCardFits(page: Page, info: TestInfo, name: string) {
   const card = page.locator("#result-screen .start-card");
   const box = (await card.boundingBox())!;
@@ -184,8 +242,8 @@ async function expectCardFits(page: Page, info: TestInfo, name: string) {
   }));
   expect(overflow.vertical).toBeLessThanOrEqual(0);
   expect(overflow.horizontal).toBeLessThanOrEqual(0);
-  await expect(page.locator("#restart")).toBeInViewport();
-  await expect(page.locator("#result-menu")).toBeInViewport();
+  for (const action of ["#restart", "#inspect-battlefield", "#result-menu"])
+    await expect(page.locator(action)).toBeInViewport();
   await page.screenshot({ path: info.outputPath(name) });
 }
 
@@ -288,6 +346,410 @@ test("result screen summarizes a real defeat, a staged victory and a staged draw
   expect(errors).toEqual([]);
 });
 
+test("result screen hides the coaching tip when no rule applies, without keeping the last match's tip", async ({
+  page,
+}, info) => {
+  test.setTimeout(180000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/");
+  await page.waitForFunction(() => !!window.__BAC__);
+
+  // Match 1: actual defeat with idle Blue, which ends with a tip.
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  const end = await page.evaluate(() => window.__BAC__!.advance(12000));
+  expect(end.outcome).toBe("red");
+  const defeat = await expectSummary(page, "Command lost.");
+  expect(defeat.tip).not.toBeNull();
+  await expect(page.locator("#result-tip")).toBeVisible();
+
+  // Match 2: Red's headquarters falls on the first tick. Nobody has gathered,
+  // produced or spent anything yet, so no rule applies and the tip is hidden.
+  await page.getByRole("button", { name: /Play again/ }).click();
+  await expect(page.locator("#result-screen")).toBeHidden();
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await stageHeadquartersLoss(page, [1]);
+  const victory = await expectSummary(page, "Victory.");
+  expect(victory.tip).toBeNull();
+  await expect(page.locator("#result-tip")).toBeHidden();
+  await expectCardFits(page, info, "match-tip-none.png");
+
+  expect(errors).toEqual([]);
+});
+
+type Counters = Partial<Record<Key | "credits", number>>;
+
+/**
+ * Final counters that select each rule with its longest realistic text
+ * (six-digit amounts, five-digit unit counts). Unset counters are zero.
+ */
+const LONGEST_TIPS: Record<MatchTip["rule"], { you: Counters; red: Counters }> =
+  {
+    "unspent-credits": { you: { credits: 999_999 }, red: { produced: 99_999 } },
+    "production-gap": {
+      you: { produced: 49_999 },
+      red: { produced: 99_999 },
+    },
+    "economy-gap": {
+      you: { gathered: 666_666 },
+      red: { gathered: 999_999 },
+    },
+    losses: { you: { lost: 99_998 }, red: { lost: 49_998 } },
+  };
+
+/** Staged counters: the test overwrites both players' final counters. */
+async function stageCounters(page: Page, you: Counters, red: Counters) {
+  await page.evaluate(
+    async ({ you, red }) => {
+      const path = "/src/game/session.ts";
+      const { view } = await import(/* @vite-ignore */ path);
+      const zero = { credits: 0, gathered: 0, produced: 0, lost: 0 };
+      Object.assign(view.state.players[0], zero, you);
+      Object.assign(view.state.players[1], zero, red);
+    },
+    { you, red },
+  );
+}
+
+test("the longest tip of every rule keeps every result action in view", async ({
+  page,
+}, info) => {
+  test.setTimeout(240000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/");
+  await page.waitForFunction(() => !!window.__BAC__);
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  const outcomes = [
+    // The first victory also shows "New best" cues, the tallest bests block.
+    { name: "victory", losers: [1], title: "Victory." },
+    // The defeat description wraps to two lines.
+    { name: "defeat", losers: [0], title: "Command lost." },
+    // The draw has the longest title.
+    { name: "draw", losers: [0, 1], title: "Mutual destruction." },
+  ];
+  let first = true;
+  for (const outcome of outcomes)
+    for (const [rule, { you, red }] of Object.entries(LONGEST_TIPS)) {
+      if (!first) {
+        await page.getByRole("button", { name: /Play again/ }).click();
+        await expect(page.locator("#result-screen")).toBeHidden();
+      }
+      first = false;
+      await page.getByRole("button", { name: /^Pause/ }).click();
+      await stageCounters(page, you, red);
+      await stageHeadquartersLoss(page, outcome.losers);
+      const final = await expectSummary(page, outcome.title);
+      // The economy rule does not apply to a victory, so that card has no tip.
+      const expected =
+        outcome.name === "victory" && rule === "economy-gap" ? null : rule;
+      expect(final.tip?.rule ?? null, `${outcome.name} ${rule}`).toBe(expected);
+      await expectCardFits(page, info, `match-tip-${outcome.name}-${rule}.png`);
+    }
+  expect(errors).toEqual([]);
+});
+
+test("Tab reaches every result action under the longest tip at 1366x768", async ({
+  page,
+}, info) => {
+  // The size is set explicitly; a second project would only repeat it.
+  test.skip(info.project.name !== "desktop", "runs once at 1366x768");
+  await page.setViewportSize({ width: 1366, height: 768 });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/");
+  await page.waitForFunction(() => !!window.__BAC__);
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  const { you, red } = LONGEST_TIPS["unspent-credits"];
+  await stageCounters(page, you, red);
+  await stageHeadquartersLoss(page, [0]);
+  const final = await expectSummary(page, "Command lost.");
+  expect(final.tip?.rule).toBe("unspent-credits");
+  await expect(page.locator("#result-tip")).toBeVisible();
+
+  // Start with nothing focused and tab forward, as a keyboard player would.
+  await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
+  const restart = page.locator("#restart");
+  for (let presses = 0; ; presses++) {
+    if (await restart.evaluate((el) => el === document.activeElement)) break;
+    expect(presses, "Tab presses before Play again").toBeLessThan(100);
+    await page.keyboard.press("Tab");
+  }
+  // Every visible result action follows in tab order (main may add more, such
+  // as the replay buttons): Play again first, then Inspect battlefield, Main
+  // menu last. Each is fully visible and reachable by scrolling the overlay.
+  const actions = await page.evaluate(() =>
+    [
+      ...document.querySelectorAll<HTMLButtonElement>(
+        "#result-screen .result-actions button",
+      ),
+    ]
+      .filter((button) => !button.hidden)
+      .map((button) => `#${button.id}`),
+  );
+  expect(actions.slice(0, 2)).toEqual(["#restart", "#inspect-battlefield"]);
+  expect(actions.at(-1)).toBe("#result-menu");
+  for (const [index, selector] of actions.entries()) {
+    if (index > 0) await page.keyboard.press("Tab");
+    const action = page.locator(selector);
+    await expect(action).toBeFocused();
+    await expect(action).toBeInViewport({ ratio: 1 });
+    await expectReachable(page, selector);
+    await expect(action).toBeFocused();
+  }
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#result-screen")).toBeHidden();
+  await expect(
+    page.getByRole("heading", { name: "Take the field." }),
+  ).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("a Survival result shows no coaching tip, even right after a skirmish tip", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/");
+  await page.waitForFunction(() => !!window.__BAC__);
+  const { you, red } = LONGEST_TIPS["unspent-credits"];
+
+  // Skirmish: these counters earn the unspent-credits tip.
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await stageCounters(page, you, red);
+  await stageHeadquartersLoss(page, [0]);
+  const skirmish = await expectSummary(page, "Command lost.");
+  expect(skirmish.tip?.rule).toBe("unspent-credits");
+  await expect(page.locator("#result-tip")).toBeVisible();
+
+  // Survival with the same counters: no tip, and nothing left from above.
+  await page.getByRole("button", { name: "Main menu" }).click();
+  await page.locator("#mode-survival").click();
+  await expect(page.locator("#start")).toContainText("Start survival");
+  await page.locator("#start").click();
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await stageCounters(page, you, red);
+  await stageHeadquartersLoss(page, [0]);
+  const survival = await expectSummary(page, "Command lost.");
+  await expect(page.locator("#result-eyebrow")).toHaveText("SURVIVAL COMPLETE");
+  await expect(page.locator("#result-bests")).toBeHidden();
+  expect(survival.tip).toBeNull();
+  await expect(page.locator("#result-tip")).toBeHidden();
+  await expect(page.locator("#result-tip")).toHaveText("");
+  expect(errors).toEqual([]);
+});
+
+/** Records every write to the result live region, as its full text after it. */
+async function recordAnnouncements(page: Page) {
+  await page.evaluate(() => {
+    const region = document.getElementById("result-announcement")!;
+    const log: string[] = [];
+    (window as unknown as { announcements: string[] }).announcements = log;
+    new MutationObserver((records) => {
+      for (let i = 0; i < records.length; i++)
+        log.push(region.textContent ?? "");
+    }).observe(region, { childList: true, characterData: true, subtree: true });
+  });
+}
+const announcements = (page: Page) =>
+  page.evaluate(() => [
+    ...(window as unknown as { announcements: string[] }).announcements,
+  ]);
+
+/** The announcement the visible card should produce, read from the card. */
+async function cardAnnouncement(page: Page): Promise<string> {
+  const read = async (id: string) =>
+    (await page.locator(`#${id}`).textContent()) ?? "";
+  const rows = [];
+  for (const key of KEYS)
+    rows.push({
+      label: LABELS[key],
+      you: await read(`result-you-${key}`),
+      red: await read(`result-red-${key}`),
+    });
+  return resultAnnouncementText({
+    heading: await read("result-eyebrow"),
+    title: await read("result-title"),
+    description: await read("result-description"),
+    time: await read("result-time"),
+    rows,
+    tip: (await page.locator("#result-tip").isVisible())
+      ? await read("result-tip")
+      : null,
+  });
+}
+
+/**
+ * The result keeps updating at the UI's 100 ms interval while it is shown;
+ * call `showResult` directly as well, then let the timer run several times.
+ */
+async function repeatResultUpdates(page: Page) {
+  await page.evaluate(async () => {
+    const session = "/src/game/session.ts";
+    const screen = "/src/ui/result-screen.ts";
+    const { view } = await import(/* @vite-ignore */ session);
+    const { showResult } = await import(/* @vite-ignore */ screen);
+    for (let i = 0; i < 5; i++) showResult(view.state);
+  });
+  // A bounded wait for absence: no further write may happen meanwhile.
+  await page.waitForTimeout(500);
+}
+
+test("each result is announced once to screen readers, without stale advice", async ({
+  page,
+}) => {
+  test.setTimeout(180000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/");
+  await page.waitForFunction(() => !!window.__BAC__);
+  const region = page.locator("#result-announcement");
+  // A polite, atomic status outside the result overlay, empty before a result.
+  await expect(region).toHaveAttribute("role", "status");
+  await expect(region).toHaveAttribute("aria-live", "polite");
+  await expect(region).toHaveAttribute("aria-atomic", "true");
+  await expect(page.locator("#result-screen #result-announcement")).toHaveCount(
+    0,
+  );
+  await expect(region).toHaveText("");
+  await recordAnnouncements(page);
+
+  // Result 1: a defeat with a tip.
+  const { you, red } = LONGEST_TIPS["unspent-credits"];
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await stageCounters(page, you, red);
+  await stageHeadquartersLoss(page, [0]);
+  const defeat = await expectSummary(page, "Command lost.");
+  expect(defeat.tip?.rule).toBe("unspent-credits");
+  const first = await cardAnnouncement(page);
+  expect(first).toContain(`Tip: ${defeat.tip!.text}`);
+  await expect.poll(() => announcements(page)).toEqual([first]);
+  // In the accessibility tree: one status that holds the whole result.
+  const status = page.getByRole("status").filter({ hasText: "Command lost." });
+  await expect(status).toHaveCount(1);
+  await expect(status).toHaveText(first);
+  // The whole result as one status node (quoted, as it contains colons).
+  expect(await region.ariaSnapshot()).toBe(`- status: "${first}"`);
+
+  // The same ended result, shown again and again: still one announcement.
+  await repeatResultUpdates(page);
+  expect(await announcements(page)).toEqual([first]);
+
+  // Inspect battlefield and back: no repeat, and the advice is still this
+  // match's own.
+  await page.getByRole("button", { name: "Inspect battlefield" }).click();
+  await expect(page.locator("#result-screen")).toBeHidden();
+  await expect(region).toHaveText(first);
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#result-screen")).toBeVisible();
+  await expect(page.locator("#result-tip")).toHaveText(defeat.tip!.text);
+  await repeatResultUpdates(page);
+  expect(await announcements(page)).toEqual([first]);
+
+  // Result 2, the next match: cleared while it plays, then a new
+  // announcement without a tip.
+  await page.getByRole("button", { name: /Play again/ }).click();
+  await expect(page.locator("#result-screen")).toBeHidden();
+  await expect.poll(() => announcements(page)).toEqual([first, ""]);
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await stageHeadquartersLoss(page, [1]);
+  const victory = await expectSummary(page, "Victory.");
+  expect(victory.tip).toBeNull();
+  const second = await cardAnnouncement(page);
+  expect(second).not.toContain("Tip");
+  expect(second).not.toContain(defeat.tip!.text);
+  await expect.poll(() => announcements(page)).toEqual([first, "", second]);
+  await repeatResultUpdates(page);
+  expect(await announcements(page)).toEqual([first, "", second]);
+
+  // Result 3, Survival with counters that would earn a skirmish tip.
+  await page.getByRole("button", { name: "Main menu" }).click();
+  await expect.poll(() => announcements(page)).toEqual([first, "", second, ""]);
+  await page.locator("#mode-survival").click();
+  await expect(page.locator("#start")).toContainText("Start survival");
+  await page.locator("#start").click();
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await stageCounters(page, you, red);
+  await stageHeadquartersLoss(page, [0]);
+  const survival = await expectSummary(page, "Command lost.");
+  expect(survival.tip).toBeNull();
+  const third = await cardAnnouncement(page);
+  expect(third).toMatch(/^Survival complete\. Command lost\. Waves survived/);
+  expect(third).not.toContain("Tip");
+  await expect
+    .poll(() => announcements(page))
+    .toEqual([first, "", second, "", third]);
+  await repeatResultUpdates(page);
+  expect(await announcements(page)).toEqual([first, "", second, "", third]);
+  expect(errors).toEqual([]);
+});
+
+test("a Combat Laboratory result shows no coaching tip and announces none", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/");
+  await page.waitForFunction(() => !!window.__BAC__);
+  const open = page.locator("#start-laboratory");
+  await expect(open).toBeEnabled();
+  await open.click();
+  await page.locator("#laboratory-fight").click();
+  await expect(page.locator("#laboratory-dialog")).toBeHidden();
+  // Counters that would earn the unspent-credits tip in a skirmish.
+  const { you, red } = LONGEST_TIPS["unspent-credits"];
+  await stageCounters(page, you, red);
+  // The laboratory's tick limit is 3,600 ticks; play the fight to its end.
+  await page.evaluate(() => {
+    for (
+      let step = 0;
+      step < 10 && window.__BAC__!.snapshot().state.outcome === "playing";
+      step++
+    )
+      window.__BAC__!.advance(500);
+  });
+  await expect(page.locator("#result-screen")).toBeVisible();
+  await expect(page.locator("#result-eyebrow")).toHaveText("COMBAT LABORATORY");
+  await expect(page.locator("#result-tip")).toBeHidden();
+  await expect(page.locator("#result-tip")).toHaveText("");
+  // The screen-reader announcement still reads the result, without a tip.
+  const region = page.locator("#result-announcement");
+  await expect(region).toHaveText(/^Combat laboratory\. /);
+  await expect(region).not.toContainText("Tip");
+  await expect(region).toHaveText(await cardAnnouncement(page));
+  expect(errors).toEqual([]);
+});
+
+test.describe("in a German browser", () => {
+  test.use({ locale: "de-DE" });
+
+  test("the tip formats numbers exactly like the summary table", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.goto("/");
+    await page.waitForFunction(() => !!window.__BAC__);
+    await page.getByRole("button", { name: "Start skirmish" }).click();
+    await page.getByRole("button", { name: /^Pause/ }).click();
+    await stageCounters(page, { gathered: 3100 }, { gathered: 4650 });
+    await stageHeadquartersLoss(page, [0]);
+    const final = await expectSummary(page, "Command lost.");
+    expect(final.tip?.rule).toBe("economy-gap");
+    // German groups thousands with a period; table and tip agree.
+    await expect(page.locator("#result-you-gathered")).toHaveText("3.100");
+    await expect(page.locator("#result-red-gathered")).toHaveText("4.650");
+    await expect(page.locator("#result-tip")).toHaveText(
+      "Next match, train extra Harvesters early: Red gathered 4.650 credits to your 3.100.",
+    );
+    expect(errors).toEqual([]);
+  });
+});
+
 /**
  * The element can be brought into view by scrolling and then lies entirely
  * inside both the viewport and the visible box of the result overlay.
@@ -332,7 +794,7 @@ async function expectCardTopReachable(page: Page) {
   );
 }
 
-test("result screen keeps the title and both actions reachable in short viewports", async ({
+test("result screen keeps the title and every action reachable in short viewports", async ({
   page,
 }) => {
   test.setTimeout(180000);
@@ -354,7 +816,12 @@ test("result screen keeps the title and both actions reachable in short viewport
   for (const height of [420, 520]) {
     await page.setViewportSize({ width, height });
     await expectCardTopReachable(page);
-    for (const selector of ["#result-title", "#restart", "#result-menu"])
+    for (const selector of [
+      "#result-title",
+      "#restart",
+      "#inspect-battlefield",
+      "#result-menu",
+    ])
       await expectReachable(page, selector);
   }
 
