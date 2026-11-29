@@ -406,29 +406,26 @@ describe("the Hard opponent's mines (#91)", () => {
   });
 
   it("decides only from what it has seen: hidden enemy units change none of its commands", () => {
-    // Seed 2 keeps owner 1's seeded first-pressure offset at 0, so this
-    // visibility check still observes the mine-laying window it was written
-    // for instead of Hard's earlier 1620 attack (issue #344).
-    const state = createGame(2, "verdant-divide", "skirmish", "hard");
-    play(state, 1200);
+    // Stage a real mine decision rather than depending on when a full match
+    // leaves a Sentinel free after crate contesting (#732).
+    const { state, hq, enemy } = home();
+    state.tick = 1000;
+    const site = mineSites(observe(state, 1), 1, hq, enemy)[0]!;
+    const sentinels = state.entities.filter((e) => e.kind === "soldier");
+    standOn(sentinels.at(-1)!, site);
     const ai = new SkirmishOpponent();
-    let compared = 0;
-    // Through the time it lays its mines, add Tanks to blue's unexplored base
-    // in a copy and compare the commands it gives in both.
-    for (let i = 0; i < 12; i++) {
-      const hidden = restore(serialize(state));
-      const tanks = unexploredTiles(hidden, 3).map((tile) =>
-        spawnEntity(hidden, "tank", 0, tileCenter(tile.tileX, tile.tileY)),
-      );
-
-      if (tanks.every((tank) => !canObserve(hidden, 1, tank))) {
-        expect(state.tick % HARD.decisionInterval).toBe(0);
-        expect(ai.commands(hidden, 1)).toEqual(ai.commands(state, 1));
-        compared++;
-      }
-      play(state, 50);
-    }
-    expect(compared).toBeGreaterThan(5);
+    const commands = ai.commands(state, 1);
+    expect(commands.some((c) => c.type === "place-mine")).toBe(true);
+    const hidden = restore(serialize(state));
+    const tanks = unexploredTiles(hidden, 3).map((tile) =>
+      spawnEntity(hidden, "tank", 0, tileCenter(tile.tileX, tile.tileY)),
+    );
+    expect(tanks).toHaveLength(3);
+    expect(tanks.every((tank) => !canObserve(hidden, 1, tank))).toBe(true);
+    expect(ai.commands(hidden, 1)).toEqual(commands);
+    for (const command of commands)
+      expect(submitCommand(state, command)).toEqual({ ok: true });
+    step(state);
     expect(redMines(state).length).toBeGreaterThanOrEqual(1);
   });
 });

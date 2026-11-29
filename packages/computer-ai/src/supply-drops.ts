@@ -11,6 +11,21 @@ import { distance } from "@bac/simulation";
 /** Fighters the opponent commits to an announced or landed crate. */
 const SQUAD_SIZE = 3;
 
+/** Existing crate orders/holders, derived from state so no AI memory is needed. */
+export function committedToSupplyDrop(
+  state: Readonly<GameState>,
+  unit: Entity,
+): boolean {
+  if (!state.supplyDrop) return false;
+  const site = tileCenter(state.supplyDrop.tileX, state.supplyDrop.tileY);
+  return (
+    (unit.order.type === "attack-move" &&
+      Math.abs(unit.order.destination.x - site.x) <= TILE &&
+      Math.abs(unit.order.destination.y - site.y) <= TILE) ||
+    distance(unit, site) <= SUPPLY_DROP.radius
+  );
+}
+
 /**
  * Orders idle fighters to the current supply crate with attack-move until
  * `SQUAD_SIZE` are committed. Stateless: a fighter counts as committed while
@@ -27,11 +42,7 @@ export function supplyDropCommands(
   const drop = state.supplyDrop;
   if (!drop) return [];
   const site = tileCenter(drop.tileX, drop.tileY);
-  const committed = (e: Entity) =>
-    (e.order.type === "attack-move" &&
-      Math.abs(e.order.destination.x - site.x) <= TILE &&
-      Math.abs(e.order.destination.y - site.y) <= TILE) ||
-    distance(e, site) <= SUPPLY_DROP.radius;
+  const committed = (e: Entity) => committedToSupplyDrop(state, e);
   const needed = SQUAD_SIZE - fighters.filter(committed).length;
   if (needed <= 0) return [];
   const squad = fighters

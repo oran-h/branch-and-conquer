@@ -12,6 +12,7 @@ export function withGarrisonPlan(
   state: GameState,
   owner: PlayerId,
   commands: GameCommand[],
+  objectiveIds: ReadonlySet<number> = new Set(),
 ): GameCommand[] {
   if (state.mode || !state.garrisons?.length) return commands;
   const plan: GameCommand[] = [];
@@ -38,6 +39,7 @@ export function withGarrisonPlan(
         unit.owner === owner &&
         unit.kind === "soldier" &&
         unit.health > 0 &&
+        !objectiveIds.has(unit.id) &&
         !unit.tunnel &&
         (unit.order.type === "idle" || unit.order.type === "attack-move"),
     );
@@ -87,6 +89,7 @@ export function withGarrisonPlan(
         (unit) =>
           unit.owner === owner &&
           unit.kind === "tank" &&
+          !objectiveIds.has(unit.id) &&
           !unit.tunnel &&
           unit.health > 0 &&
           distance(unit, enemy) < 8 * TILE,
