@@ -246,23 +246,36 @@ test("keeps populated 5/5 production queue and Select combat units clear of the 
   for (let i = 0; i < 5; i++) {
     await page.locator("#produce-soldier").click();
   }
-  await expect(page.locator("#queue-count")).toHaveText("5 / 5");
 
-  // Pause so queue items stay at 5/5 while checking geometry across selections and tabs.
+  // Pause immediately so queue items stay at 5/5 while checking geometry
+  // across selections and tabs.
   await page.getByRole("button", { name: /^Pause/ }).click();
+  await expect(page.locator("#queue-count")).toHaveText("5 / 5");
 
   const sentinelId = await page.evaluate(async () => {
     const session = "/src/game/session.ts";
     const { view } = (await import(/* @vite-ignore */ session)) as {
       view: {
         state: {
-          entities: Array<{ id: number; owner: number; kind: string }>;
+          entities: Array<{
+            id: number;
+            owner: number;
+            kind: string;
+            x: number;
+            y: number;
+          }>;
         };
       };
     };
+    const hq = view.state.entities.find((e) => e.id === 1)!;
     return (
-      view.state.entities.find((e) => e.owner === 0 && e.kind === "soldier")
-        ?.id ?? null
+      view.state.entities
+        .filter((e) => e.owner === 0 && e.kind === "soldier")
+        .sort(
+          (a, b) =>
+            Math.hypot(b.x - hq.x, b.y - hq.y) -
+              Math.hypot(a.x - hq.x, a.y - hq.y) || b.y - a.y,
+        )[0]?.id ?? null
     );
   });
   expect(sentinelId).not.toBeNull();
@@ -279,6 +292,7 @@ test("keeps populated 5/5 production queue and Select combat units clear of the 
   for (const selection of selections) {
     if (selection.label === "sentinel") {
       await page.getByRole("button", { name: /^Resume/ }).click();
+      await expect(page.locator("#pause-banner")).toBeHidden();
     }
     const target = await page.evaluate(
       (id) => window.__BAC__!.screenPoint(id)!,
