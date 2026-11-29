@@ -18,8 +18,13 @@ export class ReplayPlayback {
 
   constructor(
     readonly record: ReplayRecord,
-    /** The finished live match shown again when the replay is closed. */
+    /**
+     * The state shown again when the replay is closed: the finished live
+     * match, or the main menu's idle match for a replay opened from a file.
+     */
     readonly live: GameState,
+    /** Where the replay was opened, and so where closing it returns to. */
+    readonly origin: "results" | "file" = "results",
   ) {
     this.replayer = new Replayer(record);
   }

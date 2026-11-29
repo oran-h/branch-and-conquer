@@ -1,3 +1,4 @@
+import { FLAME_BURN_TICKS } from "@bac/content";
 import { validScatteredTargets } from "./systems/airstrikes";
 import {
   DEFAULT_DIFFICULTY,
@@ -186,6 +187,18 @@ function restoreCapabilities(entity: Entity, map: GameState["map"]): void {
   )
     throw new Error(
       `Invalid weapon state for entity ${entity.id} (${entity.kind}): unexpected weapon or invalid reload tick`,
+    );
+
+  const burstShotsFired = entity.weapon?.burstShotsFired;
+  if (
+    burstShotsFired !== undefined &&
+    (!definition.weapon?.burst ||
+      !Number.isSafeInteger(burstShotsFired) ||
+      burstShotsFired < 1 ||
+      burstShotsFired >= definition.weapon.burst.shots)
+  )
+    throw new Error(
+      `Invalid burst state for entity ${entity.id} (${entity.kind})`,
     );
 
   delete stored.path;
@@ -504,6 +517,19 @@ export function restore(snapshot: string): GameState {
       !Object.hasOwn(DEFINITIONS, entity.kind)
     )
       throw new Error("Unsupported or invalid snapshot");
+    if (Object.hasOwn(entity, "burn")) {
+      const burn = entity.burn;
+      if (
+        !burn ||
+        !Number.isSafeInteger(burn.until) ||
+        !Number.isSafeInteger(burn.nextDamage) ||
+        burn.until < state.tick ||
+        burn.until > state.tick + FLAME_BURN_TICKS ||
+        burn.nextDamage < state.tick ||
+        burn.nextDamage > burn.until
+      )
+        throw new Error("Invalid Flame Trooper burn in snapshot");
+    }
     restoreCapabilities(entity, state.map);
     entity.construction ??= 0;
     entity.repair ??= null;

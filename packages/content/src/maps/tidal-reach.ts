@@ -40,6 +40,8 @@ export function createTidalReach(): Battlefield {
       { id: 2, ...tileCenter(61, 25), amount: 9000 },
       { id: 3, ...tileCenter(10, 28), amount: 9000 },
       { id: 4, ...tileCenter(61, 19), amount: 9000 },
+      { id: 5, ...tileCenter(34, 22), amount: 4000 },
+      { id: 6, ...tileCenter(37, 25), amount: 4000 },
     ],
   };
 }

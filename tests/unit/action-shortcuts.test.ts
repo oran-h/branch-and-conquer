@@ -128,6 +128,15 @@ describe("shortcut keys", () => {
     // The page body and battlefield canvas are not text entry.
     expect(isTextEntryTarget(key("KeyR").target)).toBe(false);
   });
+
+  test("a focused dropdown keeps its keys, like a text field (#620)", () => {
+    // BattlefieldInput's own letter and group keys use this same rule.
+    const insideSelect = {
+      closest: (selector: string) =>
+        selector.split(",").includes("select") ? {} : null,
+    } as unknown as EventTarget;
+    expect(isTextEntryTarget(insideSelect)).toBe(true);
+  });
 });
 
 describe("build shortcut keys", () => {

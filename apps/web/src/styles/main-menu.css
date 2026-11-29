@@ -8,6 +8,20 @@
   font-size: 12px;
   color: #d0dfb8;
 }
+.recovery-actions {
+  display: flex;
+  gap: 6px;
+}
+#recovery-banner .secondary-button {
+  padding: 6px 10px;
+}
+#recovery-summary {
+  display: block;
+  margin-top: 4px;
+}
+#recovery-note:empty {
+  display: none;
+}
 .difficulty-choice {
   background: transparent;
   border: 1px solid #a7bc8155;
@@ -71,22 +85,42 @@
 }
 
 .pause-actions {
-  display: flex !important;
-  justify-content: center;
-  /* At narrow widths the row wraps between buttons, not inside a label. */
-  flex-wrap: wrap;
-  gap: 6px 18px;
-  margin-top: 6px !important;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
 }
-.pause-actions .text-button {
-  font-size: 11px;
-  letter-spacing: 0.3px;
-  white-space: nowrap;
+.pause-card {
+  min-height: 48px;
+  padding: 6px 8px;
+  border: 1px solid var(--border-panel);
+  border-radius: var(--radius-md);
+  background: linear-gradient(180deg, #283026, #191f18);
+  color: #eff3e7;
+  font: 600 clamp(15px, 2vw, 20px) / 1.15 var(--font-display);
 }
-/* Restart skirmish waiting for its confirming second activation (#191). Only
-   the colour changes, so the centred row does not shift under the pointer. */
-.pause-actions .text-button.armed {
-  color: #f0d68a;
+/* Restart skirmish: destructive styling (#708); armed state keeps size stable (#191). */
+.pause-restart {
+  border-color: var(--danger-border);
+  border-top-color: #c45b48;
+  background: linear-gradient(180deg, #3a221c, #191210);
+  color: #ffd8cc;
+  box-shadow: inset 0 1px 0 #ff7a5c33;
+}
+.pause-restart:hover {
+  border-color: var(--danger-accent);
+  color: #fff4ee;
+}
+.pause-restart:focus-visible {
+  outline: 2px solid var(--danger-accent);
+  outline-offset: 2px;
+}
+.pause-restart.armed {
+  border-color: var(--danger-accent);
+  background: linear-gradient(180deg, #6b2a22, #2a100c);
+  box-shadow:
+    0 0 0 1px #ff7a5c88,
+    inset 0 0 14px #ff5a3644;
+  color: #fff4ee;
 }
 /* Shown just below the banner, outside its box: the banner is centred on its
    own size, so a note inside it would move the buttons under the pointer. */
@@ -97,13 +131,56 @@
   right: -1px;
   margin-top: 6px;
   padding: 8px 14px;
-  background: #121d15ed;
-  border: 1px solid #f0d68a55;
-  color: #f0d68a;
+  background: #1a100eed;
+  border: 1px solid #ff7a5c66;
+  color: #ffd8cc;
+  font-size: 12px;
 }
 /* The note stays in the document (it is a live region) but shows nothing when empty. */
 .paused-banner .restart-note:empty {
   visibility: hidden;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* Full-screen flash after confirmed pause restart (#714). */
+.restart-flash--hidden {
+  display: none !important;
+}
+.restart-flash {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at 50% 45%,
+    #ffffff 0%,
+    #f6f4ec 55%,
+    #e8e4d8 100%
+  );
+  opacity: 0;
+  filter: brightness(1);
+  /* Opacity is driven by Web Animations API (#714); CSS transitions fought it. */
+  transition: filter 0.45s cubic-bezier(0.33, 1, 0.68, 1);
+}
+.restart-flash.fade-in {
+  opacity: unset;
+  filter: brightness(1.08);
+}
+.restart-flash.fade-out {
+  opacity: unset;
+  filter: brightness(1);
+  transition: filter 0.65s cubic-bezier(0.32, 0, 0.67, 0);
+}
+.restart-flash.restart-flash-blocking {
+  pointer-events: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .restart-flash {
+    transition: none;
+  }
 }
 
 #settings-dialog {
@@ -746,6 +823,17 @@
 
 #start-screen .continue-button:hover:not(:disabled) {
   border-color: var(--gold-cost);
+}
+
+/* Continue and Manage saves share one row, so the banner keeps its height (#721). */
+.continue-actions {
+  display: flex;
+  gap: 6px;
+}
+
+#start-screen .manage-saves-button {
+  flex: none;
+  padding: 9px 12px;
 }
 
 .continue-title {

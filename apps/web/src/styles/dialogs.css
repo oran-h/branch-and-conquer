@@ -253,28 +253,54 @@
   margin: 14px 0 0;
 }
 .paused-banner {
-  pointer-events: none;
   position: absolute;
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  background: linear-gradient(180deg, #1d231c, #131712);
-  border: 1px solid #4c5848;
-  border-radius: 4px;
+  width: min(570px, calc(100% - 32px));
+  padding: 24px clamp(16px, 3vw, 28px) 28px;
+  background: linear-gradient(
+    180deg,
+    var(--surface-card),
+    var(--surface-recessed)
+  );
+  border: 1px solid var(--border-panel);
+  border-radius: var(--radius-md);
   box-shadow:
     inset 0 1px 0 #ffffff18,
     0 16px 48px #00000080;
-  padding: 22px 38px;
   text-align: center;
-  letter-spacing: 3px;
+}
+.paused-banner h2 {
+  margin: 0 0 16px;
+  color: #eff3e7;
+  font: 700 clamp(30px, 3vw, 42px) / 1 var(--font-display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.paused-banner .pause-resume {
+  width: min(100%, 330px);
+  justify-content: center;
+  margin: 0 auto;
+  min-height: 50px;
+  font-size: 25px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.pause-shortcut {
+  margin: 12px 0 20px;
+  color: #a8b996;
   font-size: 16px;
 }
-.paused-banner span {
-  display: block;
-  font-size: 10px;
-  letter-spacing: 0.3px;
-  color: #a8b996;
-  margin-top: 10px;
+.pause-shortcut kbd {
+  display: inline-block;
+  margin-inline: 3px;
+  padding: 2px 8px;
+  border: 1px solid var(--border-panel);
+  border-radius: var(--radius-sm);
+  color: #eff3e7;
+  font: inherit;
+  font-weight: 700;
 }
 /* The result card is taller than the menu card: when it does not fit, scroll
    the overlay instead of clipping the card. Auto block margins center it like
@@ -852,4 +878,30 @@ dialog .section-heading h2 {
 .result-actions .primary-button,
 .result-actions .result-menu {
   clip-path: none;
+}
+
+.save-slot-options {
+  display: grid;
+  gap: 8px;
+}
+
+.save-slot-options button {
+  gap: 8px;
+  text-align: left;
+  white-space: normal;
+}
+
+/* Each slot row: the slot itself, then its Delete action on the main menu (#721). */
+.save-slot-row {
+  display: flex;
+  gap: 8px;
+}
+
+.save-slot-row > :first-child {
+  flex: 1;
+}
+
+.save-slot-options .save-slot-delete {
+  flex: none;
+  text-align: center;
 }

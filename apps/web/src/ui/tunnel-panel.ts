@@ -15,7 +15,7 @@ import {
 import { $ } from "./dom";
 
 export function tunnelMarkup(): string {
-  return `<button id="build-tunnel" class="build-button" type="button" aria-pressed="false" hidden><span>Build shared tunnel</span><span>${TUNNEL_TILE_COST}/block</span></button>`;
+  return `<button id="build-tunnel" type="button" aria-label="Build shared tunnel, ${TUNNEL_TILE_COST} credits per block" aria-pressed="false" hidden><span>Tunnel</span><span>${TUNNEL_TILE_COST}/block</span></button>`;
 }
 
 export function bindTunnelControls(): void {

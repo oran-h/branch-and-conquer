@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { DEFINITIONS } from "../../packages/content/src/index";
+import { TERRAIN_RAMP } from "../../packages/shared/src/index";
 
 // The Troop Transport (#392) through the real interface at both sizes: bought
 // from the Vehicles & Siege group, a Sentinel sent aboard by a right click on
@@ -127,6 +128,102 @@ test("buys a Troop Transport, boards a Sentinel with a right click and unloads i
   expect(out.order.type).toBe("idle");
   expect(
     after.entities.find((e) => e.id === jeep.id)!.passengers,
+  ).toBeUndefined();
+  expect(errors).toEqual([]);
+});
+
+test("cliff-blocked unloading stays disabled until a legal ramp connects the exit (#735)", async ({
+  page,
+}, info) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/");
+  await page.waitForFunction(() => !!window.__BAC__);
+  const fixture = await page.evaluate(
+    async (enginePath) => {
+      const { createGame, spawnEntity, submitCommand, step } = await import(
+        /* @vite-ignore */ enginePath
+      );
+      const rendererPath = "/src/game/create-renderer.ts";
+      const { battle } = await import(/* @vite-ignore */ rendererPath);
+      const state = createGame(42);
+      state.entities = state.entities.filter(
+        (e: { kind: string }) => e.kind === "headquarters",
+      );
+      const jeep = spawnEntity(state, "troop-transport", 0, {
+        x: 19500,
+        y: 19500,
+      });
+      const crew = spawnEntity(state, "soldier", 0, { x: 19500, y: 18500 });
+      crew.health = 50;
+      submitCommand(state, {
+        type: "board",
+        playerId: 0,
+        tick: state.tick,
+        entityIds: [crew.id],
+        transportId: jeep.id,
+      });
+      for (let i = 0; i < 200 && !jeep.passengers?.length; i++) step(state);
+      if (!jeep.passengers?.length) throw new Error("Fixture failed to board");
+      for (let y = 17; y <= 21; y++)
+        for (let x = 17; x <= 21; x++) {
+          state.map.terrain[y * state.map.width + x] = 1;
+          state.map.elevation[y * state.map.width + x] = 0;
+        }
+      state.map.terrain[19 * state.map.width + 19] = 0;
+      state.map.terrain[19 * state.map.width + 20] = 0;
+      state.map.elevation[19 * state.map.width + 20] = 1;
+      await battle.ready;
+      battle.loadSaved(state);
+      document.querySelector<HTMLElement>("#start-screen")!.hidden = true;
+      return { jeep: jeep.id, crew: crew.id };
+    },
+    encodeURI(
+      `/@fs/${process.cwd().replaceAll("\\", "/")}/packages/simulation/src/index.ts`,
+    ),
+  );
+
+  await focus(page, { x: 19500, y: 19500 });
+  await resume(page);
+  const at = await point(page, fixture.jeep);
+  await page.mouse.click(at.x, at.y);
+  const unload = page.locator("#unload");
+  await expect(page.locator("#selection-title")).toHaveText("Troop Transport");
+  await expect(unload).toBeDisabled();
+  // Capture the actual blocked reason while running, rather than "Match
+  // paused" behind the pause menu. Scroll only the bounded action list.
+  await unload.scrollIntoViewIfNeeded();
+  await expect(unload).toBeInViewport();
+  await page.screenshot({ path: info.outputPath("cliff-unload-blocked.png") });
+  await pause(page);
+  const blocked = await snapshot(page);
+  expect(
+    blocked.entities.find((e) => e.id === fixture.jeep)!.passengers![0]!.id,
+  ).toBe(fixture.crew);
+  await page.evaluate(async (ramp) => {
+    const sessionPath = "/src/game/session.ts";
+    const { view } = await import(/* @vite-ignore */ sessionPath);
+    // The fixture's only exit now uses the ordinary ramp terrain code.
+    view.state.map.terrain[19 * view.state.map.width + 20] = ramp;
+  }, TERRAIN_RAMP);
+  await resume(page);
+  await expect(unload).toBeEnabled();
+  await unload.scrollIntoViewIfNeeded();
+  await expect(unload).toBeInViewport();
+  await page.screenshot({ path: info.outputPath("ramp-unload-available.png") });
+  await unload.click();
+  await pause(page);
+  await advance(page, 2);
+  const after = await snapshot(page);
+  const out = after.entities.find((e) => e.id === fixture.crew)!;
+  expect({ x: out.x, y: out.y, health: out.health }).toEqual({
+    x: 20500,
+    y: 19500,
+    health: 50,
+  });
+  expect(
+    after.entities.find((e) => e.id === fixture.jeep)!.passengers,
   ).toBeUndefined();
   expect(errors).toEqual([]);
 });

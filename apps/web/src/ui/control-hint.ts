@@ -7,6 +7,7 @@ import { targetingClearObstacle } from "../input/clearing";
 import { targetingDemolishBridge } from "../input/demolish-bridge";
 import { settings, updateSettings } from "../settings";
 import { targetingDrone } from "../input/drone";
+import { lineDeployPhase } from "../input/line-deploy";
 import { planningRecon, reconWaypoints } from "../input/recon";
 import { $ } from "./dom";
 import { placingTunnel } from "../input/tunnels";
@@ -67,6 +68,13 @@ function nextAction(
     return "Click a rock obstacle to clear it. Esc cancels.";
   if (targetingDemolishBridge())
     return "Click a bridge to demolish it. Esc cancels.";
+  const linePhase = lineDeployPhase();
+  if (linePhase === "armed")
+    return "Click the start of the deployment line. Right-click or Esc cancels.";
+  if (linePhase === "picking-end")
+    return "Click the end of the deployment line to deploy. Right-click or Esc cancels.";
+  if (linePhase === "dragging")
+    return "Release right mouse button to deploy along the line. Left-click or Esc cancels.";
   if (view.patrolMode)
     return "Click the far end of the patrol route. Esc cancels.";
   if (view.attackMode)

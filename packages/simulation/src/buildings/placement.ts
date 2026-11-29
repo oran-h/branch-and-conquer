@@ -177,9 +177,12 @@ export function siteCheck(
   const owned = tiles.every(
     ({ x, y }) => state.territory?.owner[y * width + x] === owner,
   );
-  const connected = owned ? connectedTerritory(state, owner) : undefined;
+  const islandPort = state.mode === "naval" && kind === "port" && owned;
+  const connected =
+    owned && !islandPort ? connectedTerritory(state, owner) : undefined;
   const onTerritory =
-    !!connected && tiles.every(({ x, y }) => connected[y * width + x] === 1);
+    islandPort ||
+    (!!connected && tiles.every(({ x, y }) => connected[y * width + x] === 1));
   const siteElevation = tileElevation(state, tileX, tileY);
   const withinVantage =
     kind !== "refinery" &&
@@ -195,7 +198,10 @@ export function siteCheck(
   if (withinBuildRadius && !onTerritory && !withinVantage)
     return {
       ok: false,
-      reason: "Build on your territory, connected to your headquarters.",
+      reason:
+        state.mode === "naval" && kind === "port"
+          ? "Secure the island coast with your Sentinels before building a Port."
+          : "Build on your territory, connected to your headquarters.",
     };
   if (kind === "port") {
     // A port needs a river bank, which can be far from home: the player must

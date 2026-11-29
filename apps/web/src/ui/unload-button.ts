@@ -1,4 +1,4 @@
-import { DEFINITIONS } from "@bac/content";
+import { transportAvailableInMode } from "@bac/content";
 import type { Entity } from "@bac/shared";
 import { validateCommand } from "@bac/simulation";
 import { issue, view } from "../game/session";
@@ -12,7 +12,10 @@ export function unloadButton(): string {
 const transportIds = () =>
   view.selected.filter((id) =>
     view.state.entities.some(
-      (e) => e.id === id && e.owner === 0 && DEFINITIONS[e.kind].transport,
+      (e) =>
+        e.id === id &&
+        e.owner === 0 &&
+        transportAvailableInMode(e.kind, view.state.mode),
     ),
   );
 
@@ -26,7 +29,7 @@ export function bindUnloadButton(): void {
 export function updateUnloadButton(selected: readonly Entity[]): void {
   const button = $<HTMLButtonElement>("unload");
   const jeeps = selected.filter(
-    (e) => e.owner === 0 && DEFINITIONS[e.kind].transport,
+    (e) => e.owner === 0 && transportAvailableInMode(e.kind, view.state.mode),
   );
   button.hidden = jeeps.length === 0 || jeeps.length !== selected.length;
   if (button.hidden) return;

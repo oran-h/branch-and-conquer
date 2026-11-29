@@ -346,6 +346,7 @@ describe("RPG soldier", () => {
       tank: { auto: true, ordered: true },
       // A dog is not a vehicle: rockets never hit it (#423).
       "attack-dog": { auto: false, ordered: false },
+      "flame-trooper": { auto: false, ordered: false },
       artillery: { auto: true, ordered: true },
       "flak-truck": { auto: true, ordered: true },
       harvester: { auto: true, ordered: true },
@@ -376,6 +377,7 @@ describe("RPG soldier", () => {
       "anti-tank-drone": { auto: false, ordered: false },
       uav: { auto: false, ordered: false },
       "troop-transport": { auto: true, ordered: true },
+      "attack-jeep": { auto: true, ordered: true },
     };
     expect(Object.keys(TABLE).sort()).toEqual(
       (Object.keys(DEFINITIONS) as EntityKind[]).sort(),

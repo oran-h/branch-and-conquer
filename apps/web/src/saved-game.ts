@@ -151,14 +151,61 @@ export function saveGame(
   }
 }
 
+/** The two save slots of the main menu (#712). */
+export const SAVE_SLOTS = [1, 2] as const;
+export type SaveSlot = (typeof SAVE_SLOTS)[number];
+
+/**
+ * The store of one slot. Slot 1 keeps the original key, so saves made before
+ * there were two slots stay where they were; Slot 2 has its own key.
+ */
+export function saveSlotStore(
+  slot: SaveSlot,
+  store: SaveStore | undefined = browserSaveStore(),
+): SaveStore | undefined {
+  if (!store || slot === 1) return store;
+  const key = `${SAVE_KEY}-2`;
+  return {
+    getItem: () => store.getItem(key),
+    setItem: (_, value) => store.setItem(key, value),
+    removeItem: () => store.removeItem(key),
+  };
+}
+
+/**
+ * Removes the slot. Returns false when storage is missing or refuses; a
+ * stale slot left behind is rejected when it is loaded.
+ */
 export function clearSave(
   store: SaveStore | undefined = browserSaveStore(),
-): void {
+): boolean {
+  if (!store) return false;
   try {
-    store?.removeItem(SAVE_KEY);
+    store.removeItem(SAVE_KEY);
+    return true;
   } catch {
-    // Nothing more to do: a stale slot is rejected when it is loaded.
+    return false;
   }
+}
+
+/**
+ * Deletes a slot the player confirmed (#721), only if it still holds exactly
+ * the text they were shown: `changed` means it was replaced or emptied
+ * meanwhile and nothing was removed, `unavailable` that storage refused.
+ */
+export function deleteSavedGame(
+  expected: string,
+  store: SaveStore | undefined = browserSaveStore(),
+): "deleted" | "changed" | "unavailable" {
+  let current: string | null;
+  try {
+    if (!store) return "unavailable";
+    current = store.getItem(SAVE_KEY);
+  } catch {
+    return "unavailable";
+  }
+  if (current !== expected) return "changed";
+  return clearSave(store) ? "deleted" : "unavailable";
 }
 
 const isInt = (value: unknown, min = 0): value is number =>

@@ -15,14 +15,17 @@ const known = new Map<number, EntityKind>([
   [42, "iron-dome"],
   [0, "tank"],
 ]);
-const event = (type: BattleEvent["type"]): BattleEvent => ({
-  type,
-  tick: 10,
-  entityId: 42,
-  owner: 0,
-  from: { x: 1000, y: 1000 },
-  to: { x: 2000, y: 1000 },
-});
+// Past 25 event types TypeScript no longer checks a literal with a union
+// `type` member by member, so the literal is asserted as an event.
+const event = (type: BattleEvent["type"]): BattleEvent =>
+  ({
+    type,
+    tick: 10,
+    entityId: 42,
+    owner: 0,
+    from: { x: 1000, y: 1000 },
+    to: { x: 2000, y: 1000 },
+  }) as BattleEvent;
 
 test.each(["shot", "intercept", "airstrike-intercepted"] as const)(
   "%s uses the observed firing kind, including the Iron Dome plane interception",

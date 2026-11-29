@@ -30,6 +30,7 @@ type FieldRule =
   | "ids"
   | "optionalBoolean"
   | "point"
+  | "optionalPoint"
   | "tileX"
   | "tileY"
   | "tunnelTile"
@@ -71,10 +72,16 @@ const COMMAND_SHAPES: {
   "launch-drone": { headquartersId: "id", tileX: "tileX", tileY: "tileY" },
   "launch-recon": { headquartersId: "id", route: "route" },
   scan: { headquartersId: "id" },
-  move: { entityIds: "ids", destination: "point", queued: "optionalBoolean" },
+  move: {
+    entityIds: "ids",
+    destination: "point",
+    lineEnd: "optionalPoint",
+    queued: "optionalBoolean",
+  },
   "attack-move": {
     entityIds: "ids",
     destination: "point",
+    lineEnd: "optionalPoint",
     queued: "optionalBoolean",
   },
   patrol: { entityIds: "ids", destination: "point" },
@@ -142,6 +149,16 @@ function fieldOk(rule: FieldRule, value: unknown, state: GameState): boolean {
         record.x < width * TILE &&
         int(record.y) &&
         record.y < height * TILE
+      );
+    case "optionalPoint":
+      return (
+        value === undefined ||
+        (typeof value === "object" &&
+          value !== null &&
+          int(record.x) &&
+          record.x < width * TILE &&
+          int(record.y) &&
+          record.y < height * TILE)
       );
     case "tileX":
       return int(value) && value < width;

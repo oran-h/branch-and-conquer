@@ -20,6 +20,7 @@ import {
   HARVESTER_PRICE_STEP,
   HEALERS,
   REFINERY_RADIUS_TILES,
+  REPAIR_STATIONS,
   isBuildingKind,
   isConstructibleKind,
   SCAN_COST,
@@ -71,7 +72,7 @@ const ROLES: Partial<Record<EntityKind, string>> = {
     "Your heavy naval assault ship. Costs more than the other boats and builds slowly, but heavy armor and a long-range cannon help it break coastal defenses. Escort it with faster ships. Built only at a Port in Naval Warfare.",
   soldier:
     "Your core ground fighter. Cheap and quick to build: mass them to attack, hold ground or escort Harvesters, and pair them with Flak Trucks against air raids.",
-  tank: "Your heavy ground hitter. Costs over three times as much as a Sentinel and takes three times as long to build, but takes much more damage and lands far heavier shots: lead an assault with it or break a turret, and bring anti-air escort against flyers. Keep its front toward the enemy: direct shots at its rear hit twice as hard as at its front, so a second squad that reaches its flank or rear wins the trade.",
+  tank: "Your heavy ground hitter. Costs over three times as much as a Sentinel and takes three times as long to build, but takes much more damage and lands far heavier shots: lead an assault with it or break a turret, and bring anti-air escort against flyers. Keep its front toward the enemy: direct shots at its rear hit twice as hard as at its front, so a second squad that reaches its flank or rear wins the trade. While moving, it crushes enemy foot soldiers it touches along its path, including shielded ones. Infantry can escape its path or shelter in trenches; friendly and contained units and Attack Dogs are safe. Standing still never crushes.",
   "anti-tank-drone":
     "Flies over terrain. Right-click an enemy Tank for a single-target hit, or an enemy Sentinel, Shielded Sentinel or Medic to hit a cluster of infantry. Flak Trucks and Turrets can shoot it down; the drone is consumed on contact.",
   "shielded-sentinel":
@@ -326,7 +327,7 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
       kind === "refinery"
         ? note
         : kind === "port"
-          ? "Build it on open ground that touches water, a river bank in your territory connected to your headquarters and on ground you have explored. It trains ships, which sail only on water and under bridges, and only on the water joined to the Port: a ship cannot leave its lake or canal, and the placement hint says how many water tiles its ships can reach."
+          ? `Build it on explored, owned ground touching water. Normally the ground must connect to headquarters. In Naval Warfare, Sentinels can secure a disconnected island coast; its Port also trains Harvesters and receives their crystals. Ships sail only on the water joined to the Port, and the placement hint shows that water's size. Once finished, it repairs your damaged ships within ${REPAIR_STATIONS.port!.radius / TILE} tiles for free.`
           : `Build it on open ground in your territory connected to your headquarters, keeping ${HEADQUARTERS_CLEARANCE_TILES} tiles clear around the headquarters so units can leave it.`;
   }
 

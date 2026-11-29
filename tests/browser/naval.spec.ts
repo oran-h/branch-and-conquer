@@ -165,7 +165,8 @@ test("Naval Warfare native economy, ship controls, actual finish and mode lifecy
   expect(pausedRestart.map.id).toBe("tidal-reach");
   await page.getByRole("button", { name: /^Pause/ }).click();
   await page.locator("#pause-menu").click();
-  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.locator("#mode-skirmish").click();
+  await page.locator("#start").click();
   await expect(page.locator("#operation-mode")).toHaveText("SKIRMISH");
   await expect(page.locator("#production-group-toggle-vehicles")).toBeVisible();
   expect(errors).toEqual([]);

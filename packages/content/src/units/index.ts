@@ -29,10 +29,12 @@ import { bulldozerDefinition } from "./bulldozer";
 import { antiTankDroneDefinition } from "./anti-tank-drone";
 import { ironDomeDefinition } from "./iron-dome";
 import { uavDefinition } from "./uav";
+import { attackJeepDefinition } from "./attack-jeep";
 import { troopTransportDefinition } from "./troop-transport";
 import { attackDogDefinition } from "./attack-dog";
 import { engineerDefinition } from "./engineer";
 import { rpgSoldierDefinition } from "./rpg-soldier";
+import { flameTrooperDefinition } from "./flame-trooper";
 import { grenadierDefinition } from "./grenadier";
 import { flakTruckDefinition } from "./flak-truck";
 import { portDefinition } from "./port";
@@ -59,11 +61,13 @@ export const DEFINITIONS: Record<EntityKind, UnitDefinition> = {
   "iron-dome": ironDomeDefinition,
   uav: uavDefinition,
   "troop-transport": troopTransportDefinition,
+  "attack-jeep": attackJeepDefinition,
   refinery: refineryDefinition,
   "tunnel-entrance": tunnelEntranceDefinition,
   bulldozer: bulldozerDefinition,
   "rpg-soldier": rpgSoldierDefinition,
   grenadier: grenadierDefinition,
+  "flame-trooper": flameTrooperDefinition,
   "flak-truck": flakTruckDefinition,
   port: portDefinition,
   gunboat: gunboatDefinition,

@@ -17,6 +17,7 @@ import {
 } from "../input/focused-control";
 import { toggleAttackMove } from "../input/attack-move";
 import { togglePatrol } from "../input/patrol";
+import { toggleLineDeploy } from "../input/line-deploy";
 import { holdSelected } from "../input/selection";
 import {
   activeProducer,
@@ -40,10 +41,11 @@ import { bindClearObstacleButton } from "./clear-obstacle-button";
 import { bindDemolishBridgeButton } from "./demolish-bridge-button";
 import { bindResultInspection } from "./result-screen";
 import { bindReplay } from "./replay-bar";
-import { bindMainMenu } from "./main-menu";
+import { bindMainMenu, returnToMenu } from "./main-menu";
 import { bindFieldManual } from "./help-dialog";
 import { bindSettings } from "./settings-dialog";
 import { bindControlHint } from "./control-hint";
+import { bindNextStepsPanel } from "./next-steps-panel";
 import { bindPersonalBests } from "./personal-bests";
 import { bindResearchButton } from "./research-button";
 import { bindStormButton } from "./storm-status";
@@ -54,7 +56,8 @@ import { selectIdleCombatUnits } from "../input/selection";
 import { selectArmyShortcutAllowed } from "../input/action-shortcuts";
 import { bindTunnelControls } from "./tunnel-panel";
 import { bindEventFeed } from "./event-feed-panel";
-import { bindRestartConfirmation } from "./restart-confirmation";
+import { bindRestartConfirmation, disarmRestart } from "./restart-confirmation";
+import { playRestartFlash } from "./restart-flash";
 export function bindControls(battle: BattleScene): void {
   guardStaleFocus(document);
   trackPointerActivation(document);
@@ -76,11 +79,12 @@ export function bindControls(battle: BattleScene): void {
   bindSettings();
   bindFieldManual();
   bindControlHint();
+  bindNextStepsPanel();
   bindMainMenu(battle);
   bindIdleHarvestersButton(() => battle.camera);
   bindEventFeed(() => battle.camera);
   bindResultInspection();
-  bindReplay(battle);
+  bindReplay(battle, () => returnToMenu(battle));
   bindPersonalBests();
   $("restart").addEventListener("click", () => {
     $("result-screen").hidden = true;
@@ -90,9 +94,16 @@ export function bindControls(battle: BattleScene): void {
     // Hide the banner now, like Start and Play again hide their screens, so a
     // second key press cannot reach its still-focused button.
     $("paused-banner").hidden = true;
-    battle.restart();
+    playRestartFlash(() => battle.restart());
   });
   $("pause").addEventListener("click", togglePause);
+  const pauseBanner = $("paused-banner");
+  $("pause-resume").addEventListener("click", () => {
+    if (!view.paused || pauseBanner.hidden) return;
+    togglePause();
+    pauseBanner.hidden = true;
+    disarmRestart();
+  });
   $("home").addEventListener("click", () => battle.selectHeadquarters());
   $("select-army").addEventListener("click", () => battle.selectArmy());
   $("select-idle-combat").addEventListener("click", () => {
@@ -102,6 +113,7 @@ export function bindControls(battle: BattleScene): void {
   $("hold-position").addEventListener("click", () => {
     holdSelected();
   });
+  $("deploy-line").addEventListener("click", toggleLineDeploy);
   $("place-mine").addEventListener("click", () => {
     const [sentinelId] = view.selected;
     if (

@@ -16,6 +16,8 @@ export const attackDogDefinition: UnitDefinition = {
   radius: 185,
   // A bite: it has to close right in.
   weapon: { class: "rifle", damage: 5, range: 250, cooldown: 100 },
+  // The rifle damage class models a bite, not a drone-intercepting gun.
+  interceptsDrones: false,
   vision: 4500,
   shield: 0,
   armor: "light",

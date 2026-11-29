@@ -32,19 +32,31 @@
   border-left: 2px solid #b8a47a;
 }
 #build-tunnel {
-  width: 100%;
-  padding: 10px;
-  margin: 0 0 14px;
+  flex: 0 1 auto;
+  min-width: 0;
+  height: 22px;
+  padding: 2px 6px;
+  margin: 0;
   border: 1px dashed #b8a47a;
+  border-radius: var(--radius-sm);
   color: #e2d1a3;
   background: #26312a;
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
 }
 #build-tunnel[hidden] {
   display: none;
 }
 #build-tunnel[aria-pressed="true"] {
   outline: 2px solid #d2b77f;
+  outline-offset: -2px;
+}
+#build-tunnel:focus-visible {
+  outline-offset: -2px;
 }

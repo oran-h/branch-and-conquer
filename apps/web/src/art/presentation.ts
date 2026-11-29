@@ -1,3 +1,4 @@
+import { drawFlameTrooper } from "./units/flame-trooper";
 import type { EntityKind } from "@bac/shared";
 import { drawTunnelEntrance } from "./units/tunnel-entrance";
 import { drawShieldedSentinel } from "./units/shielded-sentinel";
@@ -5,6 +6,7 @@ import { drawSoldier } from "./units/soldier";
 import { drawScout } from "./units/scout";
 import { drawAircraft } from "./units/aircraft";
 import { drawUav } from "./units/uav";
+import { drawAttackJeep } from "./units/attack-jeep";
 import { drawTroopTransport } from "./units/troop-transport";
 import { drawHarvester } from "./units/harvester";
 import { drawAntiTankDrone } from "./units/anti-tank-drone";
@@ -190,6 +192,15 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     hitRadius: 550,
     symbol: "▣",
   },
+  "attack-jeep": {
+    draw: drawAttackJeep,
+    textureSize: 96,
+    displaySize: 64,
+    selectionRadius: 24,
+    hitRadius: 550,
+    symbol: "▣",
+    tracer: "light",
+  },
   artillery: {
     draw: drawArtillery,
     textureSize: 96,
@@ -239,6 +250,14 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     hitRadius: 500,
     symbol: "➶",
     tracer: "rocket",
+  },
+  "flame-trooper": {
+    draw: drawFlameTrooper,
+    textureSize: 64,
+    displaySize: 58,
+    selectionRadius: 23,
+    hitRadius: 580,
+    symbol: "♨",
   },
   grenadier: {
     // Drawn from its baked sheet (units3d); this flat figure is only the

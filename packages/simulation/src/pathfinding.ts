@@ -11,6 +11,7 @@ import {
   GARRISON,
   domainOf,
   terrainPassable,
+  terrainSpeedPercent,
   tileCenter,
 } from "@bac/content";
 import { structureAt, isBuilding, tileOf } from "./buildings/occupancy";
@@ -135,6 +136,19 @@ export function nearestWalkable(
 const STRAIGHT = 10,
   DIAGONAL = 14;
 
+// Fixed-point reciprocal speeds: ordinary ground is 100, slower ground costs
+// more. An edge covers half of each endpoint tile, so sum the two weights.
+// Cache by terrain code, not map identity: Bulldozers can change terrain.
+const TRAVEL_SCALE = 100;
+const OPEN_EDGE_SCALE = 2 * TRAVEL_SCALE;
+const terrainCosts: number[] = [];
+
+function terrainCost(tile: number): number {
+  return (terrainCosts[tile] ??= Math.round(
+    (100 * TRAVEL_SCALE) / terrainSpeedPercent(tile),
+  ));
+}
+
 /** Straight steps first, then diagonals, in a fixed order. */
 const directions = [
   [0, -1],
@@ -165,12 +179,16 @@ function ensureScratch(len: number) {
 
 /**
  * The cheapest cost between two tiles with straight and diagonal steps and
- * nothing in the way. It never overestimates, so A* finds shortest paths.
+ * nothing in the way, at full terrain speed. Slower terrain only adds cost,
+ * so this remains a lower bound for the estimated travel cost.
  */
 function octile(ax: number, ay: number, bx: number, by: number): number {
   const dx = Math.abs(ax - bx),
     dy = Math.abs(ay - by);
-  return STRAIGHT * Math.max(dx, dy) + (DIAGONAL - STRAIGHT) * Math.min(dx, dy);
+  return (
+    OPEN_EDGE_SCALE *
+    (STRAIGHT * Math.max(dx, dy) + (DIAGONAL - STRAIGHT) * Math.min(dx, dy))
+  );
 }
 
 /**
@@ -237,8 +255,10 @@ class OpenTiles {
 }
 
 /**
- * A deterministic shortest path with A*: straight and diagonal steps on the
- * tile grid. A diagonal step is allowed only when both tiles beside it are
+ * A deterministic A* path minimizing estimated terrain travel cost for ground
+ * units (distance for ships). Base unit speed cancels between routes; weather,
+ * elevation speed changes and traffic delays are not predicted. A diagonal
+ * step is allowed only when both tiles beside it are
  * walkable, so a unit never squeezes past the corner of a rock or building,
  * and every diagonal step could also be made as two straight steps (which
  * tiles are reachable is the same as with straight steps only).
@@ -412,6 +432,8 @@ function searchPath(
     }
     const x = current % width,
       y = Math.floor(current / width);
+    const fromCost =
+      domain === "ground" ? terrainCost(terrain[current] ?? 0) : TRAVEL_SCALE;
     for (const [dx, dy] of directions) {
       const nx = x + dx,
         ny = y + dy,
@@ -440,7 +462,10 @@ function searchPath(
       )
         continue;
       if (occupied.has(next) && !goals.includes(next)) continue;
-      const step = cost[current]! + (diagonal ? DIAGONAL : STRAIGHT);
+      const toCost =
+        domain === "ground" ? terrainCost(terrain[next] ?? 0) : TRAVEL_SCALE;
+      const step =
+        cost[current]! + (diagonal ? DIAGONAL : STRAIGHT) * (fromCost + toCost);
       if (cost[next] !== -1 && cost[next]! <= step) continue;
       cost[next] = step;
       parents[next] = current;

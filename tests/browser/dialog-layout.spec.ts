@@ -74,3 +74,55 @@ for (const entry of [
     await expect(dialog).not.toBeVisible();
   });
 }
+
+test("the pause menu resumes the match and restores focus after its dialogs (#699)", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
+
+  const topbarPause = page.locator("#pause");
+  const menu = page.getByRole("region", { name: "Match paused" });
+  const resume = menu.getByRole("button", { name: /Resume match$/ });
+  await topbarPause.click();
+  await expect(menu).toBeVisible();
+  const pausedTick = await page.evaluate(
+    () => window.__BAC__!.snapshot().state.tick,
+  );
+  await resume.click();
+  await expect(menu).toBeHidden();
+  await page.waitForFunction(
+    (tick) => window.__BAC__!.snapshot().state.tick > tick,
+    pausedTick,
+  );
+
+  await page.keyboard.press("Space");
+  await expect(menu).toBeVisible();
+  await resume.focus();
+  await page.keyboard.press("Tab");
+  const settings = menu.getByRole("button", { name: "Settings" });
+  await expect(settings).toBeFocused();
+  await expect(settings).toHaveCSS("outline-style", "solid");
+  await page.keyboard.press("Enter");
+  const settingsDialog = page.getByRole("dialog", { name: "Settings" });
+  await expect(settingsDialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(settingsDialog).toBeHidden();
+  await expect(settings).toBeFocused();
+  await expect(menu).toBeVisible();
+
+  const almanac = menu.getByRole("button", { name: "Almanac" });
+  await almanac.click();
+  const almanacDialog = page.locator("#almanac-dialog");
+  await expect(almanacDialog).toBeVisible();
+  await almanacDialog.getByRole("button", { name: "Close almanac" }).click();
+  await expect(almanacDialog).toBeHidden();
+  await expect(almanac).toBeFocused();
+  await expect(menu).toBeVisible();
+
+  await resume.focus();
+  await page.keyboard.press("Space");
+  await expect(menu).toBeHidden();
+  await expect(topbarPause).toHaveText(/^Pause/);
+});

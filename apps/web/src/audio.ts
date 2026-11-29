@@ -66,6 +66,51 @@ const SOUNDS = {
   shot: { category: "combat", tones: [tone(180, 0.045, "triangle", 0.025)] },
   "heavy-shot": { category: "combat", tones: [tone(95, 0.12, "triangle")] },
   destroyed: { category: "combat", tones: [tone(75, 0.18, "triangle")] },
+  // Pause-menu restart flash (#714): low burst, then a lingering ear-ring.
+  "restart-blast": {
+    category: "interface",
+    tones: [
+      {
+        frequency: 58,
+        duration: 0.32,
+        waveform: "sawtooth",
+        level: 0.042,
+        endRatio: 0.28,
+      },
+      {
+        frequency: 42,
+        duration: 0.48,
+        waveform: "triangle",
+        level: 0.032,
+        delay: 0.04,
+        endRatio: 0.35,
+      },
+      {
+        frequency: 3100,
+        duration: 2.4,
+        waveform: "sine",
+        level: 0.011,
+        delay: 0.1,
+        endRatio: 0.94,
+      },
+      {
+        frequency: 2680,
+        duration: 2.85,
+        waveform: "sine",
+        level: 0.008,
+        delay: 0.12,
+        endRatio: 0.96,
+      },
+      {
+        frequency: 2350,
+        duration: 3.25,
+        waveform: "sine",
+        level: 0.005,
+        delay: 0.18,
+        endRatio: 0.97,
+      },
+    ],
+  },
 } as const satisfies Record<
   string,
   { category: SoundCategory; tones: readonly Tone[] }

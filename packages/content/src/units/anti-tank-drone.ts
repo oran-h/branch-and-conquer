@@ -24,6 +24,7 @@ export function isInfantry(kind: EntityKind): boolean {
     kind === "shielded-sentinel" ||
     kind === "medic" ||
     kind === "grenadier" ||
+    kind === "flame-trooper" ||
     kind === "rpg-soldier" ||
     kind === "machine-gunner" ||
     kind === "engineer"

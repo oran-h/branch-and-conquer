@@ -6,11 +6,12 @@ import type { UnitDefinition } from "@bac/shared";
  */
 export const gunboatDefinition: UnitDefinition = {
   name: "Gunboat",
-  description: "River ship that sails only on water",
+  description: "Armed river ship; carries four Sentinels in Naval Warfare",
   category: "unit",
   domain: "water",
   producer: "port",
   behavior: "combat",
+  transport: { capacity: 4 },
   health: 260,
   cost: 250,
   buildTicks: 300,

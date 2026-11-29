@@ -195,10 +195,10 @@ export function interceptor(state: GameState, entity: Entity): boolean {
     // The weapon class decides, not `targets`: a rifle tracks a small, low
     // drone even where it cannot reach an Attack Helicopter (#328), whose
     // rifle-armed ground-only pieces (Sentinels, Medics) still stop a drone.
-    // The one exception is an anti-air defense that says so explicitly (the
-    // Iron Dome, #474), so Tanks and Artillery keep the rifles-only rule.
-    (DRONE_INTERCEPT_WEAPONS.includes(definition.weapon.class) ||
-      definition.interceptsDrones === true) &&
+    // Explicit overrides admit the Iron Dome (#474) and exclude the Attack
+    // Dog's rifle-class bite (#696); other weapons keep the class rule.
+    (definition.interceptsDrones ??
+      DRONE_INTERCEPT_WEAPONS.includes(definition.weapon.class)) &&
     // Ground-attack aircraft fly above the strike drone and only aim downward.
     (definition.layer ?? "ground") === "ground" &&
     weaponDamage(state, entity) > 0 &&

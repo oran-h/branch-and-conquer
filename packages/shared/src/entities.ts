@@ -21,6 +21,7 @@ export type EntityKind =
   | "bulldozer"
   | "rpg-soldier"
   | "grenadier"
+  | "flame-trooper"
   | "flak-truck"
   | "port"
   | "gunboat"
@@ -32,6 +33,7 @@ export type EntityKind =
   | "storm-beacon"
   | "uav"
   | "troop-transport"
+  | "attack-jeep"
   | "attack-dog"
   | "observation-tower"
   | "crystal-extractor"
@@ -96,6 +98,7 @@ export interface WeaponCapability {
   damage: number;
   range: number;
   cooldown: number;
+  burst?: { shots: number; interval: number };
 }
 
 export interface UnitDefinition {
@@ -148,8 +151,8 @@ export interface UnitDefinition {
   reachesHighAltitude?: boolean;
   /**
    * Carries other units (#392): up to `capacity` Sentinels aboard, loaded and
-   * unloaded by explicit commands. Only a unit with the transport behavior
-   * may set it.
+   * unloaded by explicit commands. Ground transports and surface combat
+   * carriers may set it; mode eligibility is enforced at the boundary.
    */
   transport?: { capacity: number };
   /**
@@ -182,11 +185,10 @@ export interface UnitDefinition {
    */
   evadesAirstrikes?: boolean;
   /**
-   * Shoots drones down although its weapon class is not one that tracks
-   * them (`DRONE_INTERCEPT_WEAPONS`, rifles): set for an anti-air defense
-   * such as the Iron Dome (#474), whose cannon class only sets its damage
-   * against armor. It applies to every drone that the shared `interceptor()`
-   * checks: strike drones and recon drones (#406).
+   * Overrides weapon-class eligibility for strike and recon interception.
+   * Unspecified uses DRONE_INTERCEPT_WEAPONS (rifles); true opts in (Iron
+   * Dome), false opts out (Attack Dog's bite). Surface-layer, combat/defense,
+   * weapon readiness and range checks still apply.
    */
   interceptsDrones?: boolean;
   /**
@@ -217,6 +219,7 @@ export interface UnitDefinition {
    * it resumes once the threat is gone.
    */
   prioritizesAirThreats?: boolean;
+  firesWhileMoving?: boolean;
   /**
    * When this unit is destroyed it falls for `ticks` and then deals `damage`
    * to every ground entity, of either side, within `tileRadius` tiles.
@@ -340,7 +343,7 @@ export interface Entity extends Point {
   };
   passageMove?: PassageMove;
   movement?: { path: Point[]; pathGoal: string; blockedTicks: number };
-  weapon?: { nextAttack: number };
+  weapon?: { nextAttack: number; burstShotsFired?: number };
   /**
    * Re-plans around units within the crowd settling distance of the current
    * move or attack-move order's destination that brought the unit no closer
@@ -398,7 +401,7 @@ export interface Entity extends Point {
   /** Present only on a UAV (#589). */
   uav?: UavState;
   /**
-   * The Sentinels aboard a Troop Transport (#392), in boarding order. They
+   * The Sentinels aboard a carrier, in boarding order. They
    * are not in `state.entities` while aboard: they keep their stable id,
    * owner and health, and cannot be ordered or targeted until unloaded.
    * Present only on a transport, once it has carried someone.
@@ -409,6 +412,7 @@ export interface Entity extends Point {
    * this tick, though it keeps its orders and keeps firing.
    */
   pinnedUntil?: number;
+  burn?: { until: number; nextDamage: number };
   /** No pinning weapon can pin this unit again before this tick (#423). */
   pinImmuneUntil?: number;
   /**

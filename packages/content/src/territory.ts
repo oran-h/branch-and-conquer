@@ -63,6 +63,7 @@ export const TERRITORY: TerritoryRules = {
     scout: INFANTRY,
     "shielded-sentinel": INFANTRY,
     grenadier: INFANTRY,
+    "flame-trooper": INFANTRY,
     "rpg-soldier": INFANTRY,
     "attack-dog": INFANTRY,
     // A foot soldier like the rest, though unarmed (#142).
@@ -70,6 +71,7 @@ export const TERRITORY: TerritoryRules = {
     medic: INFANTRY,
     "machine-gunner": INFANTRY,
     tank: VEHICLE,
+    "attack-jeep": VEHICLE,
     artillery: VEHICLE,
     "flak-truck": VEHICLE,
     headquarters: { weight: 4, radiusTiles: 3 },

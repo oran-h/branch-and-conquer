@@ -14,6 +14,8 @@ import {
   cargoCapacity,
   hasWeapon,
   OBSTACLE_CLEAR_TICKS,
+  transportAvailableInMode,
+  domainOf,
 } from "@bac/content";
 const SIEGE_LABELS = {
   firing: "Engaging enemy",
@@ -28,7 +30,13 @@ export function describeOrder(entity: Entity, state?: GameState): string {
   if (entity.owner === 0 && entity.ambush)
     return "Ambush armed · holding position and fire";
   // In a Smoke Screen (#630): it fights only what is in the smoke with it.
-  if (state && !isAirborne(entity) && !entity.tunnel && inSmoke(state, entity))
+  if (
+    state &&
+    hasWeapon(entity.kind) &&
+    !isAirborne(entity) &&
+    !entity.tunnel &&
+    inSmoke(state, entity)
+  )
     return "In smoke · cannot fire across its edge";
   if (entity.order.type === "enter-garrison")
     return "Approaching strongpoint · collapse kills occupants";
@@ -64,7 +72,15 @@ export function describeOrder(entity: Entity, state?: GameState): string {
   if (entity.kind === "wall") return "Passive barrier · blocks ground units";
   if (entity.uav) return describeUav(entity, state);
   const seats = DEFINITIONS[entity.kind].transport?.capacity;
-  if (seats) return describeTransport(entity, seats);
+  if (seats && transportAvailableInMode(entity.kind, state?.mode)) {
+    if (domainOf(entity.kind) === "water")
+      return entity.owner === 0
+        ? `Sentinels aboard ${entity.passengers?.length ?? 0}/${seats} · Unload near shore`
+        : "Enemy vessel · Passengers concealed";
+    return describeTransport(entity, seats);
+  }
+  if (entity.kind === "port" && state?.mode === "naval")
+    return "Naval base · Trains Harvesters and accepts crystals";
   if (DEFINITIONS[entity.kind].behavior === "defense") {
     const { targets } = DEFINITIONS[entity.kind];
     // An air-only battery never fires at the ground, so it says what it hits.

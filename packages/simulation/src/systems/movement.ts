@@ -16,6 +16,7 @@ import { isGroundUnit, isUnit } from "../buildings/occupancy";
 import { canTraverseElevation, elevationAdjustedSpeed } from "../topography";
 import { isAirborne } from "../targeting";
 import { fly } from "./flight";
+import { canCrush } from "./crushing";
 
 export const ARRIVAL_DISTANCE = 160;
 /** How far from its destination a blocked unit may settle beside idle units. */
@@ -71,7 +72,8 @@ export function occupiedTiles(state: GameState, entity: Entity): Set<number> {
           e.id !== entity.id &&
           isGroundUnit(e) &&
           domainOf(e.kind) === domain &&
-          !passesThrough(entity, e),
+          !passesThrough(entity, e) &&
+          !canCrush(state, entity, e),
       )
       .map(
         (e) =>
@@ -152,7 +154,8 @@ function stepBlocked(state: GameState, entity: Entity, target: Point): boolean {
       e.id === entity.id ||
       !isGroundUnit(e) ||
       domainOf(e.kind) !== domain ||
-      passesThrough(entity, e)
+      passesThrough(entity, e) ||
+      canCrush(state, entity, e)
     )
       return false;
     const reach = DEFINITIONS[e.kind].radius + radius;
@@ -468,7 +471,10 @@ function navigate(
   // (x, y): same domain and overlapping, not one it may pass through (#226),
   // and not one it is already stepping away from. Crowd settling uses it too.
   const blocks = (x: number, y: number, e: Entity): boolean =>
-    overlaps(x, y, e) && !passesThrough(entity, e) && !movesApart(x, y, e);
+    overlaps(x, y, e) &&
+    !passesThrough(entity, e) &&
+    !canCrush(state, entity, e) &&
+    !movesApart(x, y, e);
   const canOccupy = (x: number, y: number): boolean =>
     standable(x, y) && !state.entities.some((e) => blocks(x, y, e));
   // A unit already overlapping another (a Harvester that stopped while

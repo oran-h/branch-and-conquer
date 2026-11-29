@@ -12,6 +12,10 @@ export function eventFeedSection(): string {
 let shown = "";
 let historyShown = "";
 
+export function resetEventHistoryFilter(): void {
+  $<HTMLSelectElement>("event-history-filter").value = "all";
+}
+
 function category(kind: FeedLine["kind"]): string {
   if (kind === "delivery" || kind === "crystal-low") return "economy";
   if (

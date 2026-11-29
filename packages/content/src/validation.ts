@@ -116,6 +116,13 @@ export function validateDefinitions(
           !positiveInteger(weapon.range)))
     )
       throw new Error(`Invalid ${kind} weapon`);
+    if (
+      weapon?.burst &&
+      (!positiveInteger(weapon.burst.shots) ||
+        weapon.burst.shots < 2 ||
+        !positiveInteger(weapon.burst.interval))
+    )
+      throw new Error(`Invalid ${kind} weapon burst`);
     if (!(ARMOR_CLASSES as readonly unknown[]).includes(definition.armor))
       throw new Error(`Invalid ${kind}.armor: expected a known armor class`);
     const layers = ["ground", "air"];
@@ -203,17 +210,24 @@ export function validateDefinitions(
         definition.movement === undefined)
     )
       throw new Error(`Invalid ${kind}.behavior`);
-    // The Troop Transport's rules (#392): only a transport carries, and its
-    // capacity is a positive whole count. It never fights.
+    // Ground transports are unarmed. Surface combat ships may carry a
+    // landing party; capacity remains an explicit positive whole count.
     if (
-      (definition.behavior === "transport") !==
-      (definition.transport !== undefined)
+      definition.behavior === "transport" &&
+      definition.transport === undefined
     )
       throw new Error(`Invalid ${kind}.transport`);
     if (
       definition.transport !== undefined &&
       (definition.category !== "unit" ||
-        weapon ||
+        (definition.behavior !== "transport" &&
+          !(
+            definition.behavior === "combat" && definition.domain === "water"
+          )) ||
+        (weapon !== undefined &&
+          !(
+            definition.behavior === "combat" && definition.domain === "water"
+          )) ||
         definition.layer === "air" ||
         !positiveInteger(definition.transport.capacity))
     )

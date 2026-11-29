@@ -7,9 +7,10 @@ import {
   toggleClearObstacle,
 } from "../input/clearing";
 import { $ } from "./dom";
+import { keyShortcuts } from "./key-hint";
 
 export function clearObstacleButton(): string {
-  return `<button id="clear-obstacle" aria-pressed="false" hidden><span>Clear obstacle</span><kbd>C</kbd></button>`;
+  return `<button id="clear-obstacle" aria-pressed="false"${keyShortcuts("C")} hidden><span>Clear obstacle</span><kbd>C</kbd></button>`;
 }
 
 export function bindClearObstacleButton(): void {

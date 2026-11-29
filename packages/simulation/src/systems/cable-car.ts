@@ -278,6 +278,7 @@ export function resolveCableCar(state: GameState): void {
     for (const unit of passengers) {
       setOrder(unit, { type: "idle" });
       releasePin(state, unit);
+      delete unit.burn;
     }
     state.entities = state.entities.filter((unit) => !boarded.has(unit.id));
   }

@@ -7,12 +7,13 @@ import {
 } from "../input/control-groups";
 import { jumpToGroup } from "../input/view-return";
 import { $ } from "./dom";
+import { keyShortcuts } from "./key-hint";
 
 /** Markup for the control group bar shown along the bottom of the battlefield. */
 export function controlGroupBar(): string {
   return `<div id="control-groups" class="control-groups" role="group" aria-label="Control groups" hidden>${CONTROL_GROUP_SLOTS.map(
     (slot) =>
-      `<button id="control-group-${slot}" class="control-group" data-slot="${slot}" hidden><kbd>${slot}</kbd><strong></strong></button>`,
+      `<button id="control-group-${slot}" class="control-group" data-slot="${slot}"${keyShortcuts(String(slot))} hidden><kbd>${slot}</kbd><strong></strong></button>`,
   ).join("")}</div>`;
 }
 

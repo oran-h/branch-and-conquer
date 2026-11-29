@@ -16,6 +16,7 @@ import { categoryRallyButtons } from "./category-rally-buttons";
 import { buildConstructionButtons } from "./build-buttons";
 import { $, escapeHtml } from "./dom";
 import { groupProductionUnits } from "./production-groups";
+import { keyShortcuts } from "./key-hint";
 import { researchButton } from "./research-button";
 import { scanButton } from "./scan-button";
 
@@ -65,7 +66,7 @@ export function productionButtons(): string {
           const hint = shortcut
             ? `<kbd class="unit-hotkey" title="Headquarters selected">${shortcut}</kbd>`
             : "";
-          return `<button class="production-button" id="produce-${kind}">
+          return `<button class="production-button" id="produce-${kind}"${shortcut ? keyShortcuts(shortcut) : ""}>
       ${hint}<span class="unit-symbol" aria-hidden="true"><canvas id="produce-portrait-${kind}"></canvas></span>
       <strong>${escapeHtml(definition.name)}</strong>
       <span class="unit-meta"><span class="unit-cost">◆ ${definition.cost}</span><span class="unit-time">${definition.buildTicks / TICKS_PER_SECOND} sec</span></span>

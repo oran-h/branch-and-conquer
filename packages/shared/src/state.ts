@@ -75,6 +75,7 @@ export type BattleEvent = {
         | "ambush-triggered"
         | "shot"
         | "destroyed"
+        | "crushed"
         | "produced"
         | "crystal-pickup"
         | "airstrike-impact"

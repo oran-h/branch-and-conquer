@@ -280,6 +280,14 @@
   background: linear-gradient(#3c3b2a, #2b2c22);
   color: #f0dfa8;
 }
+#deploy-line {
+  grid-column: 1 / -1;
+}
+#deploy-line.active {
+  border-color: #a7cf7a;
+  background: linear-gradient(#2d4834, #203426);
+  color: #e4f7c8;
+}
 .order-actions #call-storm,
 .order-actions #cancel-build,
 .order-actions #repair,
@@ -403,6 +411,13 @@
   gap: 8px;
   margin-bottom: 6px;
 }
+.production-heading-actions {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+}
 .batch-toggle {
   display: inline-flex;
   border: 1px solid #455c54;
@@ -515,6 +530,12 @@
 }
 .production-group[data-group="ships"] .production-group-toggle {
   grid-column: 1 / -1;
+}
+.production-groups[data-producer="naval-port"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.production-groups[data-producer="naval-port"] .production-group-toggle {
+  grid-column: auto;
 }
 .production-group-toggle:hover {
   border-color: #84b56d;

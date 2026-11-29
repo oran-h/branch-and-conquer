@@ -1,9 +1,15 @@
+import {
+  deleteSaveDialog,
+  replaceSaveDialog,
+  saveSlotsDialog,
+} from "./saved-game-ui";
 import { ambushButtons } from "./ambush-panel";
 import { helpDialog } from "./help-dialog";
 import { MINE_COST, TRENCH_COST } from "@bac/content";
 import { controlGroupBar } from "./ControlGroupPanel";
 import { buildingSelectionButtons } from "./build-buttons";
 import { sellButton } from "./sell-button";
+import { keyShortcuts } from "./key-hint";
 import { unitUpgradeButtons } from "./unit-upgrade-button";
 import { camouflageButton } from "./camouflage-button";
 import { returnCargoButton } from "./return-cargo-button";
@@ -11,7 +17,7 @@ import { rearmButton } from "./rearm-button";
 import { unloadButton } from "./unload-button";
 import { clearObstacleButton } from "./clear-obstacle-button";
 import { demolishBridgeButton } from "./demolish-bridge-button";
-import { mainMenu } from "./main-menu";
+import { leaveMatchConfirmationDialog, mainMenu } from "./main-menu";
 import { resultScreen } from "./result-screen";
 import { replayBar } from "./replay-bar";
 import { fullscreenButton } from "./fullscreen";
@@ -31,6 +37,7 @@ import { tunnelMarkup } from "./tunnel-panel";
 import { eventFeedSection } from "./event-feed-panel";
 import { survivalHud } from "./survival";
 import { tutorialCard } from "./tutorial-card";
+import { nextStepsPanel } from "./next-steps-panel";
 import { topbarBrand } from "./brand-logo";
 import { productionButtons } from "./production-buttons";
 export function mountLayout(root: HTMLElement): void {
@@ -47,24 +54,45 @@ export function mountLayout(root: HTMLElement): void {
       <span id="weather-announcement" class="weather-announcement" role="status" aria-atomic="true"></span>
       <div id="storm-status" class="storm-status" role="status" aria-label="Storm Beacons" hidden></div>
     </div>
-    <div class="top-actions">${idleHarvestersButton()}<button id="help" class="icon-button" title="How to play" aria-label="How to play">?</button><button id="audio" class="icon-button" aria-pressed="true" aria-label="Toggle sound" title="Toggle sound">♪</button><button id="pause" class="small-button">Pause <kbd>SPACE</kbd></button></div>
+    <div class="top-actions">${idleHarvestersButton()}<button id="help" class="icon-button" title="How to play" aria-label="How to play">?</button><button id="audio" class="icon-button" aria-pressed="true" aria-label="Toggle sound" title="Toggle sound">♪</button><button id="pause" class="small-button"${keyShortcuts("Space")}>Pause <kbd>SPACE</kbd></button></div>
   </header>
   <main class="command-layout">
     <section class="battlefield" aria-label="Battlefield">
       <div id="game" aria-label="Real-time strategy battlefield"></div>
       <div class="battlefield-info">
         <div class="map-heading"><span class="live-dot"></span><span><span id="map-name"></span><small id="map-details"></small><section class="objective"><span class="objective-icon" aria-hidden="true">◇</span><div><h2 id="objective-title">Break their command.</h2><p id="objective-detail">Destroy red HQ · Protect harvesters.</p></div></section></span></div>
+        ${nextStepsPanel()}
         ${eventFeedSection()}
       </div>
       <div class="battlefield-actions">
         <button id="return-to-results" class="small-button" type="button" title="Return to results (Escape)" hidden>Return to results</button>
-        <button class="map-home" id="home" title="Select and focus headquarters (H)" disabled>⌖ <span>Headquarters</span> <kbd>H</kbd></button>
+        <button class="map-home" id="home"${keyShortcuts("H")} title="Select and focus headquarters (H)" disabled>⌖ <span>Headquarters</span> <kbd>H</kbd></button>
       </div>
       <div class="battlefield-alerts"><span id="base-blast-alert" role="status" aria-atomic="true"></span><span id="supply-alert" role="status" aria-atomic="true" aria-live="polite" data-state="" data-phase=""></span><span id="attack-alert" role="status" aria-atomic="true"></span></div>
       ${controlGroupBar()}
       ${tutorialCard()}
       ${replayBar()}
-      <div id="paused-banner" class="paused-banner" hidden>MATCH PAUSED<span>Press Space to resume</span><span class="pause-actions"><button id="restart-match" class="text-button">Restart skirmish</button><button id="pause-settings" class="text-button">Settings</button><button id="pause-almanac" class="text-button">Almanac</button>${fullscreenButton("pause-fullscreen", "text-button")}<button id="pause-save" class="text-button" title="Save this match and return to the main menu">Save and leave</button><button id="pause-menu" class="text-button">Main menu</button></span><span id="restart-note" class="restart-note" role="status" aria-live="polite"></span></div>
+      <section id="paused-banner" class="paused-banner" aria-labelledby="pause-title" hidden>
+        <h2 id="pause-title">Match paused</h2>
+        <button id="pause-resume" class="primary-button pause-resume" type="button" aria-labelledby="pause-title pause-resume">Resume match</button>
+        <p class="pause-shortcut">Press <kbd>Space</kbd> to resume</p>
+        <div class="pause-actions">
+          <button id="pause-settings" class="pause-card" type="button">Settings</button>
+          <button id="pause-almanac" class="pause-card" type="button">Almanac</button>
+          ${fullscreenButton("pause-fullscreen", "pause-card")}
+          <button
+            id="restart-match"
+            class="pause-card pause-restart"
+            type="button"
+            title="Discard this match and start again (requires confirmation)"
+          >
+            Restart skirmish
+          </button>
+          <button id="pause-save" class="pause-card" type="button" title="Save this match and return to the main menu">Save and leave</button>
+          <button id="pause-menu" class="pause-card" type="button">Main menu</button>
+        </div>
+        <span id="restart-note" class="restart-note" role="status" aria-live="polite"></span>
+      </section>
     </section>
     <aside class="sidebar" aria-label="Command panel">
       <div class="sidebar-header"><span class="eyebrow">BLUE COMMAND</span>${enemyHqStatusMarkup()}</div>
@@ -84,26 +112,30 @@ export function mountLayout(root: HTMLElement): void {
         ${damageStat()}
         ${classesStat()}
         <p id="selection-ability" class="selection-ability" hidden></p>
-        <div class="order-actions"><button id="attack-move">Attack move <kbd>E</kbd></button><button id="patrol" aria-pressed="false">Patrol</button><button id="stop">Stop <kbd>X</kbd></button><button id="hold-position" aria-pressed="false" title="Hold position (Shift+X): stay anchored and fire only at enemies in range."><span>⚓ Hold</span> <kbd>⇧X</kbd></button><button id="place-mine" hidden><span>Place mine</span><span>◆ ${MINE_COST}</span></button>${camouflageButton()}<button id="dig-trench" aria-pressed="false" hidden><span>Dig trench</span><span>◆ ${TRENCH_COST}</span></button><button id="fill-trench" aria-pressed="false" hidden>Fill trench</button>${buildingSelectionButtons()}${stormButton()}${returnCargoButton()}${rearmButton()}${unloadButton()}${clearObstacleButton()}${demolishBridgeButton()}${unitUpgradeButtons()}${sellButton()}${ambushButtons()}</div><p id="ambush-status" class="ambush-status" role="status" hidden></p>
+        <div class="order-actions"><button id="attack-move"${keyShortcuts("E")}>Attack move <kbd>E</kbd></button><button id="patrol" aria-pressed="false">Patrol</button><button id="stop"${keyShortcuts("X")}>Stop <kbd>X</kbd></button><button id="hold-position" aria-pressed="false"${keyShortcuts("Shift+X")} title="Hold position (Shift+X): stay anchored and fire only at enemies in range."><span>⚓ Hold</span> <kbd>⇧X</kbd></button><button id="deploy-line" aria-pressed="false"${keyShortcuts("L")} title="Deploy Line (L) or Right-Drag: spread selected units along a line."><span>⋯ Deploy Line</span> <kbd>L</kbd></button><button id="place-mine" hidden><span>Place mine</span><span>◆ ${MINE_COST}</span></button>${camouflageButton()}<button id="dig-trench" aria-pressed="false" hidden><span>Dig trench</span><span>◆ ${TRENCH_COST}</span></button><button id="fill-trench" aria-pressed="false" hidden>Fill trench</button>${buildingSelectionButtons()}${stormButton()}${returnCargoButton()}${rearmButton()}${unloadButton()}${clearObstacleButton()}${demolishBridgeButton()}${unitUpgradeButtons()}${sellButton()}${ambushButtons()}</div><p id="ambush-status" class="ambush-status" role="status" hidden></p>
       </section>
       <section class="production-panel">
-        ${tunnelMarkup()}
-        <div class="section-heading"><h2 id="production-title">Base production</h2><div class="batch-toggle" role="group" aria-label="Production batch size"><button id="batch-1" type="button" class="batch-choice active" aria-pressed="true" title="Queue 1 unit per click">×1</button><button id="batch-5" type="button" class="batch-choice" aria-pressed="false" title="Queue up to 5 units per click (or Shift+click anytime)">×5</button></div></div>
+        <div class="section-heading"><h2 id="production-title">Base production</h2><div class="production-heading-actions">${tunnelMarkup()}<div class="batch-toggle" role="group" aria-label="Production batch size"><button id="batch-1" type="button" class="batch-choice active" aria-pressed="true" title="Queue 1 unit per click">×1</button><button id="batch-5" type="button" class="batch-choice" aria-pressed="false" title="Queue up to 5 units per click (or Shift+click anytime)">×5</button></div></div></div>
         ${productionButtons()}
         <div class="queue-heading"><span>PRODUCTION QUEUE</span><span id="queue-count">0 / 5</span></div>
         <div id="queue" class="queue"><p class="empty-queue">Queue a unit to reinforce your base.</p></div>
       </section>
-      <button id="select-army" class="army-button">Select combat units <kbd>${SELECT_ARMY_SHORTCUT}</kbd><span id="army-count">03</span></button>
-      <button id="select-idle-combat" class="army-button" type="button" disabled title="Select idle combat units (Shift+G)">Select idle combat units <kbd>SHIFT+G</kbd><span id="idle-combat-count">00</span></button>
+      <button id="select-army" class="army-button"${keyShortcuts(SELECT_ARMY_SHORTCUT)}>Select combat units <kbd>${SELECT_ARMY_SHORTCUT}</kbd><span id="army-count">03</span></button>
+      <button id="select-idle-combat" class="army-button" type="button"${keyShortcuts(`Shift+${SELECT_ARMY_SHORTCUT}`)} disabled title="Select idle combat units (Shift+G)">Select idle combat units <kbd>SHIFT+G</kbd><span id="idle-combat-count">00</span></button>
       <div class="minimap-panel">${tacticalMarkerMarkup()}<div class="camera-guide">WASD <span>Pan</span> · ALT+DRAG <span>Pan</span> · SCROLL <span>Zoom</span></div><div class="minimap-dock"><canvas id="minimap" class="minimap" role="img" aria-label="Minimap of the battlefield; unexplored ground is dark. Click or drag to move the camera."></canvas>${cameraControlsMarkup()}</div></div>
     </aside>
   </main>
   <footer class="statusbar"><div><span class="status-dot"></span><span id="message" role="status">Ready to take the field.</span></div><button id="toggle-control-hint" type="button" aria-controls="control-hint" aria-expanded="true" hidden>Hide control hint</button></footer>
   ${mainMenu()}
+  ${leaveMatchConfirmationDialog()}
   ${resultScreen()}
   ${helpDialog()}
   ${settingsDialog()}
+  ${saveSlotsDialog()}
+  ${replaceSaveDialog()}
+  ${deleteSaveDialog()}
   ${almanacDialog()}
   ${laboratoryDialog()}
+  <div id="restart-flash" class="restart-flash restart-flash--hidden" aria-hidden="true"></div>
 `;
 }

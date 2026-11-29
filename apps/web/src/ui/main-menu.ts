@@ -9,12 +9,17 @@ import {
 import { view } from "../game/session";
 import { $ } from "./dom";
 import { bindFullscreen, fullscreenButton } from "./fullscreen";
-import { openPausingDialog } from "./settings-dialog";
+import { closeDialogsOnEscape, openPausingDialog } from "./settings-dialog";
 import { bindAlmanac } from "./almanac";
 import { bindLaboratory } from "./laboratory";
 import { startScreenBrand } from "./brand-logo";
 import { skirmishOpenings, chosenOpening } from "./skirmish-openings";
 import { bindSavedGame, refreshContinue } from "./saved-game-ui";
+import {
+  bindReplayFile,
+  replayFileButton,
+  replayFileNote,
+} from "./replay-file-ui";
 import { mapPreviewCardMarkup, syncMapPreviewCard } from "./map-preview-card";
 import {
   bindMapSelectModal,
@@ -27,6 +32,7 @@ import {
   syncModeSelector,
 } from "./mode-selector";
 import { GameSetupState } from "./setup-state";
+import { bindRecovery, recoveryDialog, recoveryMenu } from "./recovery-ui";
 
 let activeSetup: GameSetupState | null = null;
 let activeModal: MapModalController | null = null;
@@ -59,11 +65,15 @@ export function mainMenu(): string {
             ${skirmishOpenings()}
           </div>
           <div class="start-setup-col">
+            ${recoveryMenu()}
             <div id="continue-banner" class="continue-banner" hidden>
-              <button id="continue-game" type="button" class="secondary-button continue-button" hidden>
-                <span class="continue-title">Continue saved match</span>
-                <small id="continue-summary"></small>
-              </button>
+              <div class="continue-actions">
+                <button id="continue-game" type="button" class="secondary-button continue-button" hidden>
+                  <span class="continue-title">Continue saved match</span>
+                  <small id="continue-summary"></small>
+                </button>
+                <button id="manage-saves" type="button" class="secondary-button manage-saves-button" hidden>Manage saves</button>
+              </div>
               <p id="continue-note" class="continue-note" role="status" aria-live="polite"></p>
             </div>
             ${modeSelectorMarkup("skirmish")}
@@ -90,6 +100,7 @@ export function mainMenu(): string {
           <div class="menu-utility-actions">
             <button id="start-laboratory" type="button" class="secondary-button" disabled title="Compare two small squads under the real combat rules.">Combat laboratory</button>
             <button id="start-tutorial" type="button" class="secondary-button learn-button" disabled>Learn to play</button>
+            ${replayFileButton()}
           </div>
           <div class="menu-utility-actions">
             <button id="menu-settings" type="button" class="secondary-button">Settings</button>
@@ -98,10 +109,23 @@ export function mainMenu(): string {
             ${fullscreenButton("menu-fullscreen", "secondary-button")}
           </div>
         </div>
+        ${replayFileNote()}
       </nav>
     </section>
   </div>
-  ${mapSelectModalMarkup()}`;
+  ${mapSelectModalMarkup()}
+  ${recoveryDialog()}`;
+}
+
+export function leaveMatchConfirmationDialog(): string {
+  return `<dialog id="leave-match-dialog" aria-labelledby="leave-match-title" aria-describedby="leave-match-note">
+    <div class="section-heading"><h2 id="leave-match-title">Leave this match?</h2></div>
+    <p id="leave-match-note">Leaving now will discard your progress in this match.</p>
+    <form method="dialog">
+      <button class="secondary-button" id="leave-match-cancel" autofocus>Cancel</button>
+      <button class="primary-button" id="leave-match-confirm" type="button">Leave match</button>
+    </form>
+  </dialog>`;
 }
 
 export function bindMainMenu(battle: BattleScene): void {
@@ -151,8 +175,8 @@ export function bindMainMenu(battle: BattleScene): void {
       : setup.startButtonLabel();
     startButton.disabled = !battleReady || startingMatch;
 
-    const continueBtn = $<HTMLButtonElement>("continue-game");
-    $("continue-banner").hidden = continueBtn.hidden;
+    $("continue-banner").hidden =
+      $("continue-game").hidden && $("manage-saves").hidden;
   };
   syncMenuUi = syncAll;
 
@@ -254,13 +278,39 @@ export function bindMainMenu(battle: BattleScene): void {
   );
   bindAlmanac(battle);
   bindLaboratory(battle);
-  $("pause-settings").addEventListener("click", () =>
-    openPausingDialog("settings-dialog"),
+  const pauseSettings = $("pause-settings");
+  pauseSettings.addEventListener("click", () =>
+    openPausingDialog("settings-dialog", pauseSettings),
   );
   const toMenu = () => returnToMenu(battle);
-  $("pause-menu").addEventListener("click", toMenu);
+  const pauseMenuButton = $("pause-menu");
+  const leaveDialog = $<HTMLDialogElement>("leave-match-dialog");
+  closeDialogsOnEscape(["leave-match-dialog"]);
+  $("leave-match-cancel").addEventListener("click", (event) => {
+    event.preventDefault();
+    leaveDialog.close("cancel");
+    pauseMenuButton.focus();
+  });
+  $("leave-match-confirm").addEventListener("click", () => {
+    leaveDialog.close("confirm");
+    toMenu();
+  });
+  pauseMenuButton.addEventListener("click", () => {
+    if (
+      view.started &&
+      view.paused &&
+      view.state.outcome === "playing" &&
+      !view.replay
+    ) {
+      if (!leaveDialog.open) leaveDialog.showModal();
+      return;
+    }
+    toMenu();
+  });
   $("result-menu").addEventListener("click", toMenu);
   bindSavedGame(battle, toMenu);
+  bindRecovery(battle);
+  bindReplayFile(battle);
   syncAll();
 }
 
