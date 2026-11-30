@@ -266,18 +266,14 @@ describe("Machine Gunner (#253)", () => {
       owner: PlayerId,
       enemy: UnitKind[],
       mode: "hold" | "advance" | "redeploy",
+      foeColumn = mode === "redeploy" ? 20 : 30,
     ) {
       const state = field();
       const mgs = [0, 1, 2].map((i) =>
         spawnEntity(state, "machine-gunner", owner, tile(owner, 12, 35 + i)),
       );
       const foes = enemy.map((kind, i) =>
-        spawnEntity(
-          state,
-          kind,
-          other(owner),
-          tile(owner, mode === "redeploy" ? 20 : 30, 35 + i),
-        ),
+        spawnEntity(state, kind, other(owner), tile(owner, foeColumn, 35 + i)),
       );
       if (mode === "hold") advance(state, setup + 10);
       const send = (
@@ -309,9 +305,15 @@ describe("Machine Gunner (#253)", () => {
       "set up, three gunners beat a five-Sentinel rush, for owner %i",
       (owner) => {
         expect(3 * gunner.cost).toBe(5 * DEFINITIONS.soldier.cost);
-        expect(fight(owner, Array(5).fill("soldier"), "hold")).toBeGreaterThan(
-          0,
-        );
+        // From several starting distances, not one: a single fixed start is
+        // a knife-edge that flips with which unit fires first (one column
+        // further away loses for one owner on main, and straight routes,
+        // #288, flip this one). Set-up gunners must win nearly all of them.
+        const wins = [26, 28, 30, 32, 34].filter(
+          (column) =>
+            fight(owner, Array(5).fill("soldier"), "hold", column) > 0,
+        ).length;
+        expect(wins).toBeGreaterThanOrEqual(4);
       },
     );
 

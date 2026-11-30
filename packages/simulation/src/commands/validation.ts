@@ -44,7 +44,9 @@ import { reconAvailability, validRoute } from "../systems/recon";
 import { canHoldPosition, escortTarget } from "../entities";
 import { LABORATORY_COMMANDS } from "../laboratory";
 import { validateCapture } from "../systems/engineering";
+import { validateInfiltrate } from "../systems/infiltration";
 import { validateSmokeScreen } from "../systems/smoke";
+import { validateIronCurtain } from "../systems/iron-curtain";
 import { placementCheck } from "../buildings/placement";
 import { validateCancelBuild } from "../buildings/construction";
 import { isUnit } from "../buildings/occupancy";
@@ -96,6 +98,7 @@ export function validateCommand(
     "scattered-airstrike": ["headquartersId", "targets"],
     airstrike: ["headquartersId", "tileX", "tileY"],
     "smoke-screen": ["headquartersId", "tileX", "tileY"],
+    "iron-curtain": ["headquartersId", "tileX", "tileY"],
     "storm-strike": ["beaconId", "tileX", "tileY"],
     "launch-drone": ["headquartersId", "tileX", "tileY"],
     "launch-recon": ["headquartersId", "route"],
@@ -121,6 +124,7 @@ export function validateCommand(
     "enter-repair-depot": ["entityIds", "depotId"],
     "enter-garrison": ["entityIds", "garrisonId"],
     capture: ["entityIds", "buildingId"],
+    infiltrate: ["entityIds", "refineryId"],
     "attack-garrison": ["entityIds", "garrisonId"],
     "exit-garrison": ["garrisonId"],
     unload: ["entityIds"],
@@ -170,6 +174,8 @@ export function validateCommand(
     return freezeShotCheck(state, c.playerId, c.trooperId, c.targetId);
   if (c.type === "capture")
     return validateCapture(state, c.playerId, c.entityIds, c.buildingId);
+  if (c.type === "infiltrate")
+    return validateInfiltrate(state, c.playerId, c.entityIds, c.refineryId);
   if (c.type === "enter-garrison")
     return validateGarrisonEntry(state, c.playerId, c.entityIds, c.garrisonId);
   if (c.type === "attack-garrison")
@@ -204,6 +210,14 @@ export function validateCommand(
   }
   if (c.type === "smoke-screen")
     return validateSmokeScreen(
+      state,
+      c.playerId,
+      c.headquartersId,
+      c.tileX,
+      c.tileY,
+    );
+  if (c.type === "iron-curtain")
+    return validateIronCurtain(
       state,
       c.playerId,
       c.headquartersId,

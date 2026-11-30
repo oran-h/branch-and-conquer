@@ -32,6 +32,7 @@ import {
   HARVESTER_PRICE_STEP,
   STORM_CHARGE_TICKS,
   SMOKE_SCREEN_COOLDOWN_TICKS,
+  IRON_CURTAIN_COOLDOWN_TICKS,
   STORM_WARNING_TICKS,
   crystalCreditValue,
   isBattlefieldId,
@@ -49,6 +50,7 @@ import { restoreUnitUpgrades } from "./commands/unit-upgrade";
 import { restoreCableCar } from "./systems/cable-car";
 import { restoreTransports } from "./systems/passengers";
 import { repairBayOccupants, restoreRepairBays } from "./systems/repair-depot";
+import { ironCurtainActive } from "./systems/iron-curtain";
 import { restoreRallyOverrides } from "./commands/rally";
 import { restorePins } from "./systems/pin";
 import { restoreGarrisons } from "./garrisons/snapshots";
@@ -455,6 +457,32 @@ export function restore(snapshot: string): GameState {
     )
   )
     throw new Error("Invalid smoke screens");
+  if (!Object.hasOwn(state, "ironCurtains")) state.ironCurtains = [];
+  if (
+    !Array.isArray(state.ironCurtains) ||
+    !state.ironCurtains.every(
+      (c) =>
+        c &&
+        (c.owner === 0 || c.owner === 1) &&
+        Number.isSafeInteger(c.tileX) &&
+        c.tileX >= 0 &&
+        c.tileX < state.map.width &&
+        Number.isSafeInteger(c.tileY) &&
+        c.tileY >= 0 &&
+        c.tileY < state.map.height &&
+        Number.isSafeInteger(c.startTick) &&
+        // Cast by a command, so never before the match began.
+        c.startTick >= 0 &&
+        c.startTick <= state.tick &&
+        // An entry whose cooldown ends on this tick leaves at its start.
+        c.startTick + IRON_CURTAIN_COOLDOWN_TICKS >= state.tick,
+    ) ||
+    // One per side at most: its cooldown outlasts its protection.
+    [0, 1].some(
+      (owner) => state.ironCurtains.filter((c) => c.owner === owner).length > 1,
+    )
+  )
+    throw new Error("Invalid iron curtains");
   for (const strike of state.airstrikes) {
     if (
       strike?.targets !== undefined &&
@@ -546,6 +574,7 @@ export function restore(snapshot: string): GameState {
     ...repairBayOccupants(state),
   ];
   restoreFreezeShots(state, [...state.entities, ...passengers]);
+  const riders = new Set(passengers);
   restorePins(
     state,
     [...state.entities, ...passengers].filter(
@@ -573,6 +602,18 @@ export function restore(snapshot: string): GameState {
       )
         throw new Error("Invalid Flame Trooper burn in snapshot");
     }
+    // Only an entity on the field, under its owner's curtain still in force,
+    // can carry an Iron Curtain (#810): not a rider, nor one underground.
+    if (
+      Object.hasOwn(entity, "ironCurtain") &&
+      (entity.ironCurtain !== true ||
+        riders.has(entity) ||
+        entity.tunnel !== undefined ||
+        !state.ironCurtains.some(
+          (c) => c.owner === entity.owner && ironCurtainActive(state, c),
+        ))
+    )
+      throw new Error("Invalid Iron Curtain in snapshot");
     restoreCapabilities(entity, state.map);
     entity.construction ??= 0;
     entity.repair ??= null;

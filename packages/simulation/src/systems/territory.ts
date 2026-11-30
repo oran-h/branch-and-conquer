@@ -251,8 +251,9 @@ export function updateTerritory(
       }
     }
   // A building that cannot change hands yet (a Repair Depot whose vehicle
-  // cannot get out, #747) keeps its tile, one step short of flipping, so the
-  // capture is tried again on the next update while the challenger stays.
+  // cannot get out, #747, or one under an Iron Curtain, #810) keeps its tile,
+  // one step short of flipping, so the capture is tried again on the next
+  // update while the challenger stays.
   for (const i of captureBuildings(state, flipped)) {
     const was = before.get(i)!;
     owner[i] = was.owner;

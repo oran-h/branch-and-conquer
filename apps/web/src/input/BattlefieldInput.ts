@@ -57,6 +57,7 @@ import {
 import { toggleSelectedUnit } from "./selection-toggle";
 import { issueGroundOrder } from "./ground-order";
 import { engineersToCapture } from "./capture";
+import { thievesToInfiltrate } from "./infiltrate";
 import { focusedControl, isUsable, usesArrowKeys } from "./focused-control";
 import { toggleAttackMove } from "./attack-move";
 import {
@@ -81,6 +82,11 @@ import {
 import { produceFromShortcut, resetProductionBatch } from "./production";
 import { cancelStorm, handleStormClick, targetingStorm } from "./storm";
 import { cancelSmoke, handleSmokeClick, targetingSmoke } from "./smoke";
+import {
+  cancelIronCurtain,
+  handleIronCurtainClick,
+  targetingIronCurtain,
+} from "./iron-curtain";
 import { useCamouflage } from "../ui/camouflage-button";
 import { handleCableCarClick } from "./cable-car";
 import {
@@ -336,6 +342,11 @@ export class BattlefieldInput {
       if (targetingSmoke()) {
         cancelSmoke();
         view.message = "Smoke Screen cancelled.";
+        return;
+      }
+      if (targetingIronCurtain()) {
+        cancelIronCurtain();
+        view.message = "Iron Curtain cancelled.";
         return;
       }
       if (targetingTrench() !== undefined) {
@@ -721,6 +732,7 @@ export class BattlefieldInput {
       handleTrenchClick(start.button, Boolean(this.box), destination) ||
       handleAirstrikeClick(start.button, Boolean(this.box), destination) ||
       handleSmokeClick(start.button, Boolean(this.box), destination) ||
+      handleIronCurtainClick(start.button, Boolean(this.box), destination) ||
       handleDroneClick(start.button, Boolean(this.box), destination) ||
       handleCategoryRallyClick(start.button, Boolean(this.box), destination) ||
       handleReconClick(start.button, Boolean(this.box), destination) ||
@@ -840,18 +852,24 @@ export class BattlefieldInput {
     }
     // Right click on an enemy building sends the selected Engineers to
     // capture it (#142); armed units still attack it below.
-    const engineers =
-      start.button === 2 && !view.attackMode && !p.event.shiftKey
-        ? engineersToCapture(units, target, 0)
-        : [];
-    if (engineers.length && target) {
+    const special = start.button === 2 && !view.attackMode && !p.event.shiftKey;
+    const engineers = special ? engineersToCapture(units, target, 0) : [];
+    // ...and on a completed enemy Refinery, the selected Thieves to steal
+    // from it (#830).
+    const thieves = special ? thievesToInfiltrate(units, target, 0) : [];
+    if (engineers.length && target)
       issue({
         type: "capture",
         entityIds: engineers.map((e) => e.id),
         buildingId: target.id,
       });
-      if (!soldiers.length) return;
-    }
+    if (thieves.length && target)
+      issue({
+        type: "infiltrate",
+        entityIds: thieves.map((e) => e.id),
+        refineryId: target.id,
+      });
+    if ((engineers.length || thieves.length) && !soldiers.length) return;
     const plan = planEnemyClick(soldiers, target, 0);
     if (
       start.button === 2 &&

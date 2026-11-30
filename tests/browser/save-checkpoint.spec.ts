@@ -55,6 +55,8 @@ test("Save keeps the paused match, and reloading it restores that moment (#722)"
   await page.locator("#pause").click();
   await expect(banner).toBeVisible();
   await expect(saveAndLeave).toBeVisible();
+  // A skirmish offers both save buttons.
+  await expect(save).toBeVisible();
   await banner.screenshot({ path: info.outputPath("pause-banner.png") });
   const before = await session(page);
   const atSave = await matchState(page);
@@ -121,14 +123,19 @@ test("Save keeps the paused match, and reloading it restores that moment (#722)"
   expect(errors).toEqual([]);
 });
 
-test("Combat laboratory does not offer Save (#722)", async ({ page }) => {
+test("Combat laboratory does not offer Save (#722)", async ({ page }, info) => {
   const errors = await openGame(page);
   await page.locator("#start-laboratory").click();
   await page.locator("#laboratory-fight").click();
   await expect(page.locator("#operation-mode")).toHaveText("COMBAT LABORATORY");
   await page.getByRole("button", { name: /^Pause/ }).click();
   await expect(page.locator("#paused-banner")).toBeVisible();
-  // A laboratory fight is never saved, so Save is hidden as in the tutorial.
+  // A laboratory fight is never saved, so neither save button is offered,
+  // as in the tutorial (#814).
   await expect(page.locator("#pause-checkpoint")).toBeHidden();
+  await expect(page.locator("#pause-save")).toBeHidden();
+  await page
+    .locator("#paused-banner")
+    .screenshot({ path: info.outputPath("laboratory-pause-banner.png") });
   expect(errors).toEqual([]);
 });

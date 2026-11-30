@@ -71,6 +71,8 @@ export function approachTransport(state: GameState, unit: Entity): void {
     setOrder(unit, { type: "idle" });
     releasePin(state, unit);
     delete unit.burn;
+    // Boarding leaves the field, and its Iron Curtain with it (#810).
+    delete unit.ironCurtain;
     (transport.passengers ??= []).push(unit);
     state.entities = state.entities.filter((e) => e !== unit);
     return;

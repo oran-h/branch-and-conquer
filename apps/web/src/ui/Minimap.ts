@@ -1,5 +1,6 @@
 import type { Battlefield, GameState, Point } from "@bac/shared";
 import { AttackAlertDisplay } from "./attack-alert-display";
+import { jumpToPoint } from "../input/view-return";
 import { minimapFraction } from "./minimap-pointer";
 import { baseBlastWarning } from "./base-blast-warning";
 import { $ } from "./dom";
@@ -60,7 +61,10 @@ export class Minimap {
    * Patrol never ends in a zoom.
    */
   private cameraPresses = 0;
-  private readonly alerts = new AttackAlertDisplay();
+  private readonly alerts = new AttackAlertDisplay((at) => {
+    const camera = this.camera();
+    if (camera) jumpToPoint(camera, at);
+  });
   private readonly blastWarning = $("base-blast-alert");
   private readonly supplyDrop = new SupplyDropMinimap();
   private lastKey = "";

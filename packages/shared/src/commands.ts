@@ -20,7 +20,19 @@ export type GameCommand =
       tileX: number;
       tileY: number;
     })
+  /** Makes the caster's units and buildings around a tile invulnerable (#810). */
+  | (CommandBase & {
+      type: "iron-curtain";
+      headquartersId: number;
+      tileX: number;
+      tileY: number;
+    })
   | (CommandBase & { type: "capture"; entityIds: number[]; buildingId: number })
+  | (CommandBase & {
+      type: "infiltrate";
+      entityIds: number[];
+      refineryId: number;
+    })
   | (CommandBase & { type: "set-ambush"; entityIds: number[]; center: Point })
   | (CommandBase & { type: "cancel-ambush"; entityIds: number[] })
   | (CommandBase & {

@@ -8,9 +8,15 @@ import { bridgeDeckPatches, drawBridgeDecks } from "../art/battlefield-surface";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
 import { SpatialRegistry } from "./spatial-placement";
 
-/** PBR crystal clusters drawn on each deposit, spread inside this many screen pixels. */
+/**
+ * PBR crystal clusters drawn on each deposit, spread inside this many screen
+ * pixels and scaled to this share of the sheet's size. A deposit blocks only
+ * its own tile (#288), so its crystals stay close to that tile: units walking
+ * beside it never seem to walk through crystals.
+ */
 const CRYSTALS_PER_DEPOSIT = 4;
-const DEPOSIT_SPREAD = { x: 34, y: 22 };
+const DEPOSIT_SPREAD = { x: 9, y: 6 };
+const CRYSTAL_SCALE = 0.7;
 
 /**
  * Draws rocks, 3D conifer forest clusters, and crystals as depth-sorted sprites
@@ -288,9 +294,11 @@ export class TerrainRenderer {
         const oy = isCenter
           ? 0
           : Math.sin(angle) * DEPOSIT_SPREAD.y * (0.65 + random() * 0.4);
-        const cSize = isCenter
-          ? CRYSTAL_SHEET.displaySize * 1.15
-          : CRYSTAL_SHEET.displaySize * (0.82 + random() * 0.18);
+        const cSize =
+          CRYSTAL_SCALE *
+          (isCenter
+            ? CRYSTAL_SHEET.displaySize * 1.15
+            : CRYSTAL_SHEET.displaySize * (0.82 + random() * 0.18));
         const image = placeCrystal(
           deposit.x * scale + ox,
           deposit.y * scale + oy,

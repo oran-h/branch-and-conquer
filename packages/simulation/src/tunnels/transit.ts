@@ -233,8 +233,10 @@ export function updateTunnelUnit(
     )
       return;
     e.tunnel = { id: t.id, entry, progress };
-    // Going underground leaves the field and ends a dog's pin (#423).
+    // Going underground leaves the field and ends a dog's pin (#423) and an
+    // Iron Curtain (#810).
     releasePin(state, e);
+    delete e.ironCurtain;
     e.movement!.path = [];
     Object.assign(e, tunnelPoint(t.route, progress));
     return;

@@ -27,6 +27,7 @@ import { drawAirstrikes } from "./airstrikes";
 import { drawStorms } from "./storms";
 import { drawHullMarkers } from "./hull-markers";
 import { drawSmokeScreens } from "./smoke-screens";
+import { drawIronCurtains } from "./iron-curtain";
 import { RainOverlay } from "./rain";
 import { drawBaseBlasts } from "./base-blast";
 import { DroneSprites } from "./drones";
@@ -363,6 +364,7 @@ export class BattlefieldRenderer {
     drawAirstrikes(g, state, interpolation);
     drawStorms(g, state);
     drawSmokeScreens(g, state, state.tick + interpolation);
+    drawIronCurtains(g);
     this.rain.render(state, state.tick + interpolation);
     drawBaseBlasts(
       g,

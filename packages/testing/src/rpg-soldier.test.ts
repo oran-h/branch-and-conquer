@@ -374,6 +374,7 @@ describe("RPG soldier", () => {
       grenadier: { auto: false, ordered: false },
       "machine-gunner": { auto: false, ordered: false },
       engineer: { auto: false, ordered: false },
+      thief: { auto: false, ordered: false },
       "rpg-soldier": { auto: false, ordered: false },
       aircraft: { auto: false, ordered: false },
       "anti-tank-drone": { auto: false, ordered: false },

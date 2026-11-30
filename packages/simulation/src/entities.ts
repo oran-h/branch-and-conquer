@@ -103,6 +103,8 @@ export function applyDamage(
 ): void {
   // Any hit gives a camouflaged unit away (#321).
   if (amount > 0) entity.camouflagedUntil = 0;
+  // An Iron Curtain turns every hit into a harmless one (#810).
+  if (entity.ironCurtain) return;
   const absorbed = Math.min(entity.shield, amount);
   entity.shield -= absorbed;
   entity.health -= amount - absorbed;

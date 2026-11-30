@@ -13,7 +13,7 @@ import {
 } from "@bac/simulation";
 import { crystalIncome } from "../game/crystal-income";
 import { observed, view } from "../game/session";
-import { updateEnemyHqStatus } from "./enemy-hq-status";
+import { EnemyHqMemory, updateEnemyHqStatus } from "./enemy-hq-status";
 import { updateNextStepsPanel } from "./next-steps-panel";
 import { $ } from "./dom";
 import { formatMatchTime } from "./match-summary";
@@ -36,10 +36,12 @@ import { settleSavedGame } from "./saved-game-ui";
 export class MatchPanel {
   private map: Battlefield | null = null;
   private weatherPhase: boolean | undefined;
+  private readonly enemyHq = new EnemyHqMemory();
   update(state: GameState, units: Entity[]): void {
     if (this.map !== state.map) {
       this.map = state.map;
       this.weatherPhase = undefined;
+      this.enemyHq.reset();
       const id = state.map.id ?? DEFAULT_BATTLEFIELD;
       // The combat laboratory's open arena is not a battlefield (#629).
       const laboratory = state.mode === "laboratory";
@@ -108,7 +110,7 @@ export class MatchPanel {
       this.weatherPhase = wet;
     }
     const seen = observed();
-    updateEnemyHqStatus(seen);
+    updateEnemyHqStatus(this.enemyHq.next(seen));
     updateNextStepsPanel(seen);
     updateSurvivalHud(state);
     // Riders still count against the limit, as production counts them.
@@ -132,10 +134,12 @@ export class MatchPanel {
       restartBannerSuppressed();
     $("paused-banner").hidden = bannerHidden;
     if (bannerHidden) disarmRestart();
-    // The tutorial's director lives outside the saved state (#147).
-    $("pause-save").hidden = view.practice;
-    // A laboratory fight is never saved (#629), so Save is not offered (#722).
-    $("pause-checkpoint").hidden = view.practice || state.mode === "laboratory";
+    // The tutorial's director lives outside the saved state (#147), and a
+    // laboratory fight is never saved (#629), so neither offers a save
+    // button (#722, #814).
+    const unsaveable = view.practice || state.mode === "laboratory";
+    $("pause-save").hidden = unsaveable;
+    $("pause-checkpoint").hidden = unsaveable;
     $("pause").innerHTML = `${paused ? "Resume" : "Pause"} <kbd>SPACE</kbd>`;
     $("message").textContent = view.patrolMode
       ? "Click the far end of the patrol route. Esc cancels."

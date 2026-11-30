@@ -27,6 +27,14 @@ import { drawBattlefieldTeamMarker } from "./team-markers";
 import { settings } from "../settings";
 import { orient } from "./orientation";
 import { drawIronDomeEffects } from "./iron-dome";
+import {
+  IRON_CURTAIN_PREVIEW_TINT,
+  ironCurtainPreviewed,
+  ironCurtainShare,
+  ironCurtainTint,
+  markIronCurtainPreview,
+  markIronCurtain,
+} from "./iron-curtain-tint";
 import { drawRotorWash, FallingWrecks, HelicopterRotors } from "./helicopter";
 import { drawPortPier } from "./port";
 import {
@@ -45,6 +53,8 @@ const SHIELD_BREAK_TICKS = 10;
 /** `Phaser.TintModes` values; this module imports Phaser for types only. */
 const TINT_MULTIPLY = 0;
 const TINT_ADD = 2;
+/** Keeps the sprite's own shading while colouring it (#810). */
+const TINT_OVERLAY = 5;
 
 function drawShieldOctagon(
   g: Phaser.GameObjects.Graphics,
@@ -294,6 +304,19 @@ export class EntityRenderer {
       // gold goes on afterwards; scorching keeps priority over it.
       if (look.phase === "upgraded" && !sprite.isTinted)
         sprite.setTint(UPGRADED_TINT);
+      // Under an Iron Curtain (#810) the whole unit or building turns red
+      // over its marks; a hit still flashes on top.
+      const curtain = ironCurtainShare(state, entity);
+      if (curtain > 0 && tintable) {
+        sprite
+          .setTint(ironCurtainTint(time, reduced))
+          .setTintMode(TINT_OVERLAY);
+        markIronCurtain(entity.id, curtain);
+      } else if (tintable && ironCurtainPreviewed(entity)) {
+        // While aiming, what the circle would protect turns pink.
+        sprite.setTint(IRON_CURTAIN_PREVIEW_TINT).setTintMode(TINT_OVERLAY);
+        markIronCurtainPreview(entity.id);
+      }
       // A direct hit lights the target up for a moment (#493), so it is clear
       // who is being hurt.
       const flash = flashes.get(entity.id);

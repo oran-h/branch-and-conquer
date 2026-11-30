@@ -39,6 +39,7 @@ export type EntityKind =
   | "observation-tower"
   | "crystal-extractor"
   | "engineer"
+  | "thief"
   | "repair-depot";
 
 /** Stationary kinds that occupy tiles and block movement. */
@@ -123,7 +124,8 @@ export interface UnitDefinition {
     | "intercept"
     | "transport"
     | "extract"
-    | "capture";
+    | "capture"
+    | "infiltrate";
   health: number;
   cost: number;
   buildTicks: number;
@@ -260,6 +262,8 @@ export type Order =
   | { type: "enter-garrison"; garrisonId: number }
   | { type: "attack-garrison"; garrisonId: number }
   | { type: "capture"; buildingId: number }
+  // A Thief (#830) walking to an enemy Refinery to steal credits.
+  | { type: "infiltrate"; refineryId: number }
   | { type: "enter-tunnel"; entranceId: number }
   | { type: "board-transport"; transportId: number }
   | { type: "enter-repair-depot"; depotId: number }
@@ -329,6 +333,11 @@ export interface Entity extends Point {
   ambush?: { id: number; center: Point };
   /** Absent on the surface; serializable underground position and destination. */
   tunnel?: TunnelTransit;
+  /**
+   * Under its owner's active Iron Curtain (#810): it takes no damage until
+   * that curtain ends, or until it leaves the field.
+   */
+  ironCurtain?: true;
   id: number;
   owner: PlayerId;
   kind: EntityKind;

@@ -31,7 +31,9 @@ export type FeedKind =
   | "building-lost"
   | "building-finished"
   | "building-captured"
+  | "credits-stolen"
   | "smoke-screen"
+  | "iron-curtain"
   | "unit-produced"
   | "under-attack"
   | "research"
@@ -119,6 +121,14 @@ export class EventFeed {
           });
         } else if (e.type === "delivered" && e.owner === 0)
           this.delivered(e.amount ?? 0, e.from, tick);
+        // A Thief's theft (#830), told to both sides at the Refinery.
+        else if (e.type === "credits-stolen")
+          this.add("credits-stolen", tick, e.to, {
+            text:
+              e.owner === 0
+                ? `Thief stole ${e.amount} credits`
+                : `A Thief stole ${e.amount} credits from your Refinery`,
+          });
         else if (e.type === "crystal-pickup" && e.owner === 0)
           this.warnLowCrystal(state, e.to, tick);
       }
@@ -135,6 +145,20 @@ export class EventFeed {
                 screen.owner === 0
                   ? "Smoke Screen laid"
                   : "Enemy Smoke Screen laid",
+            },
+          );
+      // Likewise an Iron Curtain cast on the tick just stepped (#810).
+      for (const curtain of state.ironCurtains)
+        if (curtain.startTick === tick)
+          this.add(
+            "iron-curtain",
+            tick,
+            tileCenter(curtain.tileX, curtain.tileY),
+            {
+              text:
+                curtain.owner === 0
+                  ? "Iron Curtain cast"
+                  : "Enemy Iron Curtain cast",
             },
           );
       for (const entity of state.entities) {

@@ -35,6 +35,7 @@ import {
 } from "../topography";
 import {
   blockedByStructure,
+  depositAt,
   footprintCovers,
   isBuilding,
   isGroundUnit,
@@ -253,21 +254,14 @@ export function siteCheck(
     // nothing can, so it would stay on the map (and count towards the mine
     // limit) without ever being able to trigger.
     // Remote sites must not reveal enemy mines or units. A successful
-    // refinery build clears any enemy mine under its footprint.
+    // remote build clears any enemy mine under its footprint (#831).
     if (
       state.mines.some(
         (m) => m.tileX === x && m.tileY === y && (!remote || m.owner === owner),
       )
     )
       return { ok: false, reason: "Mine occupies this tile." };
-    if (
-      state.map.deposits.some(
-        (d) =>
-          d.amount > 0 &&
-          Math.floor(d.x / TILE) === x &&
-          Math.floor(d.y / TILE) === y,
-      )
-    )
+    if (depositAt(state, x, y))
       return { ok: false, reason: "Crystals are in the way." };
     if (
       state.entities.some((e) => {

@@ -5,12 +5,13 @@ import { expect, test } from "@playwright/test";
 // panel ~24px taller, squeezed the production grid and moved "Select combat
 // units". The alerts now overlay the battlefield: showing any of them leaves
 // the command panel exactly where it was, and they stay readable without
-// covering another control.
+// covering another control. Only the attack alert's own button takes the
+// pointer (#752); the rest of the stack stays click-through.
 
 /** Realistic, long texts for each alert (see the alert modules for formats). */
 const TEXT = {
   "supply-alert": "Healing crate contested · expires 0:42",
-  "attack-alert": "Headquarters under attack · 41, 27",
+  "attack-alert": "Troop Transport under attack · north-east of HQ",
   "base-blast-alert":
     "Enemy Base Blast in 9 s: leave the zone, 7 tiles around its headquarters.",
 } as const;
@@ -63,10 +64,16 @@ test("battlefield alerts overlay without moving the command panel (#675)", async
       const ids = Object.keys(TEXT) as (keyof typeof TEXT)[];
       // Measured synchronously, so no game frame rewrites the texts between.
       const show = (shown: string[]) => {
-        for (const id of ids)
-          document.getElementById(id)!.textContent = shown.includes(id)
-            ? TEXT[id]
-            : "";
+        for (const id of ids) {
+          const element = document.getElementById(id)!;
+          element.textContent = shown.includes(id) ? TEXT[id] : "";
+          // The attack alert's text is the button that jumps there (#752).
+          if (id !== "attack-alert" || !element.textContent) continue;
+          const button = document.createElement("button");
+          button.type = "button";
+          button.textContent = element.textContent;
+          element.replaceChildren(button);
+        }
       };
       const panel = () =>
         Object.fromEntries(
@@ -111,6 +118,9 @@ test("battlefield alerts overlay without moving the command panel (#675)", async
             box: b,
             fontPx: parseFloat(style.fontSize),
             pointerEvents: style.pointerEvents,
+            buttonPointerEvents: element.firstElementChild
+              ? getComputedStyle(element.firstElementChild).pointerEvents
+              : null,
             under: [...under],
           };
         });
@@ -152,7 +162,7 @@ test("battlefield alerts overlay without moving the command panel (#675)", async
     }
     for (const alert of alerts) {
       const name = `${label}: #${alert.id}`;
-      // On the battlefield, clear of the command panel, readable, click-through.
+      // On the battlefield, clear of the command panel and readable.
       expect(alert.box.left, name).toBeGreaterThanOrEqual(
         results.battlefield.left,
       );
@@ -167,6 +177,9 @@ test("battlefield alerts overlay without moving the command panel (#675)", async
       );
       expect(alert.fontPx, name).toBeGreaterThanOrEqual(MIN_ALERT_FONT_PX);
       expect(alert.pointerEvents, name).toBe("none");
+      expect(alert.buttonPointerEvents, name).toBe(
+        alert.id === "attack-alert" ? "auto" : null,
+      );
       expect(alert.under, name).toEqual([]);
       for (const control of results.controls)
         expect(

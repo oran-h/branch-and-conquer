@@ -93,9 +93,11 @@ export function approachRepairDepot(
   // next turn.
   if (depot.repairBay) return holdAndFire(state, unit, observer);
   setOrder(unit, { type: "idle" });
-  // Going inside leaves the field, as boarding does (#392, #423).
+  // Going inside leaves the field, as boarding does (#392, #423), and ends
+  // an Iron Curtain (#810).
   releasePin(state, unit);
   delete unit.burn;
+  delete unit.ironCurtain;
   unit.camouflagedUntil = 0;
   unit.camouflageProgress = 0;
   unit.lastAttackerId = null;

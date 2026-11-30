@@ -5,6 +5,7 @@ import type { GameState } from "@bac/shared";
 import { TERRITORY, type TerritoryRules } from "@bac/content";
 import { applyCommand } from "./commands/apply-command";
 import { updateSmokeScreens } from "./systems/smoke";
+import { endIronCurtains, updateIronCurtains } from "./systems/iron-curtain";
 import { resolveFlameBurns } from "./systems/flame-burn";
 import { fireGarrisons } from "./garrisons/combat";
 import { isProducer } from "./commands/producers";
@@ -56,6 +57,8 @@ export function step(
   // A Smoke Screen whose cooldown has ended leaves the list before this
   // tick's commands, so its side may lay the next one now (#630).
   updateSmokeScreens(state);
+  // Likewise an Iron Curtain whose cooldown has ended (#810).
+  updateIronCurtains(state);
   resolveFreezeShots(state);
   for (const command of ready) applyCommand(state, command);
   resolveFortification(state);
@@ -113,5 +116,7 @@ export function step(
   protectSurvivalHeadquarters(state);
   resolveOutcome(state);
   state.events = state.events.filter((e) => state.tick - e.tick < 40);
+  // Last of all, so a curtain protects through its final tick (#810).
+  endIronCurtains(state);
   state.tick++;
 }

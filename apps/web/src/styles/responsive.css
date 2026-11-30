@@ -44,6 +44,10 @@
   .production-group-toggle {
     height: 36px;
   }
+  .production-groups {
+    /* A 36px tab, the 4px gap and one 102px row in its padded grid. */
+    min-height: 156px;
+  }
   .production-group-grid {
     height: 224px;
   }
@@ -210,6 +214,8 @@
   }
   .production-groups {
     gap: 3px;
+    /* A 25px tab, the 3px gap and one 72px row in its padded grid. */
+    min-height: 108px;
   }
   .production-group-toggle {
     height: 25px;

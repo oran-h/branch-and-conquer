@@ -310,6 +310,8 @@ export function resolveCableCar(state: GameState): void {
       setOrder(unit, { type: "idle" });
       releasePin(state, unit);
       delete unit.burn;
+      // Boarding leaves the field, and its Iron Curtain with it (#810).
+      delete unit.ironCurtain;
     }
     state.entities = state.entities.filter((unit) => !boarded.has(unit.id));
   }

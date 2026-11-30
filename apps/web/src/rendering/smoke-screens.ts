@@ -32,8 +32,11 @@ export function drawnSmokeAim(): { tileX: number; tileY: number } | undefined {
 
 const RADIUS = (SMOKE_SCREEN_RADIUS / TILE) * TILE_PIXELS;
 
-/** A dashed circle with a dark under-stroke, readable on any ground. */
-function dashedCircle(
+/**
+ * A dashed circle with a dark under-stroke, readable on any ground. Also
+ * the Iron Curtain's aiming preview (#810).
+ */
+export function dashedCircle(
   g: Graphics,
   cx: number,
   cy: number,

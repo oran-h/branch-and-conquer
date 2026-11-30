@@ -47,8 +47,9 @@ export function planQueue(queue, previous = {}, handoffs = {}, now) {
       Number(a.draft) - Number(b.draft) ||
       Number(a.waitingOn.kind !== "maintainer") -
         Number(b.waitingOn.kind !== "maintainer") ||
-      Date.parse(a.readySince ?? a.firstSeenAt) -
-        Date.parse(b.readySince ?? b.firstSeenAt) ||
+      // Readiness age stays metadata; priority follows PR creation time.
+      Date.parse(a.createdAt ?? a.readySince ?? a.firstSeenAt) -
+        Date.parse(b.createdAt ?? b.readySince ?? b.firstSeenAt) ||
       a.number - b.number,
   );
   return {

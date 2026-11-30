@@ -17,7 +17,10 @@ const known = new Map<number, EntityKind>([
 ]);
 // Plain positional events only: a delivery carries its own presentation
 // fields, so it is not built by this factory.
-type PositionalEvent = Exclude<BattleEvent["type"], "delivered">;
+type PositionalEvent = Exclude<
+  BattleEvent["type"],
+  "delivered" | "credits-stolen"
+>;
 
 const event = (type: PositionalEvent): BattleEvent => ({
   type,
@@ -137,3 +140,12 @@ test.each(["jet-ski", "warship"] as const)(
     expect(sound).not.toHaveBeenCalled();
   },
 );
+
+test("a theft has no cue of its own; the event feed tells it (#830)", () => {
+  playObservedEventSound(
+    { ...event("produced"), type: "credits-stolen", amount: 120 },
+    known,
+  );
+  expect(sound).not.toHaveBeenCalled();
+  expect(playFiringSound).not.toHaveBeenCalled();
+});
