@@ -1,8 +1,13 @@
 import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
-import { rallyCategoryOf, SCATTER_DISTANCE, tileCenter } from "@bac/content";
+import {
+  DEFINITIONS,
+  rallyCategoryOf,
+  SCATTER_DISTANCE,
+  tileCenter,
+} from "@bac/content";
 import { isGroundUnit, tileOf } from "../buildings/occupancy";
 import { setOrder } from "../orders";
-import { mirroredFor, walkable } from "../pathfinding";
+import { findPath, mirroredFor, walkable } from "../pathfinding";
 import { isEntrenched } from "./trenches";
 
 /**
@@ -47,33 +52,62 @@ const TIE_BREAK: readonly (readonly [number, number])[] = [
   [Math.SQRT1_2, -Math.SQRT1_2],
 ];
 
+/** A body a destination must keep clear of: a position and its radius. */
+interface Body extends Point {
+  radius: number;
+}
+
+const bodyOf = (entity: Entity): Body => ({
+  x: entity.x,
+  y: entity.y,
+  radius: DEFINITIONS[entity.kind].radius,
+});
+
+/** Whether `point` keeps `radius` clear of every body in `bodies`. */
+function clearOfBodies(
+  point: Point,
+  radius: number,
+  bodies: readonly Body[],
+): boolean {
+  return bodies.every(
+    (body) =>
+      Math.hypot(point.x - body.x, point.y - body.y) >= radius + body.radius,
+  );
+}
+
 /**
  * The free standable tile nearest `ideal` that `unit` may scatter to:
  * within SCATTER_DISTANCE of the unit's own position, not its current
- * tile, not reserved. Candidates are ordered by distance to `ideal`, ties
- * in row-major order, reversed for the mirrored player (#343). Returns
- * nothing when every candidate is taken or unwalkable.
+ * tile, body-clear of everything that stays put (`standing`) and of the
+ * destinations other scattering units were already given (`assigned`),
+ * and reachable by the unit's ordinary movement rules (`findPath`, so
+ * elevation and clearance count, #756). Candidates are ordered by
+ * distance to `ideal`, ties in row-major order, reversed for the mirrored
+ * player (#343). Returns nothing when no candidate passes.
  */
 function scatterTile(
   state: GameState,
   unit: Entity,
   ideal: Point,
-  reserved: ReadonlySet<number>,
+  standing: readonly Body[],
+  assigned: readonly Body[],
 ): { tileX: number; tileY: number } | undefined {
   const { width, height } = state.map;
   const home = tileOf(unit);
+  const radius = DEFINITIONS[unit.kind].radius;
   const reach = Math.ceil(SCATTER_DISTANCE / TILE);
   const candidates: { tileX: number; tileY: number; toIdeal: number }[] = [];
   for (let tileY = home.tileY - reach; tileY <= home.tileY + reach; tileY++)
     for (let tileX = home.tileX - reach; tileX <= home.tileX + reach; tileX++) {
       if (tileX < 0 || tileY < 0 || tileX >= width || tileY >= height) continue;
       if (tileX === home.tileX && tileY === home.tileY) continue;
-      if (reserved.has(tileY * width + tileX)) continue;
       const center = tileCenter(tileX, tileY);
       // The bound is the unit's own displacement, not a group measure.
       if (Math.hypot(center.x - unit.x, center.y - unit.y) > SCATTER_DISTANCE)
         continue;
       if (!walkable(state, tileX, tileY, unit)) continue;
+      if (!clearOfBodies(center, radius, standing)) continue;
+      if (!clearOfBodies(center, radius, assigned)) continue;
       candidates.push({
         tileX,
         tileY,
@@ -87,16 +121,39 @@ function scatterTile(
       flip * (a.tileY - b.tileY) ||
       flip * (a.tileX - b.tileX),
   );
-  return candidates[0];
+  // Standable is not reachable: a rock ring keeps ordinary movement out of
+  // an open tile beyond it. Take the best candidate a legal route reaches
+  // without a detour: a panic move must stay a short walk, so a route may
+  // use at most twice the scatter distance, not circle a wall to end two
+  // tiles away.
+  return candidates.find(({ tileX, tileY }) => {
+    const path = findPath(
+      state,
+      unit,
+      tileCenter(tileX, tileY),
+      new Set(),
+      unit,
+    );
+    if (!path.length) return false;
+    let walked = 0;
+    let from: Point = unit;
+    for (const waypoint of path) {
+      walked += Math.hypot(waypoint.x - from.x, waypoint.y - from.y);
+      from = waypoint;
+    }
+    return walked <= 2 * SCATTER_DISTANCE;
+  });
 }
 
 /**
  * Gives each eligible unit among `selected` its own move order away from
  * the eligible units' center: at most SCATTER_DISTANCE from where it
- * stands, on a standable tile no other scattering unit was assigned and no
- * standing unit occupies. A unit with no legal tile keeps its current
- * order. Units are processed by ascending id, so the outcome is
- * deterministic for both players and across snapshots.
+ * stands, on a standable, reachable tile kept body-clear of every unit
+ * that stays put and of the other scattering units' destinations. A unit
+ * with no such tile keeps its current order, waypoints and attacker
+ * memory, and its body keeps blocking its spot for the movers after it.
+ * Units are processed by ascending id, so the outcome is deterministic
+ * for both players and across snapshots.
  */
 export function applyScatter(state: GameState, selected: Entity[]): void {
   const movers = selected
@@ -107,17 +164,16 @@ export function applyScatter(state: GameState, selected: Entity[]): void {
     x: movers.reduce((sum, unit) => sum + unit.x, 0) / movers.length,
     y: movers.reduce((sum, unit) => sum + unit.y, 0) / movers.length,
   };
-  const { width } = state.map;
-  // Tiles under units that are not scattering stay occupied; scattering
-  // units leave theirs, and movement spacing resolves any brief overlap.
-  const scattering = new Set(movers.map((unit) => unit.id));
-  const reserved = new Set<number>();
-  for (const other of state.entities) {
-    if (!isGroundUnit(other) || other.health <= 0 || scattering.has(other.id))
-      continue;
-    const tile = tileOf(other);
-    reserved.add(tile.tileY * width + tile.tileX);
-  }
+  // Bodies that stay put: every other ground unit now, plus each mover
+  // that turns out unable to leave, added as it is processed.
+  const moverIds = new Set(movers.map((unit) => unit.id));
+  const standing: Body[] = state.entities
+    .filter(
+      (other) =>
+        isGroundUnit(other) && other.health > 0 && !moverIds.has(other.id),
+    )
+    .map(bodyOf);
+  const assigned: Body[] = [];
   for (const unit of movers) {
     const away = { x: unit.x - center.x, y: unit.y - center.y };
     const length = Math.hypot(away.x, away.y);
@@ -128,15 +184,18 @@ export function applyScatter(state: GameState, selected: Entity[]): void {
       x: unit.x + dx * SCATTER_DISTANCE,
       y: unit.y + dy * SCATTER_DISTANCE,
     };
-    const tile = scatterTile(state, unit, ideal, reserved);
-    if (!tile) continue; // no legal destination: keeps its current order
-    reserved.add(tile.tileY * width + tile.tileX);
+    const tile = scatterTile(state, unit, ideal, standing, assigned);
+    if (!tile) {
+      // No legal destination: the unit keeps its current order untouched
+      // (#756), and its body keeps occupying its spot.
+      standing.push(bodyOf(unit));
+      continue;
+    }
+    const destination = tileCenter(tile.tileX, tile.tileY);
+    assigned.push({ ...destination, radius: DEFINITIONS[unit.kind].radius });
     // A new order is the player's decision, like move or stop (#273).
     unit.lastAttackerId = null;
     unit.lastAttackedTick = -1;
-    setOrder(unit, {
-      type: "move",
-      destination: tileCenter(tile.tileX, tile.tileY),
-    });
+    setOrder(unit, { type: "move", destination });
   }
 }

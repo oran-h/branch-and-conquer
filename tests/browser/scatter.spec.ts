@@ -59,3 +59,45 @@ test("Scatter spreads the selected Sentinels onto their own tiles", async ({
   await expect(scatter).toBeHidden();
   expect(errors).toEqual([]);
 });
+
+test("the mouse click scatters too, and K typed into a dialog does nothing", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(String(error)));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.waitForFunction(() => window.__BAC__?.viewDrawn());
+  await page.keyboard.press("KeyG");
+  await expect(page.locator("#scatter")).toBeVisible();
+
+  // K while a dialog has the keys is not a battlefield shortcut.
+  await page.getByRole("button", { name: "How to play" }).click();
+  await page.keyboard.press("KeyK");
+  await page.keyboard.press("Escape");
+  // The manual pauses the match while open and closing it restores the
+  // previous state on its own, so just wait for the banner to go.
+  await expect(page.locator("#paused-banner")).toBeHidden();
+  const untouched = await soldiers(page);
+  const orders = await page.evaluate(() =>
+    window
+      .__BAC__!.snapshot()
+      .state.entities.filter((e) => e.owner === 0 && e.kind === "soldier")
+      .map((e) => e.order.type),
+  );
+  expect(orders.every((type) => type !== "move")).toBe(true);
+
+  // The button itself works with the mouse.
+  await page.locator("#scatter").click();
+  await page.evaluate(() => window.__BAC__!.advance(150));
+  const after = await soldiers(page);
+  const byId = new Map(untouched.map((s) => [s.id, s]));
+  const tiles = new Set<string>();
+  for (const unit of after) {
+    const start = byId.get(unit.id)!;
+    expect(Math.hypot(unit.x - start.x, unit.y - start.y)).toBeGreaterThan(0);
+    tiles.add(`${Math.floor(unit.x / TILE)},${Math.floor(unit.y / TILE)}`);
+  }
+  expect(tiles.size).toBe(after.length);
+  expect(errors).toEqual([]);
+});

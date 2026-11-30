@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { SCATTER_DISTANCE, tileCenter, TRENCH_COST } from "@bac/content";
+import {
+  DEFINITIONS,
+  SCATTER_DISTANCE,
+  tileCenter,
+  TRENCH_COST,
+} from "@bac/content";
 import {
   createGame,
   hashState,
@@ -172,6 +177,92 @@ describe("scatter (#756)", () => {
     expect(walker.order.type).toBe("idle");
     expect(tileOf(walker)).not.toEqual({ tileX: 21, tileY: 15 });
   });
+
+  it.each([0, 1] as const)(
+    "keeps order, waypoints and memory when open tiles exist but none is reachable (owner %i)",
+    (owner) => {
+      const state = field();
+      const unit_ = unit(state, "soldier", owner, 20, 15);
+      // A one-tile rock ring: tiles two steps out stay standable, but no
+      // legal route leaves the pocket, so none of them is a destination.
+      const { width } = state.map;
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++)
+          if (dx || dy) state.map.terrain[(15 + dy) * width + 20 + dx] = 1;
+      // Hold position: an order the movement systems never advance on
+      // their own, so any change here could only come from the scatter.
+      unit_.order = { type: "hold-position" };
+      unit_.waypoints = [{ type: "move", destination: tileCenter(10, 10) }];
+      unit_.lastAttackerId = 7;
+      unit_.lastAttackedTick = 5;
+      expect(scatter(state, owner, [unit_])).toEqual({ ok: true });
+      step(state);
+      expect(unit_.order).toEqual({ type: "hold-position" });
+      expect(unit_.waypoints).toEqual([
+        { type: "move", destination: tileCenter(10, 10) },
+      ]);
+      expect(unit_.lastAttackerId).toBe(7);
+      expect(unit_.lastAttackedTick).toBe(5);
+    },
+  );
+
+  it.each([0, 1] as const)(
+    "keeps a destination clear of a body overhanging from the next tile (owner %i)",
+    (owner) => {
+      const state = field();
+      // A and B in a row: the center pushes B due east, toward the
+      // Artillery parked just inside tile (22,15). Its 430 body reaches
+      // within 615 of the centers of (21,15) and (22,15), so both are out
+      // even though neither tile is the one it stands on's floor key.
+      const a = unit(state, "soldier", owner, 19, 15);
+      const b = unit(state, "soldier", owner, 20, 15);
+      const artillery = unit(state, "artillery", owner === 0 ? 1 : 0, 22, 15);
+      artillery.x = 22050;
+      artillery.y = 15500;
+      expect(scatter(state, owner, [a, b])).toEqual({ ok: true });
+      step(state);
+      expect(b.order.type).toBe("move");
+      const destination = (b.order as { destination: { x: number; y: number } })
+        .destination;
+      const clearance =
+        DEFINITIONS.soldier.radius + DEFINITIONS.artillery.radius;
+      expect(
+        Math.hypot(destination.x - artillery.x, destination.y - artillery.y),
+      ).toBeGreaterThanOrEqual(clearance);
+    },
+  );
+
+  it.each([0, 1] as const)(
+    "moves the squad part that fits and leaves the rest untouched (owner %i)",
+    (owner) => {
+      const state = field();
+      // A pocket open only to the east: three stacked Sentinels, two free
+      // reachable tiles. The third finds nothing and keeps its order.
+      const { width } = state.map;
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++)
+          if ((dx || dy) && !(dx === 1 && dy === 0))
+            state.map.terrain[(15 + dy) * width + 20 + dx] = 1;
+      const squad = [
+        unit(state, "soldier", owner, 20, 15),
+        unit(state, "soldier", owner, 20, 15),
+        unit(state, "soldier", owner, 20, 15),
+      ];
+      squad[2]!.lastAttackerId = 7;
+      expect(scatter(state, owner, squad)).toEqual({ ok: true });
+      step(state);
+      const moved = squad.filter((u) => u.order.type === "move");
+      expect(moved).toHaveLength(2);
+      const destinations = moved.map(
+        (u) =>
+          (u.order as { destination: { x: number; y: number } }).destination,
+      );
+      expect(new Set(destinations.map((d) => `${d.x},${d.y}`)).size).toBe(2);
+      // The one that stays is untouched, memory included.
+      expect(squad[2]!.order.type).toBe("idle");
+      expect(squad[2]!.lastAttackerId).toBe(7);
+    },
+  );
 
   it("leaves a unit in place when every nearby tile is taken", () => {
     const state = field();
