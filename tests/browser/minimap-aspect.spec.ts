@@ -7,7 +7,11 @@ import { selectBattlefield } from "./menu-helpers";
 // Copper Spring's 40×28 map draws a 160×112 canvas, smaller than the dock at
 // 1920×1080, and must still grow to the dock's width or the height cap.
 
-for (const map of ["verdant-divide", "copper-spring"]) {
+// Verdant Divide (the default) is 72 tiles wide; Copper Spring is 40.
+for (const [map, tiles] of [
+  ["verdant-divide", 72],
+  ["copper-spring", 40],
+] as const) {
   test(`draws the ${map} minimap unstretched and as large as the dock allows`, async ({
     page,
   }) => {
@@ -17,8 +21,10 @@ for (const map of ["verdant-divide", "copper-spring"]) {
     await page.getByRole("button", { name: "Start skirmish" }).click();
     await page.waitForFunction(() => window.__BAC__!.viewDrawn());
     await expect
-      .poll(() => page.evaluate(() => window.__BAC__!.snapshot().state.map.id))
-      .toBe(map);
+      .poll(() =>
+        page.evaluate(() => window.__BAC__!.snapshot().state.map.width),
+      )
+      .toBe(tiles);
     await expect(page.locator("#camera-controls")).toBeVisible();
 
     const geometry = await page.evaluate(() => {
