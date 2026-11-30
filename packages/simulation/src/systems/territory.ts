@@ -251,8 +251,9 @@ export function updateTerritory(
       }
     }
   // A building that cannot change hands yet (a Repair Depot whose vehicle
-  // cannot get out, #747) keeps its tile, one step short of flipping, so the
-  // capture is tried again on the next update while the challenger stays.
+  // cannot get out, #747, or one under an Iron Curtain, #810) keeps its tile,
+  // one step short of flipping, so the capture is tried again on the next
+  // update while the challenger stays.
   for (const i of captureBuildings(state, flipped)) {
     const was = before.get(i)!;
     owner[i] = was.owner;
@@ -280,7 +281,14 @@ export function depositOpenTo(
   return holder === null || holder === owner;
 }
 
-/** Plan and admit orders from permanent exploration, not hidden ownership. */
+/**
+ * Plan and admit orders from what the player knows, not hidden ownership:
+ * unexplored ground is open. In Classic, explored ground shows its real
+ * owner. With live sight (#358) that holds only in current sight; out of
+ * sight the player knows the owner it last saw (`rememberedTerritory`), so a
+ * refusal never reveals an enemy capture it could not see. The real rule
+ * still applies when the Harvester reaches the deposit (`depositOpenTo`).
+ */
 export function depositKnownOpenTo(
   state: Readonly<GameState>,
   owner: PlayerId,
@@ -289,10 +297,15 @@ export function depositKnownOpenTo(
 ): boolean {
   const x = Math.floor(deposit.x / TILE),
     y = Math.floor(deposit.y / TILE);
-  return (
-    !isExplored(state, owner, x, y) ||
-    depositOpenTo(state, owner, deposit, rules)
-  );
+  if (!isExplored(state, owner, x, y)) return true;
+  const memory = state.rememberedTerritory?.[owner];
+  const i = y * state.map.width + x;
+  if (state.liveSight && memory && state.visible[owner][i] !== 1) {
+    if (deposit.salvage || !rules.restrictEnemyDeposits) return true;
+    const holder = memory[i] ?? -1;
+    return holder === -1 || holder === owner;
+  }
+  return depositOpenTo(state, owner, deposit, rules);
 }
 
 /**

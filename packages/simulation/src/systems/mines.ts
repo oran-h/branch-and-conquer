@@ -7,7 +7,7 @@ import {
   type PlayerId,
   type Point,
 } from "@bac/shared";
-import { MINE_COST, MINE_DAMAGE, MINE_LIMIT } from "@bac/content";
+import { MINE_COST, MINE_DAMAGE, MINE_LIMIT, domainOf } from "@bac/content";
 import { availableCredits } from "../commands/available-credits";
 import { isGroundUnit } from "../buildings/occupancy";
 import { inBuildArea } from "../buildings/placement";
@@ -126,6 +126,9 @@ export function resolveMines(
       (e) =>
         e.owner !== mine.owner &&
         isGroundUnit(e) &&
+        // Ships sail under bridge tiles, so a mine on a bridge must only
+        // trigger for land units crossing it, not for ships passing below.
+        domainOf(e.kind) === "ground" &&
         e.health > 0 &&
         sameTile(e, mine.tileX, mine.tileY),
     );

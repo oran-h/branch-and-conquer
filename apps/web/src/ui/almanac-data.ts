@@ -9,6 +9,8 @@ import {
 import {
   ARMOR_LABELS,
   BASE_PRICE_HARVESTERS,
+  THIEF_STEAL_CAP,
+  THIEF_STEAL_PERCENT,
   DRONE_INFANTRY_IMPACT,
   DAMAGE_PERCENT,
   DEFINITIONS,
@@ -92,6 +94,8 @@ const ROLES: Partial<Record<EntityKind, string>> = {
     "Keeps your ground squad alive. It shoots ground enemies from behind the Sentinels, and every shot heals the most wounded troops in its circle. Between fights—or when raided from the air—it keeps treating the wounded.",
   engineer:
     "Turns the enemy's defenses against them. A cheap, slow, unarmed foot soldier that captures an enemy building once it is below half health: right-click it, and the first Engineer to arrive is used up and the building changes sides with its health. It cannot take the headquarters, a tunnel entrance or a building still under construction, and a tower taken on enemy ground cannot be sold there. Weaken the target first and escort the Engineers.",
+  // The Thief (#830): a raid on the economy, separate from capture.
+  thief: `Raids the enemy economy. A cheap, fragile, unarmed foot soldier: right-click a completed enemy Refinery and it slips inside, taking ${THIEF_STEAL_PERCENT}% of that player's credits, up to ${THIEF_STEAL_CAP}, and is used up. If they have nothing, it waits beside the Refinery until they do. Any armed unit or an Attack Dog stops it on the way, so guard your Refineries. It never captures buildings; that is the Engineer's job.`,
   "attack-dog":
     "A cheap, fast, fragile dog that bites enemy infantry. A bite does little damage but pins the soldier for 3 seconds: it cannot move, though it keeps firing. Then no dog can pin that soldier again for 8 seconds. Send it at a dangerous infantry unit so your troops can focus it down or slip past; it never bites vehicles or buildings.",
   "rpg-soldier":

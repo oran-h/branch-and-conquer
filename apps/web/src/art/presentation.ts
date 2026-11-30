@@ -25,6 +25,7 @@ import { drawStormBeacon } from "./units/storm-beacon";
 import { drawBulldozer } from "./units/bulldozer";
 import { drawRpgSoldier } from "./units/rpg-soldier";
 import { drawAttackDog } from "./units/attack-dog";
+import { drawThief } from "./units/thief";
 import { drawFlakTruck } from "./units/flak-truck";
 import {
   drawIronDome,
@@ -231,6 +232,15 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     selectionRadius: 21,
     hitRadius: 600,
     symbol: "⚒",
+  },
+  // The Thief (#830): a hooded infiltrator with a loot sack.
+  thief: {
+    draw: drawThief,
+    textureSize: 64,
+    displaySize: 44,
+    selectionRadius: 21,
+    hitRadius: 600,
+    symbol: "$",
   },
   // Drawn from its baked sheet; the Sentinel drawing is the fallback.
   "machine-gunner": {

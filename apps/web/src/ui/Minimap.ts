@@ -1,5 +1,6 @@
 import type { Battlefield, GameState, Point } from "@bac/shared";
 import { AttackAlertDisplay } from "./attack-alert-display";
+import { jumpToPoint } from "../input/view-return";
 import { minimapFraction } from "./minimap-pointer";
 import { baseBlastWarning } from "./base-blast-warning";
 import { $ } from "./dom";
@@ -16,12 +17,17 @@ import { BASE_BLAST_RADIUS, DEFINITIONS } from "@bac/content";
 import {
   chargingBaseBlasts,
   connectedTerritory,
+  sightOf,
   vantageOwner,
 } from "@bac/simulation";
 import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
 import { TEAM_COLORS } from "../art/entity-textures";
 import { TILE_PIXELS } from "../rendering/metrics";
-import { SHROUD_COLOR } from "../rendering/ShroudRenderer";
+import {
+  CLOUD_SHROUD_COLOR,
+  REMEMBERED_ALPHA,
+  SHROUD_COLOR,
+} from "../rendering/ShroudRenderer";
 import {
   MINIMAP_TERRITORY_ALPHA,
   territorySignature,
@@ -36,8 +42,9 @@ import { flagCloth, minimapRallyFlags } from "../rendering/rally-flags";
 const TILE_SIZE = 4;
 
 /**
- * Overview of the battlefield as the player knows it: terrain, crystals and
- * both armies on explored ground, unexplored ground dark, and the current
+ * Overview of the battlefield as the player knows it: the terrain and crystal
+ * fields everywhere, both armies where the player sees now, ground out of
+ * sight washed blue-grey (#358), and the current
  * camera view. Clicking or dragging moves the camera, and a double-click also
  * zooms in to a close-up there (#602); it never issues orders or changes the
  * selection.
@@ -54,7 +61,10 @@ export class Minimap {
    * Patrol never ends in a zoom.
    */
   private cameraPresses = 0;
-  private readonly alerts = new AttackAlertDisplay();
+  private readonly alerts = new AttackAlertDisplay((at) => {
+    const camera = this.camera();
+    if (camera) jumpToPoint(camera, at);
+  });
   private readonly blastWarning = $("base-blast-alert");
   private readonly supplyDrop = new SupplyDropMinimap();
   private lastKey = "";
@@ -218,10 +228,13 @@ export class Minimap {
     const sameTacticalMarkers =
       tacticalMarkers.revision === this.lastTacticalRevision;
     // The observed state is a fresh object each frame, so compare stable
-    // parts: the terrain array, the tick and how much has been explored
-    // (exploration can change without a tick, as staged in tests).
-    let discovered = 0;
-    for (const tile of state.explored[0]) discovered += tile;
+    // parts: the terrain array, the tick and a fingerprint of what is in
+    // sight (sight can change without a tick, as staged in tests).
+    let sight = 0;
+    const visible = sightOf(state, 0);
+    for (let i = 0; i < visible.length; i++)
+      // i + 1, so that the first tile changes the fingerprint too.
+      if (visible[i] === 1) sight = (Math.imul(sight, 31) + i + 1) | 0;
     let obstacles = 0;
     for (let i = 0; i < state.map.terrain.length; i++)
       if (state.map.terrain[i] !== 0) obstacles++;
@@ -229,7 +242,7 @@ export class Minimap {
     const border = state.territory
       ? territorySignature(state.territory.owner)
       : 0;
-    const key = `${state.tick}|${discovered}|${obstacles}|${view}|${border}`;
+    const key = `${state.tick}|${sight}|${obstacles}|${view}|${border}`;
     const sameMap =
       this.terrainMap?.terrain === state.map.terrain &&
       obstacles === this.terrainObstacles;
@@ -362,16 +375,31 @@ export class Minimap {
       } else c.fillRect(x - 1.5, y - 1.5, 3, 3);
     }
 
-    // Unexplored ground: the minimap follows the same shroud as the field.
-    c.fillStyle = SHROUD_COLOR;
-    const explored = state.explored[0];
+    // Ground out of sight: the minimap follows the same fog as the field,
+    // with live sight a translucent wash, so the terrain still shows
+    // through; without it, opaque like the clouds over unexplored ground.
+    c.fillStyle = state.liveSight ? SHROUD_COLOR : CLOUD_SHROUD_COLOR;
     for (let y = 0; y < map.height; y++)
       for (let x = 0; x < map.width; x++)
-        if (explored[y * map.width + x] !== 1)
+        if (visible[y * map.width + x] !== 1)
           c.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
 
-    // Recon contacts (#370): enemies a recon drone sees on unexplored ground
-    // are drawn again over the shroud, ringed, while they are seen.
+    // Enemy buildings remembered where last seen, faded as on the field.
+    c.globalAlpha = REMEMBERED_ALPHA;
+    for (const building of state.rememberedBuildings[0] ?? []) {
+      const x = building.x * toMini,
+        y = building.y * toMini;
+      if (teamMarkers) drawMinimapTeamMarker(c, building.owner, x, y, 5);
+      else {
+        c.fillStyle = TEAM_COLORS[building.owner];
+        c.fillRect(x - 5, y - 5, 10, 10);
+      }
+    }
+    c.globalAlpha = 1;
+
+    // Recon contacts (#370): enemies a recon drone sees on ground out of the
+    // player's own sight are drawn again over the shroud or wash, ringed,
+    // while they are seen.
     for (const entity of state.entities) {
       if (!isReconContact(state, entity)) continue;
       const x = entity.x * toMini,

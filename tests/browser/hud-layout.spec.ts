@@ -1,4 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import type { view as View } from "../../apps/web/src/game/session";
+import { productionGroupOf } from "../../apps/web/src/ui/production-groups";
 
 async function bottomEdge(locator: Locator): Promise<number> {
   const box = await locator.boundingBox();
@@ -230,7 +232,7 @@ test("keeps populated 5/5 production queue and Select combat units clear of the 
   await expect(page.locator("#produce-soldier")).toBeEnabled();
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());
 
-  // Grant enough credits to purchase five Sentinels through native clicks.
+  // Grant enough credits for five distinct queue rows.
   await page.evaluate(async () => {
     const session = "/src/game/session.ts";
     const { view } = (await import(/* @vite-ignore */ session)) as {
@@ -243,55 +245,43 @@ test("keeps populated 5/5 production queue and Select combat units clear of the 
   await page.mouse.click(hq.x, hq.y);
   await expect(page.locator("#selection-title")).toHaveText("Headquarters");
 
-  for (let i = 0; i < 5; i++) {
-    await page.locator("#produce-soldier").click();
+  await page.locator("#produce-soldier").click();
+  await expect(page.locator("#queue-count")).toHaveText("1 / 5");
+  await page.evaluate(async () => {
+    const session = "/src/game/session.ts";
+    const { view }: { view: typeof View } = await import(
+      /* @vite-ignore */ session
+    );
+    const hq = view.state.entities.find(
+      (entity) => entity.owner === 0 && entity.kind === "headquarters",
+    )!;
+    hq.queue[0]!.remaining = hq.queue[0]!.total = 20 * 60 * 60;
+  });
+  for (const kind of ["tank", "harvester", "medic", "grenadier"] as const) {
+    const tab = page.locator(
+      `#production-group-toggle-${productionGroupOf(kind)}`,
+    );
+    if ((await tab.getAttribute("aria-expanded")) !== "true") await tab.click();
+    await page.locator(`#produce-${kind}`).click();
   }
   await expect(page.locator("#queue-count")).toHaveText("5 / 5");
 
-  // Pause so queue items stay at 5/5 while checking geometry across selections and tabs.
-  await page.getByRole("button", { name: /^Pause/ }).click();
-
-  const sentinelId = await page.evaluate(async () => {
-    const session = "/src/game/session.ts";
-    const { view } = (await import(/* @vite-ignore */ session)) as {
-      view: {
-        state: {
-          entities: Array<{ id: number; owner: number; kind: string }>;
-        };
-      };
-    };
-    return (
-      view.state.entities.find((e) => e.owner === 0 && e.kind === "soldier")
-        ?.id ?? null
-    );
-  });
-  expect(sentinelId).not.toBeNull();
-
-  const selections: Array<{
-    label: string;
-    entityId: number;
-    expectedTitle: string;
-  }> = [
-    { label: "hq", entityId: 1, expectedTitle: "Headquarters" },
-    { label: "sentinel", entityId: sentinelId!, expectedTitle: "Sentinel" },
-  ];
-
-  for (const selection of selections) {
-    if (selection.label === "sentinel") {
-      await page.getByRole("button", { name: /^Resume/ }).click();
-    }
-    const target = await page.evaluate(
-      (id) => window.__BAC__!.screenPoint(id)!,
-      selection.entityId,
-    );
-    await page.mouse.click(target.x, target.y);
-    await expect(page.locator("#selection-title")).toHaveText(
-      selection.expectedTitle,
-    );
-    if (selection.label === "sentinel") {
+  for (const selection of ["Headquarters", "Sentinel"]) {
+    if (selection === "Sentinel") {
+      // Stage the unit selection directly so the fixture measures panel layout.
+      await page.evaluate(async () => {
+        const session = "/src/game/session.ts";
+        const { view }: { view: typeof View } = await import(
+          /* @vite-ignore */ session
+        );
+        const sentinel = view.state.entities.find(
+          (entity) => entity.owner === 0 && entity.kind === "soldier",
+        )!;
+        view.selected = [sentinel.id];
+      });
       await expect(page.locator("#attack-move")).toBeVisible();
-      await page.getByRole("button", { name: /^Pause/ }).click();
     }
+    await expect(page.locator("#selection-title")).toHaveText(selection);
 
     for (const tab of [
       "#production-group-toggle-vehicles",
@@ -358,7 +348,7 @@ test("keeps populated 5/5 production queue and Select combat units clear of the 
       expect(geometry.followUnobscured).toBe(true);
 
       if (
-        selection.label === "sentinel" &&
+        selection === "Sentinel" &&
         tab === "#production-group-toggle-vehicles"
       ) {
         await page.screenshot({

@@ -83,9 +83,11 @@ export function approachGarrison(state: GameState, unit: Entity): void {
     return;
   }
   setOrder(unit, { type: "idle" });
-  // Going inside leaves the field and ends a dog's pin (#423).
+  // Going inside leaves the field and ends a dog's pin (#423) and an Iron
+  // Curtain (#810).
   releasePin(state, unit);
   delete unit.burn;
+  delete unit.ironCurtain;
   unit.camouflagedUntil = 0;
   unit.camouflageProgress = 0;
   delete unit.guardPost;

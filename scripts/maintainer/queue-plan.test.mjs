@@ -106,3 +106,12 @@ test("a six-item shortlist never truncates the full queue or mutates prior state
   assert.equal(result.queue.length, 9);
   assert.equal(JSON.stringify(previous), before);
 });
+
+test("newly ready older PRs retain creation priority", () => {
+  const initial = planQueue([pr(1, { draft: true }), pr(2)], {}, {}, now);
+  const readyAt = "2026-11-18T20:00:00Z";
+  const ready = planQueue([pr(2), pr(1)], initial, {}, readyAt);
+  assert.deepEqual(ready.suggested, [1, 2]);
+  assert.equal(ready.entries[1].readySince, readyAt);
+  assert.equal(ready.entries[1].firstSeenAt, now);
+});

@@ -582,7 +582,11 @@ describe("saved game round trip", () => {
       const harvester = state.entities.find(
         (e) => e.owner === 0 && e.kind === "harvester",
       )!;
+      // Its load and the load's value together: with straight routes (#288)
+      // it has already mined by now, and a value left over from a larger
+      // load would make an impossible salvage pile.
       harvester.cargo = 40;
+      harvester.cargoValue = 40;
       harvester.health = 0;
       step(state);
       expect(state.map.deposits.filter((d) => d.salvage)).toHaveLength(1);

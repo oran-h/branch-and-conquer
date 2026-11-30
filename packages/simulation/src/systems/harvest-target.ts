@@ -1,9 +1,47 @@
-import { TICKS_PER_SECOND, type Entity, type GameState } from "@bac/shared";
+import {
+  TICKS_PER_SECOND,
+  TILE,
+  type Entity,
+  type GameState,
+  type Point,
+} from "@bac/shared";
 import { distance } from "../geometry";
-import { findPath } from "../pathfinding";
+import { findPathToNearest } from "../pathfinding";
 
 type Deposit = GameState["map"]["deposits"][number];
 const NO_REACHABLE_FIELD = "harvest:none";
+
+/**
+ * Whether a Harvester can mine a deposit: its center within one tile of the
+ * deposit's center on both axes, so from any of the eight tiles around it,
+ * diagonals included (#288). The deposit's own tile is solid, so a Harvester
+ * stands beside it. The old reach, 1000 from the center, covered the four
+ * straight neighbors but not the diagonal ones (about 1414 away), which a
+ * Harvester sharing a field or arriving round a corner often stands on.
+ * A straight approach starts mining at the same distance as before.
+ */
+export function canMine(entity: Point, deposit: Point): boolean {
+  return (
+    Math.abs(entity.x - deposit.x) <= TILE &&
+    Math.abs(entity.y - deposit.y) <= TILE
+  );
+}
+
+/** Tile indices of the eight tiles around a deposit, the ones `canMine` accepts. */
+function miningTiles(state: GameState, deposit: Point): number[] {
+  const { width, height } = state.map;
+  const x = Math.floor(deposit.x / TILE),
+    y = Math.floor(deposit.y / TILE);
+  const tiles: number[] = [];
+  for (let dy = -1; dy <= 1; dy++)
+    for (let dx = -1; dx <= 1; dx++) {
+      const tx = x + dx,
+        ty = y + dy;
+      if ((dx || dy) && tx >= 0 && ty >= 0 && tx < width && ty < height)
+        tiles.push(ty * width + tx);
+    }
+  return tiles;
+}
 
 /**
  * Keep the existing distance/ID preference, but skip disconnected fields.
@@ -26,11 +64,21 @@ export function nextHarvestDeposit(
   for (const deposit of [...candidates].sort(
     (a, b) => distance(a, entity) - distance(b, entity) || a.id - b.id,
   )) {
-    const inReach = distance(entity, deposit) <= 1000;
-    const end = inReach
-      ? undefined
-      : findPath(state, entity, deposit, undefined, entity).at(-1);
-    if (inReach || (end && distance(end, deposit) <= 1000)) {
+    // Reachable means some tile it can mine from (`canMine`) is reachable:
+    // the deposit's own tile is solid (#288), so the field has up to eight
+    // sides, and the one nearest its center may be walled in while another
+    // is open. The same area the Harvester then walks into; units ignored.
+    const reachable =
+      canMine(entity, deposit) ||
+      findPathToNearest(
+        state,
+        entity,
+        miningTiles(state, deposit),
+        undefined,
+        "ground",
+        entity,
+      ).length > 0;
+    if (reachable) {
       route.path = [];
       route.pathGoal = "";
       route.blockedTicks = 0;

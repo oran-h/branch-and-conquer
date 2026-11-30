@@ -14,7 +14,10 @@ const entity = (id: number, kind: Entity["kind"]) =>
 
 // Plain positional events only: a delivery carries its own presentation
 // fields, so it is not built by this factory.
-type PositionalEvent = Exclude<BattleEvent["type"], "delivered">;
+type PositionalEvent = Exclude<
+  BattleEvent["type"],
+  "delivered" | "credits-stolen"
+>;
 
 const happened = (
   type: PositionalEvent,

@@ -21,6 +21,7 @@ import { uavStateValid } from "./systems/uav";
 import { scoutNavigationValid } from "./systems/scout";
 import { MAX_WAYPOINTS } from "./orders";
 import { revealVision, unexplored } from "./systems/vision";
+import { depositMemory, rememberTerritory } from "./systems/sight-memory";
 import { startTerritory } from "./systems/territory";
 import {
   BASE_PRICE_HARVESTERS,
@@ -30,6 +31,7 @@ import {
   HARVESTER_PRICE_STEP,
   STORM_CHARGE_TICKS,
   SMOKE_SCREEN_COOLDOWN_TICKS,
+  IRON_CURTAIN_COOLDOWN_TICKS,
   STORM_WARNING_TICKS,
   crystalCreditValue,
   isBattlefieldId,
@@ -47,6 +49,7 @@ import { restoreUnitUpgrades } from "./commands/unit-upgrade";
 import { restoreCableCar } from "./systems/cable-car";
 import { restoreTransports } from "./systems/passengers";
 import { repairBayOccupants, restoreRepairBays } from "./systems/repair-depot";
+import { ironCurtainActive } from "./systems/iron-curtain";
 import { restoreRallyOverrides } from "./commands/rally";
 import { restorePins } from "./systems/pin";
 import { restoreGarrisons } from "./garrisons/snapshots";
@@ -111,6 +114,40 @@ function restoreProductionIds(state: GameState): void {
     if (legacy || !validProductionId(id) || id >= state.nextProductionId)
       throw invalid();
   }
+}
+
+const safeInteger = (value: unknown): value is number =>
+  typeof value === "number" && Number.isSafeInteger(value);
+
+/** Remembered buildings and crystal amounts are well-formed (#358). */
+function validMemory(state: GameState): boolean {
+  const pairs = (value: unknown) =>
+    Array.isArray(value) &&
+    value.length === 2 &&
+    value.every((list) => Array.isArray(list));
+  if (!pairs(state.rememberedBuildings) || !pairs(state.rememberedDeposits))
+    return false;
+  return (
+    state.rememberedBuildings.every((list, viewer) =>
+      list.every(
+        (b) =>
+          !!b &&
+          safeInteger(b.id) &&
+          safeInteger(b.x) &&
+          safeInteger(b.y) &&
+          (b.owner === 0 || b.owner === 1) &&
+          b.owner !== viewer &&
+          Object.hasOwn(DEFINITIONS, b.kind) &&
+          DEFINITIONS[b.kind].category === "building",
+      ),
+    ) &&
+    state.rememberedDeposits.every((list) =>
+      list.every(
+        (d) =>
+          !!d && safeInteger(d.id) && safeInteger(d.amount) && d.amount >= 0,
+      ),
+    )
+  );
 }
 
 function isWorldPoint(point: unknown, map: GameState["map"]): point is Point {
@@ -329,6 +366,9 @@ export function restore(snapshot: string): GameState {
     state.difficulty = DEFAULT_DIFFICULTY;
   else if (!isDifficulty(state.difficulty))
     throw new Error("Invalid opponent difficulty in snapshot");
+  // Live sight (#358) is present only when chosen; older snapshots have none.
+  if (Object.hasOwn(state, "liveSight") && state.liveSight !== true)
+    throw new Error("Invalid sight rule in snapshot");
   // The earlier 40×28 terrain prototype used 4 for slow forest and 5 for mud.
   if (
     state.map.id === undefined &&
@@ -416,6 +456,32 @@ export function restore(snapshot: string): GameState {
     )
   )
     throw new Error("Invalid smoke screens");
+  if (!Object.hasOwn(state, "ironCurtains")) state.ironCurtains = [];
+  if (
+    !Array.isArray(state.ironCurtains) ||
+    !state.ironCurtains.every(
+      (c) =>
+        c &&
+        (c.owner === 0 || c.owner === 1) &&
+        Number.isSafeInteger(c.tileX) &&
+        c.tileX >= 0 &&
+        c.tileX < state.map.width &&
+        Number.isSafeInteger(c.tileY) &&
+        c.tileY >= 0 &&
+        c.tileY < state.map.height &&
+        Number.isSafeInteger(c.startTick) &&
+        // Cast by a command, so never before the match began.
+        c.startTick >= 0 &&
+        c.startTick <= state.tick &&
+        // An entry whose cooldown ends on this tick leaves at its start.
+        c.startTick + IRON_CURTAIN_COOLDOWN_TICKS >= state.tick,
+    ) ||
+    // One per side at most: its cooldown outlasts its protection.
+    [0, 1].some(
+      (owner) => state.ironCurtains.filter((c) => c.owner === owner).length > 1,
+    )
+  )
+    throw new Error("Invalid iron curtains");
   for (const strike of state.airstrikes) {
     if (
       strike?.targets !== undefined &&
@@ -507,6 +573,7 @@ export function restore(snapshot: string): GameState {
     ...repairBayOccupants(state),
   ];
   restoreFreezeShots(state, [...state.entities, ...passengers]);
+  const riders = new Set(passengers);
   restorePins(
     state,
     [...state.entities, ...passengers].filter(
@@ -534,6 +601,18 @@ export function restore(snapshot: string): GameState {
       )
         throw new Error("Invalid Flame Trooper burn in snapshot");
     }
+    // Only an entity on the field, under its owner's curtain still in force,
+    // can carry an Iron Curtain (#810): not a rider, nor one underground.
+    if (
+      Object.hasOwn(entity, "ironCurtain") &&
+      (entity.ironCurtain !== true ||
+        riders.has(entity) ||
+        entity.tunnel !== undefined ||
+        !state.ironCurtains.some(
+          (c) => c.owner === entity.owner && ironCurtainActive(state, c),
+        ))
+    )
+      throw new Error("Invalid Iron Curtain in snapshot");
     restoreCapabilities(entity, state.map);
     entity.construction ??= 0;
     entity.repair ??= null;
@@ -728,25 +807,35 @@ export function restore(snapshot: string): GameState {
     )
       throw new Error("Unsupported or invalid snapshot");
   }
+  // Snapshots made before live sight (#358) have no sight or memory. Sight
+  // is rebuilt from where each player's entities stand, as the tick that
+  // made the snapshot left it, and memory starts from what they see now.
+  // Crystal amounts start from the current ones, as a new match's do.
+  const legacySight = !Object.hasOwn(state, "visible");
+  if (legacySight) state.visible = unexplored(state.map);
+  if (!Object.hasOwn(state, "rememberedBuildings"))
+    state.rememberedBuildings = [[], []];
+  if (!Object.hasOwn(state, "rememberedDeposits"))
+    state.rememberedDeposits = [depositMemory(state), depositMemory(state)];
   // Version 1 snapshots made before fog of war have no exploration: start
   // from what each player's entities can see now.
-  if (!Object.hasOwn(state, "explored")) {
-    state.explored = unexplored(state.map);
-    revealVision(state);
-  }
+  const legacyFog = !Object.hasOwn(state, "explored");
+  if (legacyFog) state.explored = unexplored(state.map);
   const tiles = state.map.width * state.map.height;
-  if (
-    !Array.isArray(state.explored) ||
-    state.explored.length !== 2 ||
-    !state.explored.every(
+  const validTiles = (lists: unknown) =>
+    Array.isArray(lists) &&
+    lists.length === 2 &&
+    lists.every(
       (list) =>
         Array.isArray(list) &&
         list.length === tiles &&
         list.every((t) => t === 0 || t === 1),
-    )
-  )
-    throw new Error("Invalid explored tiles");
+    );
+  if (!validTiles(state.explored)) throw new Error("Invalid explored tiles");
+  if (!validTiles(state.visible)) throw new Error("Invalid visible tiles");
+  if (!validMemory(state)) throw new Error("Invalid sight memory");
   restoreTerritory(state, tiles);
+  restoreTerritoryMemory(state, tiles);
   restoreResearch(state);
   restoreFortification(state);
   restoreUnitUpgrades(state);
@@ -769,6 +858,10 @@ export function restore(snapshot: string): GameState {
   // back in createGame order before hashState serializes the state.
   restoreScan(state);
   restoreAmbushes(state);
+  // Last, once everything it reads is restored and checked: sight includes
+  // drones (#358), and a snapshot from before them has no drone list until
+  // `restoreDrones` adds one.
+  if (legacyFog || legacySight) revealVision(state);
   return state;
 }
 
@@ -794,6 +887,37 @@ function restoreTerritory(state: GameState, tiles: number): void {
     )
   )
     throw new Error("Invalid territory");
+}
+
+/**
+ * Live sight's remembered border (#358, #365): present exactly in a live
+ * sight match with territory, one owner (-1, 0 or 1) per tile per player.
+ * A live sight snapshot from before it starts from the starting territory,
+ * which is public, and then remembers only what each player sees now, so
+ * loading it reveals no change out of sight.
+ */
+function restoreTerritoryMemory(state: GameState, tiles: number): void {
+  const wanted = state.liveSight === true && state.territory !== undefined;
+  if (!Object.hasOwn(state, "rememberedTerritory")) {
+    if (!wanted) return;
+    const start = startTerritory(state).owner;
+    state.rememberedTerritory = [[...start], [...start]];
+    rememberTerritory(state);
+    return;
+  }
+  const memory: unknown = state.rememberedTerritory;
+  if (
+    !wanted ||
+    !Array.isArray(memory) ||
+    memory.length !== 2 ||
+    !memory.every(
+      (list) =>
+        Array.isArray(list) &&
+        list.length === tiles &&
+        list.every((o) => o === -1 || o === 0 || o === 1),
+    )
+  )
+    throw new Error("Invalid territory memory");
 }
 
 export function hashState(state: GameState): string {

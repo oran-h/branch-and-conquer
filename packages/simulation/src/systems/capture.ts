@@ -26,17 +26,20 @@ export function isCapturable(entity: Entity): boolean {
  * become the new owner's. Shared by territory capture and the Engineer, so
  * a building changes hands one way only.
  *
- * A Repair Depot (#747) lets its vehicle out first, still its owner's. When
- * the vehicle cannot legally get out, nothing changes and this returns
- * false: the capture waits (the Engineer beside the depot, territory one
- * step short of flipping) and is tried again, so a capture never destroys
- * the vehicle. Returns true once the building has changed hands.
+ * Two things make a capture wait: a Repair Depot (#747) whose vehicle cannot
+ * legally get out (it lets its vehicle out first, still its owner's), and a
+ * building under an Iron Curtain (#810), which is not taken at all and so
+ * keeps any vehicle inside. Then nothing changes and this returns false: the
+ * capture waits (the Engineer beside the building, territory one step short
+ * of flipping) and is tried again, so a capture never destroys the vehicle.
+ * Returns true once the building has changed hands.
  */
 export function transferBuilding(
   state: GameState,
   building: Entity,
   owner: PlayerId,
 ): boolean {
+  if (building.ironCurtain) return false;
   if (building.repairBay && !releaseRepairBay(state, building)) return false;
   const previous = building.owner;
   state.players[previous].credits += repairRefund(building);
@@ -58,8 +61,9 @@ export function transferBuilding(
  * `updateTerritory` right after it flips tiles, so the transfer happens in
  * the same update, never later and never for ground that did not just flip.
  * Returns the flipped tiles whose building could not change hands yet (a
- * Repair Depot whose vehicle cannot get out, #747), so the caller can leave
- * them one step short of flipping and try again on its next update.
+ * Repair Depot whose vehicle cannot get out, #747, or a building under an
+ * Iron Curtain, #810), so the caller can leave them one step short of
+ * flipping and try again on its next update.
  */
 export function captureBuildings(
   state: GameState,
@@ -75,6 +79,11 @@ export function captureBuildings(
     if (!tiles.has(tileY * state.map.width + tileX)) continue;
     const holder = territoryOwner(state, tileX, tileY);
     if (holder === null || holder === building.owner) continue;
+    // A building site under an Iron Curtain is not cancelled either.
+    if (building.ironCurtain) {
+      deferred.push(tileY * state.map.width + tileX);
+      continue;
+    }
     // Construction in progress is cancelled like `cancel-build`: the site
     // goes and the unbuilt share returns to the previous owner.
     if (building.construction > 0) {

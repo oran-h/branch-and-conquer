@@ -209,29 +209,54 @@ function readyToBoard(state: GameState, station: CableCarStation): Entity[] {
     .sort((a, b) => a.id - b.id);
 }
 
+/**
+ * "done" when every rider got off. "waiting" when some riders stay aboard
+ * because the tiles they could stand on are taken by units for now.
+ * "sealed" when no platform tile can be stood on at all (trenches,
+ * structures, terrain), so waiting would never end (#827).
+ */
+type UnloadResult = "done" | "waiting" | "sealed";
+
 function unload(
   state: GameState,
   station: Point,
-  passengers: Entity[],
-): boolean {
-  if (passengers.length === 0) return true;
-  const free = platformSlots(state, station);
-  const destinations: Point[] = [];
-  for (const unit of passengers) {
-    const index = free.findIndex((point) => positionFree(state, point, unit));
-    if (index < 0) return false;
-    destinations.push(free.splice(index, 1)[0]!);
+  journey: NonNullable<CableCarState["journey"]>,
+): UnloadResult {
+  const { tileX, tileY } = tileOf(station);
+  const taken = new Set<number>();
+  const landing: [Entity, Point][] = [];
+  const aboard: Entity[] = [];
+  let standable = false;
+  for (const unit of journey.passengers) {
+    // Each rider is its own mover, so it can step into its team's trench.
+    const index = PLATFORM_OFFSETS.findIndex(([dx, dy], i) => {
+      if (!walkable(state, tileX + dx, tileY + dy, unit)) return false;
+      standable = true;
+      return (
+        !taken.has(i) &&
+        positionFree(state, tileCenter(tileX + dx, tileY + dy), unit)
+      );
+    });
+    if (index < 0) {
+      aboard.push(unit);
+      continue;
+    }
+    taken.add(index);
+    const [dx, dy] = PLATFORM_OFFSETS[index]!;
+    landing.push([unit, tileCenter(tileX + dx, tileY + dy)]);
   }
-  passengers.forEach((unit, index) => {
-    const { x, y } = destinations[index]!;
+  // Riders who fit get off now instead of all of them waiting for room.
+  for (const [unit, { x, y }] of landing) {
     unit.x = x;
     unit.y = y;
     // The ride moved the unit: a weapon that needs setting up (#253) sets
     // up again at the new station instead of counting the trip as standing.
     if (DEFINITIONS[unit.kind].setupTicks) unit.movedAt = state.tick;
     state.entities.push(unit);
-  });
-  return true;
+  }
+  journey.passengers = aboard;
+  if (aboard.length === 0) return "done";
+  return standable ? "waiting" : "sealed";
 }
 
 export function resolveCableCar(state: GameState): void {
@@ -240,12 +265,17 @@ export function resolveCableCar(state: GameState): void {
   const cableCar: CableCarState = (state.cableCar ??= { station: 0 });
   const journey = cableCar.journey;
   if (journey) {
-    if (
-      state.tick >= journey.arrivesAt &&
-      unload(state, stations[journey.destination], journey.passengers)
-    ) {
+    if (state.tick < journey.arrivesAt) return;
+    const result = unload(state, stations[journey.destination], journey);
+    if (result === "done") {
       cableCar.station = journey.destination;
       delete cableCar.journey;
+    } else if (result === "sealed") {
+      // Nobody can ever get off here, so the cabin takes its riders back.
+      cableCar.station = journey.destination;
+      journey.destination = journey.destination === 0 ? 1 : 0;
+      journey.startedAt = state.tick;
+      journey.arrivesAt = state.tick + TRAVEL_TICKS;
     }
     return;
   }
@@ -280,6 +310,8 @@ export function resolveCableCar(state: GameState): void {
       setOrder(unit, { type: "idle" });
       releasePin(state, unit);
       delete unit.burn;
+      // Boarding leaves the field, and its Iron Curtain with it (#810).
+      delete unit.ironCurtain;
     }
     state.entities = state.entities.filter((unit) => !boarded.has(unit.id));
   }

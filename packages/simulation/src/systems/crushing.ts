@@ -93,8 +93,9 @@ export function resolveCrushing(
       if (!canCrush(state, tank, unit)) continue;
       const start = before.get(tank.id)!;
       const infantryStart = before.get(unit.id);
-      // Units leaving containment this tick have no surface trajectory.
-      if (!infantryStart) continue;
+      // Units leaving containment this tick have no surface trajectory, and
+      // a Tank cannot crush infantry under an Iron Curtain (#810).
+      if (!infantryStart || unit.ironCurtain) continue;
       const radius = DEFINITIONS.tank.radius + DEFINITIONS[unit.kind].radius;
       const dx = start.x - infantryStart.x;
       const dy = start.y - infantryStart.y;

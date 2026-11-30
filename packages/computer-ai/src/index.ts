@@ -73,6 +73,7 @@ import {
   siegeBlast,
   WAVE_EVERY,
 } from "./base-blast-tactics";
+import { ironCurtainTactic } from "./iron-curtain";
 
 export {
   baseBlastRetreat,
@@ -101,6 +102,12 @@ export {
   planAirDefense,
 } from "./anti-air";
 export { desiredDogCount } from "./adaptation";
+export {
+  CURTAIN_ENGAGED_FIGHTERS,
+  CURTAIN_HQ_HEALTH_SHARE,
+  CURTAIN_RECENT_TICKS,
+  ironCurtainTactic,
+} from "./iron-curtain";
 export { WATCHTOWER_FROM_TICK, planWatchtower } from "./watchtower";
 export { EXTRACTOR_FROM_TICK, planExtractor } from "./extractor";
 export {
@@ -563,6 +570,9 @@ export class SkirmishOpponent implements OpponentStrategy {
     // Its own Base Blast when its base is under siege.
     const blast = siegeBlast(seen, playerId);
     if (blast) result.push(blast);
+    // Its Iron Curtain (#810) to save its headquarters or a big fight.
+    const curtain = ironCurtainTactic(seen, playerId);
+    if (curtain) result.push(curtain);
     // After an enemy blast, fighters go home until the next attack wave.
     result.push(...regroupAfterBlast(seen, playerId));
     if (difficulty === "normal")

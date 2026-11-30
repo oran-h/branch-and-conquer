@@ -69,6 +69,8 @@ export const TERRITORY: TerritoryRules = {
     "attack-dog": INFANTRY,
     // A foot soldier like the rest, though unarmed (#142).
     engineer: INFANTRY,
+    // Unarmed too, and on foot (#830).
+    thief: INFANTRY,
     medic: INFANTRY,
     "machine-gunner": INFANTRY,
     tank: VEHICLE,

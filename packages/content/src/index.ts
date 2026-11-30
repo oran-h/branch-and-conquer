@@ -44,6 +44,7 @@ export {
   isUnitKind,
   producerKindOf,
 } from "./units";
+export { THIEF_STEAL_CAP, THIEF_STEAL_PERCENT, thiefTake } from "./units/thief";
 export { validateDefinitions, validateSplash, validateTargetRules };
 export { tileCenter } from "./coordinates";
 export { createBattlefield };
@@ -74,7 +75,9 @@ export { harvestPrice } from "./harvester-price";
 export * from "./airstrikes";
 export * from "./storm";
 export * from "./smoke";
+export * from "./iron-curtain";
 export * from "./weather";
+export * from "./crippled";
 export * from "./scan";
 export * from "./base-blast";
 export * from "./drones";

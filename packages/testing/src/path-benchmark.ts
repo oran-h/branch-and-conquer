@@ -5,13 +5,14 @@ import { performance } from "node:perf_hooks";
 import {
   createGame,
   findPath,
+  findRoute,
   hashState,
   spawnEntity,
   step,
   submitCommand,
   walkable,
 } from "@bac/simulation";
-import { tileCenter } from "@bac/content";
+import { DEFINITIONS, tileCenter } from "@bac/content";
 
 const state = createGame();
 state.entities = state.entities.filter((e) => e.kind === "headquarters");
@@ -38,6 +39,19 @@ for (const [[ax, ay], [bx, by]] of pairs)
   steps += findPath(state, tileCenter(ax, ay), tileCenter(bx, by)).length;
 const searchMs = performance.now() - searchStart;
 
+// The same searches, straightened into the routes units walk (#288), with a
+// Sentinel's clearance.
+let waypoints = 0;
+const routeStart = performance.now();
+for (const [[ax, ay], [bx, by]] of pairs)
+  waypoints += findRoute(
+    state,
+    tileCenter(ax, ay),
+    tileCenter(bx, by),
+    DEFINITIONS.soldier.radius,
+  ).length;
+const routeMs = performance.now() - routeStart;
+
 // 120 Sentinels of one side, so nobody fights, each walk to a random tile.
 const units = Array.from({ length: 120 }, () => {
   const [x, y] = open[next(open.length)]!;
@@ -62,6 +76,8 @@ console.log(
     searches: pairs.length,
     pathSteps: steps,
     searchMs: Math.round(searchMs),
+    routeWaypoints: waypoints,
+    routeMs: Math.round(routeMs),
     movingUnits: units.length,
     ticks: 600,
     moveMs: Math.round(moveMs),

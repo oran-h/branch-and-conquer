@@ -14,6 +14,9 @@ const other = (owner: PlayerId): PlayerId => (owner === 0 ? 1 : 0);
 function field(): GameState {
   const state = createGame();
   state.entities = state.entities.filter((e) => e.kind === "headquarters");
+  // No strongpoints (#632) either: one stands on the second player's row,
+  // and a straight route (#288) heads diagonally around it from the start.
+  state.garrisons = [];
   state.map.terrain.fill(0);
   state.map.elevation?.fill(0);
   state.explored[0].fill(1);
