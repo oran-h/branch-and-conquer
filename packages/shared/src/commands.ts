@@ -129,6 +129,8 @@ export type GameCommand =
   | (CommandBase & { type: "unload"; entityIds: number[] })
   /** Sends UAVs home to rearm before their munitions run out (#589). */
   | (CommandBase & { type: "rearm"; entityIds: number[] })
+  /** Spreads the selected infantry apart, each on its own move order (#756). */
+  | (CommandBase & { type: "scatter"; entityIds: number[] })
   | (CommandBase & { type: "stop"; entityIds: number[] })
   | (CommandBase & { type: "hold-position"; entityIds: number[] })
   | (CommandBase & { type: "camouflage"; entityIds: number[] })

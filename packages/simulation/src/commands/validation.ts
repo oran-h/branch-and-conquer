@@ -1,5 +1,6 @@
 import { freezeShotCheck } from "../systems/freeze-shot";
 import { ambushCheck } from "../systems/ambush";
+import { canScatter } from "../systems/scatter";
 import { availableInMode, SCATTERED_AIRSTRIKE_COST } from "@bac/content";
 import {
   validateGarrisonEntry,
@@ -131,6 +132,7 @@ export function validateCommand(
     rearm: ["entityIds"],
     stop: ["entityIds"],
     "hold-position": ["entityIds"],
+    scatter: ["entityIds"],
     sell: ["entityIds"],
     "upgrade-unit": ["upgrade", "entityIds"],
     camouflage: ["entityIds"],
@@ -387,6 +389,7 @@ export function validateCommand(
       "stop",
       "hold-position",
       "patrol",
+      "scatter",
     ].includes(c.type as string)
   )
     return { ok: false, reason: "Unknown order." };
@@ -412,6 +415,10 @@ export function validateCommand(
       ok: false,
       reason: "Select combat units (excluding UAVs) to hold position.",
     };
+  // Entrenched infantry stays protected (#756), so a selection of only
+  // entrenched units has nothing to scatter.
+  if (c.type === "scatter" && !units.some((e) => e && canScatter(state, e)))
+    return { ok: false, reason: "Select infantry that can scatter." };
   if (
     c.type === "escort" &&
     (!escortTarget(state, c.playerId, c.targetId) ||

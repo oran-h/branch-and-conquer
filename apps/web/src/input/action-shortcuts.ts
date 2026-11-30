@@ -30,6 +30,9 @@ export const SELECT_ARMY_SHORTCUT = "G";
 /** Letter for the Camouflage button: V for "vanish" (#321). */
 export const CAMOUFLAGE_SHORTCUT = "V";
 
+/** Letter for the Scatter button: K for "break apart" (#756). */
+export const SCATTER_SHORTCUT = "K";
+
 /**
  * Letter for the Bulldozer's Clear obstacle toggle (#267). It is the same key
  * as the Harvester production shortcut; `battlefieldShortcut` decides which
@@ -43,6 +46,7 @@ export type ShortcutAction =
   | { type: "select-army" }
   | { type: "select-idle-combat" }
   | { type: "camouflage" }
+  | { type: "scatter" }
   | { type: "clear-obstacle" };
 
 const ACTIONS = new Map<string, ShortcutAction>([
@@ -60,6 +64,7 @@ const ACTIONS = new Map<string, ShortcutAction>([
   ),
   [`Key${SELECT_ARMY_SHORTCUT}`, { type: "select-army" }],
   [`Key${CAMOUFLAGE_SHORTCUT}`, { type: "camouflage" }],
+  [`Key${SCATTER_SHORTCUT}`, { type: "scatter" }],
 ]);
 
 /** Where typing belongs to the page rather than to battlefield shortcuts. */

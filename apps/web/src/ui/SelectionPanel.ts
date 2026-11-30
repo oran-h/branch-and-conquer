@@ -38,6 +38,7 @@ import { updateRearmButton } from "./rearm-button";
 import { updateUnloadButton } from "./unload-button";
 import { updateCategoryRallyButtons } from "./category-rally-buttons";
 import { updateCamouflageButton } from "./camouflage-button";
+import { updateScatterButton } from "./scatter-button";
 import { updateClearObstacleButton } from "./clear-obstacle-button";
 import { placingBuilding } from "../input/building";
 import {
@@ -367,6 +368,7 @@ export class SelectionPanel {
     updateUnloadButton(selected);
     updateCategoryRallyButtons(selected);
     updateCamouflageButton(selected);
+    updateScatterButton(selected);
     updateClearObstacleButton(selected);
     updateAmbushPanel(selected);
     const onlyHqSelected =
