@@ -254,7 +254,7 @@ export function siteCheck(
     // nothing can, so it would stay on the map (and count towards the mine
     // limit) without ever being able to trigger.
     // Remote sites must not reveal enemy mines or units. A successful
-    // refinery build clears any enemy mine under its footprint.
+    // remote build clears any enemy mine under its footprint (#831).
     if (
       state.mines.some(
         (m) => m.tileX === x && m.tileY === y && (!remote || m.owner === owner),

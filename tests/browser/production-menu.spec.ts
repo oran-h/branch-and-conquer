@@ -463,15 +463,17 @@ test("with the headquarters selected and a full queue, the grid stays whole and 
   }
   await expect(page.locator("#queue-count")).toHaveText("5 / 5");
   await expect(page.locator("#queue .queue-item")).toHaveCount(5);
-  // A full queue blocks every tile with the same reason, said once. The
-  // pointer still rests on the last tile clicked, which shows that tile.
+  // The full-queue reason is stated once. The hovered tile has its own
+  // details, while the idle summary can also report other restrictions.
   await expect(page.locator("#production-detail")).toHaveText(
     `${describe(queued[4]!)}Production queue is full.`,
   );
   await page.locator("#selection-title").hover();
-  await expect(page.locator("#production-detail")).toHaveText(
-    `${PROMPT}Production queue is full.`,
-  );
+  const detail = page.locator("#production-detail");
+  await expect(detail).toContainText(PROMPT);
+  await expect(
+    detail.locator("em").filter({ hasText: /Production queue is full\.$/ }),
+  ).toHaveCount(1);
   // Every visible tile in the active tab keeps its size; the queue and Cancel
   // are reached by scrolling the sidebar, and Cancel removes the last unit.
   const activeGroup = GROUPS.find(

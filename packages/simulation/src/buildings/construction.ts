@@ -10,6 +10,7 @@ import { spawnEntity } from "../entities";
 import { routeCrosses } from "../pathfinding";
 import { routeClearance } from "../systems/movement";
 import { redirectBlockedDestinations } from "./blocked-destinations";
+import { clearEnemyMinesUnder } from "./enemy-mines";
 import { isBuilding } from "./occupancy";
 import { footprintTiles, placementCheck } from "./placement";
 import { cancelTunnel, tunnelForEntrance } from "../tunnels/construction";
@@ -48,17 +49,11 @@ export function placeBuilding(state: GameState, command: BuildCommand): void {
     if (claim.ok) building.extractsDepositId = claim.depositId;
   }
   const footprint = footprintTiles(kind, tileX, tileY);
-  if (kind === "refinery") {
-    state.mines = state.mines.filter(
-      (mine) =>
-        mine.owner === owner ||
-        !footprint.some(({ x, y }) => mine.tileX === x && mine.tileY === y),
-    );
-  }
-  redirectBlockedDestinations(
-    state,
-    footprint.map(({ x, y }) => ({ tileX: x, tileY: y })),
-  );
+  const footprintSites = footprint.map(({ x, y }) => ({ tileX: x, tileY: y }));
+  // Only remote sites can stand on an enemy mine; for other kinds placement
+  // already refused the tile, so this changes nothing.
+  clearEnemyMinesUnder(state, owner, footprintSites);
+  redirectBlockedDestinations(state, footprintSites);
   // Units whose planned route crosses the new footprint plan a new route.
   // Routes are straight lines between waypoints (#288), so check the lines.
   const blocked = new Set(footprint.map(({ x, y }) => y * state.map.width + x));

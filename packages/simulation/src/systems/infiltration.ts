@@ -87,6 +87,9 @@ export function validateInfiltrate(
     return { ok: false, reason: "Choose an enemy Refinery you can see." };
   if (refinery.construction > 0)
     return { ok: false, reason: "It is still being built." };
+  // Curtains are public (#810), so this precise reason reveals nothing.
+  if (refinery.ironCurtain)
+    return { ok: false, reason: "The Iron Curtain protects it." };
   return { ok: true };
 }
 
@@ -137,6 +140,10 @@ export function approachInfiltration(state: GameState, thief: Entity): void {
       setOrder(thief, { type: "idle" });
     return;
   }
+  // The Iron Curtain protects a Refinery from theft like from capture
+  // (#810, #862). The Thief waits beside it, as it does when there is
+  // nothing to take, and tries again once the curtain drops.
+  if (refinery.ironCurtain) return;
   const victim = state.players[refinery.owner];
   const amount = thiefTake(victim.credits);
   if (amount <= 0) return;
