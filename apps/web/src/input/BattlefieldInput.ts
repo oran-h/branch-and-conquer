@@ -88,6 +88,7 @@ import {
   targetingIronCurtain,
 } from "./iron-curtain";
 import { useCamouflage } from "../ui/camouflage-button";
+import { useScatter } from "../ui/scatter-button";
 import { handleCableCarClick } from "./cable-car";
 import {
   assignControlGroup,
@@ -544,6 +545,7 @@ export class BattlefieldInput {
       produceFromShortcut(action.kind, event.shiftKey);
     else if (action.type === "build") buildFromShortcut(action.kind);
     else if (action.type === "camouflage") useCamouflage();
+    else if (action.type === "scatter") useScatter();
     else if (action.type === "clear-obstacle") {
       if (view.state.outcome === "playing") toggleClearObstacle();
     } else if (selectArmyShortcutAllowed(view)) {

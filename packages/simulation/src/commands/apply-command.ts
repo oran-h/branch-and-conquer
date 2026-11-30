@@ -20,6 +20,7 @@ import { hasScout } from "./scout-production";
 import { setOrder } from "../orders";
 import { applyMoveOrders } from "./move-orders";
 import { applyPatrol } from "./patrol";
+import { applyScatter } from "../systems/scatter";
 import { applyClearRally, applyRally } from "./rally";
 import { productionRefund } from "../systems/production";
 import { placeMine } from "../systems/mines";
@@ -171,6 +172,9 @@ export function applyCommand(state: GameState, command: GameCommand): void {
       (e): e is Entity =>
         !!e && !e.tunnel && e.owner === command.playerId && canMove(e.kind),
     );
+  // Scatter decides per unit: ineligible units in a mixed selection keep
+  // their orders and their attacker memory untouched (#756).
+  if (command.type === "scatter") return applyScatter(state, entities);
   // A new order is the player's decision: forget the last attacker, so a
   // unit that was told to stop or to retreat does not turn back to chase it.
   // For hold-position, only combat units are affected; non-combat units keep
