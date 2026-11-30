@@ -262,37 +262,52 @@ describe("return to post after retaliation (#843)", () => {
     expect(unit.retaliationPost).toBeUndefined();
   });
 
-  it("assists an ally taking fire before resuming its return", () => {
-    const { state, unit, enemy, start } = retaliationSetup();
-    advance(state, 20);
-    enemy.health = 0;
-    advance(state, 3);
+  it.each([0, 1] as const)(
+    "stays at its original post after assisting an ally mid-return (owner %i)",
+    (owner) => {
+      const { state, unit, enemy, start } = retaliationSetup(owner);
+      advance(state, 20);
+      enemy.health = 0;
+      advance(state, 3);
 
-    const ally = spawnEntity(state, "soldier", unit.owner, {
-      x: unit.x + 2500,
-      y: unit.y,
-    });
-    ally.order = { type: "hold-position" };
-    const attacker = spawnEntity(state, "soldier", enemy.owner, {
-      x: unit.x + 4400,
-      y: unit.y,
-    });
-    attacker.order = { type: "hold-position" };
-    advance(state, 1);
-    expect(ally.health).toBeLessThan(ally.maxHealth);
-    const assistPost = { x: unit.x, y: unit.y };
+      const ally = spawnEntity(state, "soldier", unit.owner, {
+        x: unit.x + 2500,
+        y: unit.y,
+      });
+      ally.order = { type: "hold-position" };
+      const attacker = spawnEntity(state, "soldier", enemy.owner, {
+        x: unit.x + 4400,
+        y: unit.y,
+      });
+      attacker.order = { type: "hold-position" };
+      advance(state, 1);
+      expect(ally.health).toBeLessThan(ally.maxHealth);
+      const interruptedAt = unit.x;
 
-    advance(state, 1);
-    expect(unit.x).toBeGreaterThan(assistPost.x);
-    expect(unit.guardPost).toEqual(assistPost);
-    expect(unit.retaliationPost).toEqual({ ...start, returnTicks: 4 });
+      advance(state, 1);
+      expect(unit.x).toBeGreaterThan(interruptedAt);
+      expect(unit.retaliationPost).toEqual({ ...start, returnTicks: 4 });
 
-    attacker.health = 0;
-    while (unit.retaliationPost && state.tick < 60) advance(state, 1);
-    expect(unit).toMatchObject(start);
-    expect(unit.retaliationPost).toBeUndefined();
-    expect(unit.guardPost).toEqual(assistPost);
-  });
+      const restored = restore(serialize(state));
+      attacker.health = 0;
+      alive(restored, attacker.id)!.health = 0;
+      for (let tick = 0; tick < 40 && unit.retaliationPost; tick++) {
+        advance(state, 1);
+        advance(restored, 1);
+      }
+      expect(unit.retaliationPost).toBeUndefined();
+      expect(unit).toMatchObject(start);
+
+      // A stale assist anchor would send the unit back out on the next tick.
+      for (let tick = 0; tick < 40; tick++) {
+        advance(state, 1);
+        advance(restored, 1);
+        expect(unit).toMatchObject(start);
+      }
+      expect(unit.order.type).toBe("idle");
+      expect(hashState(restored)).toBe(hashState(state));
+    },
+  );
 
   it("hold-position is unchanged: it never chases and gains no retaliationPost", () => {
     const { state, unit, start } = retaliationSetup();

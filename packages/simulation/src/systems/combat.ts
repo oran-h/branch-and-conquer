@@ -548,10 +548,13 @@ export function updateCombatUnit(
       !isAirborne(entity) &&
       !isEntrenched(state, entity)
     ) {
-      const anchor = entity.guardPost ?? { x: entity.x, y: entity.y };
+      const anchor = entity.guardPost ?? entity.retaliationPost ?? entity;
       const attacker = allyUnderFireAttacker(state, entity, anchor);
       if (attacker) {
-        entity.guardPost ??= { x: entity.x, y: entity.y };
+        // A retaliation return already remembers where to go after the assist.
+        // Keep any earlier guard post, but do not record a mid-return anchor.
+        if (!entity.retaliationPost)
+          entity.guardPost ??= { x: entity.x, y: entity.y };
         target = attacker;
       }
     }
