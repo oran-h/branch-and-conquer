@@ -29,6 +29,7 @@ export function playObservedEventSound(
       playFiringSound(shooter);
       break;
     }
+    case "freeze-launch":
     case "intercept":
     case "airstrike-intercepted":
       playFiringSound(observedShooter(event, known));
@@ -43,6 +44,9 @@ export function playObservedEventSound(
       break;
     case "storm-impact":
       sound("storm");
+      break;
+    // A theft (#830) is told by the event feed; it has no cue of its own.
+    case "credits-stolen":
       break;
   }
 }

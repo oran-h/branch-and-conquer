@@ -69,6 +69,11 @@ export function sellCheck(
   // A loaded Troop Transport (#392) would take its squad down with it.
   if (entity.passengers?.length)
     return { ok: false, reason: "Unload passengers before selling." };
+  if (entity.repairBay)
+    return {
+      ok: false,
+      reason: "Wait until the vehicle inside is repaired before selling.",
+    };
   const hq = headquarters(state, owner);
   if (!hq) return { ok: false, reason: "Your headquarters is required." };
   // Territory (#365): anything standing on its owner's territory, connected

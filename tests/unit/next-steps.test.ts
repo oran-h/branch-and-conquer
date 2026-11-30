@@ -181,8 +181,58 @@ describe("one next-step cue at a time (#607 review)", () => {
     expect(
       cue.update(CUE_DELAY_TICKS, openSteps("harvesters", "scout"))?.id,
     ).toBe("harvesters");
-    // The Harvester was sent back: the cue goes at once, and the next step
-    // waits for its own delay.
+    // The Harvester was sent back: its cue goes at once, and the scout step,
+    // open behind it all along, takes over in the same update (#775).
+    expect(cue.update(CUE_DELAY_TICKS + 1, openSteps("scout"))?.id).toBe(
+      "scout",
+    );
+  });
+
+  it("keeps the box up while a new earlier step waits its delay (#775)", () => {
+    // The case from the issue: "Find the enemy HQ" is showing when credits
+    // pass the threshold. "Spend your credits" comes first in match order.
+    const cue = new NextStepCue();
+    const shown: (string | null)[] = [];
+    for (let tick = 0; tick <= 3 * CUE_DELAY_TICKS; tick++) {
+      const steps =
+        tick < CUE_DELAY_TICKS + 5
+          ? openSteps("scout", "attack")
+          : openSteps("credits", "scout", "attack");
+      shown.push(cue.update(tick, steps)?.id ?? null);
+    }
+    const from = CUE_DELAY_TICKS;
+    const switchAt = CUE_DELAY_TICKS + 5 + CUE_DELAY_TICKS;
+    // Never empty once the first cue appeared.
+    expect(shown.slice(from).every((id) => id !== null)).toBe(true);
+    expect(shown.slice(from, switchAt).every((id) => id === "scout")).toBe(
+      true,
+    );
+    expect(shown.slice(switchAt).every((id) => id === "credits")).toBe(true);
+  });
+
+  it("does not let a short blip of an earlier step replace the shown cue", () => {
+    const cue = new NextStepCue();
+    cue.update(0, openSteps("scout"));
+    const shown: (string | null)[] = [];
+    for (let tick = CUE_DELAY_TICKS; tick <= 3 * CUE_DELAY_TICKS; tick++) {
+      // A Harvester idles for half the delay between two harvest orders.
+      const blip =
+        tick >= 2 * CUE_DELAY_TICKS && tick < 2 * CUE_DELAY_TICKS + 10;
+      shown.push(
+        cue.update(
+          tick,
+          blip ? openSteps("harvesters", "scout") : openSteps("scout"),
+        )?.id ?? null,
+      );
+    }
+    expect(shown.every((id) => id === "scout")).toBe(true);
+  });
+
+  it("waits the full delay again after the cue was hidden in Settings", () => {
+    const cue = new NextStepCue();
+    cue.update(0, openSteps("scout"));
+    expect(cue.update(CUE_DELAY_TICKS, openSteps("scout"))?.id).toBe("scout");
+    cue.clearCandidate();
     expect(cue.update(CUE_DELAY_TICKS + 1, openSteps("scout"))).toBeNull();
     expect(cue.update(2 * CUE_DELAY_TICKS + 1, openSteps("scout"))?.id).toBe(
       "scout",

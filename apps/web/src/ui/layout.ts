@@ -39,6 +39,7 @@ import { tutorialCard } from "./tutorial-card";
 import { nextStepsPanel } from "./next-steps-panel";
 import { topbarBrand } from "./brand-logo";
 import { productionButtons } from "./production-buttons";
+import { sidebarDivider } from "./sidebar-resize";
 export function mountLayout(root: HTMLElement): void {
   root.innerHTML = `
   <header class="topbar">
@@ -79,15 +80,40 @@ export function mountLayout(root: HTMLElement): void {
           <button id="pause-settings" class="pause-card" type="button">Settings</button>
           <button id="pause-almanac" class="pause-card" type="button">Almanac</button>
           ${fullscreenButton("pause-fullscreen", "pause-card")}
-          <button
-            id="restart-match"
-            class="pause-card pause-restart"
-            type="button"
-            title="Discard this match and start again (requires confirmation)"
-          >
-            Restart skirmish
-          </button>
+          <div id="pause-restart-cluster" class="pause-restart-cluster">
+            <button
+              id="restart-match"
+              class="pause-card pause-restart"
+              type="button"
+              title="Discard this match and start again (requires confirmation)"
+            >
+              Restart skirmish
+            </button>
+            <div class="pause-restart-followup" aria-live="polite">
+              <button
+                id="restart-nuke"
+                class="pause-card pause-restart-nuke"
+                type="button"
+                hidden
+                title="Cinematic restart · about 5 seconds (skirmish, armed only)"
+              >
+                Restart Nuke
+              </button>
+            </div>
+            <div class="pause-lava-followup" aria-live="polite">
+              <button
+                id="restart-lava"
+                class="pause-card pause-restart-lava"
+                type="button"
+                hidden
+                title="Cinematic restart · about 6 seconds (skirmish, armed only)"
+              >
+                Restart Lava
+              </button>
+            </div>
+          </div>
           <button id="pause-save" class="pause-card" type="button" title="Save this match and return to the main menu">Save and leave</button>
+          <button id="pause-checkpoint" class="pause-card" type="button" title="Save this match to a slot and stay in it">Save</button>
           <button id="pause-menu" class="pause-card" type="button">Main menu</button>
         </div>
         <span id="restart-note" class="restart-note" role="status" aria-live="polite"></span>
@@ -111,7 +137,7 @@ export function mountLayout(root: HTMLElement): void {
         ${damageStat()}
         ${classesStat()}
         <p id="selection-ability" class="selection-ability" hidden></p>
-        <div class="order-actions"><button id="attack-move"${keyShortcuts("E")}>Attack move <kbd>E</kbd></button><button id="patrol" aria-pressed="false">Patrol</button><button id="stop"${keyShortcuts("X")}>Stop <kbd>X</kbd></button><button id="hold-position" aria-pressed="false"${keyShortcuts("Shift+X")} title="Hold position (Shift+X): stay anchored and fire only at enemies in range."><span>⚓ Hold</span> <kbd>⇧X</kbd></button><button id="deploy-line" aria-pressed="false"${keyShortcuts("L")} title="Deploy Line (L) or Right-Drag: spread selected units along a line."><span>⋯ Deploy Line</span> <kbd>L</kbd></button><button id="place-mine" hidden><span>Place mine</span><span>◆ ${MINE_COST}</span></button>${camouflageButton()}<button id="dig-trench" aria-pressed="false" hidden><span>Dig trench</span><span>◆ ${TRENCH_COST}</span></button><button id="fill-trench" aria-pressed="false" hidden>Fill trench</button>${buildingSelectionButtons()}${stormButton()}${returnCargoButton()}${rearmButton()}${unloadButton()}${clearObstacleButton()}${unitUpgradeButtons()}${sellButton()}${ambushButtons()}</div><p id="ambush-status" class="ambush-status" role="status" hidden></p>
+        <div class="order-actions"><button id="attack-move"${keyShortcuts("E")}>Attack move <kbd>E</kbd></button><button id="patrol" aria-pressed="false">Patrol</button><button id="stop"${keyShortcuts("X")}>Stop <kbd>X</kbd></button><button id="hold-position" aria-pressed="false"${keyShortcuts("Shift+X")} title="Hold position (Shift+X): stay anchored and fire only at enemies in range."><span>⚓ Hold</span> <kbd>⇧X</kbd></button><button id="deploy-line" aria-pressed="false"${keyShortcuts("L")} title="Deploy Line (L) or Right-Drag: spread selected units along a line."><span>⋯ Deploy Line</span> <kbd>L</kbd></button><button id="place-mine" hidden><span>Place mine</span><span>◆ ${MINE_COST}</span></button>${camouflageButton()}<button id="dig-trench" aria-pressed="false" hidden><span>Dig trench</span><span>◆ ${TRENCH_COST}</span></button><button id="fill-trench" aria-pressed="false" hidden>Fill trench</button>${buildingSelectionButtons()}${stormButton()}${returnCargoButton()}${rearmButton()}${unloadButton()}${clearObstacleButton()}${unitUpgradeButtons()}${sellButton()}${ambushButtons()}<button id="freeze-shot" aria-pressed="false" hidden>Freeze Shot</button></div><p id="ambush-status" class="ambush-status" role="status" hidden></p>
       </section>
       <section class="production-panel">
         <div class="section-heading"><h2 id="production-title">Base production</h2><div class="production-heading-actions">${tunnelMarkup()}<div class="batch-toggle" role="group" aria-label="Production batch size"><button id="batch-1" type="button" class="batch-choice active" aria-pressed="true" title="Queue 1 unit per click">×1</button><button id="batch-5" type="button" class="batch-choice" aria-pressed="false" title="Queue up to 5 units per click (or Shift+click anytime)">×5</button></div></div></div>
@@ -121,8 +147,13 @@ export function mountLayout(root: HTMLElement): void {
       </section>
       <button id="select-army" class="army-button"${keyShortcuts(SELECT_ARMY_SHORTCUT)}>Select combat units <kbd>${SELECT_ARMY_SHORTCUT}</kbd><span id="army-count">03</span></button>
       <button id="select-idle-combat" class="army-button" type="button"${keyShortcuts(`Shift+${SELECT_ARMY_SHORTCUT}`)} disabled title="Select idle combat units (Shift+G)">Select idle combat units <kbd>SHIFT+G</kbd><span id="idle-combat-count">00</span></button>
-      <div class="minimap-panel">${tacticalMarkerMarkup()}<div class="camera-guide">WASD <span>Pan</span> · ALT+DRAG <span>Pan</span> · SCROLL <span>Zoom</span></div><div class="minimap-dock"><canvas id="minimap" class="minimap" role="img" aria-label="Minimap of the battlefield; unexplored ground is dark. Click or drag to move the camera."></canvas>${cameraControlsMarkup()}</div></div>
+      <details id="quick-select-options">
+        <summary class="army-button">More selection options</summary>
+        <button id="select-damaged-combat" class="army-button" type="button" disabled>Select damaged combat units <span id="damaged-combat-count">00</span></button>
+      </details>
+      <div class="minimap-panel">${tacticalMarkerMarkup()}<div class="camera-guide">WASD <span>Pan</span> · ALT+DRAG <span>Pan</span> · SCROLL <span>Zoom</span></div><div class="minimap-dock"><canvas id="minimap" class="minimap" role="img" aria-label="Minimap of the battlefield; ground you cannot see is covered, or washed out with live sight. Click or drag to move the camera."></canvas>${cameraControlsMarkup()}</div></div>
     </aside>
+    ${sidebarDivider()}
   </main>
   <footer class="statusbar"><div><span class="status-dot"></span><span id="message" role="status">Ready to take the field.</span></div><button id="toggle-control-hint" type="button" aria-controls="control-hint" aria-expanded="true" hidden>Hide control hint</button></footer>
   ${mainMenu()}
@@ -136,5 +167,22 @@ export function mountLayout(root: HTMLElement): void {
   ${almanacDialog()}
   ${laboratoryDialog()}
   <div id="restart-flash" class="restart-flash restart-flash--hidden" aria-hidden="true"></div>
+  <div id="restart-nuke-layer" class="restart-nuke-layer restart-nuke--hidden" aria-hidden="true">
+    <div id="restart-nuke-warhead" class="restart-nuke-warhead" hidden aria-hidden="true">
+      <img
+        class="restart-nuke-sprite"
+        src="/restart-nuke.png"
+        width="96"
+        height="120"
+        alt=""
+        draggable="false"
+      />
+    </div>
+    <div id="restart-nuke-flash" class="restart-nuke-flash"></div>
+  </div>
+  <div id="restart-lava-layer" class="restart-lava-layer restart-lava--hidden" aria-hidden="true">
+    <div id="restart-lava-spread" class="restart-lava-spread"></div>
+    <div id="restart-lava-wash" class="restart-lava-wash"></div>
+  </div>
 `;
 }

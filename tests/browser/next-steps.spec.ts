@@ -61,10 +61,25 @@ test("a skirmish suggests scouting, and hiding it is remembered", async ({
   // step is not announced again for every delivery (#758 review).
   const label = page.locator("#next-steps-label");
   const detail = page.locator("#next-steps-detail");
-  for (let i = 0; i < 30; i++) {
-    if ((await label.textContent()) === "Spend your credits") break;
-    await playTicks(page, 40);
+  // Credits pass the threshold while "Find the enemy HQ" is showing. The box
+  // must stay up through the handover instead of emptying for a second
+  // (#775), so check it after every few ticks of the match.
+  const seen: string[] = [];
+  for (let i = 0; i < 300; i++) {
+    const frame = await page.evaluate(async () => {
+      window.__BAC__!.advance(5);
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      );
+      const box = document.querySelector<HTMLElement>("#next-steps")!;
+      return box.hidden
+        ? "hidden"
+        : document.querySelector("#next-steps-label")!.textContent!;
+    });
+    if (seen.at(-1) !== frame) seen.push(frame);
+    if (frame === "Spend your credits") break;
   }
+  expect(seen).toEqual(["Find the enemy HQ", "Spend your credits"]);
   await expect(label).toHaveText("Spend your credits");
   await expect(announcer).toHaveText(/^Next step: Spend your credits\./);
   const said = (await announcer.textContent())!;

@@ -113,14 +113,21 @@ export const CUE_DELAY_TICKS = TICKS_PER_SECOND;
  * the panel, outside the game state, and depends only on the ticks and steps
  * it is given, so the same sequence always gives the same cues.
  *
- * - A step appears once it has been the first open step for
- *   `CUE_DELAY_TICKS`.
- * - It disappears on the first update where it is no longer open, so a cue
- *   clears as soon as the player acts on it.
+ * Each step keeps the tick it opened (#775). The cue is the first step, in
+ * match order, that has been open for at least `CUE_DELAY_TICKS`:
+ *
+ * - A step that opens only for a moment never shows.
+ * - A shown step disappears on the first update where it is no longer open,
+ *   so a cue clears as soon as the player acts on it, and a step that was
+ *   already waiting behind it takes over in the same update.
+ * - A newly opened earlier step replaces the shown one only once it has been
+ *   open for the delay; until then the current cue stays, so the box never
+ *   empties between two steps.
  */
 export class NextStepCue {
-  private candidate: NextStepId | null = null;
-  private since = 0;
+  /** The tick each currently open step opened at. */
+  private readonly openSince = new Map<NextStepId, number>();
+  private lastUpdate = -1;
   private attacked = false;
   private lastTick = -1;
 
@@ -145,25 +152,27 @@ export class NextStepCue {
   }
 
   update(tick: number, steps: readonly NextStep[]): NextStep | null {
-    const open = steps.find((step) => !step.done) ?? null;
-    if (!open) {
-      // Nothing to suggest right now. Only the waiting cue is dropped; the
-      // match's history (an attack already launched) is kept.
-      this.clearCandidate();
-      return null;
-    }
-    // A new candidate, or a new match whose clock started again.
-    if (open.id !== this.candidate || tick < this.since) {
-      this.candidate = open.id;
-      this.since = tick;
-    }
-    return tick - this.since >= CUE_DELAY_TICKS ? open : null;
+    // A clock that went back means a new match: every step starts waiting again.
+    if (tick < this.lastUpdate) this.openSince.clear();
+    this.lastUpdate = tick;
+    for (const step of steps)
+      if (step.done) this.openSince.delete(step.id);
+      else if (!this.openSince.has(step.id)) this.openSince.set(step.id, tick);
+    return (
+      steps.find(
+        (step) =>
+          !step.done && tick - this.openSince.get(step.id)! >= CUE_DELAY_TICKS,
+      ) ?? null
+    );
   }
 
-  /** Drops the cue waiting to appear, keeping what this match has done. */
+  /**
+   * Drops the waiting times, so every open step waits the full delay again
+   * (the cue was hidden in Settings). Keeps what this match has done.
+   */
   clearCandidate(): void {
-    this.candidate = null;
-    this.since = 0;
+    this.openSince.clear();
+    this.lastUpdate = -1;
   }
 
   /** Forgets everything, for a new match or when no match is running. */

@@ -142,6 +142,22 @@ export class RecoveryCheckpoint {
       return;
     }
     if (!enabled || state.tick < this.nextTick) return;
+    this.write(state);
+  }
+
+  /**
+   * Writes a checkpoint of `state` now, ahead of the one-minute cadence (#799).
+   * Used before a reload the player chose while the live state is still sound,
+   * so the reload resumes where they were. Returns whether the write succeeded.
+   */
+  saveNow(state: GameState): boolean {
+    if (state !== this.state || !this.release || state.outcome !== "playing")
+      return false;
+    return this.write(state);
+  }
+
+  /** Serializes, validates and stores `state`; returns whether it was saved. */
+  private write(state: GameState): boolean {
     this.nextTick = state.tick + RECOVERY_INTERVAL;
     const clock = this.dependencies.clock ?? (() => performance.now());
     const started = clock();
@@ -151,7 +167,7 @@ export class RecoveryCheckpoint {
           "Recovery changed elsewhere. Automatic saving stopped; existing saves are kept.",
         );
         this.leave();
-        return;
+        return false;
       }
       // saveGame serializes, validates (including trial restore/step), then
       // writes. The adapter wraps everything in one atomic setItem: a failed
@@ -171,14 +187,16 @@ export class RecoveryCheckpoint {
           }
         },
       };
-      if (!saveGame(state, store))
-        this.warn(
-          failure instanceof Error && failure.name === "QuotaExceededError"
-            ? "Automatic recovery could not save: browser storage is full. The last successful checkpoint and manual saves are kept."
-            : "Automatic recovery could not save. The last successful checkpoint and manual saves are kept.",
-        );
+      if (saveGame(state, store)) return true;
+      this.warn(
+        failure instanceof Error && failure.name === "QuotaExceededError"
+          ? "Automatic recovery could not save: browser storage is full. The last successful checkpoint and manual saves are kept."
+          : "Automatic recovery could not save. The last successful checkpoint and manual saves are kept.",
+      );
+      return false;
     } catch {
       this.warn("Automatic recovery could not save. Existing saves are kept.");
+      return false;
     } finally {
       this.lastWriteMs = clock() - started;
     }
@@ -201,6 +219,22 @@ export class RecoveryCheckpoint {
       this.warn("Could not clear the finished recovery checkpoint.");
     } finally {
       this.release?.();
+      this.release = null;
+      this.state = null;
+    }
+  }
+
+  /**
+   * Stops automatic saving after a crash (#793). The live state may have been
+   * left half-updated by the failed tick, so it is never written; and unlike
+   * `leave`, the stored checkpoint is never removed, even if that state no
+   * longer says "playing". The last good checkpoint stays for recovery.
+   */
+  halt(): void {
+    this.generation++;
+    try {
+      this.release?.();
+    } finally {
       this.release = null;
       this.state = null;
     }
@@ -256,6 +290,19 @@ export class RecoveryCheckpoint {
       release();
     }
   }
+}
+
+/**
+ * The match a stored checkpoint would restore, or null when it would not
+ * load: missing, damaged, truncated or from another save format. Runs the
+ * same checks as `recover`, read-only: nothing is written or removed (#798
+ * review), so a damaged entry is never offered as a way back.
+ */
+export function recoverableCheckpoint(text: string | null): GameState | null {
+  const entry = recoveryEntry(text);
+  if (!entry) return null;
+  const result = parseSavedGame(entry.save);
+  return result.ok ? result.state : null;
 }
 
 /** Read-only adapter for existing summary/validation helpers. */

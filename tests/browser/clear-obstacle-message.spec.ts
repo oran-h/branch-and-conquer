@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 // #502: when Clear obstacle targeting ended because the selection no longer
 // held a Bulldozer, the status bar kept asking the player to click a rock.
 
-const ASKING = "Click a rock obstacle to clear. Esc cancels.";
+const ASKING = "Click a rock obstacle or enemy trench to clear. Esc cancels.";
 const CANCELLED = "Clear obstacle cancelled.";
 
 /**

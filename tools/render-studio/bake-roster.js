@@ -11,6 +11,7 @@ import {
   buildPbrIronDome,
   buildPbrPort,
   buildPbrRefinery,
+  buildPbrRepairDepot,
   buildPbrSniperTower,
   buildPbrStrikeDrone,
   buildPbrTunnelEntrance,
@@ -203,6 +204,14 @@ async function run() {
       lookY: 0.74,
       columns: 16,
     },
+    // The flamethrower wand (#749) reaches a little past a rifle.
+    {
+      key: "flame-trooper",
+      frameSize: 96,
+      frustum: 1.34,
+      lookY: 0.74,
+      columns: 16,
+    },
     // Held low at the hip, the rotary gun reaches past the others' rifles.
     {
       key: "machine-gunner",
@@ -346,6 +355,17 @@ async function run() {
       lookY: 0.58,
       columns: 1,
     },
+    // Repair Depot (#747): a 3×3 hangar, scaled like the headquarters; one
+    // column per state (0 empty, door open; 1 repairing, door down).
+    {
+      key: "repair-depot",
+      build: buildPbrRepairDepot,
+      frameSize: 352,
+      frustum: 3.05,
+      lookY: 1.0,
+      columns: 2,
+      states: true,
+    },
   ];
 
   const results = {};
@@ -386,8 +406,10 @@ async function run() {
             s.key === "jet-ski" || s.key === "warship"
               ? navalMaterials(team)
               : mats,
+            col,
           );
-          if (s.columns > 1) {
+          // A `states` sheet shows one state per column at a fixed yaw.
+          if (s.columns > 1 && !s.states) {
             obj.rotation.y = yawForScreenAngle((col * Math.PI * 2) / s.columns);
           } else {
             obj.rotation.y = 0.14;

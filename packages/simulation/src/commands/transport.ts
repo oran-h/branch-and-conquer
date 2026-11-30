@@ -7,6 +7,7 @@ import {
   transportOf,
   unloadPassengers,
 } from "../systems/passengers";
+import { isFrozen } from "../systems/pin";
 
 type BoardCommand = Extract<GameCommand, { type: "board" }>;
 type UnloadCommand = Extract<GameCommand, { type: "unload" }>;
@@ -88,6 +89,8 @@ export function validateUnload(
     if (!transport || seen.has(id))
       return { ok: false, reason: "Select your Troop Transport." };
     seen.add(id);
+    if (isFrozen(state, transport))
+      return { ok: false, reason: "The Troop Transport is frozen." };
     if (!transport.passengers?.length)
       return { ok: false, reason: "Nobody is aboard." };
     if (!canUnload(state, transport))

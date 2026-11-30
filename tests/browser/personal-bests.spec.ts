@@ -237,7 +237,12 @@ test("the result screen still works when storage refuses records", async ({
  * The personal bests styles share dialogs.css with every dialog. An earlier
  * head of this change deleted the shared dialog rules (review on #174), and
  * the result-card checks above could not see it, so check two other dialogs
- * keep their dark, narrow look.
+ * keep their dark, bounded look.
+ *
+ * The shared rule paints a gradient (#444), which is a background image, so
+ * the computed background colour is transparent; check the image instead
+ * (#805). The Field manual has no width rule of its own, so its width shows
+ * the shared rule's cap; Settings sets its own width.
  */
 test("the shared dialog styles still apply to the Field manual and Settings", async ({
   page,
@@ -248,13 +253,13 @@ test("the shared dialog styles still apply to the Field manual and Settings", as
     page.locator(`#${id}`).evaluate((dialog) => {
       const style = getComputedStyle(dialog);
       return {
-        background: style.backgroundColor,
+        background: style.backgroundImage,
         border: style.borderTopWidth,
         width: dialog.getBoundingClientRect().width,
       };
     });
   const expected = {
-    background: "rgb(25, 37, 29)",
+    background: expect.stringMatching(/^linear-gradient\(rgb\(29, 35, 28\)/),
     border: "1px",
   };
 
@@ -262,7 +267,8 @@ test("the shared dialog styles still apply to the Field manual and Settings", as
   await expect(page.locator("#help-dialog")).toBeVisible();
   const manual = await look("help-dialog");
   expect(manual).toMatchObject(expected);
-  expect(manual.width).toBeLessThanOrEqual(520);
+  // `width: min(680px, calc(100vw - 32px))` from the shared rule.
+  expect(manual.width).toBeLessThanOrEqual(680);
   await page.keyboard.press("Escape");
   await expect(page.locator("#help-dialog")).toBeHidden();
 

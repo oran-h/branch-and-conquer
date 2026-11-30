@@ -345,6 +345,7 @@ describe("RPG soldier", () => {
       "tunnel-entrance": { auto: false, ordered: true },
       tank: { auto: true, ordered: true },
       // A dog is not a vehicle: rockets never hit it (#423).
+      "cryo-trooper": { auto: false, ordered: false },
       "attack-dog": { auto: false, ordered: false },
       "flame-trooper": { auto: false, ordered: false },
       artillery: { auto: true, ordered: true },
@@ -358,6 +359,7 @@ describe("RPG soldier", () => {
       refinery: { auto: false, ordered: true },
       "observation-tower": { auto: false, ordered: true },
       "crystal-extractor": { auto: false, ordered: true },
+      "repair-depot": { auto: false, ordered: true },
       port: { auto: false, ordered: true },
       wall: { auto: false, ordered: true },
       headquarters: { auto: false, ordered: true },
@@ -372,6 +374,7 @@ describe("RPG soldier", () => {
       grenadier: { auto: false, ordered: false },
       "machine-gunner": { auto: false, ordered: false },
       engineer: { auto: false, ordered: false },
+      thief: { auto: false, ordered: false },
       "rpg-soldier": { auto: false, ordered: false },
       aircraft: { auto: false, ordered: false },
       "anti-tank-drone": { auto: false, ordered: false },

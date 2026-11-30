@@ -20,6 +20,7 @@ import { sniperTowerDefinition } from "./sniper-tower";
 import { wallDefinition } from "./wall";
 import { refineryDefinition } from "./refinery";
 import { observationTowerDefinition } from "./observation-tower";
+import { repairDepotDefinition } from "./repair-depot";
 import { crystalExtractorDefinition } from "./crystal-extractor";
 import { medicDefinition } from "./medic";
 import { stormBeaconDefinition } from "./storm-beacon";
@@ -33,7 +34,9 @@ import { attackJeepDefinition } from "./attack-jeep";
 import { troopTransportDefinition } from "./troop-transport";
 import { attackDogDefinition } from "./attack-dog";
 import { engineerDefinition } from "./engineer";
+import { thiefDefinition } from "./thief";
 import { rpgSoldierDefinition } from "./rpg-soldier";
+import { cryoTrooperDefinition } from "./cryo-trooper";
 import { flameTrooperDefinition } from "./flame-trooper";
 import { grenadierDefinition } from "./grenadier";
 import { flakTruckDefinition } from "./flak-truck";
@@ -67,6 +70,7 @@ export const DEFINITIONS: Record<EntityKind, UnitDefinition> = {
   bulldozer: bulldozerDefinition,
   "rpg-soldier": rpgSoldierDefinition,
   grenadier: grenadierDefinition,
+  "cryo-trooper": cryoTrooperDefinition,
   "flame-trooper": flameTrooperDefinition,
   "flak-truck": flakTruckDefinition,
   port: portDefinition,
@@ -75,8 +79,10 @@ export const DEFINITIONS: Record<EntityKind, UnitDefinition> = {
   warship: warshipDefinition,
   "attack-dog": attackDogDefinition,
   "observation-tower": observationTowerDefinition,
+  "repair-depot": repairDepotDefinition,
   "crystal-extractor": crystalExtractorDefinition,
   engineer: engineerDefinition,
+  thief: thiefDefinition,
 };
 
 export const UNIT_KINDS = (Object.keys(DEFINITIONS) as EntityKind[]).filter(

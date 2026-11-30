@@ -32,6 +32,9 @@ export function restoreGarrisons(state: GameState): void {
       .flatMap((unit) => unit.passengers ?? [])
       .map((unit) => unit.id),
     ...(state.cableCar?.journey?.passengers ?? []).map((unit) => unit.id),
+    ...state.entities
+      .flatMap((unit) => (unit.repairBay ? [unit.repairBay] : []))
+      .map((unit) => unit.id),
   ]);
   const safe = (value: number, min = 0, max = Number.MAX_SAFE_INTEGER) =>
     Number.isSafeInteger(value) && value >= min && value <= max;

@@ -53,6 +53,7 @@ export const FOOTPRINT: Record<BuildingKind, number> = {
   "tunnel-entrance": 0,
   port: 0,
   "storm-beacon": 1,
+  "repair-depot": 1,
 };
 
 /** Most of a building kind one player may own at once, including sites. */

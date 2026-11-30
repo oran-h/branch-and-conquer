@@ -53,8 +53,11 @@ describe("Naval landing parties", () => {
       expect(soldier.order.type).toBe("board-transport");
       expect(soldier.movement!.path.length).toBeGreaterThan(0);
       const continued = restore(serialize(state));
-      ticks(state, 160);
-      ticks(continued, 160);
+      // Long enough to board: the straight route (#288) meets a unit of the
+      // starting army on the way and replans around it, boarding at about
+      // tick 184 rather than within 160.
+      ticks(state, 240);
+      ticks(continued, 240);
       expect(hashState(continued)).toBe(hashState(state));
       expect(boat.passengers?.map((unit) => unit.id)).toContain(soldier.id);
     },

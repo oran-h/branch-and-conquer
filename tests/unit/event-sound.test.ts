@@ -15,7 +15,14 @@ const known = new Map<number, EntityKind>([
   [42, "iron-dome"],
   [0, "tank"],
 ]);
-const event = (type: BattleEvent["type"]): BattleEvent => ({
+// Plain positional events only: a delivery carries its own presentation
+// fields, so it is not built by this factory.
+type PositionalEvent = Exclude<
+  BattleEvent["type"],
+  "delivered" | "credits-stolen"
+>;
+
+const event = (type: PositionalEvent): BattleEvent => ({
   type,
   tick: 10,
   entityId: 42,
@@ -32,6 +39,15 @@ test.each(["shot", "intercept", "airstrike-intercepted"] as const)(
     expect(sound).not.toHaveBeenCalled();
   },
 );
+
+test("an observed Freeze Shot launch plays the Cryo Trooper's firing cue", () => {
+  playObservedEventSound(
+    event("freeze-launch"),
+    new Map<number, EntityKind>([[42, "cryo-trooper"]]),
+  );
+  expect(playFiringSound).toHaveBeenCalledExactlyOnceWith("cryo-trooper");
+  expect(sound).not.toHaveBeenCalled();
+});
 
 test("redacted interception stays neutral despite a stale cached source", () => {
   playObservedEventSound(
@@ -124,3 +140,12 @@ test.each(["jet-ski", "warship"] as const)(
     expect(sound).not.toHaveBeenCalled();
   },
 );
+
+test("a theft has no cue of its own; the event feed tells it (#830)", () => {
+  playObservedEventSound(
+    { ...event("produced"), type: "credits-stolen", amount: 120 },
+    known,
+  );
+  expect(sound).not.toHaveBeenCalled();
+  expect(playFiringSound).not.toHaveBeenCalled();
+});

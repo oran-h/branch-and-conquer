@@ -438,6 +438,31 @@ function fireIfInRange(
   return true;
 }
 
+/**
+ * Hold Position: stay anchored on this spot. Never chase, never retaliate
+ * beyond weapon range, and never abandon post for air threats or ally assist.
+ * Healers still treat wounded allies already within heal range. Also used by
+ * a vehicle waiting its turn beside a busy Repair Depot (#747), which keeps
+ * its order and its place in line.
+ */
+export function holdAndFire(
+  state: GameState,
+  entity: Entity,
+  observer?: DamageObserver,
+): void {
+  if (entity.ambush) return;
+  const def = DEFINITIONS[entity.kind];
+  const weapon = def.weapon;
+  if (!weapon || !entity.weapon) return;
+  if (def.prioritizesAirThreats) {
+    const threat = nearestAirThreat(state, entity);
+    if (threat && fireIfInRange(state, entity, threat, observer)) return;
+  }
+  const inReach = nearestEnemy(state, entity, weapon.range);
+  if (inReach && fireIfInRange(state, entity, inReach, observer)) return;
+  treatWounded(state, entity);
+}
+
 export function updateCombatUnit(
   state: GameState,
   entity: Entity,
@@ -458,19 +483,8 @@ export function updateCombatUnit(
     const target = nearestEnemy(state, entity, weapon.range);
     if (target) fireShot(state, entity, target, observer);
   }
-  // Hold Position: stay anchored on this spot. Never chase, never retaliate
-  // beyond weapon range, and never abandon post for air threats or ally assist.
-  // Healers still treat wounded allies already within heal range.
-  if (entity.order.type === "hold-position") {
-    if (def.prioritizesAirThreats) {
-      const threat = nearestAirThreat(state, entity);
-      if (threat && fireIfInRange(state, entity, threat, observer)) return;
-    }
-    const inReach = nearestEnemy(state, entity, weapon.range);
-    if (inReach && fireIfInRange(state, entity, inReach, observer)) return;
-    treatWounded(state, entity);
-    return;
-  }
+  if (entity.order.type === "hold-position")
+    return holdAndFire(state, entity, observer);
   // An air duel comes first (#328): a unit with `prioritizesAirThreats`
   // fights an enemy flyer that can shoot it, whatever its order, except a
   // plain move (so a player can still pull it out). Its order is left as it

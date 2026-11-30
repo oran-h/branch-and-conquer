@@ -52,7 +52,7 @@ export function toggleClearObstacle(): void {
   }
   enterTargeting("clear-obstacle");
   active = true;
-  view.message = "Click a rock obstacle to clear. Esc cancels.";
+  view.message = "Click a rock obstacle or enemy trench to clear. Esc cancels.";
 }
 
 export function handleClearClick(

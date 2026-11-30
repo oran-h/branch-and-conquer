@@ -1,3 +1,4 @@
+import { toggleFreezeShot } from "../input/freeze-shot";
 import type { BattleScene } from "../game/BattleScene";
 import { UNIT_KINDS } from "@bac/content";
 import { view, issue, togglePause } from "../game/session";
@@ -28,6 +29,7 @@ import { $ } from "./dom";
 import { downloadDiagnostics } from "../diagnostics";
 import { bindBuildButtons } from "./build-buttons";
 import { bindSellButton } from "./sell-button";
+import { bindSelectionCardHeight } from "./selection-card-height";
 import { bindUnitUpgradeButtons } from "./unit-upgrade-button";
 import { bindBaseBlastButton } from "./base-blast-button";
 import { bindProductionGroups } from "./production-buttons";
@@ -49,17 +51,30 @@ import { bindPersonalBests } from "./personal-bests";
 import { bindResearchButton } from "./research-button";
 import { bindStormButton } from "./storm-status";
 import { toggleSmoke } from "../input/smoke";
+import { toggleIronCurtain } from "../input/iron-curtain";
 import { bindScanButton } from "./scan-button";
 import { bindIdleHarvestersButton } from "./idle-harvesters-button";
-import { selectIdleCombatUnits } from "../input/selection";
+import {
+  selectDamagedCombatUnits,
+  selectIdleCombatUnits,
+} from "../input/selection";
 import { selectArmyShortcutAllowed } from "../input/action-shortcuts";
 import { bindTunnelControls } from "./tunnel-panel";
 import { bindEventFeed } from "./event-feed-panel";
-import { bindRestartConfirmation, disarmRestart } from "./restart-confirmation";
+import { markBattlefieldPress } from "../input/battlefield-press";
+import {
+  bindRestartConfirmation,
+  bindRestartLava,
+  bindRestartNuke,
+  disarmRestart,
+} from "./restart-confirmation";
 import { playRestartFlash } from "./restart-flash";
+import { playRestartLava } from "./restart-lava";
+import { playRestartNuke } from "./restart-nuke";
 export function bindControls(battle: BattleScene): void {
   guardStaleFocus(document);
   trackPointerActivation(document);
+  markBattlefieldPress(document.querySelector<HTMLElement>(".battlefield")!);
   // Buttons clicked mid-match, right before Space is pressed to pause: the
   // command panel (#483), and the top bar, the battlefield's Headquarters
   // button and the status bar (#563). Dialogs are excluded: a button inside
@@ -85,15 +100,22 @@ export function bindControls(battle: BattleScene): void {
   bindResultInspection();
   bindReplay(battle, () => returnToMenu(battle));
   bindPersonalBests();
+  const quickSelectOptions = $<HTMLDetailsElement>("quick-select-options");
   $("restart").addEventListener("click", () => {
     $("result-screen").hidden = true;
     battle.restart();
   });
   bindRestartConfirmation(() => {
-    // Hide the banner now, like Start and Play again hide their screens, so a
-    // second key press cannot reach its still-focused button.
     $("paused-banner").hidden = true;
     playRestartFlash(() => battle.restart());
+  });
+  bindRestartNuke(() => {
+    $("paused-banner").hidden = true;
+    playRestartNuke(() => battle.restart());
+  });
+  bindRestartLava(() => {
+    $("paused-banner").hidden = true;
+    playRestartLava(() => battle.restart());
   });
   $("pause").addEventListener("click", togglePause);
   const pauseBanner = $("paused-banner");
@@ -108,7 +130,14 @@ export function bindControls(battle: BattleScene): void {
   $("select-idle-combat").addEventListener("click", () => {
     if (selectArmyShortcutAllowed(view)) selectIdleCombatUnits();
   });
+  $("select-damaged-combat").addEventListener("click", () => {
+    if (selectArmyShortcutAllowed(view) && selectDamagedCombatUnits()) {
+      quickSelectOptions.open = false;
+      quickSelectOptions.querySelector("summary")?.focus();
+    }
+  });
   $("stop").addEventListener("click", () => battle.stopSelected());
+  $("freeze-shot").addEventListener("click", toggleFreezeShot);
   $("hold-position").addEventListener("click", () => {
     holdSelected();
   });
@@ -126,6 +155,7 @@ export function bindControls(battle: BattleScene): void {
   $("fill-trench").addEventListener("click", () => toggleTrench("fill"));
   $("airstrike").addEventListener("click", () => toggleAirstrike());
   $("smoke-screen").addEventListener("click", toggleSmoke);
+  $("iron-curtain").addEventListener("click", toggleIronCurtain);
   $("scattered-airstrike").addEventListener("click", () =>
     toggleAirstrike(true),
   );
@@ -145,6 +175,7 @@ export function bindControls(battle: BattleScene): void {
   bindBuildButtons();
   bindTunnelControls();
   bindSellButton();
+  bindSelectionCardHeight();
   bindUnitUpgradeButtons();
   bindReturnCargoButton();
   bindRearmButton();

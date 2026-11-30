@@ -21,6 +21,7 @@ export type EntityKind =
   | "bulldozer"
   | "rpg-soldier"
   | "grenadier"
+  | "cryo-trooper"
   | "flame-trooper"
   | "flak-truck"
   | "port"
@@ -37,7 +38,9 @@ export type EntityKind =
   | "attack-dog"
   | "observation-tower"
   | "crystal-extractor"
-  | "engineer";
+  | "engineer"
+  | "thief"
+  | "repair-depot";
 
 /** Stationary kinds that occupy tiles and block movement. */
 export type BuildingKind =
@@ -51,7 +54,8 @@ export type BuildingKind =
   | "refinery"
   | "storm-beacon"
   | "observation-tower"
-  | "crystal-extractor";
+  | "crystal-extractor"
+  | "repair-depot";
 
 /** Mobile kinds produced at a headquarters or a port (see `producer`). */
 export type UnitKind = Exclude<EntityKind, BuildingKind>;
@@ -120,7 +124,8 @@ export interface UnitDefinition {
     | "intercept"
     | "transport"
     | "extract"
-    | "capture";
+    | "capture"
+    | "infiltrate";
   health: number;
   cost: number;
   buildTicks: number;
@@ -257,8 +262,11 @@ export type Order =
   | { type: "enter-garrison"; garrisonId: number }
   | { type: "attack-garrison"; garrisonId: number }
   | { type: "capture"; buildingId: number }
+  // A Thief (#830) walking to an enemy Refinery to steal credits.
+  | { type: "infiltrate"; refineryId: number }
   | { type: "enter-tunnel"; entranceId: number }
   | { type: "board-transport"; transportId: number }
+  | { type: "enter-repair-depot"; depotId: number }
   | { type: "move" | "attack-move"; destination: Point }
   | { type: "patrol"; origin: Point; destination: Point; returning: boolean }
   | { type: "attack"; targetId: number }
@@ -325,6 +333,11 @@ export interface Entity extends Point {
   ambush?: { id: number; center: Point };
   /** Absent on the surface; serializable underground position and destination. */
   tunnel?: TunnelTransit;
+  /**
+   * Under its owner's active Iron Curtain (#810): it takes no damage until
+   * that curtain ends, or until it leaves the field.
+   */
+  ironCurtain?: true;
   id: number;
   owner: PlayerId;
   kind: EntityKind;
@@ -407,10 +420,19 @@ export interface Entity extends Point {
    */
   passengers?: Entity[];
   /**
+   * The vehicle inside a Repair Depot (#747), at most one. Like a passenger
+   * it is not in `state.entities` while inside: it keeps its stable id,
+   * owner and health, cannot be ordered, seen by the enemy or targeted, and
+   * drives out once repaired. Present only on a Repair Depot while occupied.
+   */
+  repairBay?: Entity;
+  /**
    * Pinned by an Attack Dog's bite (#423): the unit does not move before
    * this tick, though it keeps its orders and keeps firing.
    */
   pinnedUntil?: number;
+  frozenUntil?: number;
+  freezeImmuneUntil?: number;
   burn?: { until: number; nextDamage: number };
   /** No pinning weapon can pin this unit again before this tick (#423). */
   pinImmuneUntil?: number;

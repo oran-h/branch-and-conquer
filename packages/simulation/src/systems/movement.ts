@@ -1,9 +1,11 @@
-import { isPinned } from "./pin";
+import { isFrozen, isPinned } from "./pin";
 import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
 import {
+  CRIPPLED_SPEED_PERCENT,
   DEFINITIONS,
   RAIN_SPEED_PERCENT,
   domainOf,
+  isCrippled,
   isHarvester,
   raining,
   terrainSpeedPercent,
@@ -11,7 +13,13 @@ import {
 } from "@bac/content";
 import { distance } from "../geometry";
 import { observe } from "../observation";
-import { canStand, findPath, findPathTo, mirroredFor } from "../pathfinding";
+import {
+  canStand,
+  findRoute,
+  findRouteTo,
+  lineIsClear,
+  mirroredFor,
+} from "../pathfinding";
 import { isGroundUnit, isUnit } from "../buildings/occupancy";
 import { canTraverseElevation, elevationAdjustedSpeed } from "../topography";
 import { isAirborne } from "../targeting";
@@ -44,8 +52,8 @@ export const HARVESTER_UNSTICK_TICKS = 10;
  * `blockedTicks` counts the ticks on which `move` refused the unit's forward
  * step, including ticks on which it then sidestepped or backed off instead.
  * A forward step that succeeds leaves it unchanged, except that a Harvester
- * holding the permission resets it to 0 once that step leaves it overlapping
- * none of its own other units. It also resets to 0 on a new order and
+ * holding the permission resets it to 0 once that step takes it from
+ * overlapping one of its own other units to overlapping none. It also resets to 0 on a new order and
  * whenever the unit replans its path (a new destination tile, an empty path,
  * or 20 blocked ticks).
  */
@@ -61,6 +69,16 @@ export function passesThrough(mover: Entity, other: Entity): boolean {
     isHarvester(other.kind) ||
     (mover.movement?.blockedTicks ?? 0) >= HARVESTER_UNSTICK_TICKS
   );
+}
+
+/**
+ * How far a straightened route keeps from blocked tiles (#288): the unit's
+ * radius, so its body never brushes a rock, building or deposit corner.
+ * Capped just under half a tile so any unit can still walk straight down a
+ * one-tile corridor.
+ */
+export function routeClearance(entity: Entity): number {
+  return Math.min(DEFINITIONS[entity.kind].radius, TILE / 2 - 1);
 }
 
 export function occupiedTiles(state: GameState, entity: Entity): Set<number> {
@@ -301,7 +319,7 @@ function navigate(
     return "arrived";
   }
   // A pinned unit (#423) holds its ground but keeps its order and its path.
-  if (isPinned(state, entity)) return "moving";
+  if (isFrozen(state, entity) || isPinned(state, entity)) return "moving";
   const domain = domainOf(entity.kind);
   const key =
     goal.kind === "area"
@@ -325,6 +343,7 @@ function navigate(
     route.blockedTicks >= REPLAN_TICKS
   ) {
     const crowded = route.blockedTicks >= REPLAN_TICKS;
+    const clearance = routeClearance(entity);
     const planningState =
       goal.kind === "point" && goal.observedPath
         ? observe(state, entity.owner)
@@ -352,19 +371,42 @@ function navigate(
       crowded || (goal.kind === "area" && !point)
         ? occupiedTiles(planningState, entity)
         : undefined;
+    // Straightened routes (#288) for both kinds of goal, from `from`: the
+    // unit itself, or the free tile beside a row it steps out of (#409).
     const plan = (from: Point): Point[] => {
       let path = point
-        ? findPath(planningState, from, point, occupied, entity)
+        ? findRoute(planningState, from, point, clearance, occupied, entity)
         : [];
       if (point && occupied && !path.length)
-        path = findPath(planningState, from, point, undefined, entity);
+        path = findRoute(
+          planningState,
+          from,
+          point,
+          clearance,
+          undefined,
+          entity,
+        );
       if (goal.kind === "area") {
         const end = path.at(-1);
         if (!end || !goal.accepts(end)) {
           const traffic = occupied ?? occupiedTiles(state, entity);
-          path = findPathTo(state, from, goal.accepts, traffic, entity);
+          path = findRouteTo(
+            state,
+            from,
+            goal.accepts,
+            clearance,
+            traffic,
+            entity,
+          );
           if (!path.length)
-            path = findPathTo(state, from, goal.accepts, undefined, entity);
+            path = findRouteTo(
+              state,
+              from,
+              goal.accepts,
+              clearance,
+              undefined,
+              entity,
+            );
         }
       }
       return path;
@@ -428,17 +470,24 @@ function navigate(
   const tileY = Math.floor(entity.y / TILE);
   const tile = state.map.terrain[tileY * state.map.width + tileX] ?? 0;
   const baseSpeed = speedLimit ?? movement.speed;
-  // Terrain and rain (content/src/weather.ts) both slow ground units only;
-  // ships and flyers ignore them. Both percentages apply to the speed limit
-  // (a group's shared pace through a passage, or the unit's own speed), and
-  // the product is rounded once, so the order of the modifiers never matters.
+  // Terrain, rain (content/src/weather.ts) and a crippled vehicle's damage
+  // (#829) slow ground units only; ships and flyers ignore them. All three
+  // percentages apply to the speed limit (a group's shared pace through a
+  // passage, or the unit's own speed), and the product is rounded once, so
+  // the order of the modifiers never matters. A group's pace comes from base
+  // speeds, so one crippled vehicle falls behind instead of slowing the rest.
   const rainPercent = raining(state.tick) ? RAIN_SPEED_PERCENT : 100;
+  const crippledPercent = isCrippled(entity) ? CRIPPLED_SPEED_PERCENT : 100;
   const terrainSpeed =
     domain === "ground"
       ? Math.max(
           1,
           Math.round(
-            (baseSpeed * terrainSpeedPercent(tile) * rainPercent) / 10000,
+            (baseSpeed *
+              terrainSpeedPercent(tile) *
+              rainPercent *
+              crippledPercent) /
+              1_000_000,
           ),
         )
       : baseSpeed;
@@ -457,10 +506,16 @@ function navigate(
     domainOf(e.kind) === domain &&
     Math.hypot(e.x - x, e.y - y) <
       DEFINITIONS[e.kind].radius + DEFINITIONS[entity.kind].radius;
+  // A unit standing on a tile it could not enter (a Harvester on a deposit in
+  // a snapshot from before deposits were solid, #288) may still move within
+  // that one tile, so it can walk off it onto open ground. Every other tile,
+  // and the map's edge, stays as closed to it as to any unit.
+  const stuck = !canStand(state, domain, curTileX, curTileY, entity);
   // Terrain, water and elevation (#131) for a step to (x, y), ignoring units.
   const standable = (x: number, y: number): boolean => {
     const nextTileX = Math.floor(x / TILE);
     const nextTileY = Math.floor(y / TILE);
+    if (stuck && nextTileX === curTileX && nextTileY === curTileY) return true;
     if (!canStand(state, domain, nextTileX, nextTileY, entity)) return false;
     return (
       domain !== "ground" ||
@@ -487,10 +542,20 @@ function navigate(
   const direct = canOccupy(entity.x + dx, entity.y + dy);
   if (direct) {
     chosen = { x: entity.x + dx, y: entity.y + dy };
-    // Clear of the units it slipped through: walk around them again.
+    // Clear of the units it slipped through: walk around them again. Only
+    // once it has actually been inside one: a Harvester that earned the
+    // permission while rocking between a backoff and an ordinary forward step
+    // beside a wall would otherwise lose it on that ordinary step, every
+    // time, and never get through (#288).
     if (
       isHarvester(entity.kind) &&
       route.blockedTicks >= HARVESTER_UNSTICK_TICKS &&
+      state.entities.some(
+        (e) =>
+          !isHarvester(e.kind) &&
+          e.owner === entity.owner &&
+          overlaps(entity.x, entity.y, e),
+      ) &&
       !state.entities.some(
         (e) => !isHarvester(e.kind) && overlaps(chosen!.x, chosen!.y, e),
       )
@@ -563,8 +628,11 @@ function navigate(
   }
   if (chosen) {
     entity.facing = Math.atan2(chosen.y - entity.y, chosen.x - entity.x);
-    // The chassis turns only with its own steps (#633), never to aim.
-    if (entity.hullFacing !== undefined) entity.hullFacing = entity.facing;
+    // The chassis turns only with its own forward steps (#633), never to aim
+    // and never with a sidestep or backoff in traffic, so a blocked Tank
+    // keeps its front armor toward where it was heading.
+    if (direct && entity.hullFacing !== undefined)
+      entity.hullFacing = entity.facing;
     entity.x = chosen.x;
     entity.y = chosen.y;
     if (DEFINITIONS[entity.kind].setupTicks) entity.movedAt = state.tick;
@@ -575,9 +643,23 @@ function navigate(
     return "arrived";
   }
   // An area route must enter the actual action range at its final waypoint.
+  // Within ARRIVAL_DISTANCE of a waypoint, a unit turns toward the next one,
+  // but only if that shortcut is clear of blocked tiles too (#288): turning
+  // early cuts the inside of a bend, and the route was checked from the
+  // waypoint, not from here. Otherwise it walks on until it stands on the
+  // waypoint (its last step is capped to land exactly there).
   if (
     (goal.kind === "point" || route.path.length > 1) &&
-    distance(entity, target) < ARRIVAL_DISTANCE
+    distance(entity, target) < ARRIVAL_DISTANCE &&
+    (route.path.length <= 1 ||
+      (entity.x === target.x && entity.y === target.y) ||
+      lineIsClear(
+        state,
+        entity,
+        route.path[1]!,
+        routeClearance(entity),
+        entity,
+      ))
   )
     route.path.shift();
   return direct ? "moving" : "blocked";

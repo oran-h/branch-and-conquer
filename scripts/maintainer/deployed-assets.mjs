@@ -1,9 +1,40 @@
 import { createHash } from "node:crypto";
-import { lstatSync, readdirSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { readArtifact } from "./artifacts.mjs";
 
 const digest = (data) => createHash("sha256").update(data).digest("hex");
+
+const DEFAULT_CACHE = "public, max-age=0, must-revalidate";
+const IMMUTABLE_CACHE = "public, max-age=31536000, immutable";
+const cacheDirectives = (text) =>
+  text
+    .toLowerCase()
+    .split(",")
+    .map((part) => part.trim())
+    .sort()
+    .join(",");
+
+// Workers consumes _headers as deployment metadata, not a publicly served file.
+// Support only the reviewed fingerprinted-asset rule; broader rules need review.
+function hasAssetCacheRule(work, root) {
+  if (!existsSync(resolve(root, "_headers"))) return false;
+  const lines = readArtifact(work, "apps/web/dist/_headers", 65536)
+    .toString("utf8")
+    .split("\n")
+    .filter((line) => line.trim() && !line.trimStart().startsWith("#"));
+  if (
+    lines.length !== 2 ||
+    lines[0] !== "/assets/*" ||
+    !/^[ \t]+cache-control:\s*/i.test(lines[1]) ||
+    cacheDirectives(lines[1].trim().replace(/^cache-control:\s*/i, "")) !==
+      cacheDirectives(IMMUTABLE_CACHE)
+  )
+    throw new Error(
+      "Unsupported static _headers metadata; review the isolated publisher before widening cache rules",
+    );
+  return true;
+}
 
 // Only read data from the already verified build; never evaluate build output.
 export function deploymentManifest(work, revision) {
@@ -15,6 +46,7 @@ export function deploymentManifest(work, revision) {
   );
   if (metadata.revision !== revision)
     throw new Error("Build revision mismatch");
+  const assetCache = hasAssetCacheRule(work, root);
   const files = [];
   let total = 0;
   function walk(directory, prefix = "") {
@@ -33,6 +65,15 @@ export function deploymentManifest(work, revision) {
         )
           throw new Error("Deployment manifest exceeds bounded static assets");
         const data = readArtifact(work, "apps/web/dist/" + relative);
+        if (relative === "_headers") continue;
+        if (
+          assetCache &&
+          relative.startsWith("assets/") &&
+          !/-[A-Za-z0-9_-]{8,}\.[^./]+$/.test(relative)
+        )
+          throw new Error(
+            "Immutable caching requires fingerprinted asset names: " + relative,
+          );
         files.push({
           path:
             relative === "index.html"
@@ -40,6 +81,13 @@ export function deploymentManifest(work, revision) {
               : "/" + relative.split("/").map(encodeURIComponent).join("/"),
           bytes: data.length,
           digest: digest(data),
+          ...(assetCache
+            ? {
+                cacheControl: relative.startsWith("assets/")
+                  ? IMMUTABLE_CACHE
+                  : DEFAULT_CACHE,
+              }
+            : {}),
         });
       }
     }
@@ -52,6 +100,12 @@ export function deploymentManifest(work, revision) {
 
 async function matches(response, file) {
   if (!response.ok) throw new Error("HTTP " + response.status);
+  if (
+    file.cacheControl &&
+    cacheDirectives(response.headers.get("cache-control") ?? "") !==
+      cacheDirectives(file.cacheControl)
+  )
+    throw new Error("Cache-Control differs from verified static metadata");
   const hash = createHash("sha256");
   let bytes = 0;
   if (!response.body) throw new Error("Missing response body");

@@ -16,6 +16,7 @@ export const PBR_OWNED_SHEETS = new Set([
   "rpg-soldier",
   "grenadier",
   "machine-gunner",
+  "flame-trooper",
   "shielded-sentinel",
   "heavy-harvester",
   "artillery",
@@ -30,6 +31,7 @@ export const PBR_OWNED_SHEETS = new Set([
   "refinery",
   "port",
   "tunnel-entrance",
+  "repair-depot",
   // PBR props & hero portraits (bake-props.mjs / bake-portraits.mjs)
   "pines",
   "granite-rocks",

@@ -361,15 +361,22 @@ export function drawConstruction(
   }
 }
 
-/** Repair progress: a green bar and a small cross beside the building. */
+/**
+ * Repair progress: a green bar and a small cross beside the building. A
+ * Repair Depot (#747) shows the health of the vehicle inside the same way;
+ * the enemy's view never carries that vehicle, so only its owner sees it.
+ */
 export function drawRepair(
   g: Graphics,
   building: Entity,
   x: number,
   y: number,
 ): void {
-  if (!building.repair) return;
-  const progress = 1 - building.repair.remaining / REPAIR_TICKS;
+  const inside = building.repairBay;
+  if (!building.repair && !inside) return;
+  const progress = building.repair
+    ? 1 - building.repair.remaining / REPAIR_TICKS
+    : inside!.health / inside!.maxHealth;
   const width = 34,
     barY = y + 24;
   g.fillStyle(0x0a1715, 0.9);

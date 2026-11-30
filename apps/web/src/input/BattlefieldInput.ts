@@ -1,3 +1,8 @@
+import {
+  cancelFreezeShot,
+  fireFreezeShotAt,
+  targetingFreezeShot,
+} from "./freeze-shot";
 import Phaser from "phaser";
 import { TILE, type Point } from "@bac/shared";
 import {
@@ -6,7 +11,13 @@ import {
   isHarvester,
   transportAvailableInMode,
 } from "@bac/content";
-import { distance, isBuilding, isClearableTile, isUnit } from "@bac/simulation";
+import {
+  canEnterRepairDepot,
+  distance,
+  isBuilding,
+  isClearableTile,
+  isUnit,
+} from "@bac/simulation";
 import {
   buildFromShortcut,
   cancelPlacement,
@@ -46,6 +57,7 @@ import {
 import { toggleSelectedUnit } from "./selection-toggle";
 import { issueGroundOrder } from "./ground-order";
 import { engineersToCapture } from "./capture";
+import { thievesToInfiltrate } from "./infiltrate";
 import { focusedControl, isUsable, usesArrowKeys } from "./focused-control";
 import { toggleAttackMove } from "./attack-move";
 import {
@@ -70,6 +82,11 @@ import {
 import { produceFromShortcut, resetProductionBatch } from "./production";
 import { cancelStorm, handleStormClick, targetingStorm } from "./storm";
 import { cancelSmoke, handleSmokeClick, targetingSmoke } from "./smoke";
+import {
+  cancelIronCurtain,
+  handleIronCurtainClick,
+  targetingIronCurtain,
+} from "./iron-curtain";
 import { useCamouflage } from "../ui/camouflage-button";
 import { handleCableCarClick } from "./cable-car";
 import {
@@ -301,6 +318,7 @@ export class BattlefieldInput {
       // A repeated delivery must not clear a group selected just afterwards.
       if (!this.firstDelivery(event) || view.state.outcome !== "playing")
         return;
+      if (cancelFreezeShot()) return;
       if (targetingAmbush()) {
         cancelAmbushTargeting();
         view.message = "Ambush targeting cancelled.";
@@ -324,6 +342,11 @@ export class BattlefieldInput {
       if (targetingSmoke()) {
         cancelSmoke();
         view.message = "Smoke Screen cancelled.";
+        return;
+      }
+      if (targetingIronCurtain()) {
+        cancelIronCurtain();
+        view.message = "Iron Curtain cancelled.";
         return;
       }
       if (targetingTrench() !== undefined) {
@@ -450,6 +473,7 @@ export class BattlefieldInput {
           targetingTrench() !== undefined ||
           targetingClearObstacle() ||
           targetingAmbush() ||
+          targetingFreezeShot() ||
           view.patrolMode ||
           targetingLineDeploy();
         if (blockedByMode) return;
@@ -552,6 +576,7 @@ export class BattlefieldInput {
     }
   }
   reset(): void {
+    cancelFreezeShot();
     cancelAmbushTargeting();
     cancelTunnelPlacement();
     cancelAirstrike();
@@ -707,6 +732,7 @@ export class BattlefieldInput {
       handleTrenchClick(start.button, Boolean(this.box), destination) ||
       handleAirstrikeClick(start.button, Boolean(this.box), destination) ||
       handleSmokeClick(start.button, Boolean(this.box), destination) ||
+      handleIronCurtainClick(start.button, Boolean(this.box), destination) ||
       handleDroneClick(start.button, Boolean(this.box), destination) ||
       handleCategoryRallyClick(start.button, Boolean(this.box), destination) ||
       handleReconClick(start.button, Boolean(this.box), destination) ||
@@ -755,8 +781,11 @@ export class BattlefieldInput {
       return;
     }
     this.box = null;
-    // Unexplored ground hides enemies, so a click there cannot pick one.
+    // Enemies out of sight are not observed, so a click there cannot pick one.
     const target = this.pickObservedAt(destination);
+    // Like other targeting modes, a right-click only cancels an armed shot.
+    if (start.button !== 0 ? cancelFreezeShot() : fireFreezeShotAt(target))
+      return;
     if (start.button === 0 && !view.attackMode && selectGarrisonAt(destination))
       return;
     if (start.button === 0) clearGarrisonSelection();
@@ -823,18 +852,24 @@ export class BattlefieldInput {
     }
     // Right click on an enemy building sends the selected Engineers to
     // capture it (#142); armed units still attack it below.
-    const engineers =
-      start.button === 2 && !view.attackMode && !p.event.shiftKey
-        ? engineersToCapture(units, target, 0)
-        : [];
-    if (engineers.length && target) {
+    const special = start.button === 2 && !view.attackMode && !p.event.shiftKey;
+    const engineers = special ? engineersToCapture(units, target, 0) : [];
+    // ...and on a completed enemy Refinery, the selected Thieves to steal
+    // from it (#830).
+    const thieves = special ? thievesToInfiltrate(units, target, 0) : [];
+    if (engineers.length && target)
       issue({
         type: "capture",
         entityIds: engineers.map((e) => e.id),
         buildingId: target.id,
       });
-      if (!soldiers.length) return;
-    }
+    if (thieves.length && target)
+      issue({
+        type: "infiltrate",
+        entityIds: thieves.map((e) => e.id),
+        refineryId: target.id,
+      });
+    if ((engineers.length || thieves.length) && !soldiers.length) return;
     const plan = planEnemyClick(soldiers, target, 0);
     if (
       start.button === 2 &&
@@ -862,6 +897,32 @@ export class BattlefieldInput {
         entityIds: units.filter((e) => e.kind === "soldier").map((e) => e.id),
         transportId: target.id,
       });
+      return;
+    }
+    // Right click on your own Repair Depot sends the selected damaged
+    // vehicles in to be repaired, one at a time (#747). With no ground
+    // vehicle selected it gives no order, so infantry do not walk up to it
+    // as if they could enter.
+    const vehicles = units.filter(canEnterRepairDepot);
+    if (
+      start.button === 2 &&
+      !view.attackMode &&
+      !p.event.shiftKey &&
+      target?.owner === 0 &&
+      target.kind === "repair-depot"
+    ) {
+      if (!vehicles.length) {
+        view.message = "Only ground vehicles can enter the Repair Depot.";
+        return;
+      }
+      const damaged = vehicles.filter((e) => e.health < e.maxHealth);
+      if (damaged.length)
+        issue({
+          type: "enter-repair-depot",
+          entityIds: damaged.map((e) => e.id),
+          depotId: target.id,
+        });
+      else view.message = "The selected vehicles are already at full health.";
       return;
     }
     if (
@@ -926,7 +987,7 @@ export class BattlefieldInput {
         bulldozers.length &&
         !view.attackMode &&
         !p.event.shiftKey &&
-        isClearableTile(view.state, tileX, tileY)
+        isClearableTile(view.state, tileX, tileY, 0)
       ) {
         issue({
           type: "clear-obstacle",

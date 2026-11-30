@@ -32,6 +32,8 @@ and its generic scripted victory test were deleted. The real complete-match
 browser check remains mandatory when selected by policy. Instructor-authorized
 coverage reductions in #528 remove low-signal whole-match, balance and generic
 replay sampling; they do not change production code or make an old failure pass.
+The coaching-tip outcome scenarios (`packages/testing/src/match-tip-outcomes.test.ts`,
+#334) follow this: each plays a bounded stretch of real ticks, then stages the end.
 
 The instructor's earlier ×2 finite ceilings from #257 remain for retained tests:
 browser cases/assertions60s/10s, launch60s, server startup120s and the combined

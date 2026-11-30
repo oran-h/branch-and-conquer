@@ -1,3 +1,4 @@
+import { launchFreezeShot } from "../systems/freeze-shot";
 import { applyAmbush } from "../systems/ambush";
 import { availableInMode } from "@bac/content";
 import { applyGarrisonEntry, exitGarrison } from "../garrisons/entry";
@@ -44,7 +45,9 @@ import { protectedTunnel } from "../tunnels/protection";
 import { applyReturnCargo } from "./return-cargo";
 import { applyRearm } from "./rearm";
 import { applyBoard, applyUnload } from "./transport";
+import { applyEnterRepairDepot } from "./repair-depot";
 import { countTransportPassengers } from "../systems/passengers";
+import { countRepairDepotOccupants } from "../systems/repair-depot";
 import { applyCamouflage } from "../systems/camouflage";
 import { productionPrice } from "../production-price";
 import {
@@ -53,13 +56,18 @@ import {
 } from "../systems/cable-car";
 
 import { applyCapture } from "../systems/engineering";
+import { applyInfiltrate } from "../systems/infiltration";
 import { laySmokeScreen } from "../systems/smoke";
+import { castIronCurtain } from "../systems/iron-curtain";
 
 export function applyCommand(state: GameState, command: GameCommand): void {
   if (command.type === "set-ambush" || command.type === "cancel-ambush")
     return applyAmbush(state, command);
+  if (command.type === "freeze-shot") return launchFreezeShot(state, command);
   if (command.type === "capture") return applyCapture(state, command);
+  if (command.type === "infiltrate") return applyInfiltrate(state, command);
   if (command.type === "smoke-screen") return laySmokeScreen(state, command);
+  if (command.type === "iron-curtain") return castIronCurtain(state, command);
   if (command.type === "enter-garrison")
     return applyGarrisonEntry(state, command);
   if (command.type === "attack-garrison")
@@ -99,6 +107,8 @@ export function applyCommand(state: GameState, command: GameCommand): void {
   if (command.type === "board-cable-car")
     return applyCableCarBoarding(state, command);
   if (command.type === "board") return applyBoard(state, command);
+  if (command.type === "enter-repair-depot")
+    return applyEnterRepairDepot(state, command);
   if (command.type === "unload") return applyUnload(state, command);
   if (command.type === "rearm")
     return applyRearm(state, command.playerId, command.entityIds);
@@ -133,6 +143,7 @@ export function applyCommand(state: GameState, command: GameCommand): void {
       population +
         countCableCarPassengers(state, command.playerId) +
         countTransportPassengers(state, command.playerId) +
+        countRepairDepotOccupants(state, command.playerId) +
         countGarrisonOccupants(state, command.playerId) +
         queuedUnits(state, command.playerId) >=
         POPULATION_LIMIT

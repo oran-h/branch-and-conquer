@@ -28,6 +28,7 @@ import { preloadSurface } from "../art/battlefield-surface";
 import { preloadSheets } from "../art/units3d";
 import { preloadStrongpoint } from "../art/strongpoint";
 import { resetDiagnostics } from "../diagnostics";
+import { crashGuard } from "../crash/crash-guard";
 import { resetPanelScroll } from "../ui/panel-scroll";
 import { BUILD_INFO } from "../build-info";
 import { ReplayPlayback } from "../replay/playback";
@@ -48,6 +49,13 @@ export class BattleScene extends Phaser.Scene {
   private mode: GameMode | "tutorial" = "skirmish";
   /** The squads of the combat laboratory fight; Rerun plays them again (#629). */
   private laboratorySetup: LaboratorySetup | null = null;
+  /**
+   * The main menu's fog-of-war choice (#358) for the next match. It is kept
+   * apart from the waiting match's state: the sight rule decides fields that
+   * `createGame` sets up (territory memory), so a match is created under the
+   * choice rather than switched to it.
+   */
+  private liveSightChoice = false;
   /** The settings dialog, looked up once rather than on every frame. */
   private settingsDialog: HTMLDialogElement | null = null;
   constructor() {
@@ -178,6 +186,19 @@ export class BattleScene extends Phaser.Scene {
       throw new RangeError("Unsupported opponent difficulty");
     view.state.difficulty = difficulty;
   }
+  /**
+   * Chooses live sight (#358) or Classic fog for the next match, before it
+   * begins. `start` creates the match under this choice; it is then part of
+   * the match state, so it holds for both players and in snapshots.
+   */
+  setLiveSight(live: boolean): void {
+    if (view.started) return;
+    this.liveSightChoice = live;
+  }
+  /** The fog-of-war choice for the next match, as the main menu shows it. */
+  get liveSight(): boolean {
+    return this.liveSightChoice;
+  }
   /** The guided first match in progress, or null in a skirmish (#182). */
   get tutorial(): Tutorial | null {
     return this.loop.tutorial;
@@ -238,7 +259,18 @@ export class BattleScene extends Phaser.Scene {
       next === "random" && seed !== undefined && seed >>> 0 !== view.state.seed;
     const chosenOpening = opening ?? view.state.opening ?? "standard";
     const openingChanged = chosenOpening !== (view.state.opening ?? "standard");
-    if (modeChanged || next !== active || seedChanged || openingChanged) {
+    // The tutorial and the laboratory always play under Classic fog.
+    const sightChanged =
+      this.mode !== "tutorial" &&
+      this.mode !== "laboratory" &&
+      this.liveSightChoice !== (view.state.liveSight === true);
+    if (
+      modeChanged ||
+      next !== active ||
+      seedChanged ||
+      openingChanged ||
+      sightChanged
+    ) {
       if (mode) this.mode = mode;
       this.reset(
         next,
@@ -298,6 +330,8 @@ export class BattleScene extends Phaser.Scene {
    */
   loadSaved(state: GameState): void {
     this.mode = state.mode ?? "skirmish";
+    // Play again and the main menu keep the loaded match's fog rule.
+    this.liveSightChoice = state.liveSight === true;
     this.reset(state.map.id ?? DEFAULT_BATTLEFIELD, undefined, state);
     view.started = true;
     view.paused = true;
@@ -312,7 +346,8 @@ export class BattleScene extends Phaser.Scene {
     loaded?: GameState,
     opening: OpeningKind = view.state.opening ?? "standard",
   ): void {
-    const difficulty = view.state.difficulty;
+    const difficulty = view.state.difficulty,
+      liveSight = this.liveSightChoice;
     view.replay = null;
     // A new match, including one loaded from the save slot, has no recording
     // of the previous one; `start` begins a new one for matches that can be.
@@ -338,6 +373,7 @@ export class BattleScene extends Phaser.Scene {
               this.mode,
               difficulty,
               this.mode === "skirmish" ? opening : "standard",
+              liveSight,
             ));
     view.selected = [];
     tacticalMarkers.reset();
@@ -353,7 +389,30 @@ export class BattleScene extends Phaser.Scene {
     this.battlefieldRenderer.reset();
     this.cameraController.reset();
   }
-  update(_time: number, delta: number): void {
+  /**
+   * Phaser requests its next frame only after this one returns, so an error
+   * escaping here would stop the game for good on a still picture (#793).
+   * Record it instead and hold the match still; the crash dialog takes over.
+   */
+  update(time: number, delta: number): void {
+    if (crashGuard.crashed) return;
+    try {
+      if (this.failNextFrame) {
+        this.failNextFrame = false;
+        throw new Error("Test crash requested by a browser test");
+      }
+      this.updateFrame(time, delta);
+    } catch (error) {
+      crashGuard.record(error, "match loop", view.state.tick);
+      console.error("[crash] The match stopped:", error);
+    }
+  }
+  /** Development test hook: the next frame throws, as a real defect would. */
+  crashNextFrame(): void {
+    this.failNextFrame = true;
+  }
+  private failNextFrame = false;
+  private updateFrame(_time: number, delta: number): void {
     this.audio.update({
       started: view.started,
       paused: view.paused,

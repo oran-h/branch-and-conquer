@@ -35,6 +35,6 @@ export function updateClearObstacleButton(selected: Entity[]): void {
     !view.started || view.paused || view.state.outcome !== "playing";
   button.title = view.paused
     ? "Resume the match to clear an obstacle."
-    : "Choose a rock obstacle for the Bulldozer to clear (or right-click a rock directly).";
+    : "Choose a rock obstacle or enemy trench to clear (or right-click it directly).";
   button.setAttribute("aria-description", button.title);
 }

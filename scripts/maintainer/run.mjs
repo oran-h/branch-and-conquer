@@ -46,6 +46,7 @@ import { publishRelease, rollbackRelease } from "./release.mjs";
 import { ensureHistoryProtection } from "./history-protection.mjs";
 import { pruneSnapshots } from "./retention.mjs";
 import { staticPublisherConfig } from "./publisher-config.mjs";
+import { deploymentManifest } from "./deployed-assets.mjs";
 import { matchEvidence } from "./match-evidence.mjs";
 import { readArtifact } from "./artifacts.mjs";
 import { equivalentBuilds } from "./build-equivalence.mjs";
@@ -746,6 +747,7 @@ function releaseIO() {
         throw new Error(
           "Synchronize the reviewed publishing configuration before deployment",
         );
+      deploymentManifest(result.work, result.main);
       wrangler([
         "deploy",
         "--assets",
@@ -841,6 +843,7 @@ async function publish(preview = false) {
   clean(result.work);
   if (digestBuild(result.work) !== result.buildDigest)
     throw new Error("Verified preview changed");
+  deploymentManifest(result.work, checked.pr.merge_commit_sha);
   wrangler([
     "versions",
     "upload",

@@ -311,12 +311,18 @@ describe("replays that pass the parser but not the engine", () => {
   });
 
   test("an edited order makes the replay stop instead of showing another match", () => {
+    // Every move order is shifted by one tile. A single one can be replaced
+    // by the opponent's next order before it matters, and an edit that
+    // changes nothing can't be detected, so the test must not depend on
+    // which order happens to come first in the recorded match.
     const text = edited((f) => {
-      const entry = f.record.commands.find((e) => e.command.type === "move");
-      if (!entry) throw new Error("The fixture has no move order.");
-      const destination = entry.command.destination as { y: number };
-      destination.y =
-        destination.y >= 2000 ? destination.y - 1000 : destination.y + 1000;
+      const moves = f.record.commands.filter((e) => e.command.type === "move");
+      if (!moves.length) throw new Error("The fixture has no move order.");
+      for (const entry of moves) {
+        const destination = entry.command.destination as { y: number };
+        destination.y =
+          destination.y >= 2000 ? destination.y - 1000 : destination.y + 1000;
+      }
     });
     const result = parseReplayFile(text, BUILD);
     expect(result.ok).toBe(true);

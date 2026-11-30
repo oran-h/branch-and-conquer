@@ -1,3 +1,4 @@
+import { freezeShotCheck } from "../systems/freeze-shot";
 import { ambushCheck } from "../systems/ambush";
 import { availableInMode, SCATTERED_AIRSTRIKE_COST } from "@bac/content";
 import {
@@ -43,7 +44,9 @@ import { reconAvailability, validRoute } from "../systems/recon";
 import { canHoldPosition, escortTarget } from "../entities";
 import { LABORATORY_COMMANDS } from "../laboratory";
 import { validateCapture } from "../systems/engineering";
+import { validateInfiltrate } from "../systems/infiltration";
 import { validateSmokeScreen } from "../systems/smoke";
+import { validateIronCurtain } from "../systems/iron-curtain";
 import { placementCheck } from "../buildings/placement";
 import { validateCancelBuild } from "../buildings/construction";
 import { isUnit } from "../buildings/occupancy";
@@ -63,7 +66,9 @@ import { validateReturnCargo } from "./return-cargo";
 import { validateStorm } from "../systems/storms";
 import { validateRearm } from "./rearm";
 import { validateBoard, validateUnload } from "./transport";
+import { validateEnterRepairDepot } from "./repair-depot";
 import { countTransportPassengers } from "../systems/passengers";
+import { countRepairDepotOccupants } from "../systems/repair-depot";
 import { validateCamouflage } from "../systems/camouflage";
 import { depositKnownOpenTo } from "../systems/territory";
 import {
@@ -93,6 +98,7 @@ export function validateCommand(
     "scattered-airstrike": ["headquartersId", "targets"],
     airstrike: ["headquartersId", "tileX", "tileY"],
     "smoke-screen": ["headquartersId", "tileX", "tileY"],
+    "iron-curtain": ["headquartersId", "tileX", "tileY"],
     "storm-strike": ["beaconId", "tileX", "tileY"],
     "launch-drone": ["headquartersId", "tileX", "tileY"],
     "launch-recon": ["headquartersId", "route"],
@@ -109,13 +115,16 @@ export function validateCommand(
     "attack-move": ["entityIds", "destination", "lineEnd", "queued"],
     patrol: ["entityIds", "destination"],
     attack: ["entityIds", "targetId"],
+    "freeze-shot": ["trooperId", "targetId"],
     escort: ["entityIds", "targetId"],
     harvest: ["entityIds", "depositId"],
     "clear-obstacle": ["entityIds", "tileX", "tileY"],
     "return-cargo": ["harvesterId"],
     board: ["entityIds", "transportId"],
+    "enter-repair-depot": ["entityIds", "depotId"],
     "enter-garrison": ["entityIds", "garrisonId"],
     capture: ["entityIds", "buildingId"],
+    infiltrate: ["entityIds", "refineryId"],
     "attack-garrison": ["entityIds", "garrisonId"],
     "exit-garrison": ["garrisonId"],
     unload: ["entityIds"],
@@ -161,8 +170,12 @@ export function validateCommand(
       ok: false,
       reason: "The combat laboratory only takes movement and attack orders.",
     };
+  if (c.type === "freeze-shot")
+    return freezeShotCheck(state, c.playerId, c.trooperId, c.targetId);
   if (c.type === "capture")
     return validateCapture(state, c.playerId, c.entityIds, c.buildingId);
+  if (c.type === "infiltrate")
+    return validateInfiltrate(state, c.playerId, c.entityIds, c.refineryId);
   if (c.type === "enter-garrison")
     return validateGarrisonEntry(state, c.playerId, c.entityIds, c.garrisonId);
   if (c.type === "attack-garrison")
@@ -197,6 +210,14 @@ export function validateCommand(
   }
   if (c.type === "smoke-screen")
     return validateSmokeScreen(
+      state,
+      c.playerId,
+      c.headquartersId,
+      c.tileX,
+      c.tileY,
+    );
+  if (c.type === "iron-curtain")
+    return validateIronCurtain(
       state,
       c.playerId,
       c.headquartersId,
@@ -268,6 +289,8 @@ export function validateCommand(
     return validateUnload(state, c.playerId, c.entityIds);
   if (c.type === "board")
     return validateBoard(state, c.playerId, c.entityIds, c.transportId);
+  if (c.type === "enter-repair-depot")
+    return validateEnterRepairDepot(state, c.playerId, c.entityIds, c.depotId);
   if (c.type === "rearm") {
     const result = validateRearm(state, c.playerId, c.entityIds);
     return result.ok ? { ok: true } : { ok: false, reason: result.reason };
@@ -345,6 +368,7 @@ export function validateCommand(
       state.entities.filter((e) => e.owner === c.playerId && isUnit(e)).length +
         countCableCarPassengers(state, c.playerId) +
         countTransportPassengers(state, c.playerId) +
+        countRepairDepotOccupants(state, c.playerId) +
         countGarrisonOccupants(state, c.playerId) +
         queuedUnits(state, c.playerId) +
         pending.length >=
@@ -493,8 +517,13 @@ export function validateCommand(
           d.id === c.depositId &&
           d.amount > 0 &&
           // A salvage pile exists only where the player has explored, so an
-          // order on a hidden pile is refused like a missing deposit.
-          (!d.salvage || pointExplored(state, player, d)),
+          // order on a hidden pile is refused like a missing deposit. With
+          // live sight a pile is known once seen (#358): it appears where a
+          // Harvester was destroyed, so an unseen one would give that away.
+          (!d.salvage ||
+            (state.liveSight
+              ? state.rememberedDeposits[player].some((m) => m.id === d.id)
+              : pointExplored(state, player, d))),
       )
     )
       return {

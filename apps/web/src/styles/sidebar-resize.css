@@ -1,0 +1,71 @@
+/* Resizable Command panel (#188). Both columns are placed explicitly so the
+   divider can share the panel's grid cell without moving either of them. */
+.command-layout > .battlefield {
+  grid-row: 1;
+  grid-column: 1;
+}
+.command-layout > .sidebar {
+  grid-row: 1;
+  grid-column: 2;
+}
+/* The grab area covers the panel's left border and padding, which hold no
+   controls, so it never takes the battlefield's edge-scroll band. */
+.sidebar-divider {
+  grid-row: 1;
+  grid-column: 2;
+  justify-self: start;
+  position: relative;
+  z-index: 4;
+  width: 10px;
+  margin-left: -2px;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+.sidebar-divider::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 4px;
+  height: 44px;
+  transform: translateY(-50%);
+  border-radius: 2px;
+  background: #6f7d69;
+  opacity: 0.55;
+  transition:
+    opacity 0.15s,
+    background-color 0.15s;
+}
+.sidebar-divider:hover::after,
+.sidebar-resizing .sidebar-divider::after {
+  opacity: 1;
+  background: #9eff75;
+}
+.sidebar-divider:focus-visible::after {
+  opacity: 1;
+  background: #9eff75;
+  height: 64px;
+  box-shadow:
+    0 0 0 2px #0e110e,
+    0 0 0 4px #9eff75;
+}
+/* While dragging, keep the cursor and stop text selection; the battlefield
+   ignores the pointer so the drag never edge-scrolls or clicks the map. */
+.sidebar-resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+.sidebar-resizing #game {
+  pointer-events: none;
+}
+/* A wider panel shows more production tiles per row instead of stretching
+   them. Only a player-chosen width sets this; the default keeps its layout. */
+.command-layout[data-sidebar-width="custom"] .production-group-grid {
+  grid-template-columns: repeat(var(--production-columns, 3), minmax(0, 1fr));
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-divider::after {
+    transition: none;
+  }
+}

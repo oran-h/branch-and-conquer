@@ -14,6 +14,7 @@ import {
   peekSavedGame,
   saveGame,
 } from "../saved-game";
+import { loadedSaveUnchanged, saveCheckpoint } from "../save-checkpoint";
 import { $ } from "./dom";
 import { formatMatchTime } from "./match-summary";
 import { closeDialogsOnEscape } from "./settings-dialog";
@@ -74,7 +75,9 @@ export function refreshContinue(): void {
 export function settleSavedGame(): void {
   if (!view.resumedFromSave) return;
   view.resumedFromSave = false;
-  if (loaded && readSlot(loaded.slot) === loaded.contents)
+  // Clears the slot only while it holds what was loaded: a checkpoint saved
+  // over it during the match is kept (#722).
+  if (loaded && loadedSaveUnchanged(loaded, slotStore(loaded.slot)))
     clearSave(slotStore(loaded.slot));
   loaded = null;
 }
@@ -148,10 +151,20 @@ function readSlot(slot: Slot): string | null | undefined {
   }
 }
 
-/** Save and leave in the pause banner, and Continue on the main menu. */
+/** Save and Save and leave in the pause banner, and Continue on the main menu. */
 export function bindSavedGame(battle: BattleScene, toMenu: () => void): void {
   const continueButton = $<HTMLButtonElement>("continue-game");
   const saveButton = $("pause-save");
+  // Save (#722) stores a checkpoint and keeps the player in the paused match.
+  const checkpointButton = $("pause-checkpoint");
+  let leaving = true;
+  let saveOrigin: HTMLElement = saveButton;
+  /** This match's last checkpoint: saving over it again needs no warning. */
+  let checkpoint: {
+    state: typeof view.state;
+    slot: Slot;
+    contents: string;
+  } | null = null;
   const dialog = $<HTMLDialogElement>(REPLACE_DIALOG);
   const note = $("replace-save-note");
   const picker = $<HTMLDialogElement>(SLOT_DIALOG);
@@ -161,12 +174,13 @@ export function bindSavedGame(battle: BattleScene, toMenu: () => void): void {
     state: typeof view.state;
     slot: Slot;
     contents: string;
+    leave: boolean;
   } | null = null;
   closeDialogsOnEscape([REPLACE_DIALOG, SLOT_DIALOG, DELETE_DIALOG]);
   dialog.addEventListener("close", () => {
     if (dialog.open) return;
     pending = null;
-    if (view.started && view.paused) saveButton.focus();
+    if (view.started && view.paused) saveOrigin.focus();
   });
 
   continueButton.disabled = true;
@@ -206,22 +220,43 @@ export function bindSavedGame(battle: BattleScene, toMenu: () => void): void {
       "Could not save: browser storage is full or unavailable, or this match cannot be restored. The match continues.";
   };
 
+  const saveAndStay = (slot: Slot) => {
+    const result = saveCheckpoint(view.state, view.practice, slotStore(slot));
+    if (result.ok) {
+      checkpoint = { state: view.state, slot, contents: result.contents };
+      view.message = `Saved to Slot ${slot} at ${formatMatchTime(result.tick)}.`;
+    } else {
+      view.message = `Could not save to Slot ${slot}: browser storage is full or unavailable, or this match cannot be restored. Your previous save is unchanged.`;
+    }
+    checkpointButton.focus();
+  };
+  const finishSave = (slot: Slot, leave: boolean) =>
+    leave ? saveAndLeave(slot) : saveAndStay(slot);
+
   const sameSave = (slot: Slot, contents: string | null | undefined) =>
-    view.resumedFromSave &&
-    loaded?.slot === slot &&
-    loaded.contents === contents;
+    (view.resumedFromSave &&
+      loaded?.slot === slot &&
+      loaded.contents === contents) ||
+    (checkpoint?.state === view.state &&
+      checkpoint.slot === slot &&
+      checkpoint.contents === contents);
 
   const chooseSaveSlot = (slot: Slot) => {
     if (!canSaveCurrent()) return;
     const contents = readSlot(slot);
     if (picker.open) picker.close();
     if (contents && !sameSave(slot, contents)) {
-      pending = { state: view.state, slot, contents };
-      note.textContent = `Saving this match will replace Slot ${slot} on this device.`;
+      pending = { state: view.state, slot, contents, leave: leaving };
+      note.textContent = leaving
+        ? `Saving this match will replace Slot ${slot} on this device.`
+        : `Saving this match will replace Slot ${slot} on this device. You stay in this paused match.`;
+      $("replace-save-confirm").textContent = leaving
+        ? "Replace and leave"
+        : "Replace and save";
       dialog.showModal();
       return;
     }
-    saveAndLeave(slot);
+    finishSave(slot, leaving);
   };
 
   const showSlots = () => {
@@ -356,21 +391,35 @@ export function bindSavedGame(battle: BattleScene, toMenu: () => void): void {
     openPicker("continue", "Saved matches"),
   );
   saveButton.addEventListener("click", () => {
+    startSave(true, saveButton);
+  });
+  checkpointButton.addEventListener("click", () =>
+    startSave(false, checkpointButton),
+  );
+  const startSave = (leave: boolean, origin: HTMLElement) => {
     if (!canSaveCurrent() || dialog.open) return;
-    if (loaded && sameSave(loaded.slot, readSlot(loaded.slot))) {
-      chooseSaveSlot(loaded.slot);
+    leaving = leave;
+    saveOrigin = origin;
+    const own =
+      checkpoint?.state === view.state ? checkpoint.slot : loaded?.slot;
+    if (own && sameSave(own, readSlot(own))) {
+      chooseSaveSlot(own);
     } else if (occupiedSlots().length) {
-      openPicker("save");
+      if (leave) openPicker("save");
+      else {
+        openPicker("save", "Save this match");
+        pickerNote.textContent = "You stay in this paused match.";
+      }
     } else {
       chooseSaveSlot(1);
     }
-  });
+  };
   $("replace-save-confirm").addEventListener("click", () => {
     if (!pending || pending.state !== view.state || !canSaveCurrent()) {
       dialog.close();
       return;
     }
-    const { slot } = pending;
+    const { slot, leave } = pending;
     const contents = readSlot(slot);
     if (contents && contents !== pending.contents) {
       pending.contents = contents;
@@ -379,7 +428,7 @@ export function bindSavedGame(battle: BattleScene, toMenu: () => void): void {
       return;
     }
     dialog.close();
-    saveAndLeave(slot);
+    finishSave(slot, leave);
   });
   refreshContinue();
 }

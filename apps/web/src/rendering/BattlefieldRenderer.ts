@@ -1,3 +1,5 @@
+import { freezeAimRing } from "../input/freeze-shot";
+import { drawFreezeEffects } from "./freeze-effects";
 import { drawLingeringFlames } from "./flame-effects";
 import { ownSelection } from "../input/own-selection";
 import { GarrisonRenderer } from "./garrisons";
@@ -25,6 +27,7 @@ import { drawAirstrikes } from "./airstrikes";
 import { drawStorms } from "./storms";
 import { drawHullMarkers } from "./hull-markers";
 import { drawSmokeScreens } from "./smoke-screens";
+import { drawIronCurtains } from "./iron-curtain";
 import { RainOverlay } from "./rain";
 import { drawBaseBlasts } from "./base-blast";
 import { DroneSprites } from "./drones";
@@ -33,12 +36,13 @@ import { planningRecon } from "../input/recon";
 import { TerrainRenderer } from "./TerrainRenderer";
 import { AlpineTransit } from "./AlpineTransit";
 import { ShroudRenderer } from "./ShroudRenderer";
+import { RememberedBuildings } from "./RememberedBuildings";
 import { TerritoryRenderer } from "./TerritoryRenderer";
 import { SceneryRenderer, drawnScenery, scenerySmoke } from "./scenery";
 import { drawPlacementPreview } from "./buildings";
 import { hoveredTile, placingBuilding } from "../input/building";
 import { hoveredClearTile, targetingClearObstacle } from "../input/clearing";
-import { isClearableTile } from "@bac/simulation";
+import { isClearableTile, sightOf } from "@bac/simulation";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
 import { drawTunnels, drawTunnelPreview } from "./tunnels";
 import { drawLineDeploymentPreview } from "./line-preview";
@@ -81,6 +85,7 @@ export class BattlefieldRenderer {
   private readonly drones: DroneSprites;
   private readonly recons: ReconSprites;
   private readonly scenery: SceneryRenderer;
+  readonly remembered: RememberedBuildings;
   private readonly garrisons: GarrisonRenderer;
   private readonly salvage: SalvageRenderer;
   constructor(private readonly scene: Phaser.Scene) {
@@ -92,7 +97,16 @@ export class BattlefieldRenderer {
       view.state.seed,
     );
     this.alpine = new AlpineTransit(scene, view.state.map);
-    this.shroud = new ShroudRenderer(scene);
+    // The fog's blurred copy shows the ground and what stands on it for good.
+    this.shroud = new ShroudRenderer(scene, () => ({
+      ground: this.ground.image,
+      standing: [
+        ...this.terrain.images(),
+        ...this.alpine.standingImages(),
+        ...this.scenery.allImages(),
+      ],
+    }));
+    this.remembered = new RememberedBuildings(scene);
     this.territory = new TerritoryRenderer(scene);
     this.overlays = scene.add.graphics().setDepth(10000);
     this.groundMarks = scene.add.graphics().setDepth(-0.5);
@@ -112,7 +126,8 @@ export class BattlefieldRenderer {
     interpolation: number,
     feedback: Pick<BattlefieldInput, "box" | "marker" | "hoveredEnemy">,
   ): void {
-    // Only what the player has explored is drawn; see `observed`.
+    // Only what the player sees now is drawn, besides the public terrain and
+    // remembered buildings; see `observed` (#358).
     const state = observed(),
       g = this.overlays;
     const reduced = window.matchMedia(
@@ -133,7 +148,16 @@ export class BattlefieldRenderer {
     drawSmoke(
       g,
       this.groundMarks,
-      [...this.smoke.active(), ...scenerySmoke(drawnScenery(), state.tick)],
+      [
+        ...this.smoke.active(),
+        // The scenery's ambient smoke only where it can be seen.
+        ...scenerySmoke(
+          drawnScenery().filter(
+            (p) => sightOf(state, 0)[p.tileY * state.map.width + p.tileX] === 1,
+          ),
+          state.tick,
+        ),
+      ],
       state.tick,
       reduced,
     );
@@ -150,6 +174,7 @@ export class BattlefieldRenderer {
     this.territory.render(state);
     this.alpine.render(state, interpolation, reduced);
     this.shroud.render(state);
+    this.remembered.render(state);
     this.salvage.render(state, this.groundMarks, g);
     for (const deposit of state.map.deposits) {
       if (deposit.salvage) continue;
@@ -205,7 +230,7 @@ export class BattlefieldRenderer {
     if (targetingClearObstacle()) {
       const hover = hoveredClearTile();
       if (hover) {
-        const valid = isClearableTile(state, hover.tileX, hover.tileY);
+        const valid = isClearableTile(view.state, hover.tileX, hover.tileY, 0);
         const px = hover.tileX * TILE_PIXELS;
         const py = hover.tileY * TILE_PIXELS;
         g.fillStyle(valid ? 0x82e09b : 0xf0786c, 0.25);
@@ -324,11 +349,22 @@ export class BattlefieldRenderer {
       1 / this.scene.cameras.main.zoom,
     );
     this.effects.render(state, g, interpolation);
+    drawFreezeEffects(state, previousPositions, interpolation, g);
+    const freezeRing = freezeAimRing(state.entities);
+    if (freezeRing) {
+      g.lineStyle(2, 0x80eaff, 0.85);
+      g.strokeCircle(
+        freezeRing.x * scale,
+        freezeRing.y * scale,
+        freezeRing.range * scale,
+      );
+    }
     drawLingeringFlames(state, previousPositions, interpolation, g);
     this.deliveries.render(state, g, interpolation);
     drawAirstrikes(g, state, interpolation);
     drawStorms(g, state);
     drawSmokeScreens(g, state, state.tick + interpolation);
+    drawIronCurtains(g);
     this.rain.render(state, state.tick + interpolation);
     drawBaseBlasts(
       g,
@@ -350,11 +386,14 @@ export class BattlefieldRenderer {
     );
     this.terrain.reset(drawnMap(view.state), view.state.seed);
     this.terrain.render(observed());
+    // The fog's blurred copy is redrawn in the new style on the next frame.
+    this.shroud.reset();
   }
 
   reset(): void {
     this.entities.reset();
     this.drones.reset();
+    this.remembered.reset();
     this.recons.reset();
     this.shroud.reset();
     this.territory.reset();

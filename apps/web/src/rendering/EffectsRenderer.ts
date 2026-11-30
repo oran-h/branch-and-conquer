@@ -278,9 +278,15 @@ export class EffectsRenderer {
         ) {
           if (age < SHOT_LIFETIME) {
             const fade = 1 - age / SHOT_LIFETIME;
-            const reach = DEFINITIONS["flame-trooper"].weapon!.range * scale;
-            const originX = event.from.x * scale;
-            const originY = event.from.y * scale - shooterLift;
+            // The flame leaves the drawn nozzle and still ends where the
+            // weapon's range does.
+            const originX = fromX;
+            const originY = fromY;
+            const lead =
+              (fromX - event.from.x * scale) * Math.cos(aim) +
+              (fromY - event.from.y * scale + shooterLift) * Math.sin(aim);
+            const range = DEFINITIONS["flame-trooper"].weapon!.range * scale;
+            const reach = Math.max(range * 0.5, range - lead);
             for (let tongue = -2; tongue <= 2; tongue++) {
               const heading = aim + (tongue * FLAME_HALF_ANGLE) / 2.5;
               const length =

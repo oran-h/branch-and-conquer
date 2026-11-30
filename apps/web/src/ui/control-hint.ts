@@ -1,7 +1,7 @@
 import { targetingScatteredAirstrike } from "../input/airstrike";
 import type { ConstructibleKind, Entity } from "@bac/shared";
 import { DEFINITIONS, hasWeapon, isHarvester } from "@bac/content";
-import { canRideCableCar, isUnit } from "@bac/simulation";
+import { canEnterRepairDepot, canRideCableCar, isUnit } from "@bac/simulation";
 import { view } from "../game/session";
 import { targetingClearObstacle } from "../input/clearing";
 import { settings, updateSettings } from "../settings";
@@ -80,6 +80,12 @@ function nextAction(
       : "Press Esc to leave attack-move, then select your units.";
   if (selected.length === 1 && selected[0]?.kind === "port")
     return "Train Gunboats in Port production. Ships sail only on water and under bridges.";
+  if (
+    selected.length === 1 &&
+    selected[0]?.kind === "repair-depot" &&
+    selected[0].owner === 0
+  )
+    return "Select damaged vehicles, then right-click this Repair Depot to repair them one at a time.";
   if (selected.length === 1 && selected[0]?.kind === "headquarters")
     return "Train units in Base production. Right-click ground to set a rally point for combat units.";
   if (
@@ -89,6 +95,14 @@ function nextAction(
     return "Right-click an enemy Tank or infantry unit to intercept. Right-click ground to move. X cancels.";
   if (view.state.map.cableCar && selected.some(canRideCableCar))
     return "Right-click a cable car station to board infantry, or ground to move. X: stop.";
+  // Damaged vehicles with a finished Repair Depot of yours to go to (#747).
+  if (
+    selected.some((e) => canEnterRepairDepot(e) && e.health < e.maxHealth) &&
+    view.state.entities.some(
+      (e) => e.owner === 0 && e.kind === "repair-depot" && e.construction === 0,
+    )
+  )
+    return "Right-click your Repair Depot to repair damaged vehicles, ground to move or an enemy to attack.";
   if (selected.some((e) => isUnit(e) && hasWeapon(e.kind)))
     return "Right-click ground to move or an enemy to attack. E: attack-move. Shift + 1–9: save a group.";
   if (selected.some((e) => isHarvester(e.kind)))

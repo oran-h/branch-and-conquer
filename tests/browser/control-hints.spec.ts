@@ -290,12 +290,18 @@ test("the wordmark yields below 1366 px; below 1024 px the hint and its toggle h
   page,
 }) => {
   const hint = await startAt(page, "skirmish", 1366, 768);
-  const wordmark = page.locator(".brand > span:not(.brand-mark)");
+  // The logo is the crest plus the wordmark (#760); the old "B" mark is gone.
+  const home = page.getByRole("link", { name: "Branch and Conquer home" });
+  const crest = page.locator(".brand .brand-crest");
+  const wordmark = page.locator(".brand .brand-wordmark");
   const toggle = page.locator("#toggle-control-hint");
+  await expect(crest).toBeVisible();
   await expect(wordmark).toBeVisible();
   await page.setViewportSize({ width: 1365, height: 768 });
   await expect(wordmark).toBeHidden();
-  await expect(page.locator(".brand-mark")).toBeVisible();
+  // The crest stays, and the link keeps its name without the visible text.
+  await expect(crest).toBeVisible();
+  await expect(home).toBeVisible();
   await expect(hint).toBeVisible();
   await expect(toggle).toBeVisible();
   await page.setViewportSize({ width: 1023, height: 768 });

@@ -14,9 +14,14 @@ import {
   terrainSpeedPercent,
   tileCenter,
 } from "@bac/content";
-import { structureAt, isBuilding, tileOf } from "./buildings/occupancy";
+import {
+  depositAt,
+  isBuilding,
+  structureAt,
+  tileOf,
+} from "./buildings/occupancy";
 import { canEnterTrench, hasTrench } from "./systems/trenches";
-import { canTraverseElevation } from "./topography";
+import { canTraverseElevation, tileElevation } from "./topography";
 import { garrisonAt } from "./garrisons/state";
 
 /** Terrain codes (see `content/src/maps/terrain.ts`). */
@@ -57,7 +62,11 @@ export function navigable(state: GameState, x: number, y: number): boolean {
   return canStand(state, "water", x, y);
 }
 
-/** Whether a unit of `domain` can stand on tile (x, y). */
+/**
+ * Whether a unit of `domain` can stand on tile (x, y). A crystal deposit with
+ * crystals left is solid ground for nobody (#288): units walk around it and
+ * mine from beside it.
+ */
 export function canStand(
   state: GameState,
   domain: Domain,
@@ -69,6 +78,7 @@ export function canStand(
   if (x < 0 || y < 0 || x >= width || y >= height) return false;
   if (!enterable(terrain[y * width + x], domain)) return false;
   if (structureAt(state, x, y) || garrisonAt(state, x, y)) return false;
+  if (domain !== "water" && depositAt(state, x, y)) return false;
   if (domain !== "water" && hasTrench(state, x, y))
     return mover !== undefined && canEnterTrench(state, mover, x, y);
   return true;
@@ -280,6 +290,26 @@ export function findPath(
   target: Domain | Pick<Entity, "kind" | "owner"> = "ground",
 ): Point[] {
   const { domain, mover } = resolveTarget(target);
+  return pathToPoint(
+    state,
+    obstacleGrid(state, domain, mover),
+    from,
+    destination,
+    occupied,
+    target,
+  );
+}
+
+/** `findPath` on a grid already marked for this search. */
+function pathToPoint(
+  state: GameState,
+  passable: Passable,
+  from: Point,
+  destination: Point,
+  occupied: ReadonlySet<number>,
+  target: Domain | Pick<Entity, "kind" | "owner">,
+): Point[] {
+  const { domain } = resolveTarget(target);
   const goal = nearestWalkable(state, destination, target, mirroredFor(from));
   if (!goal) return [];
   const { width } = state.map;
@@ -288,12 +318,12 @@ export function findPath(
   const end = endY * width + endX;
   return searchPath(
     state,
+    passable,
     from,
     (tile) => tile === end,
     occupied,
     domain,
     [end],
-    mover,
   );
 }
 
@@ -316,12 +346,12 @@ export function findPathToNearest(
   const targets = new Set(goals);
   return searchPath(
     state,
+    obstacleGrid(state, domain, mover),
     from,
     (tile) => targets.has(tile),
     occupied,
     domain,
     goals,
-    mover,
   );
 }
 
@@ -334,38 +364,51 @@ export function findPathTo(
   target: Domain | Pick<Entity, "kind" | "owner"> = "ground",
 ): Point[] {
   const { domain, mover } = resolveTarget(target);
+  return pathToArea(
+    state,
+    obstacleGrid(state, domain, mover),
+    from,
+    accepts,
+    occupied,
+    domain,
+  );
+}
+
+/** `findPathTo` on a grid already marked for this search. */
+function pathToArea(
+  state: GameState,
+  passable: Passable,
+  from: Point,
+  accepts: (point: Point) => boolean,
+  occupied: ReadonlySet<number>,
+  domain: Domain,
+): Point[] {
   const { width } = state.map;
   return searchPath(
     state,
+    passable,
     from,
     (index) => accepts(tileCenter(index % width, Math.floor(index / width))),
     occupied,
     domain,
-    undefined,
-    mover,
   );
 }
 
-function searchPath(
+/** Whether a tile can be entered, for one search: `canStand` without the per-tile scans. */
+type Passable = (x: number, y: number) => boolean;
+
+/**
+ * Marks building footprints, trenches the mover may not enter and, for
+ * ground units, deposits with crystals left (#288) once into a reused
+ * buffer (#137), and returns a check of the same tiles `canStand` accepts.
+ * Valid until the next call.
+ */
+function obstacleGrid(
   state: GameState,
-  from: Point,
-  accepts: (index: number) => boolean,
-  occupied: ReadonlySet<number>,
   domain: Domain,
-  goals: readonly number[] = [],
   mover?: Pick<Entity, "kind" | "owner">,
-): Point[] {
+): Passable {
   const { width, height, terrain } = state.map;
-  const start = Math.floor(from.y / TILE) * width + Math.floor(from.x / TILE);
-  const heuristic = (x: number, y: number) => {
-    let best = goals.length ? Infinity : 0;
-    for (const goal of goals)
-      best = Math.min(
-        best,
-        octile(x, y, goal % width, Math.floor(goal / width)),
-      );
-    return best;
-  };
   const total = width * height;
   ensureScratch(total);
   // Building footprints, marked once: the same tiles `walkable` refuses.
@@ -402,11 +445,42 @@ function searchPath(
     )
       blocked[trench.tileY * width + trench.tileX] = 1;
   }
-  const passable = (x: number, y: number): boolean => {
+  // Deposits with crystals left, as `canStand` refuses them (#288).
+  if (domain !== "water")
+    for (const deposit of state.map.deposits) {
+      if (deposit.amount <= 0) continue;
+      const { tileX, tileY } = tileOf(deposit);
+      if (tileX >= 0 && tileY >= 0 && tileX < width && tileY < height)
+        blocked[tileY * width + tileX] = 1;
+    }
+  return (x: number, y: number): boolean => {
     if (x < 0 || y < 0 || x >= width || y >= height) return false;
     const i = y * width + x;
     return enterable(terrain[i], domain) && blocked[i] === 0;
   };
+}
+
+function searchPath(
+  state: GameState,
+  passable: Passable,
+  from: Point,
+  accepts: (index: number) => boolean,
+  occupied: ReadonlySet<number>,
+  domain: Domain,
+  goals: readonly number[] = [],
+): Point[] {
+  const { width, height, terrain } = state.map;
+  const start = Math.floor(from.y / TILE) * width + Math.floor(from.x / TILE);
+  const heuristic = (x: number, y: number) => {
+    let best = goals.length ? Infinity : 0;
+    for (const goal of goals)
+      best = Math.min(
+        best,
+        octile(x, y, goal % width, Math.floor(goal / width)),
+      );
+    return best;
+  };
+  const total = width * height;
   const cost = costBuf.fill(-1, 0, total);
   const parents = parentsBuf.fill(-1, 0, total);
   const done = closedBuf.fill(0, 0, total);
@@ -474,4 +548,271 @@ function searchPath(
     }
   }
   return [];
+}
+
+/**
+ * The route a unit actually walks to a point (#288): `findPath`'s tile path
+ * with every waypoint dropped that a straight line can skip, so units cross
+ * open ground at any angle and turn only around obstacles. See `straighten`.
+ *
+ * When the destination point lies in the goal tile, the last waypoint is the
+ * destination itself, so the final straight line is checked to where the
+ * unit really stops. Positions stay integers: waypoints are tile centers or
+ * the given destination. `target` is the moving unit (or a domain), as for
+ * `findPath`.
+ */
+export function findRoute(
+  state: GameState,
+  from: Point,
+  destination: Point,
+  clearance: number,
+  occupied: ReadonlySet<number> = new Set<number>(),
+  target: Domain | Pick<Entity, "kind" | "owner"> = "ground",
+): Point[] {
+  const { domain, mover } = resolveTarget(target);
+  const grid = obstacleGrid(state, domain, mover);
+  const path = pathToPoint(state, grid, from, destination, occupied, target);
+  if (!path.length) return path;
+  const { width } = state.map;
+  const last = path[path.length - 1]!;
+  const goalTile =
+    Math.floor(last.y / TILE) * width + Math.floor(last.x / TILE);
+  if (
+    Math.floor(destination.x / TILE) === Math.floor(last.x / TILE) &&
+    Math.floor(destination.y / TILE) === Math.floor(last.y / TILE)
+  )
+    path[path.length - 1] = { x: destination.x, y: destination.y };
+  return straighten(
+    state,
+    grid,
+    domain,
+    from,
+    path,
+    clearance,
+    occupied,
+    goalTile,
+  );
+}
+
+/**
+ * The route a unit actually walks into an area (#284's movement goals:
+ * firing range, unloading, mining): `findPathTo`'s tile path, straightened
+ * like `findRoute`. The last waypoint is the nearest tile center the area
+ * accepts, so the route still ends inside it.
+ */
+export function findRouteTo(
+  state: GameState,
+  from: Point,
+  accepts: (point: Point) => boolean,
+  clearance: number,
+  occupied: ReadonlySet<number> = new Set<number>(),
+  target: Domain | Pick<Entity, "kind" | "owner"> = "ground",
+): Point[] {
+  const { domain, mover } = resolveTarget(target);
+  const grid = obstacleGrid(state, domain, mover);
+  const path = pathToArea(state, grid, from, accepts, occupied, domain);
+  return straighten(state, grid, domain, from, path, clearance, occupied, -1);
+}
+
+/**
+ * Drops every waypoint of a tile path that a straight line can skip.
+ *
+ * A straight line is accepted only when a square of half-size `clearance`
+ * swept along it touches no blocked tile (terrain, buildings, deposits and,
+ * when replanning, `occupied` unit tiles other than `goalTile`), so the
+ * unit's body never brushes a corner. For a ground unit, every tile the line
+ * touches must also be at the elevation of the tile it starts from, so a
+ * shortcut never climbs or drops a level: the tile path's own steps up and
+ * down a ramp are kept (#131). The result only ever shortens the tile
+ * path: each kept waypoint is one of its points, and the next waypoint is
+ * always kept, even when the unit starts off-center and the line to it isn't
+ * clear, so a route is never worse than the tile path.
+ */
+function straighten(
+  state: GameState,
+  grid: Passable,
+  domain: Domain,
+  from: Point,
+  path: Point[],
+  clearance: number,
+  occupied: ReadonlySet<number>,
+  goalTile: number,
+): Point[] {
+  if (path.length < 2) return path;
+  const { width } = state.map;
+  const open: Passable = occupied.size
+    ? (x, y) =>
+        grid(x, y) &&
+        (!occupied.has(y * width + x) || y * width + x === goalTile)
+    : grid;
+  const route: Point[] = [];
+  let anchor = from;
+  for (let i = 0; i < path.length;) {
+    const level = sameLevel(state, domain, anchor, open);
+    // The tile path weighs terrain speed (#686), so a shortcut must not
+    // undo its detours round mud or sparse forest:
+    // - it takes no longer to walk than the waypoints it skips
+    //   (`travelCost`), whatever ground the unit starts on;
+    // - its swept body touches no tile slower than the slowest of the tile
+    //   path's own waypoints it replaces. The unit's own tile does not count,
+    //   so starting on mud never opens a way through other mud.
+    // On open ground neither rule applies, so straightening is unaffected.
+    let skipped = travelCost(state, domain, anchor, path[i]!);
+    let slowest = tileSpeed(state, domain, path[i]!);
+    let j = i;
+    while (j + 1 < path.length) {
+      const next = path[j + 1]!;
+      skipped += travelCost(state, domain, path[j]!, next);
+      const floor = Math.min(slowest, tileSpeed(state, domain, next));
+      const fast: Passable =
+        domain === "ground"
+          ? (x, y) => level(x, y) && speedAt(state, x, y) >= floor
+          : level;
+      if (!sweepIsClear(fast, anchor, next, clearance)) break;
+      if (travelCost(state, domain, anchor, next) > skipped) break;
+      slowest = floor;
+      j++;
+    }
+    route.push(path[j]!);
+    anchor = path[j]!;
+    i = j + 1;
+  }
+  return route;
+}
+
+/** Terrain speed percent at a tile; ships and flyers count every tile as full speed. */
+function tileSpeed(state: GameState, domain: Domain, point: Point): number {
+  if (domain !== "ground") return 100;
+  return speedAt(state, Math.floor(point.x / TILE), Math.floor(point.y / TILE));
+}
+
+function speedAt(state: GameState, x: number, y: number): number {
+  return terrainSpeedPercent(state.map.terrain[y * state.map.width + x] ?? 0);
+}
+
+/** Samples per tile when weighing a straight line's terrain (`travelCost`). */
+const COST_SAMPLES_PER_TILE = 8;
+
+/**
+ * How long a straight line from `a` to `b` takes to walk, in the search's
+ * terrain-cost units per world unit: its length, each stretch weighted by the
+ * tile under it (`terrainCost`, the reciprocal of its speed). Sampled at
+ * evenly spaced midpoints, so it is deterministic. Ships ignore terrain.
+ */
+function travelCost(
+  state: GameState,
+  domain: Domain,
+  a: Point,
+  b: Point,
+): number {
+  const length = Math.hypot(b.x - a.x, b.y - a.y);
+  if (domain !== "ground") return length * TRAVEL_SCALE;
+  const samples = Math.max(
+    1,
+    Math.ceil((length * COST_SAMPLES_PER_TILE) / TILE),
+  );
+  const { width, terrain } = state.map;
+  let weight = 0;
+  for (let k = 0; k < samples; k++) {
+    const t = (k + 0.5) / samples;
+    const x = Math.floor((a.x + (b.x - a.x) * t) / TILE),
+      y = Math.floor((a.y + (b.y - a.y) * t) / TILE);
+    weight += terrainCost(terrain[y * width + x] ?? 0);
+  }
+  return (length * weight) / samples;
+}
+
+/**
+ * `open`, limited for a ground unit to tiles at the elevation of the tile
+ * `from` stands on (see `straighten`).
+ */
+function sameLevel(
+  state: GameState,
+  domain: Domain,
+  from: Point,
+  open: Passable,
+): Passable {
+  if (domain !== "ground" || !state.map.elevation) return open;
+  const level = tileElevation(
+    state,
+    Math.floor(from.x / TILE),
+    Math.floor(from.y / TILE),
+  );
+  return (x, y) => open(x, y) && tileElevation(state, x, y) === level;
+}
+
+/**
+ * Whether `mover`, a body of half-size `clearance`, can move in a straight
+ * line from `a` to `b` without touching a tile it cannot stand on
+ * (`canStand`), nor, on the ground, changing elevation. For an occasional
+ * check (a unit turning a corner); route planning uses the faster grid.
+ */
+export function lineIsClear(
+  state: GameState,
+  a: Point,
+  b: Point,
+  clearance: number,
+  mover: Pick<Entity, "kind" | "owner">,
+): boolean {
+  const domain = domainOf(mover.kind);
+  const open: Passable = (x, y) => canStand(state, domain, x, y, mover);
+  return sweepIsClear(sameLevel(state, domain, a, open), a, b, clearance);
+}
+
+/**
+ * Whether a route walked from `from` (straight lines through each waypoint)
+ * comes within `clearance` of any of `tiles` (tile indices). Since a
+ * straightened route skips tiles, this checks the lines, not just the
+ * waypoints.
+ */
+export function routeCrosses(
+  state: GameState,
+  from: Point,
+  route: readonly Point[],
+  tiles: ReadonlySet<number>,
+  clearance: number,
+): boolean {
+  const { width } = state.map;
+  const open: Passable = (x, y) => !tiles.has(y * width + x);
+  let anchor = from;
+  for (const point of route) {
+    if (!sweepIsClear(open, anchor, point, clearance)) return true;
+    anchor = point;
+  }
+  return false;
+}
+
+/**
+ * Whether a square of half-size `r`, moved in a straight line from `a` to
+ * `b`, stays clear of every blocked tile. Column by column, it takes the
+ * range of y the square covers while any part of it is in that column and
+ * checks each tile there. That slightly over-covers (it is a box around the
+ * true swept shape), so it may refuse a line that would just fit, but never
+ * accepts one that touches a blocked tile. Edges touching exactly count as
+ * clear (a box is [x - r, x + r)).
+ */
+function sweepIsClear(open: Passable, a: Point, b: Point, r: number): boolean {
+  const left = Math.min(a.x, b.x),
+    right = Math.max(a.x, b.x);
+  const firstColumn = Math.floor((left - r) / TILE),
+    lastColumn = Math.ceil((right + r) / TILE) - 1;
+  for (let column = firstColumn; column <= lastColumn; column++) {
+    // The part of the line whose square reaches into this column.
+    const from = Math.max(left, column * TILE - r),
+      to = Math.min(right, (column + 1) * TILE + r);
+    let top: number, bottom: number;
+    if (a.x === b.x) {
+      top = Math.min(a.y, b.y);
+      bottom = Math.max(a.y, b.y);
+    } else {
+      const yFrom = a.y + ((b.y - a.y) * (from - a.x)) / (b.x - a.x);
+      const yTo = a.y + ((b.y - a.y) * (to - a.x)) / (b.x - a.x);
+      top = Math.min(yFrom, yTo);
+      bottom = Math.max(yFrom, yTo);
+    }
+    const lastRow = Math.ceil((bottom + r) / TILE) - 1;
+    for (let row = Math.floor((top - r) / TILE); row <= lastRow; row++)
+      if (!open(column, row)) return false;
+  }
+  return true;
 }

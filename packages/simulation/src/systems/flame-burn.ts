@@ -7,7 +7,8 @@ import type { Entity, GameState } from "@bac/shared";
 import { applyDamage, type DamageObserver } from "../entities";
 
 export function ignite(state: GameState, victim: Entity): void {
-  if (victim.health <= 0) return;
+  // Nothing to burn under an Iron Curtain (#810).
+  if (victim.health <= 0 || victim.ironCurtain) return;
   victim.burn = {
     until: state.tick + FLAME_BURN_TICKS,
     nextDamage: victim.burn?.nextDamage ?? state.tick + FLAME_BURN_INTERVAL,

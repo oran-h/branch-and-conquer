@@ -1,3 +1,4 @@
+import { isFrozen } from "./pin";
 import type { DamageObserver } from "../entities";
 import {
   TILE,
@@ -27,7 +28,7 @@ import { damageGarrison } from "../garrisons/damage";
 import { occupiesTile } from "../buildings/occupancy";
 import { weaponDamage } from "../research";
 import { validStrikeTile } from "./airstrikes";
-import { isExplored } from "./vision";
+import { isExplored, isVisible } from "./vision";
 import { reveal } from "./camouflage";
 import { protectedTunnel } from "../tunnels/protection";
 import { isSetUp } from "./combat";
@@ -187,6 +188,7 @@ export function interceptor(state: GameState, entity: Entity): boolean {
   return (
     entity.health > 0 &&
     !entity.ambush &&
+    !isFrozen(state, entity) &&
     !entity.tunnel &&
     entity.construction === 0 &&
     (definition.behavior === "combat" || definition.behavior === "defense") &&
@@ -278,9 +280,10 @@ export function resolveDrones(
     for (const entity of state.entities) {
       if (drone.health <= 0) break;
       if (entity.owner === drone.owner || !interceptor(state, entity)) continue;
-      // Like any shot, only at what the shooter's side can observe.
+      // Like any shot, only at what the shooter's side can observe: a drone
+      // over ground it sees now (#358).
       if (
-        !isExplored(
+        !isVisible(
           state,
           entity.owner,
           Math.floor(drone.x / TILE),

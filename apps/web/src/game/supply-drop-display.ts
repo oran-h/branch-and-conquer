@@ -7,7 +7,7 @@ import { supplyDropContest, supplyDropPhase } from "@bac/simulation";
  * announced, open (nobody in the ring), contested (both sides) or held by
  * one side with its consecutive holding ticks. Callers pass Blue's
  * observation (`observe(state, 0)`), whose entities and crate hide a hold Blue
- * has not explored.
+ * does not see now.
  */
 export type SupplyDropDisplay =
   | { kind: "none" }

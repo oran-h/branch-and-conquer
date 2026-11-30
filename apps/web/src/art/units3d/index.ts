@@ -29,6 +29,8 @@ import engineer1 from "./engineer-1.png";
 import tank1 from "./tank-1.png";
 import medic0 from "./medic-0.png";
 import medic1 from "./medic-1.png";
+import flameTrooper0 from "./flame-trooper-0.png";
+import flameTrooper1 from "./flame-trooper-1.png";
 import machineGunner0 from "./machine-gunner-0.png";
 import machineGunner1 from "./machine-gunner-1.png";
 import rpgSoldier0 from "./rpg-soldier-0.png";
@@ -61,6 +63,8 @@ import ironDome0 from "./iron-dome-0.png";
 import ironDome1 from "./iron-dome-1.png";
 import refinery0 from "./refinery-0.png";
 import refinery1 from "./refinery-1.png";
+import repairDepot0 from "./repair-depot-0.png";
+import repairDepot1 from "./repair-depot-1.png";
 import observationTower0 from "./observation-tower-0.png";
 import observationTower1 from "./observation-tower-1.png";
 import crystalExtractor0 from "./crystal-extractor-0.png";
@@ -204,6 +208,39 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
     origin: { x: 0.5, y: 0.571 },
     height: 44,
     silhouette: true,
+  },
+  // Baked by the render studio from the shared soldier rig (#749), so it
+  // stays upright in every direction like the other infantry. The wider view
+  // fits the flamethrower wand; `muzzles` is where its nozzle ends in each
+  // direction, so the flame starts there.
+  "flame-trooper": {
+    urls: { 0: flameTrooper0, 1: flameTrooper1 },
+    frame: 96,
+    directional: true,
+    standing: true,
+    displaySize: 95,
+    origin: { x: 0.5, y: 0.705 },
+    height: 44,
+    // A three-quarter view shows the fuel tanks beside the figure.
+    portraitDirection: 2,
+    muzzles: [
+      [0.948, 0.478],
+      [0.895, 0.59],
+      [0.781, 0.68],
+      [0.625, 0.734],
+      [0.45, 0.744],
+      [0.282, 0.708],
+      [0.147, 0.632],
+      [0.067, 0.528],
+      [0.052, 0.411],
+      [0.105, 0.298],
+      [0.219, 0.208],
+      [0.375, 0.154],
+      [0.55, 0.144],
+      [0.718, 0.18],
+      [0.853, 0.256],
+      [0.933, 0.361],
+    ],
   },
   // Baked by the render studio like the other infantry (#253), with a wider
   // view for the rotary gun held at the hip; `muzzles` is where its barrel
@@ -427,6 +464,17 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
     displaySize: 158,
     origin: { x: 0.5, y: 0.587 },
     height: 46,
+    silhouette: true,
+  },
+  // A 3×3 hangar (#747); frame 0 is empty, frame 1 repairing (door down).
+  "repair-depot": {
+    urls: { 0: repairDepot0, 1: repairDepot1 },
+    frame: 352,
+    directional: false,
+    standing: false,
+    displaySize: 210,
+    origin: { x: 0.5, y: 0.6218 },
+    height: 90,
     silhouette: true,
   },
   headquarters: {
