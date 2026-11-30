@@ -51,7 +51,11 @@ export {
   reconCommands,
   reconRoute,
 } from "./recon-route";
-import { retainedSupplyDropSquad, supplyDropCommands } from "./supply-drops";
+import {
+  pendingSupplyDropSquad,
+  retainedSupplyDropSquad,
+  supplyDropCommands,
+} from "./supply-drops";
 import { withGarrisonPlan } from "./garrisons";
 import { navyPlan } from "./navy";
 import { frontierPlan } from "./frontier";
@@ -661,6 +665,7 @@ export class SkirmishOpponent implements OpponentStrategy {
     // Preserve existing crate duty across decisions, including idle holders.
     // Urgent defense may reclaim them; orders already planned still win.
     const busy = new Set<number>();
+    const pendingCrateIds = pendingSupplyDropSquad(seen, playerId, fighters);
     for (const command of [...seen.commands, ...result])
       if ("entityIds" in command)
         for (const id of command.entityIds) busy.add(id);
@@ -670,7 +675,7 @@ export class SkirmishOpponent implements OpponentStrategy {
     );
     const crateSquad = crateDefense
       ? new Set<number>()
-      : retainedSupplyDropSquad(seen, fighters, busy);
+      : retainedSupplyDropSquad(seen, fighters, busy, pendingCrateIds);
     const combatPlan = planHardCombatOrders(
       seen,
       base,
@@ -705,6 +710,7 @@ export class SkirmishOpponent implements OpponentStrategy {
         seen,
         playerId,
         fighters.filter((e) => !busy.has(e.id) || crateSquad.has(e.id)),
+        pendingCrateIds,
       );
       result.push(...crateCommands);
       for (const command of crateCommands)

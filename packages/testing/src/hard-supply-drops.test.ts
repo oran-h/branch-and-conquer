@@ -62,6 +62,177 @@ const ordered = (commands: GameCommand[], id: number) =>
   );
 
 describe.each([0, 1] as const)("Hard crate contesting, owner %i", (owner) => {
+  it("counts pending crate orders once without reordering their fighters", () => {
+    const { state, fighters, site, ai } = field(owner, 6);
+    const committed = fighters.slice(0, 3).map((e) => e.id);
+    const queue = (ids: number[], tick: number) => {
+      expect(
+        submitCommand(state, {
+          type: "attack-move",
+          playerId: owner,
+          tick,
+          entityIds: ids,
+          destination: site,
+        }),
+      ).toEqual({ ok: true });
+    };
+    queue(committed, state.tick + 1);
+    const cancelled = structuredClone(state);
+    expect(
+      submitCommand(cancelled, {
+        type: "stop",
+        playerId: owner,
+        tick: state.tick + 1,
+        entityIds: committed,
+      }),
+    ).toEqual({ ok: true });
+    expect(toSite(ai.commands(cancelled, owner), site)).toEqual([]);
+    step(cancelled);
+    step(cancelled);
+    cancelled.tick += DIFFICULTY_PROFILES.hard.decisionInterval - 2;
+    expect(toSite(ai.commands(cancelled, owner), site)).toHaveLength(3);
+    const commands = ai.commands(state, owner);
+    expect(toSite(commands, site)).toEqual([]);
+    for (const id of committed) expect(ordered(commands, id)).toEqual([]);
+    for (const command of commands)
+      expect(submitCommand(state, command)).toEqual({ ok: true });
+    step(state);
+    step(state);
+    const headingToCrate = () =>
+      fighters
+        .filter(
+          (e) =>
+            e.order.type === "attack-move" &&
+            distance(e.order.destination, site) < 1000,
+        )
+        .map((e) => e.id)
+        .sort((a, b) => a - b);
+    expect(headingToCrate()).toEqual(committed);
+
+    // A fighter already walking there and repeated pending orders for that
+    // same fighter consume one slot, leaving two available for recruitment.
+    const repeated = field(owner, 6);
+    repeated.state.tick += DIFFICULTY_PROFILES.hard.decisionInterval;
+    const first = repeated.fighters[0]!;
+    first.order = { type: "attack-move", destination: repeated.site };
+    for (let i = 1; i <= 2; i++)
+      expect(
+        submitCommand(repeated.state, {
+          type: "attack-move",
+          playerId: owner,
+          tick: repeated.state.tick + i,
+          entityIds: [first.id, first.id],
+          destination: repeated.site,
+        }),
+      ).toEqual({ ok: true });
+    const recruitment = toSite(
+      ai.commands(repeated.state, owner),
+      repeated.site,
+    );
+    expect(recruitment).toHaveLength(2);
+    expect(recruitment).not.toContain(first.id);
+    expect(ai.commands(restore(serialize(repeated.state)), owner)).toEqual(
+      ai.commands(repeated.state, owner),
+    );
+
+    // A scheduled queued movement becomes an entity waypoint after execution;
+    // that transition must not free its slot while the route still leads here.
+    const waypoints = field(owner, 6);
+    for (const unit of waypoints.fighters.slice(0, 3)) {
+      unit.order = { type: "move", destination: waypoints.hq.rally };
+      expect(
+        submitCommand(waypoints.state, {
+          type: "attack-move",
+          queued: true,
+          playerId: owner,
+          tick: waypoints.state.tick + 1,
+          entityIds: [unit.id],
+          destination: waypoints.site,
+        }),
+      ).toEqual({ ok: true });
+    }
+    step(waypoints.state);
+    step(waypoints.state);
+    waypoints.state.tick += DIFFICULTY_PROFILES.hard.decisionInterval - 2;
+    expect(
+      waypoints.fighters.slice(0, 3).every((e) => e.waypoints?.length === 1),
+    ).toBe(true);
+    expect(toSite(ai.commands(waypoints.state, owner), waypoints.site)).toEqual(
+      [],
+    );
+    for (const unit of waypoints.fighters.slice(0, 3))
+      expect(ordered(ai.commands(waypoints.state, owner), unit.id)).toEqual([]);
+
+    // An opponent's own pending orders at the public site consume none of
+    // this owner's budget; orders to some other point consume none either.
+    const unrelated = field(owner, 6);
+    const enemy = spawnEntity(
+      unrelated.state,
+      "soldier",
+      other(owner),
+      tileCenter(35, 23),
+    );
+    expect(
+      submitCommand(unrelated.state, {
+        type: "attack-move",
+        playerId: other(owner),
+        tick: unrelated.state.tick + 1,
+        entityIds: [enemy.id],
+        destination: unrelated.site,
+      }),
+    ).toEqual({ ok: true });
+    expect(
+      submitCommand(unrelated.state, {
+        type: "move",
+        playerId: owner,
+        tick: unrelated.state.tick + 1,
+        entityIds: unrelated.fighters.slice(0, 3).map((e) => e.id),
+        destination: unrelated.hq.rally,
+      }),
+    ).toEqual({ ok: true });
+    expect(
+      toSite(ai.commands(unrelated.state, owner), unrelated.site),
+    ).toHaveLength(3);
+
+    // Future orders must also survive an attack decision, not just a quiet
+    // recruitment tick. A real live second crate keeps the fixture valid.
+    const wave = field(owner, 12);
+    const tile = supplyDropSite(wave.state.seed, 1);
+    wave.site = tileCenter(tile.tileX, tile.tileY);
+    wave.state.supplyDrop = {
+      ...tile,
+      landTick: 2400,
+      holder: null,
+      progress: 0,
+    };
+    wave.state.tick = firstPressureTick(
+      wave.state,
+      owner,
+      DIFFICULTY_PROFILES.hard.firstAttackTick,
+    );
+    while (wave.state.tick < 2400)
+      wave.state.tick += DIFFICULTY_PROFILES.hard.attackIntervalTicks;
+    const queuedIds = wave.fighters.slice(0, 3).map((e) => e.id);
+    expect(
+      submitCommand(wave.state, {
+        type: "attack-move",
+        playerId: owner,
+        tick: wave.state.tick + 1,
+        entityIds: queuedIds,
+        destination: wave.site,
+      }),
+    ).toEqual({ ok: true });
+    const waveCommands = ai.commands(wave.state, owner);
+    for (const id of queuedIds) expect(ordered(waveCommands, id)).toEqual([]);
+    expect(
+      waveCommands.some(
+        (c) =>
+          c.type === "attack-move" &&
+          c.entityIds.length >= DIFFICULTY_PROFILES.hard.minAttackForce,
+      ),
+    ).toBe(true);
+  });
+
   it("retains only three at a live crate and leaves excess fighters available to combat", () => {
     const { state, fighters, ai } = field(owner, 10);
     // The second crate is live at both owners' next attack tick (2500/2700).

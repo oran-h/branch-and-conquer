@@ -205,7 +205,11 @@ reserved across decisions, derived from the observed state rather than stored
 AI memory. Retention uses the same three-unit limit as recruitment, favoring
 existing objective orders, then distance and stable entity ID. Excess nearby
 fighters remain available to ordinary combat plans and their existing force
-thresholds. Scout, mine, camouflage-gathering and strongpoint plans cannot take
+thresholds. Accepted pending crate attack-moves and queued movement waypoints
+occupy that same budget, deduplicated by living friendly fighter ID, and those
+fighters keep their scheduled orders. Pending intentions reserve conservatively
+until executed or cleared; cancellation releases the slot once it applies.
+Scout, mine, camouflage-gathering and strongpoint plans cannot take
 the squad; new assaults already issued take priority over recruiting a new
 squad. Threats at headquarters or Harvesters suspend crate duty, and the
 reservation ends when the crate disappears. Production and spending priorities
