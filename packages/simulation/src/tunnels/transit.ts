@@ -4,6 +4,7 @@ import {
   type Entity,
   type GameState,
   type PlayerId,
+  type Point,
   type TunnelConnection,
 } from "@bac/shared";
 import { releasePin } from "../systems/pin";
@@ -20,17 +21,12 @@ import { event } from "../events";
 import { distance } from "../geometry";
 import { battleDistance, tunnelEligible } from "../layers";
 import { setOrder } from "../orders";
-import {
-  findPath,
-  mirroredFor,
-  nearestWalkable,
-  walkable,
-} from "../pathfinding";
+import { findPath, mirroredFor, walkable } from "../pathfinding";
 import { moveIntoArea } from "../systems/movement";
 import { releaseHealPulse, treatWounded } from "../systems/healing";
 import { tunnelForEntrance } from "./construction";
 import { isGroundUnit } from "../buildings/occupancy";
-import { canTraverseElevation } from "../topography";
+import { canTraverseElevation, tileElevation } from "../topography";
 import { canObserve } from "../observation";
 import { reveal } from "../systems/camouflage";
 
@@ -156,10 +152,31 @@ function endSealed(
   );
 }
 
+/** Whether `point` is clear of every living surface ground unit's body. */
+function bodyClear(state: GameState, e: Entity, point: Point): boolean {
+  return !state.entities.some(
+    (other) =>
+      other.id !== e.id &&
+      other.health > 0 &&
+      isGroundUnit(other) &&
+      DEFINITIONS[other.kind].domain !== "water" &&
+      distance(point, other) <
+        DEFINITIONS[e.kind].radius + DEFINITIONS[other.kind].radius,
+  );
+}
+
 /**
- * Brings `e` up on the nearest tile it can stand on around `end` (#826).
- * Only for a traveler that can't use any exit tile at either end, so it
- * isn't stuck underground and refusing orders for the rest of the match.
+ * Brings `e` up near `end` when it can't use any exit tile at either end of
+ * the tunnel, so it isn't stuck underground refusing orders for the rest of
+ * the match (#826). Callers only use it once every exit tile is blocked for
+ * good (trenches, structures, terrain or a cliff); one sealed end still turns
+ * the traveler back. The unit then comes up on the nearest free tile on the
+ * end's own level, even past walls or trenches between it and the end: a
+ * standable tile, the same elevation as the end tile (never up or down a
+ * cliff), and clear of other units' bodies, travelers surfaced this tick
+ * included. Rings widen from 2 (ring 1 is the exit tiles), and equally near
+ * tiles go in row-major order, reversed for player 1 (#343). Returns false
+ * when no tile qualifies; the unit then stays underground and tries again.
  */
 function surfaceNear(
   state: GameState,
@@ -167,13 +184,38 @@ function surfaceNear(
   t: TunnelConnection,
   end: 0 | 1,
 ): boolean {
-  const spot = nearestWalkable(state, endPoint(t, end), e, mirroredFor(e));
-  if (!spot) return false;
-  delete e.tunnel;
-  e.x = spot.x;
-  e.y = spot.y;
-  setOrder(e, { type: "idle" });
-  return true;
+  const origin = endPoint(t, end);
+  const tx = Math.floor(origin.x / TILE),
+    ty = Math.floor(origin.y / TILE);
+  const level = tileElevation(state, tx, ty);
+  const flip = mirroredFor(e) ? -1 : 1;
+  const { width, height } = state.map;
+  for (let r = 2; r <= Math.max(width, height); r++) {
+    let best: Point | null = null;
+    let bestDistSq = Infinity;
+    for (let sy = -r; sy <= r; sy++)
+      for (let sx = -r; sx <= r; sx++) {
+        if (Math.max(Math.abs(sx), Math.abs(sy)) !== r) continue;
+        const x = tx + flip * sx,
+          y = ty + flip * sy;
+        const distSq = sx * sx + sy * sy;
+        if (distSq >= bestDistSq) continue;
+        if (!walkable(state, x, y, e)) continue;
+        if (tileElevation(state, x, y) !== level) continue;
+        const point = tileCenter(x, y);
+        if (!bodyClear(state, e, point)) continue;
+        bestDistSq = distSq;
+        best = point;
+      }
+    if (best) {
+      delete e.tunnel;
+      e.x = best.x;
+      e.y = best.y;
+      setOrder(e, { type: "idle" });
+      return true;
+    }
+  }
+  return false;
 }
 
 function exitAt(
@@ -194,18 +236,7 @@ function exitAt(
       if (!canTraverseElevation(state, tx, ty, tx + dx, ty + dy)) continue;
       standable = true;
       const point = tileCenter(tx + dx, ty + dy);
-      if (
-        state.entities.some(
-          (other) =>
-            other.id !== e.id &&
-            other.health > 0 &&
-            isGroundUnit(other) &&
-            DEFINITIONS[other.kind].domain !== "water" &&
-            distance(point, other) <
-              DEFINITIONS[e.kind].radius + DEFINITIONS[other.kind].radius,
-        )
-      )
-        continue;
+      if (!bodyClear(state, e, point)) continue;
       delete e.tunnel;
       e.x = point.x;
       e.y = point.y;
@@ -301,7 +332,9 @@ export function updateTunnelUnit(
     const result = exitAt(state, e, t, transit.entry === 0 ? 1 : 0);
     if (result === "exited") return;
     if (result === "sealed") {
-      // Both ends sealed: going back would only bounce forever (#826).
+      // Both ends sealed: going back would only bounce forever, so come up
+      // near the far end instead (#826). With no free level tile anywhere,
+      // stay and try again next tick.
       if (endSealed(state, e, t, transit.entry)) {
         surfaceNear(state, e, t, transit.entry === 0 ? 1 : 0);
         return;
