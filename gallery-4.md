@@ -4,7 +4,13 @@ Real screenshots of the deployed game, newest first. Each distinct production co
 
 [Play production](https://branch-and-conquer.david-kalmanson.workers.dev/) · [Course repository](https://github.com/dk8827/branch-and-conquer)
 
-343 captured versions · Pages: [1](README.md) · [2](gallery-2.md) · [3](gallery-3.md) · **4** · [5](gallery-5.md) · [6](gallery-6.md) · [7](gallery-7.md) · [8](gallery-8.md) · [9](gallery-9.md) · [10](gallery-10.md) · [11](gallery-11.md) · [12](gallery-12.md) · [13](gallery-13.md) · [14](gallery-14.md) · [15](gallery-15.md) · [16](gallery-16.md) · [17](gallery-17.md) · [18](gallery-18.md)
+344 captured versions · Pages: [1](README.md) · [2](gallery-2.md) · [3](gallery-3.md) · **4** · [5](gallery-5.md) · [6](gallery-6.md) · [7](gallery-7.md) · [8](gallery-8.md) · [9](gallery-9.md) · [10](gallery-10.md) · [11](gallery-11.md) · [12](gallery-12.md) · [13](gallery-13.md) · [14](gallery-14.md) · [15](gallery-15.md) · [16](gallery-16.md) · [17](gallery-17.md) · [18](gallery-18.md)
+
+## 2026-11-29 · a17a0d6
+
+[Source revision](https://github.com/dk8827/branch-and-conquer/commit/a17a0d6458280db564bbcafd3c3c938aadda34d0) · [Capture metadata](captures/a17a0d6458280db564bbcafd3c3c938aadda34d0.json)
+
+![Production game at a17a0d6](images/a17a0d6458280db564bbcafd3c3c938aadda34d0.jpg)
 
 ## 2026-11-29 · 63433df
 
@@ -119,11 +125,5 @@ Real screenshots of the deployed game, newest first. Each distinct production co
 [Source revision](https://github.com/dk8827/branch-and-conquer/commit/3749f10fd0f08a902415907afc6f6e96bfd0fce2) · [Capture metadata](captures/3749f10fd0f08a902415907afc6f6e96bfd0fce2.json)
 
 ![Production game at 3749f10](images/3749f10fd0f08a902415907afc6f6e96bfd0fce2.jpg)
-
-## 2026-11-29 · d26d30b
-
-[Source revision](https://github.com/dk8827/branch-and-conquer/commit/d26d30b1cd8db5ba94c1411d7ddc4b5b00543174) · [Capture metadata](captures/d26d30b1cd8db5ba94c1411d7ddc4b5b00543174.json)
-
-![Production game at d26d30b](images/d26d30b1cd8db5ba94c1411d7ddc4b5b00543174.jpg)
 
 Pages: [1](README.md) · [2](gallery-2.md) · [3](gallery-3.md) · **4** · [5](gallery-5.md) · [6](gallery-6.md) · [7](gallery-7.md) · [8](gallery-8.md) · [9](gallery-9.md) · [10](gallery-10.md) · [11](gallery-11.md) · [12](gallery-12.md) · [13](gallery-13.md) · [14](gallery-14.md) · [15](gallery-15.md) · [16](gallery-16.md) · [17](gallery-17.md) · [18](gallery-18.md)
