@@ -4,7 +4,13 @@ Real screenshots of the deployed game, newest first. Each distinct production co
 
 [Play production](https://branch-and-conquer.david-kalmanson.workers.dev/) · [Course repository](https://github.com/dk8827/branch-and-conquer)
 
-335 captured versions · Pages: [1](README.md) · **2** · [3](gallery-3.md) · [4](gallery-4.md) · [5](gallery-5.md) · [6](gallery-6.md) · [7](gallery-7.md) · [8](gallery-8.md) · [9](gallery-9.md) · [10](gallery-10.md) · [11](gallery-11.md) · [12](gallery-12.md) · [13](gallery-13.md) · [14](gallery-14.md) · [15](gallery-15.md) · [16](gallery-16.md) · [17](gallery-17.md)
+336 captured versions · Pages: [1](README.md) · **2** · [3](gallery-3.md) · [4](gallery-4.md) · [5](gallery-5.md) · [6](gallery-6.md) · [7](gallery-7.md) · [8](gallery-8.md) · [9](gallery-9.md) · [10](gallery-10.md) · [11](gallery-11.md) · [12](gallery-12.md) · [13](gallery-13.md) · [14](gallery-14.md) · [15](gallery-15.md) · [16](gallery-16.md) · [17](gallery-17.md)
+
+## 2026-11-30 · 25ff88b
+
+[Source revision](https://github.com/dk8827/branch-and-conquer/commit/25ff88b1daf371caed4db6920b40ddd35519d0ae) · [Capture metadata](captures/25ff88b1daf371caed4db6920b40ddd35519d0ae.json)
+
+![Production game at 25ff88b](images/25ff88b1daf371caed4db6920b40ddd35519d0ae.jpg)
 
 ## 2026-11-30 · facda96
 
@@ -119,11 +125,5 @@ Real screenshots of the deployed game, newest first. Each distinct production co
 [Source revision](https://github.com/dk8827/branch-and-conquer/commit/fbb9f965716ddaef3c89786a01f7a2983d3d4a5e) · [Capture metadata](captures/fbb9f965716ddaef3c89786a01f7a2983d3d4a5e.json)
 
 ![Production game at fbb9f96](images/fbb9f965716ddaef3c89786a01f7a2983d3d4a5e.jpg)
-
-## 2026-11-30 · a73e87e
-
-[Source revision](https://github.com/dk8827/branch-and-conquer/commit/a73e87e738cdfe78c5b21eca6374014f844d4fa8) · [Capture metadata](captures/a73e87e738cdfe78c5b21eca6374014f844d4fa8.json)
-
-![Production game at a73e87e](images/a73e87e738cdfe78c5b21eca6374014f844d4fa8.jpg)
 
 Pages: [1](README.md) · **2** · [3](gallery-3.md) · [4](gallery-4.md) · [5](gallery-5.md) · [6](gallery-6.md) · [7](gallery-7.md) · [8](gallery-8.md) · [9](gallery-9.md) · [10](gallery-10.md) · [11](gallery-11.md) · [12](gallery-12.md) · [13](gallery-13.md) · [14](gallery-14.md) · [15](gallery-15.md) · [16](gallery-16.md) · [17](gallery-17.md)
