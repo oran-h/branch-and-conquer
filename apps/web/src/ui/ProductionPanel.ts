@@ -59,6 +59,8 @@ export class ProductionPanel {
     Production["kind"],
     ReturnType<typeof createQueueRow>
   >();
+  private atPort = false;
+  private baseTabId = "production-group-toggle-infantry";
   constructor(private readonly scene: Phaser.Scene) {}
 
   /**
@@ -67,6 +69,12 @@ export class ProductionPanel {
    */
   update(state: GameState, hq: Entity | undefined): void {
     const atPort = hq?.kind === "port";
+    if (atPort && !this.atPort) {
+      const activeBase = document.querySelector<HTMLButtonElement>(
+        '.production-group:not([hidden]) > .production-group-toggle[aria-expanded="true"]',
+      );
+      if (activeBase) this.baseTabId = activeBase.id;
+    }
     const islandEconomy = atPort && state.mode === "naval";
     const grid = $("production-grid");
     const previousProducer = grid.dataset.producer;
@@ -92,16 +100,24 @@ export class ProductionPanel {
             "abilities",
             "upgrades",
           ].includes(section.dataset.group ?? ""));
-    if (islandEconomy && previousProducer !== "naval-port")
+    if (
+      atPort &&
+      (!this.atPort || previousProducer !== grid.dataset.producer)
+    ) {
       activateProductionTab(
         grid,
         $<HTMLButtonElement>("production-group-toggle-ships"),
       );
-    else if (!atPort && previousProducer === "naval-port")
+    } else if (!atPort && (this.atPort || previousProducer === "naval-port")) {
+      const previous = $<HTMLButtonElement>(this.baseTabId);
       activateProductionTab(
         grid,
-        $<HTMLButtonElement>("production-group-toggle-infantry"),
+        previous.closest<HTMLElement>(".production-group")?.hidden
+          ? $<HTMLButtonElement>("production-group-toggle-infantry")
+          : previous,
       );
+    }
+    this.atPort = atPort;
     $("production-title").textContent = atPort
       ? "Port production"
       : "Base production";
@@ -200,6 +216,7 @@ export class ProductionPanel {
 
   private updateQueue(items: Production[], disabled: boolean): void {
     const queue = $("queue");
+    queue.classList.toggle("is-empty", !items.length);
     const groups = new Map<
       Production["kind"],
       { firstIndex: number; newest: Production; count: number }

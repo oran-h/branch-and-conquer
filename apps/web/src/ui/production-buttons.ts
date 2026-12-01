@@ -24,13 +24,13 @@ import { scanButton } from "./scan-button";
 import { activateProductionTab, type CommandTabId } from "./command-tabs";
 
 const GROUP_ICONS: Record<CommandTabId, string> = {
-  infantry: `<svg viewBox="0 0 20 20" width="15" height="15" fill="currentColor"><circle cx="10" cy="4.2" r="2.6"/><path d="M6.2 8.2c0-1.1 1.7-2 3.8-2s3.8.9 3.8 2v4.3h-1.8v5.3H8v-5.3H6.2V8.2z"/></svg>`,
-  vehicles: `<svg viewBox="0 0 22 20" width="16" height="15" fill="currentColor"><path d="M7 5h6l1.5 3H20v2h-5.2l.7 1.5H19c1.1 0 2 .9 2 2v2.5c0 1.1-.9 2-2 2H3c-1.1 0-2-.9-2-2v-2.5c0-1.1.9-2 2-2h3.5L7 5zm-3.5 9.2a1.3 1.3 0 100 2.6 1.3 1.3 0 000-2.6zm6.5 0a1.3 1.3 0 100 2.6 1.3 1.3 0 000-2.6zm6.5 0a1.3 1.3 0 100 2.6 1.3 1.3 0 000-2.6z"/></svg>`,
-  support: `<svg viewBox="0 0 20 20" width="15" height="15" fill="currentColor"><path d="M15.7 12.9l-4.2-4.2c.5-1.6.1-3.4-1.2-4.7-1.4-1.4-3.6-1.7-5.3-.8l2.8 2.8-2 2-2.8-2.8c-.9 1.7-.6 3.9.8 5.3 1.3 1.3 3.1 1.7 4.7 1.2l4.2 4.2c.6.6 1.5.6 2.1 0l.9-.9c.6-.6.6-1.5 0-2.1z"/></svg>`,
-  ships: `<svg viewBox="0 0 20 20" width="15" height="15" fill="currentColor"><path d="M10 2v3h3l1 4h3l-2.2 6H5.2L3 9h3l1-4h3V2zm-7 14c1.5 0 2.5-.8 3.5-.8s2 .8 3.5.8 2.5-.8 3.5-.8 2 .8 3.5.8v2c-1.5 0-2.5-.8-3.5-.8s-2 .8-3.5.8-2.5-.8-3.5-.8-2 .8-3.5.8v-2z"/></svg>`,
-  buildings: `<svg viewBox="0 0 20 20" width="15" height="15" fill="currentColor"><path d="M3 17V9l4-2v3l4-2v3l6-3v9H3zm2-2h2v-2H5v2zm4 0h2v-2H9v2zm4 0h2v-2h-2v2zM5 3h3v3H5V3z"/></svg>`,
-  abilities: `<svg viewBox="0 0 20 20" width="15" height="15" fill="currentColor"><path d="M10 2a8 8 0 100 16 8 8 0 000-16zm0 2a6 6 0 110 12 6 6 0 010-12zm-1 1v3H6v2h3v3h2v-3h3V8h-3V5H9z"/></svg>`,
-  upgrades: `<svg viewBox="0 0 20 20" width="15" height="15" fill="currentColor"><path d="M10 2l5.5 6h-3.5v4h-4V8H4.5L10 2zm-5 12h10v2H5v-2zm2 3h6v1.8H7V17z"/></svg>`,
+  infantry: `<svg viewBox="0 0 20 20" width="19" height="19" fill="currentColor"><circle cx="10" cy="4.2" r="2.6"/><path d="M6.2 8.2c0-1.1 1.7-2 3.8-2s3.8.9 3.8 2v4.3h-1.8v5.3H8v-5.3H6.2V8.2z"/></svg>`,
+  vehicles: `<svg viewBox="0 0 22 20" width="21" height="19" fill="currentColor"><path d="M7 5h6l1.5 3H20v2h-5.2l.7 1.5H19c1.1 0 2 .9 2 2v2.5c0 1.1-.9 2-2 2H3c-1.1 0-2-.9-2-2v-2.5c0-1.1.9-2 2-2h3.5L7 5zm-3.5 9.2a1.3 1.3 0 100 2.6 1.3 1.3 0 000-2.6zm6.5 0a1.3 1.3 0 100 2.6 1.3 1.3 0 000-2.6zm6.5 0a1.3 1.3 0 100 2.6 1.3 1.3 0 000-2.6z"/></svg>`,
+  support: `<svg viewBox="0 0 20 20" width="19" height="19" fill="currentColor"><path d="M15.7 12.9l-4.2-4.2c.5-1.6.1-3.4-1.2-4.7-1.4-1.4-3.6-1.7-5.3-.8l2.8 2.8-2 2-2.8-2.8c-.9 1.7-.6 3.9.8 5.3 1.3 1.3 3.1 1.7 4.7 1.2l4.2 4.2c.6.6 1.5.6 2.1 0l.9-.9c.6-.6.6-1.5 0-2.1z"/></svg>`,
+  ships: `<svg viewBox="0 0 20 20" width="19" height="19" fill="currentColor"><path d="M10 2v3h3l1 4h3l-2.2 6H5.2L3 9h3l1-4h3V2zm-7 14c1.5 0 2.5-.8 3.5-.8s2 .8 3.5.8 2.5-.8 3.5-.8 2 .8 3.5.8v2c-1.5 0-2.5-.8-3.5-.8s-2 .8-3.5.8-2.5-.8-3.5-.8-2 .8-3.5.8v-2z"/></svg>`,
+  buildings: `<svg viewBox="0 0 20 20" width="19" height="19" fill="currentColor"><path d="M3 17V9l4-2v3l4-2v3l6-3v9H3zm2-2h2v-2H5v2zm4 0h2v-2H9v2zm4 0h2v-2h-2v2zM5 3h3v3H5V3z"/></svg>`,
+  abilities: `<svg viewBox="0 0 20 20" width="19" height="19" fill="currentColor"><path d="M10 2a8 8 0 100 16 8 8 0 000-16zm0 2a6 6 0 110 12 6 6 0 010-12zm-1 1v3H6v2h3v3h2v-3h3V8h-3V5H9z"/></svg>`,
+  upgrades: `<svg viewBox="0 0 20 20" width="19" height="19" fill="currentColor"><path d="M10 2l5.5 6h-3.5v4h-4V8H4.5L10 2zm-5 12h10v2H5v-2zm2 3h6v1.8H7V17z"/></svg>`,
 };
 
 const GROUP_TAB_LABELS: Record<CommandTabId, string> = {

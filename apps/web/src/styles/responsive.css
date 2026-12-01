@@ -11,9 +11,15 @@
   }
   .selection-panel {
     margin-top: 8px;
-    padding: 10px;
+    padding: 0 10px 8px;
+  }
+  .sidebar .selection-panel:not(.is-empty) {
+    /* Same measured floor as command-panel.css; 180px is only the tall-panel
+       design minimum when the ResizeObserver value is still smaller. */
+    min-height: max(var(--selection-card-min, 0px), 180px);
   }
   .selection-hero {
+    padding: 10px 0 4px;
     grid-template-columns: 84px minmax(0, 1fr);
     gap: 12px;
   }
@@ -29,10 +35,10 @@
     font-size: 23px;
   }
   .order-actions {
-    margin: 8px 0 0;
+    margin: 4px 0 0;
   }
   .order-actions button {
-    padding: 7px 10px;
+    padding: 4px 8px;
   }
   .production-panel {
     margin-top: 10px;
@@ -42,7 +48,12 @@
     margin-bottom: 8px;
   }
   .production-group-toggle {
-    height: 36px;
+    height: 42px;
+  }
+  .production-group-icon,
+  .production-group-icon svg {
+    width: 20px;
+    height: 20px;
   }
   .production-groups {
     /* A 36px tab, the 4px gap and one 102px row in its padded grid. */
@@ -52,14 +63,15 @@
     height: 224px;
   }
   .production-button {
-    height: 102px;
+    height: 98px;
   }
   .queue-heading {
     margin-top: 10px;
   }
   .queue {
-    flex: 1 100 88px;
+    flex: 0 1 auto;
     min-height: 48px;
+    max-height: 120px;
     margin-top: 6px;
   }
   .minimap {
@@ -120,6 +132,9 @@
 }
 @media (max-height: 730px) {
   .selection-panel {
+    padding-top: 0;
+  }
+  .selection-hero {
     padding-top: 12px;
   }
   .selection-panel #selection-description {
@@ -168,9 +183,10 @@
   }
   .selection-panel {
     margin-top: 3px;
-    padding: 5px 6px;
+    padding: 0 6px 5px;
   }
   .selection-hero {
+    padding: 5px 0 3px;
     grid-template-columns: 56px minmax(0, 1fr);
     gap: 7px;
   }
@@ -197,7 +213,7 @@
     margin-top: 1px;
   }
   .order-actions {
-    margin: 3px 0 0;
+    margin: 1px 0 0;
     gap: 3px;
     max-height: 74px;
   }
@@ -218,18 +234,16 @@
     min-height: 108px;
   }
   .production-group-toggle {
-    height: 25px;
-    padding: 2px 4px;
+    height: 40px;
+    padding: 3px 4px;
     font-size: 9.5px;
   }
   .production-group-grid {
-    height: 160px;
     gap: 3px;
     padding: 3px;
   }
   .production-button {
-    /* Two full rows of tiles fit the grid at 1366×768 (#663). */
-    height: 72px;
+    height: 86px;
     gap: 0;
     padding: 0;
   }
@@ -257,8 +271,9 @@
     margin-top: 3px;
   }
   .queue {
-    flex: 1 100 54px;
+    flex: 0 1 auto;
     min-height: 48px;
+    max-height: 64px;
     margin-top: 2px;
   }
   .queue-item {
@@ -276,10 +291,14 @@
     height: 18px;
     min-height: 18px;
   }
+  .army-actions-row {
+    margin: 2px 0 3px;
+    gap: 4px;
+  }
   .army-button {
-    margin-top: 1px;
-    margin-bottom: 3px;
-    padding: 3px 7px;
+    margin: 0;
+    padding: 3px 6px;
+    font-size: 9.5px;
   }
   .minimap-panel {
     margin-bottom: 3px;

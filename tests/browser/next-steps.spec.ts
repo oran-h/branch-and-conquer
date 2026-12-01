@@ -31,9 +31,10 @@ test("a skirmish suggests scouting, and hiding it is remembered", async ({
   await startMode(page, "skirmish");
 
   // The red HQ starts in the fog, so the first open step is to scout. It
-  // waits one second (20 ticks) before showing, so it never flashes.
-  await playTicks(page, 5);
-  await expect(panel(page)).toBeHidden();
+  // waits one second (20 ticks) before showing, so it never flashes. The
+  // exact before/at-delay boundary is covered in tests/unit/next-steps.test.ts:
+  // here the match clock runs in real time from Start, so a slow first frame
+  // can already pass 20 ticks and a "still hidden" check would be flaky (#944).
   await playTicks(page, 20);
   await expect(panel(page)).toBeVisible();
   await expect(page.locator("#next-steps-label")).toHaveText(

@@ -39,6 +39,8 @@ import { updateUnloadButton } from "./unload-button";
 import { updateCategoryRallyButtons } from "./category-rally-buttons";
 import { updateCamouflageButton } from "./camouflage-button";
 import { updateClearObstacleButton } from "./clear-obstacle-button";
+import { updatePontoonButton } from "./pontoon-button";
+import { targetingPontoon } from "../input/pontoon";
 import { placingBuilding } from "../input/building";
 import {
   scatteredTargets,
@@ -47,6 +49,7 @@ import {
 } from "../input/airstrike";
 import { targetingTrench, trenchMode } from "../input/trench";
 import { cancelLineDeploy, targetingLineDeploy } from "../input/line-deploy";
+import { fallBackUnavailable } from "../input/fall-back";
 import { observed, view } from "../game/session";
 import { crippledNote, describeOrder, unitName } from "./labels";
 import { $ } from "./dom";
@@ -67,6 +70,9 @@ export class SelectionPanel {
   private statsKind?: Entity["kind"];
   constructor(private readonly scene: Phaser.Scene) {}
   update(selected: Entity[]): void {
+    document
+      .querySelector(".selection-panel")
+      ?.classList.toggle("is-empty", selected.length === 0);
     const team = document.querySelector<HTMLElement>(".portrait-team");
     if (team) team.textContent = "BLUE";
     const first = selected[0];
@@ -272,7 +278,7 @@ export class SelectionPanel {
     const placement = placingBuilding();
     updateControlHint(selected, targeting, placement);
     updateStormStatus(selected);
-    updateScanButton(selected);
+    updateScanButton();
     updateResearchButton();
     updateDamageStat(selected);
     updateClassesStat(selected);
@@ -358,7 +364,22 @@ export class SelectionPanel {
     }
     updateBaseBlastButton();
     updateDroneButton();
-    updateReconButton(selected);
+    updateReconButton();
+    const priorityControl = $("sniper-priority-control");
+    const prioritySelect = $<HTMLSelectElement>("sniper-priority");
+    const ownTower =
+      selected.length === 1 &&
+      first?.kind === "sniper-tower" &&
+      first.owner === 0 &&
+      first.health > 0;
+    priorityControl.hidden = !ownTower;
+    prioritySelect.disabled =
+      !ownTower ||
+      !view.started ||
+      view.paused ||
+      view.state.outcome !== "playing";
+    if (ownTower && first)
+      prioritySelect.value = first.sniperTargetPriority ?? "nearest";
     updateBuildButtons();
     updateSellButton(selected);
     updateUnitUpgradeButtons(selected);
@@ -368,6 +389,7 @@ export class SelectionPanel {
     updateCategoryRallyButtons(selected);
     updateCamouflageButton(selected);
     updateClearObstacleButton(selected);
+    updatePontoonButton(selected);
     updateAmbushPanel(selected);
     const onlyHqSelected =
       selected.length === 1 && first?.kind === "headquarters";
@@ -388,6 +410,12 @@ export class SelectionPanel {
       !selected.some((e) => !e.tunnel && isUnit(e)) ||
       view.paused ||
       !view.started;
+    const fallBack = $<HTMLButtonElement>("fall-back");
+    const fallBackReason = fallBackUnavailable(selected);
+    fallBack.disabled = fallBackReason !== undefined;
+    fallBack.title =
+      fallBackReason ??
+      "Move selected ground combat units toward your headquarters.";
     refreshFreezeShotButton(selected);
     const holdButton = $<HTMLButtonElement>("hold-position");
     const holdEligible = selected.filter(canHoldPosition);
@@ -443,6 +471,7 @@ export class SelectionPanel {
         view.patrolMode ||
         lineActive ||
         targetingAmbush() ||
+        targetingPontoon() ||
         targeting ||
         !!placement,
     );

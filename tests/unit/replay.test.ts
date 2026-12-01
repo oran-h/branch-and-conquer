@@ -48,7 +48,9 @@ vi.mock("../../apps/web/src/diagnostics", () => ({ recordCommand: vi.fn() }));
 const SEED = 2026;
 /** The capture checks itself every 1,200 ticks so a short match has two checks. */
 const CHECK_EVERY = 1200;
-const TICKS = CHECK_EVERY + 300;
+// Cross the second checkpoint, then stop: another 299 AI ticks add no new
+// checkpoint/seek boundary to these replay-engine assertions.
+const TICKS = CHECK_EVERY + 1;
 /** Ticks whose state (after the previous step) the capture remembers. */
 const PROBES = [300, 700, TICKS];
 

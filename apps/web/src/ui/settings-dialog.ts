@@ -3,13 +3,16 @@ import { view } from "../game/session";
 import { activatedByPointer } from "../input/focused-control";
 import {
   PAN_SPEEDS,
+  TERRITORY_DISPLAYS,
   onSettingsChange,
   settings,
   updateSettings,
   type PanSpeed,
   type Settings,
+  type TerritoryDisplay,
   type VolumeSetting,
 } from "../settings";
+import { voiceAnnouncer } from "../voice/voice-announcer";
 import { $ } from "./dom";
 import { bindGameSpeed, gameSpeedSetting } from "./game-speed";
 
@@ -17,6 +20,12 @@ const PAN_LABELS: Record<PanSpeed, string> = {
   slow: "Slow",
   normal: "Normal",
   fast: "Fast",
+};
+
+const TERRITORY_LABELS: Record<TerritoryDisplay, string> = {
+  standard: "Standard",
+  minimal: "Minimal",
+  hidden: "Hidden",
 };
 
 /** One slider per volume setting; the master volume scales the other three. */
@@ -57,6 +66,10 @@ export function settingsDialog(): string {
     (speed) =>
       `<label class="setting-choice"><input type="radio" name="pan-speed" value="${speed}"/><span>${PAN_LABELS[speed]}</span></label>`,
   ).join("");
+  const territoryOptions = TERRITORY_DISPLAYS.map(
+    (mode) =>
+      `<label class="setting-choice"><input type="radio" name="territory-display" value="${mode}"/><span>${TERRITORY_LABELS[mode]}</span></label>`,
+  ).join("");
   const sliders = VOLUME_SLIDERS.map(
     ({ id, label }) =>
       `<div class="setting-row setting-volume"><span><label for="${id}">${label}</label> <output id="${id}-value" for="${id}"></output></span><input id="${id}" type="range" min="0" max="100" step="5"/></div>`,
@@ -64,8 +77,10 @@ export function settingsDialog(): string {
   const edgeScroll = `<label class="setting-row"><span>Edge scrolling</span><input id="setting-edge-scroll" type="checkbox"/></label>`;
   const teamMarkers = `<label class="setting-row"><span>High-contrast team markers</span><input id="setting-team-markers" type="checkbox" aria-describedby="team-marker-legend"/></label><p class="settings-note" id="team-marker-legend">Circle for your forces. Diamond for the opponent.</p>`;
   const attackRangeRings = `<label class="setting-row"><span>Show attack range rings</span><input id="setting-attack-range-rings" type="checkbox" aria-describedby="attack-range-rings-legend"/></label><p class="settings-note" id="attack-range-rings-legend">For selected units and the observed enemy under the pointer.</p>`;
+  const territoryDisplay = `<fieldset class="setting-row setting-pan" aria-describedby="territory-display-legend"><legend>Territory display</legend><div class="setting-choices">${territoryOptions}</div></fieldset><p class="settings-note" id="territory-display-legend">Battlefield overlay only; ownership and the minimap stay the same.</p>`;
+  const phoneMode = `<label class="setting-row"><span>Phone mode</span><input id="setting-phone-mode" type="checkbox" aria-describedby="phone-mode-legend"/></label><p class="settings-note" id="phone-mode-legend">Touch controls: tap to select, tap the ground or an enemy to order, pinch to zoom.</p>`;
   const nextSteps = `<label class="setting-row"><span>Show next steps in skirmish</span><input id="setting-next-steps" type="checkbox" aria-describedby="next-steps-legend"/></label><p class="settings-note" id="next-steps-legend">A short checklist of what to do next in a match.</p>`;
-  return `<dialog id="settings-dialog" aria-labelledby="settings-title"><form method="dialog"><div class="section-heading"><h2 id="settings-title">Settings</h2><button class="icon-button" aria-label="Close settings">×</button></div><p class="settings-note">Changes apply immediately and are remembered on this device.</p><div class="settings-columns"><section class="settings-group" aria-labelledby="settings-audio-title"><h3 id="settings-audio-title">Audio</h3><label class="setting-row"><span>Sound</span><input id="setting-sound" type="checkbox"/></label>${sliders}</section><section class="settings-group" aria-labelledby="settings-controls-title"><h3 id="settings-controls-title">Controls &amp; display</h3><fieldset class="setting-row setting-pan"><legend>Camera pan speed</legend><div class="setting-choices">${panOptions}</div></fieldset>${edgeScroll}${gameSpeedSetting()}${teamMarkers}${attackRangeRings}${nextSteps}</section></div><button class="primary-button" value="done">Done <span>✓</span></button></form></dialog>`;
+  return `<dialog id="settings-dialog" aria-labelledby="settings-title"><form method="dialog"><div class="section-heading"><h2 id="settings-title">Settings</h2><button class="icon-button" aria-label="Close settings">×</button></div><p class="settings-note">Changes apply immediately and are remembered on this device.</p><div class="settings-columns"><section class="settings-group" aria-labelledby="settings-audio-title"><h3 id="settings-audio-title">Audio</h3><label class="setting-row"><span>Sound</span><input id="setting-sound" type="checkbox"/></label><label class="setting-row"><span>Voice announcer</span><input id="setting-voice" type="checkbox" aria-describedby="voice-note"/></label><p class="settings-note" id="voice-note">Spoken alerts for your own base, units and funds. Uses the master volume.</p>${sliders}</section><section class="settings-group" aria-labelledby="settings-controls-title"><h3 id="settings-controls-title">Controls &amp; display</h3><fieldset class="setting-row setting-pan"><legend>Camera pan speed</legend><div class="setting-choices">${panOptions}</div></fieldset>${edgeScroll}${gameSpeedSetting()}${teamMarkers}${attackRangeRings}${territoryDisplay}${nextSteps}${phoneMode}</section></div><button class="primary-button" value="done">Done <span>✓</span></button></form></dialog>`;
 }
 
 /** Opens a modal dialog, pausing the match until it closes. */
@@ -124,7 +139,15 @@ export function bindSettings(): void {
   const edgeScroll = $<HTMLInputElement>("setting-edge-scroll");
 
   const teamMarkers = $<HTMLInputElement>("setting-team-markers");
+  const voice = $<HTMLInputElement>("setting-voice");
+  if (!voiceAnnouncer.available)
+    $("voice-note").textContent =
+      "Spoken alerts are not available in this browser.";
+  voice.addEventListener("change", () =>
+    updateSettings({ voiceAnnouncer: voice.checked }),
+  );
   const rangeRingsToggle = $<HTMLInputElement>("setting-attack-range-rings");
+  const phoneMode = $<HTMLInputElement>("setting-phone-mode");
   const nextStepsToggle = $<HTMLInputElement>("setting-next-steps");
   nextStepsToggle.addEventListener("change", () =>
     updateSettings({ showNextSteps: nextStepsToggle.checked }),
@@ -137,6 +160,9 @@ export function bindSettings(): void {
   );
   rangeRingsToggle.addEventListener("change", () =>
     updateSettings({ showAttackRangeRings: rangeRingsToggle.checked }),
+  );
+  phoneMode.addEventListener("change", () =>
+    updateSettings({ phoneMode: phoneMode.checked }),
   );
   sound.addEventListener("change", () =>
     updateSettings({ sound: sound.checked }),
@@ -153,6 +179,15 @@ export function bindSettings(): void {
     input.addEventListener("change", () => {
       if (input.checked) updateSettings({ panSpeed: input.value as PanSpeed });
     });
+  for (const input of document.querySelectorAll<HTMLInputElement>(
+    'input[name="territory-display"]',
+  ))
+    input.addEventListener("change", () => {
+      if (input.checked)
+        updateSettings({
+          territoryDisplay: input.value as TerritoryDisplay,
+        });
+    });
   bindGameSpeed((gameSpeed) => updateSettings({ gameSpeed }));
   $("audio").addEventListener("click", () =>
     updateSettings({ sound: !settings().sound }),
@@ -161,9 +196,12 @@ export function bindSettings(): void {
   onSettingsChange((current) => {
     enableAudio(current.sound);
     sound.checked = current.sound;
+    voice.checked = current.voiceAnnouncer;
+    voice.disabled = !current.sound || !voiceAnnouncer.available;
     edgeScroll.checked = current.edgeScroll;
     teamMarkers.checked = current.teamMarkers;
     rangeRingsToggle.checked = current.showAttackRangeRings;
+    phoneMode.checked = current.phoneMode;
     nextStepsToggle.checked = current.showNextSteps;
     for (const { setting, id, apply } of VOLUME_SLIDERS) {
       apply(current[setting]);
@@ -176,6 +214,10 @@ export function bindSettings(): void {
       'input[name="pan-speed"]',
     ))
       input.checked = input.value === current.panSpeed;
+    for (const input of document.querySelectorAll<HTMLInputElement>(
+      'input[name="territory-display"]',
+    ))
+      input.checked = input.value === current.territoryDisplay;
     const button = $("audio");
     button.setAttribute("aria-pressed", String(current.sound));
     button.textContent = current.sound ? "♪" : "♩";

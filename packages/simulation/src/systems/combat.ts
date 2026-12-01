@@ -1,7 +1,13 @@
 import { ignite } from "./flame-burn";
 import { smokeBlocks } from "./smoke";
 import type { DamageObserver } from "../entities";
-import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
+import {
+  TILE,
+  type Entity,
+  type GameState,
+  type Point,
+  type SniperTargetPriority,
+} from "@bac/shared";
 import { applyDamage, escortTarget } from "../entities";
 import { pinOnHit } from "./pin";
 import {
@@ -30,6 +36,7 @@ import { explode } from "./splash";
 import { effectiveAttackDamage, effectiveAttackRange } from "../topography";
 import { spotted } from "./siege";
 import { shotDamage } from "../damage";
+import { weaponCooldown } from "./combat-stim";
 import { isEntrenched } from "./trenches";
 import { reveal } from "./camouflage";
 import {
@@ -38,6 +45,10 @@ import {
   updateGarrisonAttack,
 } from "../garrisons/combat";
 import { weaponSplash } from "../garrisons/weapon-splash";
+import { attackPontoon, nearestEnemyPontoon } from "./pontoons";
+import { isSetUp } from "./weapon-readiness";
+
+export { isSetUp } from "./weapon-readiness";
 
 /** Distance within which an idle combat unit assists a friendly unit taking fire (#509). */
 export const IDLE_ASSIST_RADIUS = 4 * TILE;
@@ -144,7 +155,12 @@ export function nearestEnemy(
   state: GameState,
   entity: Entity,
   range: number,
+  priority: SniperTargetPriority = "nearest",
 ): Entity | undefined {
+  const favored = (target: Entity) =>
+    priority !== "nearest" && DEFINITIONS[target.kind].armor === priority
+      ? 0
+      : 1;
   return state.entities
     .filter(
       (e) =>
@@ -154,7 +170,10 @@ export function nearestEnemy(
           spotted(state, entity.owner, e)),
     )
     .sort(
-      (a, b) => distance(a, entity) - distance(b, entity) || a.id - b.id,
+      (a, b) =>
+        favored(a) - favored(b) ||
+        distance(a, entity) - distance(b, entity) ||
+        a.id - b.id,
     )[0];
 }
 
@@ -279,7 +298,7 @@ export function fireShot(
     weaponState.nextAttack = state.tick + weapon.burst.interval;
   } else {
     delete weaponState.burstShotsFired;
-    weaponState.nextAttack = state.tick + weapon.cooldown;
+    weaponState.nextAttack = state.tick + weaponCooldown(state, attacker);
   }
   event(state, "shot", attacker, target, {
     shooterKind: attacker.kind,
@@ -587,6 +606,14 @@ export function updateCombatUnit(
   ) {
     const shell = nearestEnemyGarrison(state, entity, weapon.range);
     if (shell && attackGarrison(state, entity, shell, observer)) return;
+    if (state.pontoons?.length) {
+      const pontoonTarget = nearestEnemyPontoon(state, entity, weapon.range);
+      if (
+        pontoonTarget &&
+        attackPontoon(state, entity, pontoonTarget, observer)
+      )
+        return;
+    }
   }
   const approach = target && engage(state, entity, target, observer);
   if (target && approach === "unreachable") {
@@ -650,10 +677,3 @@ function returnToPost(
  * since the unit last moved (#253). Derived from the tick, so both players
  * and every order follow the same rule.
  */
-export function isSetUp(
-  state: Readonly<GameState>,
-  entity: Readonly<Entity>,
-): boolean {
-  const setup = DEFINITIONS[entity.kind].setupTicks;
-  return !setup || state.tick - (entity.movedAt ?? state.tick) >= setup;
-}

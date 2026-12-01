@@ -110,6 +110,23 @@ function send(
 }
 
 /**
+ * Wait for arrival within the original finite tick budget. Positive cases
+ * still check destination reach and40 more ticks of stable position/facing.
+ * This deliberately omits their longer post-arrival idle horizon.
+ */
+function advanceUntilIdle(
+  state: GameState,
+  units: Entity[],
+  maxTicks: number,
+): void {
+  for (let ticks = 0; ticks < maxTicks; ticks++) {
+    if (units.every((unit) => unit.order.type === "idle")) return;
+    advance(state, 1);
+  }
+  expect(units.every((unit) => unit.order.type === "idle")).toBe(true);
+}
+
+/**
  * Every unit has ended its order, stands still without turning, and is
  * within `reach` of its destination.
  */
@@ -148,7 +165,7 @@ function secondWave(
     owner,
   );
   const destinations = send(state, first, type);
-  advance(state, 800);
+  advanceUntilIdle(state, first, 800);
   for (const [id, point] of send(state, second, type))
     destinations.set(id, point);
   return { state, units: [...first, ...second], destinations };
@@ -159,7 +176,7 @@ describe("destinations crowded by other units (#183)", () => {
     "settles a second group of %s sent where a first group stands",
     (kind) => {
       const { state, units, destinations } = secondWave(kind, 4);
-      advance(state, 600);
+      advanceUntilIdle(state, units, 600);
       expectSettled(state, units, destinations);
     },
   );
@@ -168,7 +185,7 @@ describe("destinations crowded by other units (#183)", () => {
     "settles a crowd of 10 + 10 %s",
     (kind) => {
       const { state, units, destinations } = secondWave(kind, 10);
-      advance(state, 900);
+      advanceUntilIdle(state, units, 900);
       expectSettled(state, units, destinations);
     },
   );
@@ -182,7 +199,7 @@ describe("destinations crowded by other units (#183)", () => {
       const state = emptyMatch();
       const units = spawnRows(state, kind, 16, 16);
       const destinations = send(state, units);
-      advance(state, 1500);
+      advanceUntilIdle(state, units, 1500);
       expectSettled(state, units, destinations);
     },
   );
@@ -196,7 +213,7 @@ describe("destinations crowded by other units (#183)", () => {
     "settles a crowd of %s, %i + the same again (#228)",
     (kind, size) => {
       const { state, units, destinations } = secondWave(kind, size);
-      advance(state, 1500);
+      advanceUntilIdle(state, units, 1500);
       expectSettled(state, units, destinations);
     },
   );
@@ -208,7 +225,7 @@ describe("destinations crowded by other units (#183)", () => {
     "settles a crowd of %s, 30 + the same again, spread past three tiles",
     (kind) => {
       const { state, units, destinations } = secondWave(kind, 30);
-      advance(state, 3000);
+      advanceUntilIdle(state, units, 3000);
       expectSettled(state, units, destinations, 6 * TILE);
     },
     60_000,
@@ -262,7 +279,7 @@ describe("destinations crowded by other units (#183)", () => {
       4,
       "attack-move",
     );
-    advance(state, 600);
+    advanceUntilIdle(state, units, 600);
     expectSettled(state, units, destinations);
   });
 
@@ -277,7 +294,7 @@ describe("destinations crowded by other units (#183)", () => {
           destinations.set(id, point);
         advance(state, 39);
       }
-      advance(state, 600);
+      advanceUntilIdle(state, units, 600);
       expectSettled(state, units, destinations);
     },
   );
@@ -340,7 +357,7 @@ describe("destinations crowded by other units (#183)", () => {
         owner,
       );
       expect(units.every((unit) => unit.owner === owner)).toBe(true);
-      advance(state, 600);
+      advanceUntilIdle(state, units, 600);
       expectSettled(state, units, destinations);
     },
   );

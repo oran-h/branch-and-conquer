@@ -12,15 +12,26 @@ export function bindSelectionCardHeight(): void {
   const tunnels = card.querySelector<HTMLElement>("#tunnel-panel")!;
   const update = () => {
     const style = getComputedStyle(card);
-    // From the card's top edge to the bottom of the row, wherever the card
-    // is scrolled, plus the padding and border below it.
-    const top = card.getBoundingClientRect().top - card.scrollTop;
-    const bottom =
-      hero.getBoundingClientRect().bottom -
-      top +
-      parseFloat(style.paddingBottom) +
-      parseFloat(style.borderBottomWidth);
+    const heroRect = hero.getBoundingClientRect();
+    const heroSticky = getComputedStyle(hero).position === "sticky";
+    const borderAndPaddingBottom =
+      parseFloat(style.paddingBottom) + parseFloat(style.borderBottomWidth);
+    // Keep the card at least tall enough for #tunnel-panel + .selection-hero.
+    // When .selection-hero is sticky inside a scrolled card, subtract scrollTop
+    // would double-count the scroll offset, so measure layout heights directly.
+    const bottom = heroSticky
+      ? (tunnels.hidden ? 0 : tunnels.offsetHeight) +
+        hero.offsetHeight +
+        parseFloat(style.borderTopWidth) +
+        borderAndPaddingBottom
+      : heroRect.bottom -
+        (card.getBoundingClientRect().top - card.scrollTop) +
+        borderAndPaddingBottom;
     card.style.setProperty("--selection-card-min", `${Math.ceil(bottom)}px`);
+    card.style.setProperty(
+      "--selection-hero-clear",
+      heroSticky ? `${Math.ceil(heroRect.height)}px` : "0px",
+    );
   };
   // The row's size changes with its contents and the window's size tier; the
   // tunnel routes shown above it move it down.

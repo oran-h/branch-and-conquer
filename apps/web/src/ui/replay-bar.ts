@@ -148,6 +148,11 @@ export function bindReplay(battle: BattleScene, toMenu: () => void): void {
     battle.seekReplay(Number(seek.value));
   });
   seek.addEventListener("pointerup", () => (dragging = false));
+  seek.addEventListener("pointercancel", () => {
+    // The preview was abandoned. Resume displaying the replay position.
+    dragging = false;
+    updateReplayUi();
+  });
   seek.addEventListener("blur", () => (dragging = false));
 }
 

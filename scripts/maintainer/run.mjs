@@ -757,6 +757,9 @@ function releaseIO() {
         "--no-autoconfig",
       ]);
     },
+    // Confirm the existing deployment API is readable before beginning a release.
+    // No upload, retry, credential or target change is part of this preflight.
+    preflight: currentVersion,
     version: currentVersion,
     async verifyLive(sha, result) {
       run(process.execPath, [

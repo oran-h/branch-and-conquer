@@ -1,0 +1,95 @@
+/* Phone mode (Settings): only on devices with a touch screen. */
+@media (any-pointer: coarse) {
+  /* A fixed page cannot scroll, rubber-band or pull to refresh while playing.
+     Panels and dialogs still scroll inside themselves. */
+  html.phone-mode,
+  html.phone-mode body {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  /* A two-finger pinch over the in-game panels (top bar, sidebar, overlays on
+     the battlefield, status bar) must not zoom the browser page: pan-x pan-y
+     keeps one-finger scrolling and drops page zoom. :where() adds no
+     specificity, so the battlefield and minimap rules below and in
+     battlefield.css still win. The opening card and the dialogs are left
+     alone, so browser zoom still works there. */
+  :where(html.phone-mode)
+    :where(
+      .topbar,
+      .command-layout,
+      .statusbar,
+      .topbar *,
+      .command-layout *,
+      .statusbar *
+    ) {
+    touch-action: pan-x pan-y;
+  }
+  /* The battlefield owns its touches: no browser pan, zoom or double-tap zoom. */
+  html.phone-mode #game {
+    touch-action: none;
+  }
+  /* A tap leaves :hover on until the next tap elsewhere, which kept the full
+     hint open over the panels below it. Keyboard focus still opens it. */
+  html.phone-mode .topbar-hint.clamped:hover .topbar-hint-full {
+    display: none;
+  }
+  html.phone-mode .topbar-hint.clamped:focus-visible .topbar-hint-full {
+    display: block;
+  }
+}
+
+/* Phone mode, short screen: the opening card and the battlefield overlays.
+   (Phone mode only: the viewport-only rules for the card live in main-menu.css.) */
+@media (max-height: 480px) {
+  /* The pinned Start footer covered the options scrolled behind it. A smaller
+     header and a one-row footer leave more room above it, and sections snap
+     to the top of the overlay, so a section that settles is fully above the
+     footer instead of half under it. */
+  html.phone-mode #start-screen {
+    scroll-snap-type: y proximity;
+    scroll-padding-bottom: 48px;
+  }
+  html.phone-mode #start-screen .start-header,
+  html.phone-mode #start-screen .start-setup-col > .setup-section,
+  html.phone-mode #start-screen .start-battlefield-col,
+  html.phone-mode #start-screen .menu-utility-bar {
+    scroll-snap-align: start;
+  }
+  /* The big title and its intro line only decorate the header here; without
+     them the first screen shows the brand, the Phone mode toggle and the game
+     mode tiles above the footer. */
+  html.phone-mode #start-screen .start-heading-row {
+    display: none;
+  }
+  html.phone-mode #start-screen .start-card {
+    gap: 8px;
+  }
+  html.phone-mode #start-screen .start-cta-block {
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+  }
+  html.phone-mode #start-screen .start-cta-block .setup-summary {
+    flex: 1 1 0;
+    min-width: 0;
+    text-align: left;
+    font-size: 10px;
+  }
+  html.phone-mode #start-screen .start-cta-block .primary-button {
+    flex: 0 0 auto;
+    width: auto;
+    min-width: 190px;
+  }
+  /* The Headquarters button sat on the Events panel; the info stack is on the
+     left, so the button goes to the bottom right of the battlefield. */
+  html.phone-mode .battlefield-actions {
+    left: auto;
+    right: 12px;
+    bottom: 12px;
+    align-items: flex-end;
+  }
+}

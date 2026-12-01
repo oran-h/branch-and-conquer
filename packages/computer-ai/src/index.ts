@@ -57,6 +57,7 @@ import { navyPlan } from "./navy";
 import { frontierPlan } from "./frontier";
 import { planWatchtower } from "./watchtower";
 import { planExtractor } from "./extractor";
+import { planPontoons } from "./pontoons";
 import { planDepotVisits, planRepairDepot } from "./repair-depot";
 import {
   planDefense,
@@ -110,6 +111,7 @@ export {
 } from "./iron-curtain";
 export { WATCHTOWER_FROM_TICK, planWatchtower } from "./watchtower";
 export { EXTRACTOR_FROM_TICK, planExtractor } from "./extractor";
+export { findPontoonSite, planPontoons } from "./pontoons";
 export {
   DEPOT_CALM_TICKS,
   DEPOT_DANGER_RADIUS,
@@ -789,6 +791,12 @@ export class SkirmishOpponent implements OpponentStrategy {
     }
     result.push(...droneCommands(seen, playerId, hq, base));
     result.push(...reconCommands(seen, playerId, hq, enemy, base, result));
+    const idleEscorts = fighters.filter(
+      (f) => f.order.type === "idle" && !busy.has(f.id),
+    );
+    result.push(
+      ...planPontoons(seen, playerId, hq, enemy, surplus, idleEscorts),
+    );
     return withGarrisonPlan(
       seen,
       playerId,

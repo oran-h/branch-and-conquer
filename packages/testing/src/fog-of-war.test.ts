@@ -720,3 +720,108 @@ describe("fog of war: the computer opponent plays fair", () => {
     ).toEqual([]);
   });
 });
+
+describe("fog of war: global creation counters (#849)", () => {
+  it.each([0, 1] as const)(
+    "hides opponent entity and production counter changes from player %i, including during a scan",
+    (observer) => {
+      const hiddenOwner: PlayerId = observer === 0 ? 1 : 0;
+      const setup = () => {
+        const state = createGame(42);
+        // Remove mobile scouts/harvesters so only HQs exist and neither side sees the other.
+        state.entities = state.entities.filter(
+          (e) => e.kind === "headquarters",
+        );
+        state.players[0].credits = 1000;
+        state.players[1].credits = 1000;
+        return state;
+      };
+
+      const baseline = setup();
+      const withHiddenActivity = setup();
+      const hiddenHq = headquarters(withHiddenActivity, hiddenOwner)!;
+
+      // Queue hidden production (advances nextProductionId) and spawn a hidden entity (advances nextId).
+      expect(
+        submitCommand(withHiddenActivity, {
+          type: "produce",
+          playerId: hiddenOwner,
+          tick: withHiddenActivity.tick,
+          headquartersId: hiddenHq.id,
+          kind: "soldier",
+        }).ok,
+      ).toBe(true);
+      step(withHiddenActivity);
+      step(baseline);
+
+      // Finish production of a second hidden unit so nextId advances via production too.
+      advance(withHiddenActivity, DEFINITIONS.soldier.buildTicks);
+      advance(baseline, DEFINITIONS.soldier.buildTicks);
+      spawnEntity(withHiddenActivity, "soldier", hiddenOwner, {
+        x: hiddenHq.x,
+        y: hiddenHq.y,
+      });
+
+      expect(withHiddenActivity.nextId).toBeGreaterThan(baseline.nextId);
+      expect(withHiddenActivity.nextProductionId).toBeGreaterThan(
+        baseline.nextProductionId,
+      );
+
+      const observedBaseline = observe(baseline, observer);
+      const observedHidden = observe(withHiddenActivity, observer);
+      expect(observedBaseline.nextId).toBe(0);
+      expect(observedBaseline.nextProductionId).toBe(0);
+      expect(observedHidden.nextId).toBe(0);
+      expect(observedHidden.nextProductionId).toBe(0);
+      expect(serialize(observedHidden)).toBe(serialize(observedBaseline));
+      expect(hashState(observedHidden)).toBe(hashState(observedBaseline));
+
+      // Active map scan also keeps global counters sanitized.
+      withHiddenActivity.players[observer].scanUntil =
+        withHiddenActivity.tick + 10;
+      baseline.players[observer].scanUntil = baseline.tick + 10;
+      expect(observe(withHiddenActivity, observer).nextId).toBe(0);
+      expect(observe(withHiddenActivity, observer).nextProductionId).toBe(0);
+    },
+  );
+
+  it("keeps owned production IDs, authoritative counters, and snapshot continuation intact", () => {
+    const state = createGame(42);
+    const control = createGame(42);
+    const initialNextId = state.nextId;
+    const initialNextProdId = state.nextProductionId;
+
+    const blueHq = headquarters(state, 0)!;
+    const controlHq = headquarters(control, 0)!;
+    const order = {
+      type: "produce" as const,
+      playerId: 0 as const,
+      tick: state.tick,
+      headquartersId: blueHq.id,
+      kind: "soldier" as const,
+    };
+    expect(submitCommand(state, order).ok).toBe(true);
+    expect(
+      submitCommand(control, { ...order, headquartersId: controlHq.id }).ok,
+    ).toBe(true);
+
+    step(state);
+    step(control);
+
+    expect(state.nextProductionId).toBe(initialNextProdId + 1);
+    const seen = observe(state, 0);
+    expect(seen.nextId).toBe(0);
+    expect(seen.nextProductionId).toBe(0);
+    expect(headquarters(seen, 0)!.queue[0]!.id).toBe(initialNextProdId);
+
+    // Observing never mutates authoritative state or affects snapshot continuation.
+    advance(state, DEFINITIONS.soldier.buildTicks);
+    advance(control, DEFINITIONS.soldier.buildTicks);
+    expect(state.nextId).toBe(initialNextId + 1);
+
+    const restored = restore(serialize(state));
+    advance(restored, 20);
+    advance(control, 20);
+    expect(hashState(restored)).toBe(hashState(control));
+  });
+});

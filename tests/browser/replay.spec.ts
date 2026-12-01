@@ -170,6 +170,31 @@ test("a finished match can be watched again, paused, sped up and sought", async 
     `00:14 of ${clock(end)}`,
   );
 
+  // A cancelled pointer gesture discards its preview without committing
+  // a seek or moving keyboard focus. Inject the cancellation so Chromium
+  // does not depend on a host touch gesture.
+  const touch = { pointerId: 1, pointerType: "touch" };
+  await seek.dispatchEvent("pointerdown", touch);
+  await seek.evaluate((input: HTMLInputElement) => {
+    input.value = "600";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await expect(seek).toHaveValue("600");
+  await expect(page.locator("#replay-time")).toHaveText(
+    `00:30 / ${clock(end)}`,
+  );
+  await seek.dispatchEvent("pointercancel", touch);
+  await expect(seek).toHaveValue("299");
+  await expect(seek).toBeFocused();
+  await expect(seek).toHaveAttribute(
+    "aria-valuetext",
+    `00:14 of ${clock(end)}`,
+  );
+  await expect(page.locator("#replay-time")).toHaveText(
+    `00:14 / ${clock(end)}`,
+  );
+  expect(await replayTick(page)).toBe(299);
+
   // While a pointer drag is held, announce its preview rather than the
   // replay's old position. Ordinary UI updates must not overwrite it.
   const bounds = (await seek.boundingBox())!;

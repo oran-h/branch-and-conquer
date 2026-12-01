@@ -13,13 +13,16 @@ export function activateProductionTab(
   for (const toggle of container.querySelectorAll<HTMLButtonElement>(
     ".production-group-toggle",
   )) {
-    const section = toggle.closest<HTMLElement>(".production-group");
-    if (section?.dataset.group === "ships" && section.hidden) continue;
     const isTarget = toggle === activeToggle;
     const bodyId = toggle.getAttribute("aria-controls");
     toggle.setAttribute("aria-expanded", String(isTarget));
     if (bodyId) $(bodyId).hidden = !isTarget;
   }
+  const activeTab = document.getElementById("production-active-tab");
+  const tabLabel = activeToggle
+    .querySelector(".production-group-label")
+    ?.textContent?.trim();
+  if (activeTab && tabLabel) activeTab.textContent = tabLabel;
   // #558: switching away from the Buildings tab hides the active Build button,
   // so cancel armed building placement just as Escape would.
   if (

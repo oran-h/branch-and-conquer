@@ -1,6 +1,6 @@
 import { TICKS_PER_SECOND, type GameState } from "@bac/shared";
 import { DEFINITIONS, isHarvester } from "@bac/content";
-import { enemyHqStatus } from "../ui/enemy-hq-status";
+import type { EnemyHqStatus } from "../ui/enemy-hq-status";
 
 /**
  * The skirmish "Next steps" checklist (#607): a few hints about the ordinary
@@ -34,9 +34,15 @@ export const ARMY_READY = 8;
 
 /**
  * The checklist for the blue player. `observed` must be the player's own
- * filtered view (see `observe` in the simulation).
+ * filtered view (see `observe` in the simulation). `enemyHq` is the status
+ * the sidebar header shows, carried by `EnemyHqMemory` (#940): a map scan
+ * shows the HQ without exploring its ground, so once the scan ends it leaves
+ * the observation, but finding it stays done and the two panels agree.
  */
-export function nextSteps(observed: Readonly<GameState>): NextStep[] {
+export function nextSteps(
+  observed: Readonly<GameState>,
+  enemyHq: EnemyHqStatus,
+): NextStep[] {
   const own = observed.entities.filter(
     (entity) => entity.owner === PLAYER && entity.health > 0,
   );
@@ -49,7 +55,7 @@ export function nextSteps(observed: Readonly<GameState>): NextStep[] {
   const producing = own.some((entity) => entity.queue.length > 0);
   const creditsPiling = credits >= UNSPENT_CREDITS && !producing;
 
-  const hqFound = enemyHqStatus(observed).kind !== "unknown";
+  const hqFound = enemyHq.kind !== "unknown";
 
   const army = own.filter(
     (entity) => DEFINITIONS[entity.kind].behavior === "combat",

@@ -79,7 +79,7 @@ pnpm test:browser
 pnpm test:production
 ```
 
-Play your change as well. Use `pnpm benchmark` for performance work and `pnpm test:match` for the longer, real-time match check. Build and testing details are in [the testing guide](docs/testing.md).
+Play your change as well. Use `pnpm benchmark` for performance work. `pnpm test:match` runs the accelerated complete-match check; `pnpm test:soak` is the optional longer real-time diagnostic. The required browser commands share a ten-minute budget per verified revision; that does not bound the full review and release. Build and testing details are in [the testing guide](docs/testing.md).
 
 ## Play
 
@@ -98,6 +98,7 @@ Harvesters collect crystals and deliver them automatically. Use the command pane
 | Right click ground, enemy, or crystals | Move, attack, or harvest                           |
 | Right click a friendly Harvester       | Escort it with selected combat units               |
 | Place mine (one Sentinel selected)     | Spend 50 credits to mark its current tile          |
+| Units selected → ⚡ Stim button, or K  | Combat Stim: they fire 1.3× faster for 10 s        |
 | Headquarters → Build Turret → click    | Build a turret near your base (270 credits)        |
 | Headquarters → Build Sniper Tower      | A long-range tower near your base (300 credits)    |
 | Headquarters → Build Iron Dome         | An anti-air battery near your base (300 credits)   |
@@ -113,6 +114,7 @@ Harvesters collect crystals and deliver them automatically. Use the command pane
 | Headquarters selected + R / T / C      | Queue a Sentinel / Tank / Harvester                |
 | Headquarters selected + F / Q / Z      | Place or cancel a Turret / Sniper Tower / Port     |
 | G                                      | Select all combat units                            |
+| N / Shift + N                          | Switch to the next / previous single combat unit   |
 | Shift + 1–9 / 1–9                      | Save / select a control group                      |
 | 1–9 twice quickly                      | Select a control group and centre on it            |
 | WASD or arrows / mouse wheel           | Pan / zoom                                         |
@@ -120,6 +122,7 @@ Harvesters collect crystals and deliver them automatically. Use the command pane
 | Double-click the minimap               | Move the camera there and zoom in to a close-up    |
 | E or Patrol, then click the minimap    | Attack-move or patrol to that point                |
 | H / Escape                             | Select and focus headquarters / clear selection    |
+| U                                      | Centre on the latest attack or loss (last 30 s)    |
 | B                                      | Return to the view left by H or Headquarters       |
 | Space                                  | Pause; restart is available in the pause panel     |
 

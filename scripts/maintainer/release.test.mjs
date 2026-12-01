@@ -34,6 +34,7 @@ function fixture(t) {
     main: async () => head,
     live: async () => ({ revision: live }),
     archived: async (sha) => archived.has(sha),
+    preflight: async () => versionId,
     verify: async (sha) => {
       calls.push("verify");
       return { main: sha, buildDigest: "d".repeat(64) };
@@ -241,4 +242,63 @@ test("unavailable local verification defers publication without quarantining sou
   assert.equal(f.ledger.state.mode, "frozen");
   assert.deepEqual(f.ledger.state.quarantined, [next]);
   assert.equal(f.live(), old);
+});
+
+test("control-plane unavailability before deployment preserves active and recovery ledgers", async (t) => {
+  for (const recovery of [false, true]) {
+    const f = fixture(t);
+    if (recovery) {
+      f.ledger.save(
+        "incident",
+        freezeRelease(f.ledger.state, next, "Provider outage", true),
+      );
+      f.head(fixed);
+    }
+    const before = structuredClone(f.ledger.state);
+    f.io.preflight = async () => {
+      f.calls.push("preflight");
+      throw new Error("Cloudflare control plane: 503 no healthy upstream");
+    };
+    await assert.rejects(
+      publishRelease(f.io, { recovery }),
+      /503 no healthy upstream/,
+    );
+    assert.deepEqual(f.calls, ["preflight"]);
+    assert.deepEqual(f.ledger.state, before);
+    assert.equal(f.live(), old);
+    assert.deepEqual(new ReleaseLedger(f.directory).state, before);
+  }
+});
+
+test("deployment readiness is checked before verification and upload", async (t) => {
+  const f = fixture(t);
+  f.io.preflight = async () => {
+    f.calls.push("preflight");
+    return versionId;
+  };
+  assert.equal((await publishRelease(f.io)).status, "published");
+  assert.deepEqual(f.calls, [
+    "preflight",
+    "verify",
+    "deploy",
+    "verify-live",
+    "capture",
+    "archive",
+  ]);
+});
+
+test("a live pending gallery skips the deployment readiness preflight", async (t) => {
+  const f = fixture(t),
+    capture = f.io.capture;
+  f.io.capture = async () => {
+    throw new Error("Capture interrupted");
+  };
+  await assert.rejects(publishRelease(f.io), /Capture interrupted/);
+  f.calls.length = 0;
+  f.io.capture = capture;
+  f.io.preflight = async () => {
+    throw new Error("Control plane unavailable");
+  };
+  assert.equal((await publishRelease(f.io)).status, "published");
+  assert.deepEqual(f.calls, ["verify", "verify-live", "capture", "archive"]);
 });

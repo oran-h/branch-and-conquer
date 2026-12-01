@@ -53,6 +53,8 @@ import artillery0 from "./artillery-0.png";
 import artillery1 from "./artillery-1.png";
 import bulldozer0 from "./bulldozer-0.png";
 import bulldozer1 from "./bulldozer-1.png";
+import pontoonBridgelayer0 from "./pontoon-bridgelayer-0.png";
+import pontoonBridgelayer1 from "./pontoon-bridgelayer-1.png";
 import turret0 from "./turret-0.png";
 import turret1 from "./turret-1.png";
 import sniperTower0 from "./sniper-tower-0.png";
@@ -290,6 +292,16 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
     displaySize: 138,
     origin: { x: 0.5, y: 0.588 },
     height: 40,
+    silhouette: true,
+  },
+  "pontoon-bridgelayer": {
+    urls: { 0: pontoonBridgelayer0, 1: pontoonBridgelayer1 },
+    frame: 144,
+    directional: true,
+    standing: false,
+    displaySize: 146,
+    origin: { x: 0.5, y: 0.5886 },
+    height: 42,
     silhouette: true,
   },
   // The Attack Helicopter (#328). The game lifts it to its flying height and
@@ -626,6 +638,20 @@ export const PORTRAIT_KINDS: readonly EntityKind[] = [
   "iron-dome",
   "refinery",
   "machine-gunner",
+  "scout",
+  "attack-dog",
+  "flak-truck",
+  "uav",
+  "troop-transport",
+  "wall",
+  "storm-beacon",
+  "observation-tower",
+  "crystal-extractor",
+  "engineer",
+  "attack-jeep",
+  "jet-ski",
+  "warship",
+  "thief",
 ];
 
 export const PORTRAIT_SHEET = {

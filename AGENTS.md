@@ -30,6 +30,13 @@ Help students build an amazing game with as few bugs as possible. They can add f
 - Keep base-wide buildings, abilities, and upgrades in their centralized command panel tabs with uniform square tiles and portraits/SVG artwork; keep `.order-actions` hidden when only HQ is selected and avoid duplicate controls.
 - Preserve usable, scroll-free outer desktop layouts at `1366×768` and `1920×1080` for the Start Screen and Command Panel (relying on bounded internal scrolling when a sub-list overflows), and inspect screenshots alongside relevant existing browser tests (`tests/browser/hud-layout.spec.ts`, `tests/browser/production-menu.spec.ts`, `tests/browser/dialog-layout.spec.ts`) for UI changes.
 
+## PBR asset compliance
+
+- New or changed units, buildings, upgrades, or visual assets must follow the Render Studio PBR contract in `docs/pbr-integration.md` and `tools/art-registry/contract.mjs` (42° battlefield sheets, 24° hero portraits where required, both team variants).
+- Register every new `EntityKind` in the art registry, bake through the approved pipeline, wire `apps/web/src/art/units3d`, and run `pnpm art:verify` (also covered by `pnpm test`).
+- Do not treat silent 2D `PRESENTATION` canvas drawing as final compliance. Pending or legacy paths need an explicit exception record in the registry; do not invent exceptions for convenience.
+- Include relevant screenshots and list art:verify / ownership checks in the PR.
+
 ## Validation and review
 
 - Run `pnpm check` before handoff. Run `pnpm test:browser` and `pnpm test:production` after building, and inspect the game for gameplay or interface changes. The longer `pnpm test:match` is available when validating a complete match is relevant.

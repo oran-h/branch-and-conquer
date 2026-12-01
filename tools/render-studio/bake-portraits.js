@@ -17,10 +17,19 @@ import {
   buildPbrPort,
   buildPbrRefinery,
   buildPbrSniperTower,
+  buildPbrStrikeDrone,
   buildPbrTunnelEntrance,
   buildPbrTurret,
 } from "./roster-3d.js";
+import {
+  buildAttackDog,
+  buildCrystalExtractor,
+  buildEngineer,
+  buildObservationTower,
+  buildTroopTransport,
+} from "../sprite-baker/procedural.js";
 import { loadTacticalSoldier } from "./soldier-rig.js";
+import { buildJetSki, buildWarship, navalMaterials } from "./naval-3d.js";
 
 /** Adds 3D main & tail rotor blades to Attack Helicopter for its UI portrait. */
 function withHelicopterRotors(heli, mats) {
@@ -75,6 +84,211 @@ function withIronDomeDish(dome, mats) {
   dish.position.set(0.78, 1.88, -0.2);
   dome.add(dish);
   return dome;
+}
+
+/** Applies team PBR armor finish to procedural `_Paint` materials. */
+function withTeamPaint(obj, mats) {
+  obj.traverse((node) => {
+    if (!node.isMesh) return;
+    if (node.material?.name?.endsWith("_Paint")) node.material = mats.blueArmor;
+  });
+  return obj;
+}
+
+/** The open Jeep gains its rear machine-gun mount in the portrait. */
+function buildAttackJeepPortrait(mats) {
+  const jeep = withTeamPaint(buildTroopTransport(), mats);
+  const mount = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.045, 0.045, 0.2, 12),
+    mats.steelMid,
+  );
+  mount.position.set(0, 0.39, -0.23);
+  jeep.add(mount);
+  const gun = new THREE.Mesh(
+    new THREE.BoxGeometry(0.07, 0.07, 0.38),
+    mats.steelMid,
+  );
+  gun.position.set(0, 0.51, -0.02);
+  jeep.add(gun);
+  return jeep;
+}
+
+/** Armored 4x4 AA Flak Truck with twin elevated autocannon barrels. */
+function buildPbrFlakTruck(mats) {
+  const g = new THREE.Group();
+  const hull = new THREE.Mesh(
+    new THREE.BoxGeometry(1.1, 0.34, 1.9),
+    mats.blueArmor,
+  );
+  hull.position.set(0, 0.42, 0);
+  g.add(hull);
+  const cab = new THREE.Mesh(
+    new THREE.BoxGeometry(1.02, 0.46, 0.7),
+    mats.blueArmor,
+  );
+  cab.position.set(0, 0.78, 0.56);
+  g.add(cab);
+  const windshield = new THREE.Mesh(
+    new THREE.BoxGeometry(0.86, 0.22, 0.08),
+    mats.visorGold,
+  );
+  windshield.position.set(0, 0.84, 0.9);
+  g.add(windshield);
+  for (const wx of [-0.56, 0.56]) {
+    for (const wz of [-0.58, 0.54]) {
+      const wheel = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.26, 0.26, 0.18, 14),
+        mats.rubberDark,
+      );
+      wheel.rotation.z = Math.PI / 2;
+      wheel.position.set(wx, 0.26, wz);
+      g.add(wheel);
+    }
+  }
+  const turret = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.36, 0.44, 0.32, 12),
+    mats.gunmetal,
+  );
+  turret.position.set(0, 0.74, -0.34);
+  g.add(turret);
+  for (const bx of [-0.14, 0.14]) {
+    const barrel = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.055, 0.065, 1.05, 10),
+      mats.steelLight,
+    );
+    barrel.rotation.x = Math.PI / 3.1;
+    barrel.position.set(bx, 1.08, -0.02);
+    g.add(barrel);
+  }
+  return g;
+}
+
+/** Reinforced concrete & steel defensive wall barrier with team stripe. */
+function buildPbrWall(mats) {
+  const g = new THREE.Group();
+  const base = new THREE.Mesh(
+    new THREE.BoxGeometry(1.6, 0.28, 0.76),
+    mats.gunmetal,
+  );
+  base.position.set(0, 0.14, 0);
+  g.add(base);
+  const body = new THREE.Mesh(
+    new THREE.BoxGeometry(1.48, 0.72, 0.52),
+    mats.concrete,
+  );
+  body.position.set(0, 0.58, 0);
+  g.add(body);
+  const stripe = new THREE.Mesh(
+    new THREE.BoxGeometry(1.52, 0.18, 0.56),
+    mats.blueArmor,
+  );
+  stripe.position.set(0, 0.72, 0);
+  g.add(stripe);
+  for (const px of [-0.52, 0, 0.52]) {
+    const merlon = new THREE.Mesh(
+      new THREE.BoxGeometry(0.34, 0.22, 0.56),
+      mats.gunmetal,
+    );
+    merlon.position.set(px, 1.04, 0);
+    g.add(merlon);
+  }
+  return g;
+}
+
+/** Hooded infiltrator with a team scarf and a visible loot sack. */
+function buildPbrThief(mats) {
+  const group = new THREE.Group();
+  const coat = new THREE.MeshStandardMaterial({
+    color: 0x58656b,
+    roughness: 0.88,
+    metalness: 0.08,
+  });
+  const hood = new THREE.MeshStandardMaterial({
+    color: 0x354149,
+    roughness: 0.95,
+  });
+  const sack = new THREE.MeshStandardMaterial({
+    color: 0xd0ab65,
+    roughness: 0.92,
+  });
+  const add = (geometry, material, x, y, z) => {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(x, y, z);
+    group.add(mesh);
+    return mesh;
+  };
+  add(new THREE.BoxGeometry(0.72, 0.86, 0.38), coat, 0, 0.99, 0);
+  add(new THREE.BoxGeometry(0.46, 0.52, 0.06), mats.blueArmor, 0, 1.03, 0.23);
+  for (const side of [-1, 1]) {
+    const leg = add(
+      new THREE.CylinderGeometry(0.12, 0.13, 0.7, 10),
+      hood,
+      side * 0.19,
+      0.36,
+      0,
+    );
+    leg.rotation.x = side * 0.16;
+    const arm = add(
+      new THREE.CylinderGeometry(0.1, 0.12, 0.72, 10),
+      coat,
+      side * 0.45,
+      1.08,
+      0.03,
+    );
+    arm.rotation.z = side * 0.28;
+  }
+  add(new THREE.SphereGeometry(0.3, 16, 12), hood, 0, 1.67, 0.01);
+  add(new THREE.BoxGeometry(0.45, 0.15, 0.08), mats.blueArmor, 0, 1.59, 0.27);
+  add(new THREE.BoxGeometry(0.56, 0.12, 0.4), mats.blueArmor, 0, 1.37, 0);
+  add(new THREE.SphereGeometry(0.36, 16, 12), sack, 0.43, 0.92, 0.28);
+  add(new THREE.CylinderGeometry(0.11, 0.16, 0.18, 10), sack, 0.43, 1.25, 0.28);
+  add(
+    new THREE.BoxGeometry(0.36, 0.06, 0.05),
+    mats.visorGold,
+    0.43,
+    0.94,
+    0.63,
+  );
+  return group;
+}
+
+/** Weather-control Storm Beacon pylon with coils and glowing orb. */
+function buildPbrStormBeacon(mats) {
+  const g = new THREE.Group();
+  const plinth = new THREE.Mesh(
+    new THREE.BoxGeometry(1.3, 0.28, 1.3),
+    mats.gunmetal,
+  );
+  plinth.position.set(0, 0.14, 0);
+  g.add(plinth);
+  const core = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.36, 0.52, 0.9, 10),
+    mats.blueArmor,
+  );
+  core.position.set(0, 0.7, 0);
+  g.add(core);
+  const mast = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.12, 0.18, 1.2, 10),
+    mats.steelLight,
+  );
+  mast.position.set(0, 1.55, 0);
+  g.add(mast);
+  for (const ry of [1.28, 1.58, 1.88]) {
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.34, 0.05, 8, 18),
+      mats.cyanGlow,
+    );
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(0, ry, 0);
+    g.add(ring);
+  }
+  const orb = new THREE.Mesh(
+    new THREE.SphereGeometry(0.22, 14, 14),
+    mats.cyanGlow,
+  );
+  orb.position.set(0, 2.24, 0);
+  g.add(orb);
+  return g;
 }
 
 /**
@@ -228,6 +442,92 @@ const PORTRAIT_BUILDERS = [
     yaw: 0.55,
     pitch: 14,
     cropBottom: 0.06,
+  },
+  {
+    key: "scout",
+    infantry: true,
+    yaw: 0.5,
+    pitch: 20,
+    cropBottom: 0.24,
+  },
+  {
+    key: "attack-dog",
+    build: (m) => withTeamPaint(buildAttackDog(), m),
+    yaw: 0.72,
+    pitch: 22,
+  },
+  {
+    key: "flak-truck",
+    build: (m) => buildPbrFlakTruck(m),
+    yaw: 0.76,
+    pitch: 26,
+  },
+  {
+    key: "uav",
+    build: (m) => buildPbrStrikeDrone(m),
+    yaw: 0.72,
+    pitch: 26,
+  },
+  {
+    key: "troop-transport",
+    build: (m) => withTeamPaint(buildTroopTransport(), m),
+    yaw: 0.74,
+    pitch: 26,
+  },
+  {
+    key: "wall",
+    build: (m) => buildPbrWall(m),
+    yaw: 0.55,
+    pitch: 26,
+  },
+  {
+    key: "storm-beacon",
+    build: (m) => buildPbrStormBeacon(m),
+    yaw: 0.58,
+    pitch: 24,
+  },
+  {
+    key: "observation-tower",
+    build: (m) => withTeamPaint(buildObservationTower(), m),
+    yaw: 0.62,
+    pitch: 26,
+  },
+  {
+    key: "crystal-extractor",
+    build: (m) => withTeamPaint(buildCrystalExtractor(), m),
+    yaw: 0.62,
+    pitch: 26,
+  },
+  {
+    key: "engineer",
+    build: (m) => withTeamPaint(buildEngineer(), m),
+    yaw: 0.52,
+    pitch: 20,
+  },
+  {
+    key: "attack-jeep",
+    build: (m) => buildAttackJeepPortrait(m),
+    yaw: 0.74,
+    pitch: 26,
+  },
+  {
+    key: "jet-ski",
+    build: (_m, team) => buildJetSki(navalMaterials(team)),
+    yaw: 0.72,
+    pitch: 30,
+  },
+  {
+    key: "warship",
+    build: (_m, team) => buildWarship(navalMaterials(team)),
+    yaw: 0.82,
+    pitch: 28,
+  },
+  {
+    key: "thief",
+    build: (m) => buildPbrThief(m),
+    yaw: 0.58,
+    pitch: 20,
+    cropBottom: 0.16,
   },
 ];
 
@@ -388,7 +688,7 @@ async function run() {
               portraitMode: true,
             })
           ).pivot
-        : build(mats);
+        : build(mats, team);
       obj.rotation.y = yaw;
       scene.add(obj);
       obj.updateMatrixWorld(true);

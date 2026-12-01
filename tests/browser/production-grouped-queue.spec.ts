@@ -52,7 +52,11 @@ test("a five-unit batch fills the queue with one row and counts down as units fi
         count === 1 ? "Sentinel" : `Sentinel X${count}`,
       );
   }
-  await expect(page.locator("#queue .empty-queue")).toBeVisible();
+  // The command panel reclaims the empty queue's height for the roster.
+  await expect(page.locator("#queue .empty-queue")).toHaveText(
+    "Queue a unit to reinforce your base.",
+  );
+  await expect(page.locator("#queue")).toHaveClass(/\bis-empty\b/);
 });
 
 test("mixed orders retain their build order and cancel the newest order of the chosen type", async ({

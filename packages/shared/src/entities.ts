@@ -19,6 +19,7 @@ export type EntityKind =
   | "tunnel-entrance"
   | "medic"
   | "bulldozer"
+  | "pontoon-bridgelayer"
   | "rpg-soldier"
   | "grenadier"
   | "cryo-trooper"
@@ -76,6 +77,15 @@ export type RallyCategory = "infantry" | "vehicles";
 export type Layer = "ground" | "air";
 
 /** A damage upgrade bought for individual units (see `UNIT_UPGRADES`). */
+/** Optional player-selected fire priority for Sniper Towers. */
+export type SniperTargetPriority = "nearest" | "light" | "heavy";
+
+export function isSniperTargetPriority(
+  value: unknown,
+): value is SniperTargetPriority {
+  return value === "nearest" || value === "light" || value === "heavy";
+}
+
 export type UnitUpgradeKind = "tank-cannon" | "siege-shells";
 
 /**
@@ -121,6 +131,7 @@ export interface UnitDefinition {
     | "defense"
     | "beacon"
     | "clear"
+    | "bridge"
     | "intercept"
     | "transport"
     | "extract"
@@ -281,7 +292,8 @@ export type Order =
       depositId: number | null;
       delivery?: { buildingId: number; destination: Point };
     }
-  | { type: "clear"; tileX: number; tileY: number };
+  | { type: "clear"; tileX: number; tileY: number }
+  | { type: "build-pontoon"; tileX: number; tileY: number };
 
 export interface Production {
   id: number;
@@ -327,6 +339,8 @@ export interface PassageMove {
 }
 
 export interface Entity extends Point {
+  /** Missing means nearest (compatible with old match snapshots). */
+  sniperTargetPriority?: SniperTargetPriority;
   /** The one-time Fortification health increase has been applied. */
   fortificationApplied?: true;
   /** Private one-shot squad trigger. Absent means ordinary combat. */
@@ -459,6 +473,11 @@ export interface Entity extends Point {
   retaliationPost?: Point & { returnTicks?: number };
   /** Ticks accumulated toward clearing the current obstacle tile. */
   clearProgress: number;
+  /**
+   * First tick at which a Combat Stim boost (#349) no longer applies. Absent
+   * on a unit that was never boosted, so older snapshots load unchanged.
+   */
+  stimUntil?: number;
   /**
    * The tick at which this unit's bought damage upgrade takes effect; absent
    * until one is bought. Before that tick the unit is still upgrading.

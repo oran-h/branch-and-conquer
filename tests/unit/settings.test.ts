@@ -31,6 +31,7 @@ test("valid preferences survive saving and a fresh load, with legacy sound migra
   expect(loadSettings(store).sound).toBe(false);
   const value = {
     sound: true,
+    voiceAnnouncer: false,
     volume: 35,
     musicVolume: 20,
     combatVolume: 0,
@@ -42,6 +43,8 @@ test("valid preferences survive saving and a fresh load, with legacy sound migra
     showNextSteps: false,
     teamMarkers: true,
     showAttackRangeRings: false,
+    territoryDisplay: "minimal" as const,
+    phoneMode: true,
   };
   saveSettings(value, store);
   expect(loadSettings(store)).toEqual(value);
@@ -79,6 +82,16 @@ test("the next-steps checklist (#607) is on unless the player turned it off", ()
   expect(parseSettings({ volume: 35 }).showNextSteps).toBe(true);
   expect(parseSettings({ showNextSteps: false }).showNextSteps).toBe(false);
   expect(parseSettings({ showNextSteps: "no" }).showNextSteps).toBe(true);
+});
+test("territory display (#950) defaults to standard and rejects unknown values", () => {
+  expect(DEFAULT_SETTINGS.territoryDisplay).toBe("standard");
+  expect(parseSettings({ volume: 35 }).territoryDisplay).toBe("standard");
+  expect(parseSettings({ territoryDisplay: "hidden" }).territoryDisplay).toBe(
+    "hidden",
+  );
+  expect(parseSettings({ territoryDisplay: "loud" }).territoryDisplay).toBe(
+    "standard",
+  );
 });
 test.each([
   [NaN, 100],
@@ -129,6 +142,7 @@ test("wrong field types do not override defaults or the legacy sound choice", ()
     parseSettings(
       {
         sound: "yes",
+        voiceAnnouncer: "no",
         volume: "5",
         panSpeed: "turbo",
         showControlHints: 0,
@@ -171,6 +185,15 @@ test.each(["slow", "normal", "fast"] as const)(
     expect(GAME_SPEED_FACTORS[gameSpeed]).toBeGreaterThan(0);
   },
 );
+test("settings saved before the voice announcer keep their choices and enable it", () => {
+  const older = { sound: false, volume: 40, panSpeed: "slow" };
+  expect(parseSettings(older)).toEqual({
+    ...DEFAULT_SETTINGS,
+    ...older,
+    voiceAnnouncer: true,
+  });
+  expect(parseSettings({ voiceAnnouncer: false }).voiceAnnouncer).toBe(false);
+});
 
 // Old style choices are retired; other preferences must survive the transition.
 test.each(["classic", "realistic"])(
@@ -213,3 +236,8 @@ test.each(["classic", "realistic"])(
     expect(loadSettings(store)).toEqual(migrated);
   },
 );
+test("phone mode is off unless a stored value is exactly true", () => {
+  expect(parseSettings({}).phoneMode).toBe(false);
+  expect(parseSettings({ phoneMode: "yes" }).phoneMode).toBe(false);
+  expect(parseSettings({ phoneMode: true }).phoneMode).toBe(true);
+});

@@ -23,9 +23,7 @@ let endWorld: Point | null = null;
 let attackMove = false;
 let queued = false;
 
-registerTargeting("line-deploy", () => {
-  cancelLineDeploy();
-});
+registerTargeting("line-deploy", cancelLineDeploy, () => phase !== "idle");
 
 export function lineDeployPhase(): LineDeployPhase {
   return phase;

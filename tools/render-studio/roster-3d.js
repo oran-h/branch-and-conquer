@@ -416,6 +416,36 @@ export function buildPbrBulldozer(mats) {
   return group;
 }
 
+export function buildPbrPontoonBridgelayer(mats) {
+  const group = new THREE.Group();
+  const { box, cyl } = makeHelpers(group);
+  // Heavy tracked engineering chassis
+  for (const sx of [-0.72, 0.72]) {
+    box(0.38, 0.36, 2.18, mats.rubberDark, sx, 0.2, 0);
+    for (let wz = -0.92; wz <= 0.92; wz += 0.36) {
+      cyl(0.14, 0.14, 0.41, 12, mats.steelMid, sx, 0.18, wz, 0, 0, Math.PI / 2);
+    }
+    box(0.42, 0.12, 2.24, mats.oliveHull, sx, 0.42, 0);
+  }
+  // Armored lower hull + front team-colored cab
+  box(1.16, 0.48, 2.04, mats.oliveHull, 0, 0.56, -0.02);
+  box(1.06, 0.44, 0.74, mats.blueArmor, 0, 0.96, 0.58);
+  box(0.92, 0.2, 0.12, mats.visorGold, 0, 1.02, 0.96);
+  // Hydraulic deployment boom + folded modular pontoon sections
+  for (const bx of [-0.52, 0.52]) {
+    box(0.14, 0.22, 1.56, mats.steelMid, bx, 0.9, -0.34);
+  }
+  // Lower + upper folded pontoon deck sections with side pontoons
+  box(1.24, 0.26, 1.52, mats.tanArmor, 0, 1.1, -0.32);
+  box(1.18, 0.22, 1.46, mats.oliveHull, 0, 1.36, -0.3);
+  for (const px of [-0.56, 0.56]) {
+    box(0.16, 0.14, 1.44, mats.blueArmorDark, px, 1.24, -0.3);
+  }
+  // Rear hydraulic launch hinge
+  cyl(0.1, 0.1, 1.18, 10, mats.gunmetal, 0, 0.86, -1.04, 0, 0, Math.PI / 2);
+  return group;
+}
+
 /* ============================================================================
  * 3. AIR & NAVAL (4)
  * ==========================================================================*/

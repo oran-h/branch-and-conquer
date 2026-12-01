@@ -106,7 +106,10 @@ describe("Iron Dome interception effect", () => {
   it("draws a trail from the dome's tubes to the plane and a fireball on it", () => {
     const { state, dome, event } = shotDown();
     const calls = render(state);
-    expect(playFiringSound).toHaveBeenCalledExactlyOnceWith("iron-dome");
+    expect(playFiringSound).toHaveBeenCalledExactlyOnceWith(
+      "iron-dome",
+      expect.any(Object),
+    );
     const planeX = event.to.x * scale,
       planeY = strikePlaneY(event.to.y * scale);
     const trail = calls.find((c) => c.method === "lineBetween")!.args;
@@ -152,7 +155,10 @@ describe("Iron Dome interception effect", () => {
       expect(redacted.entityId).toBe(HIDDEN_SOURCE);
       expect(redacted.from).toEqual(redacted.to);
       const calls = render(seen);
-      expect(playFiringSound).toHaveBeenCalledExactlyOnceWith(undefined);
+      expect(playFiringSound).toHaveBeenCalledExactlyOnceWith(
+        undefined,
+        expect.any(Object),
+      );
       expect(calls.some((c) => c.method === "lineBetween")).toBe(false);
       const planeX = event.to.x * scale,
         planeY = strikePlaneY(event.to.y * scale);

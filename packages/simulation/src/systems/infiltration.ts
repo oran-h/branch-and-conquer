@@ -111,6 +111,19 @@ export function applyInfiltrate(
 }
 
 /**
+ * Whether `point` is close enough to `refinery` for a Thief to steal (#830):
+ * within one tile of its edge. The selection panel uses the same reach to
+ * tell a waiting Thief from one still on its way (#867).
+ */
+export function besideRefinery(
+  refinery: Readonly<Entity>,
+  point: { x: number; y: number },
+): boolean {
+  const reach = DEFINITIONS[refinery.kind].radius + TILE;
+  return Math.hypot(point.x - refinery.x, point.y - refinery.y) <= reach;
+}
+
+/**
  * A Thief under an infiltrate order (#830), in its own update and so in
  * stable entity order. It walks to the Refinery's edge. There the Refinery
  * is checked again: if it was destroyed, captured by the Thief's side or
@@ -130,9 +143,7 @@ export function approachInfiltration(state: GameState, thief: Entity): void {
     setOrder(thief, { type: "idle" });
     return;
   }
-  const reach = DEFINITIONS[refinery.kind].radius + TILE;
-  const beside = (p: { x: number; y: number }) =>
-    Math.hypot(p.x - refinery.x, p.y - refinery.y) <= reach;
+  const beside = (p: { x: number; y: number }) => besideRefinery(refinery, p);
   if (!beside(thief)) {
     if (
       moveIntoArea(state, thief, `infiltrate:${id}`, beside) === "unreachable"

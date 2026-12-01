@@ -7,8 +7,12 @@ import {
   isUnitUpgradeKind,
   isUpgradeKind,
 } from "@bac/content";
-import { validScatteredTargets } from "@bac/simulation";
 import {
+  isSandboxOpponentSetting,
+  validScatteredTargets,
+} from "@bac/simulation";
+import {
+  isSniperTargetPriority,
   TILE,
   type GameCommand,
   type GameState,
@@ -29,6 +33,8 @@ type FieldRule =
   | "optionalId"
   | "ids"
   | "optionalBoolean"
+  | "optionalTrue"
+  | "optionalSandboxOpponent"
   | "point"
   | "optionalPoint"
   | "tileX"
@@ -40,6 +46,7 @@ type FieldRule =
   | "unitKind"
   | "constructibleKind"
   | "upgrade"
+  | "sniperPriority"
   | "unitUpgrade"
   | "rallyCategory"
   | "optionalRallyCategory";
@@ -62,6 +69,7 @@ const COMMAND_SHAPES: {
   "build-tunnel": { start: "tunnelTile", end: "tunnelTile" },
   "enter-tunnel": { entityIds: "ids", entranceId: "id" },
   "place-mine": { sentinelId: "id" },
+  "combat-stim": { entityIds: "ids" },
   "base-blast": { headquartersId: "id" },
   "storm-strike": { beaconId: "id", tileX: "tileX", tileY: "tileY" },
   "dig-trench": { sentinelId: "id", tileX: "tileX", tileY: "tileY" },
@@ -93,6 +101,7 @@ const COMMAND_SHAPES: {
   escort: { entityIds: "ids", targetId: "id" },
   harvest: { entityIds: "ids", depositId: "id" },
   "clear-obstacle": { entityIds: "ids", tileX: "tileX", tileY: "tileY" },
+  "build-pontoon": { entityIds: "ids", tileX: "tileX", tileY: "tileY" },
   "return-cargo": { harvesterId: "id" },
   board: { entityIds: "ids", transportId: "id" },
   "enter-repair-depot": { entityIds: "ids", depotId: "id" },
@@ -115,12 +124,19 @@ const COMMAND_SHAPES: {
   "cancel-build": { buildingId: "id" },
   repair: { buildingId: "id" },
   research: { headquartersId: "id", upgrade: "upgrade" },
+  "sniper-priority": { buildingId: "id", priority: "sniperPriority" },
   "set-rally": {
     headquartersId: "id",
     destination: "point",
     category: "optionalRallyCategory",
   },
   "clear-rally": { headquartersId: "id", category: "rallyCategory" },
+  // A Sandbox is never saved (#725); the shape keeps the table complete.
+  "sandbox-settings": {
+    opponent: "optionalSandboxOpponent",
+    unlimitedCredits: "optionalBoolean",
+    revealMap: "optionalTrue",
+  },
 };
 
 const int = (value: unknown, min = 0): value is number =>
@@ -144,6 +160,10 @@ function fieldOk(rule: FieldRule, value: unknown, state: GameState): boolean {
       );
     case "optionalBoolean":
       return value === undefined || typeof value === "boolean";
+    case "optionalTrue":
+      return value === undefined || value === true;
+    case "optionalSandboxOpponent":
+      return value === undefined || isSandboxOpponentSetting(value);
     case "point":
       // A world position inside the battlefield, as validateCommand requires.
       return (
@@ -211,6 +231,8 @@ function fieldOk(rule: FieldRule, value: unknown, state: GameState): boolean {
       return isConstructibleKind(value);
     case "upgrade":
       return isUpgradeKind(value);
+    case "sniperPriority":
+      return isSniperTargetPriority(value);
     case "unitUpgrade":
       return isUnitUpgradeKind(value);
   }

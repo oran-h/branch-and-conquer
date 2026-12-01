@@ -38,6 +38,7 @@ jobs:
         with:
           ref: main
           persist-credentials: false
+          sparse-checkout: scripts/maintainer
       - name: Verify the exact head and base against a maintainer receipt
         env:
           GH_TOKEN: ${{ github.token }}
