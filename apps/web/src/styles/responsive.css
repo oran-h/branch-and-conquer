@@ -343,3 +343,29 @@
     gap: 20px;
   }
 }
+/* While More orders is open the production tabs collapse to one row; a tighter
+   tray keeps that row and the minimap in reach on short windows. */
+@media (max-height: 999px) {
+  .more-orders-panel {
+    margin-top: 4px;
+    padding: 5px 6px 6px;
+  }
+  .more-orders-heading {
+    margin-bottom: 4px;
+  }
+  .more-orders-grid {
+    gap: 4px;
+    padding: 4px;
+  }
+  .more-orders-grid .order-tile {
+    height: 44px;
+  }
+}
+@media (max-height: 760px) {
+  .more-orders-grid .order-tile {
+    height: 40px;
+  }
+  .production-groups[data-collapsed] .production-group-toggle {
+    height: 34px;
+  }
+}

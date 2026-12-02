@@ -632,6 +632,20 @@
   grid-template-rows: auto minmax(0, 1fr);
   gap: 4px;
 }
+/* No tab body is showing (More orders is open): only the tab row remains, so
+   drop the floor that reserves a whole row of tiles below it. */
+.production-groups[data-collapsed] {
+  min-height: 0;
+}
+/* The panel is then just its heading and tab row: it keeps that height instead
+   of being squeezed under the tray, and the queue and item details wait. */
+.production-panel:has(.production-groups[data-collapsed]) {
+  flex: 0 0 auto;
+}
+.production-panel:has(.production-groups[data-collapsed])
+  :is(.queue-heading, .queue, .production-detail) {
+  display: none;
+}
 .production-group {
   display: contents;
 }
