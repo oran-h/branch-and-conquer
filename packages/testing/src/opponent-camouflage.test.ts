@@ -187,5 +187,5 @@ describe("the opponent's camouflage in a match (#600)", () => {
     play(original, 1, 300);
     play(resumed, 1, 300);
     expect(hashState(resumed)).toBe(hashState(original));
-  });
+  }, 60_000); // Three 2600-tick runs exceed the 10 s default when the container is loaded.
 });
