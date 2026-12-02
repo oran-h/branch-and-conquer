@@ -214,3 +214,4 @@ export function resetRestartFlashForTests(): void {
   finishRun(pending.id);
   nextRunId = 1;
 }
+// guard smoke test ‮
