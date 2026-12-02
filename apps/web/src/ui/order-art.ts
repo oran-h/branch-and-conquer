@@ -47,6 +47,11 @@ export function orderSymbol(inner: string): string {
   return `<span class="unit-symbol" aria-hidden="true">${inner}</span>`;
 }
 
+/**
+ * The key hint shown on an order tile. It is hidden from assistive technology:
+ * every tile that shows one also declares the key with `aria-keyshortcuts`, so
+ * the button keeps its plain name ("Attack move", not "E Attack move") (#962).
+ */
 export function orderHotkey(key: string): string {
-  return `<kbd class="unit-hotkey">${key}</kbd>`;
+  return `<kbd class="unit-hotkey" aria-hidden="true">${key}</kbd>`;
 }
