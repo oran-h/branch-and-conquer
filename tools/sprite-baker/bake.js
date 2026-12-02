@@ -125,7 +125,48 @@ async function loadModel(frame) {
     model.position.set(-center.x, -box.min.y, -center.z);
     pivot.scale.setScalar(frame.size / Math.max(size.x, size.z));
   }
-  return { pivot, materials: [...materials], setPose };
+  if (frame.shield) {
+    const shield = PROPS.riotShield();
+    shield.scale.setScalar(size.y * 0.72);
+    shield.position.set(-0.38 * size.y, 0.44 * size.y, 0.24 * size.y);
+    shield.rotation.y = -0.3;
+    pivot.add(shield);
+    shield.traverse((node) => {
+      if (node.isMesh)
+        for (const material of [node.material].flat()) materials.add(material);
+    });
+  }
+  if (frame.bandolier) {
+    const gear = PROPS.grenadierGear();
+    gear.scale.setScalar(size.y * 0.85);
+    gear.position.set(0, 0.54 * size.y, 0.1 * size.y);
+    pivot.add(gear);
+    gear.traverse((node) => {
+      if (node.isMesh)
+        for (const material of [node.material].flat()) materials.add(material);
+    });
+  }
+  if (!frame.attach) return { pivot, materials: [...materials], setPose };
+  // Extra props turn with the model but keep their own scale.
+  const rig = new THREE.Group().add(pivot);
+  for (const prop of frame.attach) {
+    const { scene: object } = await new GLTFLoader().loadAsync(
+      `/models/${modelFile(prop.model)}`,
+    );
+    object.traverse((node) => {
+      if (node.isMesh)
+        for (const material of [node.material].flat()) materials.add(material);
+    });
+    const bounds = new THREE.Box3().setFromObject(object, true);
+    const center = bounds.getCenter(new THREE.Vector3());
+    object.position.set(-center.x, -center.y, -center.z);
+    const holder = new THREE.Group().add(object);
+    holder.scale.setScalar(prop.size / bounds.getSize(new THREE.Vector3()).y);
+    holder.position.fromArray(prop.position);
+    holder.rotation.fromArray(prop.rotation ?? [0, 0, 0]);
+    rig.add(holder);
+  }
+  return { pivot: rig, materials: [...materials], setPose };
 }
 
 function createStage(sheet) {
@@ -150,6 +191,12 @@ function createStage(sheet) {
   const key = new THREE.DirectionalLight(0xfff4e0, 2.6);
   key.position.set(-1.2, 2.4, 1.4);
   scene.add(key);
+  if (sheet.rimLight) {
+    const rim = new THREE.DirectionalLight(0xaad8ff, 1.25);
+    rim.position.set(1.8, 1.4, -1.6);
+    scene.add(rim);
+  }
+  const pitch = sheet.pitch ?? PITCH;
   const half = sheet.half;
   const camera = new THREE.OrthographicCamera(
     -half,
@@ -161,8 +208,8 @@ function createStage(sheet) {
   );
   camera.position.set(
     0,
-    sheet.lookAt + Math.sin(PITCH) * 5,
-    Math.cos(PITCH) * 5,
+    sheet.lookAt + Math.sin(pitch) * 5,
+    Math.cos(pitch) * 5,
   );
   camera.lookAt(0, sheet.lookAt, 0);
   camera.updateMatrixWorld(true);
@@ -222,23 +269,48 @@ window.bake = async (name) => {
     const image = createImage(width, height);
     for (const [i, frame] of sheet.frames.entries()) {
       const key =
-        frame.model === "anti-tank-drone" && frame.pose
+        frame.key ??
+        (frame.model === "anti-tank-drone" && frame.pose
           ? `${frame.model}/${frame.pose.clip}/${frame.pose.time}`
-          : (frame.build ?? frame.mesh ?? frame.model ?? frame.procedural);
+          : (frame.build ?? frame.mesh ?? frame.model ?? frame.procedural));
       if (!loaded.has(key)) loaded.set(key, await loadModel(frame));
       const { pivot, materials, setPose } = loaded.get(key);
       if (frame.pose) setPose(frame.pose);
+      if (
+        frame.half !== undefined ||
+        frame.lookAt !== undefined ||
+        frame.pitch !== undefined
+      ) {
+        const half = frame.half ?? sheet.half;
+        const lookAt = frame.lookAt ?? sheet.lookAt;
+        const pitch = frame.pitch ?? sheet.pitch ?? PITCH;
+        camera.left = -half;
+        camera.right = half;
+        camera.top = half;
+        camera.bottom = -half;
+        camera.position.set(
+          0,
+          lookAt + Math.sin(pitch) * 5,
+          Math.cos(pitch) * 5,
+        );
+        camera.lookAt(0, lookAt, 0);
+        camera.updateProjectionMatrix();
+        camera.updateMatrixWorld(true);
+      }
+      const paint = frame.paint ?? sheet.paint;
+      const colors = frame.colors ?? sheet.colors;
+      const tint = frame.tint ?? sheet.tint;
       if (team)
         for (const material of materials) {
           material.userData.base ??= material.color.clone();
-          if ([sheet.paint].flat().includes(material.name))
+          if ([paint].flat().includes(material.name))
             material.color.set(team.paint);
-          else if (sheet.colors?.[material.name])
-            material.color.set(sheet.colors[material.name]);
-          else if (sheet.tint)
+          else if (colors?.[material.name])
+            material.color.set(colors[material.name]);
+          else if (tint)
             material.color
               .copy(material.userData.base)
-              .lerp(new THREE.Color(team.paint), sheet.tint);
+              .lerp(new THREE.Color(team.paint), tint);
         }
       pivot.rotation.y = frame.yaw ?? yawForFacing(frame.facing, frame.forward);
       scene.add(pivot);

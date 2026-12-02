@@ -78,7 +78,14 @@ export function survivedAllWaves(state: Readonly<GameState>): boolean {
  */
 export function restoreSurvival(state: GameState): void {
   const raw = state as { mode?: unknown; survival?: unknown };
-  if (raw.mode === undefined && raw.survival === undefined) return;
+  if (
+    (raw.mode === undefined ||
+      raw.mode === "naval" ||
+      raw.mode === "laboratory" ||
+      raw.mode === "sandbox") &&
+    raw.survival === undefined
+  )
+    return;
   if (raw.mode !== "survival") throw new Error("Invalid game mode");
   const survival = raw.survival as
     { credited?: unknown; units?: unknown } | undefined;

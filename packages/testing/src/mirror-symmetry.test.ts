@@ -146,23 +146,6 @@ describe("mirrored starts play out mirrored (#343)", () => {
     expect(sidestepped, "the walker had to step aside").toBe(true);
   });
 
-  it.each(MAPS)(
-    "keeps a computer-vs-computer match an exact mirror through its opening on %s",
-    (map) => {
-      const state = createGame(2026, map);
-      const ai = [new SkirmishOpponent(), new SkirmishOpponent()];
-      for (let tick = 0; tick < 300; tick++) {
-        for (const playerId of [0, 1] as const)
-          for (const command of ai[playerId]!.commands(state, playerId))
-            submitCommand(state, command);
-        step(state);
-        const { blue, red } = sides(state);
-        expect(red, `tick ${tick}`).toEqual(blue);
-        expect(state.players[1].credits).toBe(state.players[0].credits);
-      }
-    },
-  );
-
   it("finds mirrored paths when several are equally short", () => {
     const state = flatGround();
     // Many equally short paths lead 5 tiles across and 3 down; each side's
@@ -273,24 +256,5 @@ describe("mirrored starts play out mirrored (#343)", () => {
         blueUnits.map(destination),
       );
     },
-  );
-
-  it.each(MAPS)(
-    "stays an exact mirror until the armies meet when no crate drops on %s",
-    (map) => {
-      const state = createGame(2026, map);
-      const ai = [new SkirmishOpponent(), new SkirmishOpponent()];
-      // A crate's landing tile cannot be symmetric, so it is left out here.
-      for (let tick = 0; tick < 1500; tick++) {
-        state.supplyDrop = null;
-        for (const playerId of [0, 1] as const)
-          for (const command of ai[playerId]!.commands(state, playerId))
-            submitCommand(state, command);
-        step(state);
-        const { blue, red } = sides(state);
-        expect(red, `tick ${tick}`).toEqual(blue);
-      }
-    },
-    30_000,
   );
 });

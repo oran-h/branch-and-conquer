@@ -17,7 +17,7 @@ export function planQueue(queue, previous = {}, handoffs = {}, now) {
       /^[a-z\d](?:[a-z\d-]{0,38})$/i.test(handoff.actor ?? "") &&
       typeof handoff.action === "string" &&
       handoff.action.trim() &&
-      /^https:\/\/github\.com\/dk8827\/branch-and-conquer\//.test(
+      /^https:\/\/github\.com\/oran-h\/branch-and-conquer\//.test(
         handoff.url ?? "",
       );
     const waitingOn = pr.draft
@@ -25,7 +25,7 @@ export function planQueue(queue, previous = {}, handoffs = {}, now) {
       : currentHandoff
         ? handoff
         : {
-            actor: "dk8827",
+            actor: "oran-h",
             kind: "maintainer",
             action: "Triage current discussion and review readiness",
           };
@@ -47,8 +47,9 @@ export function planQueue(queue, previous = {}, handoffs = {}, now) {
       Number(a.draft) - Number(b.draft) ||
       Number(a.waitingOn.kind !== "maintainer") -
         Number(b.waitingOn.kind !== "maintainer") ||
-      Date.parse(a.readySince ?? a.firstSeenAt) -
-        Date.parse(b.readySince ?? b.firstSeenAt) ||
+      // Readiness age stays metadata; priority follows PR creation time.
+      Date.parse(a.createdAt ?? a.readySince ?? a.firstSeenAt) -
+        Date.parse(b.createdAt ?? b.readySince ?? b.firstSeenAt) ||
       a.number - b.number,
   );
   return {

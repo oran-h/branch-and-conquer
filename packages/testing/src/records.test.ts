@@ -12,6 +12,7 @@ import {
   recordOf,
   rulesetId,
   saveRecords,
+  seedBests,
   type MatchRecord,
   type RecordStore,
 } from "../../../apps/web/src/records";
@@ -90,12 +91,15 @@ test(`only the newest ${RECORD_LIMIT} records are kept`, () => {
 describe("personal bests", () => {
   test("count every match of the ruleset, but rank victories only", () => {
     const bests = personalBests(
-      [
-        record(500, 0, "red"),
-        record(900, 4),
-        record(700, 6),
-        record(100, 0, "draw"),
-      ],
+      seedBests(
+        [
+          record(500, 0, "red"),
+          record(900, 4),
+          record(700, 6),
+          record(100, 0, "draw"),
+        ],
+        false,
+      ),
       "rules-a",
     );
     expect(bests.played).toBe(4);
@@ -106,48 +110,61 @@ describe("personal bests", () => {
 
   test("are separate per ruleset", () => {
     const records = [record(900, 3), record(400, 1, "blue", "rules-b")];
-    expect(personalBests(records, "rules-a")).toMatchObject({
+    expect(personalBests(seedBests(records, false), "rules-a")).toMatchObject({
       played: 1,
       fastest: { tick: 900 },
     });
-    expect(personalBests(records, "rules-b")).toMatchObject({
+    expect(personalBests(seedBests(records, false), "rules-b")).toMatchObject({
       played: 1,
       fastest: { tick: 400 },
     });
-    expect(personalBests(records, "rules-c")).toEqual({ played: 0, won: 0 });
+    expect(personalBests(seedBests(records, false), "rules-c")).toEqual({
+      played: 0,
+      won: 0,
+      partial: false,
+    });
   });
 
   test("break ties by the other measure, then keep the earlier match", () => {
     const first = record(800, 5),
       fasterTie = record(800, 2),
       sameAgain = record(800, 2);
-    const bests = personalBests([first, fasterTie, sameAgain], "rules-a");
+    const bests = personalBests(
+      seedBests([first, fasterTie, sameAgain], false),
+      "rules-a",
+    );
     expect(bests.fastest).toBe(fasterTie);
     expect(bests.fewestLost).toBe(fasterTie);
   });
 
   test("have none without a victory", () => {
-    expect(personalBests([record(300, 0, "red")], "rules-a")).toEqual({
+    expect(
+      personalBests(seedBests([record(300, 0, "red")], false), "rules-a"),
+    ).toEqual({
       played: 1,
       won: 0,
+      partial: false,
     });
   });
 });
 
 describe("the bests a match sets", () => {
+  const setBy = (earlier: MatchRecord[], match: MatchRecord) =>
+    bestsSetBy(personalBests(seedBests(earlier, false), match.ruleset), match);
+
   test("a first victory sets both without beating any", () => {
-    expect(bestsSetBy([], record(900, 3))).toEqual({
+    expect(setBy([], record(900, 3))).toEqual({
       first: ["fastest", "fewestLost"],
       beaten: [],
     });
     expect(
-      bestsSetBy([record(1200, 5, "blue", "rules-b")], record(900, 3)).first,
+      setBy([record(1200, 5, "blue", "rules-b")], record(900, 3)).first,
     ).toEqual(["fastest", "fewestLost"]);
   });
 
   test("a defeat or draw sets none", () => {
     for (const outcome of ["red", "draw"] as const)
-      expect(bestsSetBy([record(900, 3)], record(100, 0, outcome))).toEqual({
+      expect(setBy([record(900, 3)], record(100, 0, outcome))).toEqual({
         first: [],
         beaten: [],
       });
@@ -155,16 +172,16 @@ describe("the bests a match sets", () => {
 
   test("only a strictly lower time or loss count beats a best", () => {
     const earlier = [record(900, 3)];
-    expect(bestsSetBy(earlier, record(800, 4)).beaten).toEqual(["fastest"]);
-    expect(bestsSetBy(earlier, record(1000, 1)).beaten).toEqual(["fewestLost"]);
-    expect(bestsSetBy(earlier, record(800, 1)).beaten).toEqual([
+    expect(setBy(earlier, record(800, 4)).beaten).toEqual(["fastest"]);
+    expect(setBy(earlier, record(1000, 1)).beaten).toEqual(["fewestLost"]);
+    expect(setBy(earlier, record(800, 1)).beaten).toEqual([
       "fastest",
       "fewestLost",
     ]);
     // Equal losses but faster: the tie-break ranks it first, yet the loss
     // count did not improve, so only the time is a new best.
-    expect(bestsSetBy(earlier, record(800, 3)).beaten).toEqual(["fastest"]);
-    expect(bestsSetBy(earlier, record(900, 3))).toEqual({
+    expect(setBy(earlier, record(800, 3)).beaten).toEqual(["fastest"]);
+    expect(setBy(earlier, record(900, 3))).toEqual({
       first: [],
       beaten: [],
     });
@@ -244,4 +261,10 @@ describe("a match's record", () => {
       rulesetId(map),
     );
   });
+});
+
+test("Naval Warfare results stay outside skirmish personal bests", () => {
+  const state = createGame(1, undefined, "naval");
+  state.outcome = "blue";
+  expect(recordOf(state)).toBeUndefined();
 });

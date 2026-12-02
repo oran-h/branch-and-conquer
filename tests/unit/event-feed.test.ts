@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { tileCenter } from "../../packages/content/src/index";
+import {
+  HARVEST_AMOUNT,
+  HARVEST_CAPACITY,
+  HARVEST_TICKS,
+  tileCenter,
+} from "../../packages/content/src/index";
 import type {
   BattleEvent,
   EntityKind,
@@ -163,6 +168,47 @@ describe("event feed lines", () => {
     ]);
   });
 
+  it("records produced units for the player but not the enemy", () => {
+    const feed = new EventFeed();
+    const state = synthetic(0);
+    feed.record(state);
+    const unit = state.entities.find(
+      (entity) => entity.owner === 0 && entity.kind === "soldier",
+    )!;
+    const created: BattleEvent = {
+      tick: 5,
+      type: "produced",
+      owner: 0,
+      entityId: unit.id,
+      from: unit,
+      to: unit,
+    };
+    state.tick = 6;
+    state.events = [created, { ...created, owner: 1 }];
+    feed.record(state);
+    expect(feed.history()).toMatchObject([
+      { kind: "unit-produced", text: "Sentinel produced" },
+    ]);
+    expect(feed.history()).toHaveLength(1);
+  });
+
+  it("records victim-only attack warnings without flooding the history", () => {
+    const feed = new EventFeed();
+    const victim = { x: 4000, y: 5000, kind: "soldier" as const, health: 100 };
+    feed.attack(victim, 10);
+    feed.attack(victim, 11);
+    feed.attack({ ...victim, health: 0 }, 12);
+    expect(feed.history()).toMatchObject([
+      {
+        kind: "under-attack",
+        text: "Sentinel under attack",
+        at: { x: 4000, y: 5000 },
+      },
+    ]);
+    feed.attack(victim, 10 + DELIVERY_MERGE_TICKS);
+    expect(feed.history()).toHaveLength(2);
+  });
+
   it("lists only the player's own deliveries", () => {
     const feed = new EventFeed();
     feed.record(synthetic(0));
@@ -180,6 +226,8 @@ describe("event feed lines", () => {
     }
     const shown = feed.visible(state.tick);
     expect(shown).toHaveLength(FEED_VISIBLE);
+    expect(feed.history()).toHaveLength(FEED_KEEP);
+    expect(feed.history()[0]?.id).toBe(shown[0]?.id);
     expect(shown.map((l) => l.tick)).toEqual(
       [...shown.map((l) => l.tick)].sort((a, b) => b - a),
     );
@@ -192,6 +240,7 @@ describe("event feed lines", () => {
     feed.record(synthetic(10, [delivery(10, 100)]));
     expect(feed.visible(10 + FEED_TTL_TICKS - 1)).toHaveLength(1);
     expect(feed.visible(10 + FEED_TTL_TICKS)).toHaveLength(0);
+    expect(feed.history()).toHaveLength(1);
   });
 
   it("clears on reset", () => {
@@ -200,6 +249,7 @@ describe("event feed lines", () => {
     feed.record(synthetic(10, [delivery(10, 100)]));
     feed.reset();
     expect(feed.visible(11)).toEqual([]);
+    expect(feed.history()).toEqual([]);
   });
 
   it("adds nothing once the match has ended, when observe reveals everything", () => {
@@ -264,4 +314,67 @@ describe("event feed and fog of war", () => {
     expect(site.construction).toBe(0);
     expect(feed.visible(state.tick)).toEqual([]);
   });
+});
+
+describe("low crystal notices", () => {
+  it("warns at two loads remaining after a real pickup, once per feed session", () => {
+    const { state, feed } = quiet();
+    const deposit = state.map.deposits[0]!;
+    const harvester = spawnEntity(state, "harvester", 0, deposit);
+    harvester.order = { type: "harvest", depositId: deposit.id };
+    deposit.amount = 2 * HARVEST_CAPACITY + 2 * HARVEST_AMOUNT;
+
+    const pickup = () => {
+      harvester.harvestProgress = HARVEST_TICKS - 1;
+      tick(state, feed);
+    };
+
+    pickup();
+    expect(feed.history()).toEqual([]);
+    pickup();
+    expect(deposit.amount).toBe(2 * HARVEST_CAPACITY);
+    expect(feed.history()).toMatchObject([
+      {
+        kind: "crystal-low",
+        text: "Crystal patch nearly depleted",
+        at: { x: deposit.x, y: deposit.y },
+      },
+    ]);
+    pickup();
+    expect(feed.history()).toHaveLength(1);
+
+    feed.reset();
+    tick(state, feed);
+    pickup();
+    expect(feed.history()).toHaveLength(1);
+  });
+
+  it.each(["enemy", "hidden", "empty", "salvage", "no pickup"] as const)(
+    "does not warn for %s",
+    (scenario) => {
+      const { state, feed } = quiet(scenario !== "hidden");
+      const deposit = state.map.deposits.find((deposit) =>
+        scenario === "hidden"
+          ? !pointExplored(state, 0, deposit)
+          : pointExplored(state, 0, deposit),
+      )!;
+      const source = state.entities.find((entity) => entity.owner === 0)!;
+      deposit.amount = scenario === "empty" ? 0 : HARVEST_AMOUNT;
+      if (scenario === "salvage") deposit.salvage = true;
+      if (scenario !== "no pickup") {
+        state.events = [
+          {
+            type: "crystal-pickup",
+            tick: state.tick - 1,
+            owner: scenario === "enemy" ? 1 : 0,
+            entityId: source.id,
+            from: source,
+            to: deposit,
+          },
+        ];
+      }
+      feed.record(observe(state, 0));
+      expect(feed.history()).toEqual([]);
+    },
+  );
 });

@@ -29,7 +29,7 @@ concurrency:
 jobs:
   receipt:
     name: Verify maintainer receipt
-    if: github.event_name == 'pull_request_target' || (github.event_name == 'workflow_dispatch' && github.actor_id == '121302433' && github.ref == 'refs/heads/main') || (github.event.issue.pull_request && github.event.comment.user.id == 121302433 && startsWith(github.event.comment.body, '<!-- bac-local-verification:v1 -->'))
+    if: github.event_name == 'pull_request_target' || (github.event_name == 'workflow_dispatch' && github.actor_id == '229341262' && github.ref == 'refs/heads/main') || (github.event.issue.pull_request && github.event.comment.user.id == 229341262 && startsWith(github.event.comment.body, '<!-- bac-local-verification:v1 -->'))
     runs-on: ubuntu-slim
     timeout-minutes: 10
     steps:
@@ -38,6 +38,7 @@ jobs:
         with:
           ref: main
           persist-credentials: false
+          sparse-checkout: scripts/maintainer
       - name: Verify the exact head and base against a maintainer receipt
         env:
           GH_TOKEN: ${{ github.token }}

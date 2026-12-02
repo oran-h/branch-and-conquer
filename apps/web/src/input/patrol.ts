@@ -3,9 +3,13 @@ import { issue, view } from "../game/session";
 import { selectedUnits } from "./selection";
 import { enterTargeting, registerTargeting } from "./targeting";
 
-registerTargeting("patrol", () => {
-  view.patrolMode = false;
-});
+registerTargeting(
+  "patrol",
+  () => {
+    view.patrolMode = false;
+  },
+  () => view.patrolMode,
+);
 
 export function togglePatrol(): void {
   if (view.patrolMode) {

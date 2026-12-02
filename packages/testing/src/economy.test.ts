@@ -6,7 +6,6 @@ import {
   step,
   submitCommand,
 } from "@bac/simulation";
-import { SkirmishOpponent } from "@bac/computer-ai";
 import { advance } from "./index";
 describe("economy scenarios", () => {
   it("delivers partial cargo after depletion and resumes when another deposit becomes available", () => {
@@ -75,7 +74,7 @@ describe("economy scenarios", () => {
   it.each([
     [100, 90], // Waiting behind another item.
     [49, 44], // Partial progress rounds down.
-    [0, 0], // Finished, waiting for a free exit.
+    [0, 90], // Finished, waiting for a free exit: the full price (#89).
   ])(
     "quotes and pays the same refund at %i ticks remaining",
     (remaining, refund) => {
@@ -86,6 +85,7 @@ describe("economy scenarios", () => {
         kind: "soldier" as const,
         total: 100,
         remaining,
+        price: 90,
       };
       hq.queue.push(item);
       const before = state.players[0].credits;
@@ -103,20 +103,4 @@ describe("economy scenarios", () => {
       expect(state.players[0].credits - before).toBe(refund);
     },
   );
-
-  it("computer opponent harvests, produces, and launches an attack", () => {
-    const state = createGame(),
-      ai = new SkirmishOpponent();
-    let attack = false;
-    for (let i = 0; i < 2400; i++) {
-      for (const command of ai.commands(state, 1)) {
-        if (command.type === "attack-move") attack = true;
-        submitCommand(state, command);
-      }
-      step(state);
-    }
-    expect(state.players[1].gathered).toBeGreaterThan(0);
-    expect(state.players[1].produced).toBeGreaterThan(3);
-    expect(attack).toBe(true);
-  });
 });

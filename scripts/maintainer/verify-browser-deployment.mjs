@@ -1,11 +1,21 @@
 import { chromium, expect } from "@playwright/test";
-import { mkdirSync, writeFileSync, lstatSync, existsSync } from "node:fs";
+import {
+  mkdirSync,
+  writeFileSync,
+  lstatSync,
+  existsSync,
+  copyFileSync,
+  readFileSync,
+} from "node:fs";
 import { resolve, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { randomUUID } from "node:crypto";
+import { productionJourney } from "./production-journey.mjs";
 import { deploymentManifest } from "./deployed-assets.mjs";
 import {
   browserAssetFailure,
+  bootstrapDeliveryFailures,
+  hostedCapture,
   bootstrapVerdict,
   waitForBrowserDeployment,
 } from "./browser-deployment.mjs";
@@ -16,6 +26,7 @@ export function browserBootstrapObserver(
   manifest,
   revision,
   output,
+  options = {},
 ) {
   const base = new URL(baseUrl);
   if (
@@ -32,8 +43,13 @@ export function browserBootstrapObserver(
       "attempt-" + String(attempt).padStart(2, "0"),
     );
     mkdirSync(folder);
+    const viewport =
+      options.journey && attempt % 2 === 0
+        ? { width: 1920, height: 1080 }
+        : { width: 1366, height: 768 };
     const context = await browser.newContext({
-      viewport: { width: 1366, height: 768 },
+      viewport,
+      reducedMotion: "reduce",
       serviceWorkers: "block",
     });
     context.setDefaultTimeout(60000);
@@ -228,16 +244,57 @@ export function browserBootstrapObserver(
             reason: "Required browser response was not verified",
           });
       }
+      const verdict = bootstrapVerdict({
+        failures: bootstrapDeliveryFailures(failures, baseUrl, required),
+        pageErrors,
+        startReady,
+      });
+      let capture, captureError;
+      if (verdict.passed && options.journey) {
+        capture =
+          viewport.width === 1920 ? resolve(folder, "game.jpg") : undefined;
+        // A functional failure on verified bytes is fatal, never retried as CDN convergence.
+        await productionJourney(page, {
+          capture,
+          onCaptureError: (error) => {
+            captureError = error.message;
+          },
+        });
+        const after = await page.evaluate(async () =>
+          (
+            await fetch("/build-info.json", {
+              signal: AbortSignal.timeout(30000),
+            })
+          ).json(),
+        );
+        if (after.revision !== revision)
+          throw new Error("Hosted revision changed during native verification");
+        for (let consumed = 0; consumed < pending.length;) {
+          const batch = pending.slice(consumed);
+          consumed = pending.length;
+          await Promise.all(batch);
+        }
+        if (pageErrors.length || failures.length)
+          throw new Error(
+            "Hosted functional session failed: " +
+              JSON.stringify({ pageErrors, failures }),
+          );
+      }
       const observation = {
-        ...bootstrapVerdict({ failures, pageErrors, startReady }),
+        ...verdict,
+        viewport,
+        ...(options.journey && verdict.passed ? { functional: true } : {}),
+        ...(capture && !captureError ? { capture } : {}),
+        ...(captureError ? { captureError } : {}),
         verifiedPaths: [...verified].sort(),
         network,
         readinessError,
       };
-      await page.screenshot({
-        path: resolve(folder, "page.png"),
-        fullPage: true,
-      });
+      if (!options.journey)
+        await page.screenshot({
+          path: resolve(folder, "page.png"),
+          fullPage: true,
+        });
       writeFileSync(
         resolve(folder, "observation.json"),
         JSON.stringify(observation, null, 2) + "\n",
@@ -253,13 +310,7 @@ export function browserBootstrapObserver(
   };
 }
 
-export async function verifyBrowserDeployment(
-  baseUrl,
-  revision,
-  work,
-  output,
-  options = {},
-) {
+function validateOutput(work, output) {
   const within = relative(resolve(work), resolve(output));
   if (!within || within === ".." || within.startsWith(".." + sep))
     throw new Error("Browser evidence must stay inside the snapshot");
@@ -274,6 +325,16 @@ export async function verifyBrowserDeployment(
         throw new Error("Browser evidence paths must be regular directories");
     } else mkdirSync(parent);
   }
+}
+
+export async function verifyBrowserDeployment(
+  baseUrl,
+  revision,
+  work,
+  output,
+  options = {},
+) {
+  validateOutput(work, output);
   const manifest = deploymentManifest(work, revision);
   const started = Date.now();
   const browser = await chromium.launch({
@@ -283,7 +344,14 @@ export async function verifyBrowserDeployment(
   const observations = [];
   try {
     await waitForBrowserDeployment(
-      browserBootstrapObserver(browser, baseUrl, manifest, revision, output),
+      browserBootstrapObserver(
+        browser,
+        baseUrl,
+        manifest,
+        revision,
+        output,
+        options,
+      ),
       {
         ...options,
         record: async (observation) => {
@@ -295,13 +363,66 @@ export async function verifyBrowserDeployment(
         },
       },
     );
+    if (options.journey) {
+      const successful = observations.slice(-2);
+      if (
+        !successful.every((row) => row.passed && row.functional) ||
+        new Set(successful.map((row) => row.viewport.width)).size !== 2
+      )
+        throw new Error("Both fresh viewport journeys must pass");
+      const target = resolve(work, "output/production-capture");
+      try {
+        const capture = successful.find((row) => row.capture);
+        if (!capture)
+          throw new Error(
+            successful.find((row) => row.captureError)?.captureError ??
+              "Large capture unavailable",
+          );
+        validateOutput(work, target);
+        for (const name of ["game.jpg", "capture.json"])
+          if (
+            existsSync(resolve(target, name)) &&
+            (lstatSync(resolve(target, name)).isSymbolicLink() ||
+              !lstatSync(resolve(target, name)).isFile())
+          )
+            throw new Error("Capture evidence must be regular files");
+        const bytes = readFileSync(capture.capture);
+        copyFileSync(capture.capture, resolve(target, "game.jpg"));
+        const build = JSON.parse(
+          readFileSync(resolve(work, "apps/web/dist/build-info.json")),
+        );
+        writeFileSync(
+          resolve(target, "capture.json"),
+          JSON.stringify(
+            hostedCapture({
+              revision,
+              version: build.version,
+              baseUrl,
+              viewport: capture.viewport,
+              image: bytes,
+            }),
+            null,
+            2,
+          ) + "\n",
+        );
+      } catch (error) {
+        // Gallery-only failures are reported to release.capture, after functional
+        // verification. They hold the pinned archive; they must not roll back a
+        // healthy release or quarantine source as a gameplay failure.
+        writeFileSync(
+          resolve(output, "capture-failure.json"),
+          JSON.stringify({ revision, error: error.message }) + "\n",
+        );
+      }
+    }
     const result = {
       passed: true,
       revision,
       observations,
       seconds: Math.ceil((Date.now() - started) / 1000),
-      scope:
-        "Two consecutive fresh1366 Chromium bootstrap paths; unchanged hosted functional checks still run at both sizes. This is not global CDN propagation proof.",
+      scope: options.journey
+        ? "Two fresh viewport sessions verify bootstrap asset bytes, native controls and the actual large capture. Disabled-WebGL recovery is tested locally. Not global CDN propagation proof."
+        : "Two consecutive fresh1366 Chromium bootstrap paths. Not global CDN propagation proof.",
     };
     writeFileSync(
       resolve(output, "result.json"),
@@ -344,6 +465,7 @@ if (
     revision,
     work,
     resolve(work, target, randomUUID()),
+    { journey: process.argv.includes("--journey") },
   );
   console.log(
     `Verified two consecutive Chromium bootstrap observations in ${result.seconds}s; ${result.observations.length} attempts retained`,

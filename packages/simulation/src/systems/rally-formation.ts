@@ -1,14 +1,23 @@
 import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
-import { DEFINITIONS } from "@bac/content";
+import { DEFINITIONS, rallyCategoryOf } from "@bac/content";
 import { distance } from "../geometry";
 import { findPath, walkable } from "../pathfinding";
 import { isGroundUnit } from "../buildings/occupancy";
 import { ARRIVAL_DISTANCE } from "./movement";
 import { productionExits } from "./production-exits";
 
+/**
+ * Where `unit` gathers: its category's rally point when the headquarters has
+ * one (#544), otherwise the default rally point.
+ */
+export function rallyPointFor(hq: Entity, unit: Entity): Point {
+  const category = rallyCategoryOf(unit.kind);
+  return (category && hq.rallyOverrides?.[category]) || hq.rally;
+}
+
 /** Nearby 3-by-3 groups, with a tile-wide passage between groups. */
 function formationSlots(state: GameState, hq: Entity, unit: Entity): Point[] {
-  const origin = { ...hq.rally };
+  const origin = { ...rallyPointFor(hq, unit) };
   const facing = hq.owner === 0 ? 1 : -1;
   const exits = productionExits(hq);
   const clearance = DEFINITIONS[unit.kind].radius * 2 + ARRIVAL_DISTANCE;
@@ -75,7 +84,15 @@ export function rallyPosition(
   const exits = productionExits(hq);
   const radius = DEFINITIONS[unit.kind].radius;
   for (const slot of formationSlots(state, hq, unit)) {
-    if (!walkable(state, Math.floor(slot.x / TILE), Math.floor(slot.y / TILE)))
+    // Passing the unit lets infantry take slots in their own trenches (#506).
+    if (
+      !walkable(
+        state,
+        Math.floor(slot.x / TILE),
+        Math.floor(slot.y / TILE),
+        unit,
+      )
+    )
       continue;
     // Leave space for the next recruit even if this one stops short of its slot.
     if (

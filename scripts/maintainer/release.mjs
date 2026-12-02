@@ -88,6 +88,10 @@ export async function publishRelease(io, { recovery = false } = {}) {
   )
     return { status: "current", revision };
 
+  // A read-only control-plane failure precedes any attempted deployment.
+  // Preserve the ledger; failures after begin-release still freeze normally.
+  if (live.revision !== revision) await io.preflight();
+
   ledger.save("begin-release", beginRelease(ledger.state, revision, recovery));
   let stage = "verifying";
   function phase(next, extra = {}) {

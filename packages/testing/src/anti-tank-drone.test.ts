@@ -31,7 +31,7 @@ function setup(owner: PlayerId = 0) {
     owner === 0 ? 1 : 0,
     tileCenter(20, 11),
   );
-  tank.nextAttack = 1000;
+  tank.weapon!.nextAttack = 1000;
   revealVision(state);
   return { state, drone, tank };
 }
@@ -159,16 +159,19 @@ describe("Anti-Tank Drone", () => {
     expect(drone.health).toBe(profile.health);
   });
 
-  it("can be shot down without damaging its target", () => {
+  it("can be shot down without damaging its target when escorted by anti-air", () => {
     const { state, drone, tank } = setup();
-    const guard = spawnEntity(state, "tank", 1, tileCenter(19, 11));
+    const guards = [
+      spawnEntity(state, "flak-truck", 1, tileCenter(19, 10)),
+      spawnEntity(state, "flak-truck", 1, tileCenter(19, 12)),
+    ];
     state.entities = state.entities.filter((e) => e.id !== drone.id);
     state.entities.push(drone); // Defenders act before the drone this tick.
-    tank.nextAttack = 0;
+    tank.weapon!.nextAttack = 0;
     expect(attack(state, drone, tank).ok).toBe(true);
     advance(state, 40);
     expect(tank.health).toBe(tank.maxHealth);
-    expect(guard.health).toBe(guard.maxHealth);
+    for (const guard of guards) expect(guard.health).toBe(guard.maxHealth);
     expect(state.entities.some((e) => e.id === drone.id)).toBe(false);
   });
 });

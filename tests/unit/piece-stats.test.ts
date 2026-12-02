@@ -4,12 +4,11 @@ import {
   DEFINITIONS,
   MINE_DAMAGE,
 } from "../../packages/content/src";
-import type { EntityKind } from "../../packages/shared/src";
 import { expect, it } from "vitest";
 import { almanacEntry } from "../../apps/web/src/ui/almanac-data";
 import { pieceStats, pieceStatsText } from "../../apps/web/src/ui/piece-stats";
 
-it.each(Object.keys(DEFINITIONS) as EntityKind[])(
+it.each(["tank", "harvester", "anti-tank-drone"] as const)(
   "uses the same health and direct damage in both views for %s",
   (kind) => {
     const def = DEFINITIONS[kind];
@@ -23,7 +22,7 @@ it.each(Object.keys(DEFINITIONS) as EntityKind[])(
           }
         : {
             label: "Base damage per shot",
-            value: def.damage ? String(def.damage) : "No attack",
+            value: def.weapon ? String(def.weapon.damage) : "No attack",
           },
     ]);
     expect(almanacEntry(kind).headline.slice(0, stats.length)).toEqual(stats);

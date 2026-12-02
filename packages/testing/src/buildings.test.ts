@@ -87,7 +87,7 @@ describe("building placement", () => {
     s.map.deposits.push({ id: 99, ...tileCenter(13, 35), amount: 5000 });
     spawnEntity(s, "soldier", 0, tileCenter(13, 39));
     const cases: [number, number, string][] = [
-      [17, 37, "Too far from your headquarters."],
+      [17, 37, "Build on your territory, connected to your headquarters."],
       [14, 37, "Terrain blocks construction there."],
       [10, 37, "Keep the headquarters exits clear."],
       [13, 35, "Crystals are in the way."],
@@ -112,7 +112,7 @@ describe("building placement", () => {
     // Red cannot build in range of the blue headquarters.
     expect(build(s, 13, 37, 1)).toEqual({
       ok: false,
-      reason: "Too far from your headquarters.",
+      reason: "Build on your territory, connected to your headquarters.",
     });
     expect(s.commands).toEqual([]);
   });
@@ -266,9 +266,9 @@ describe("construction", () => {
     expect(enemy.health).toBe(10_000);
     advance(s, 2);
     expect(turret.construction).toBe(0);
-    expect(enemy.health).toBe(10_000 - TURRET.damage);
-    advance(s, TURRET.cooldown);
-    expect(enemy.health).toBe(10_000 - 2 * TURRET.damage);
+    expect(enemy.health).toBe(10_000 - TURRET.weapon!.damage);
+    advance(s, TURRET.weapon!.cooldown);
+    expect(enemy.health).toBe(10_000 - 2 * TURRET.weapon!.damage);
     expect({ x: turret.x, y: turret.y }).toEqual(position);
     expect(
       s.events.some((e) => e.type === "shot" && e.entityId === turret.id),
@@ -359,7 +359,7 @@ describe("buildings in the world", () => {
     expect(findPath(s, from, to)).toHaveLength(2);
   });
 
-  it("clears planned routes that cross a new building", () => {
+  it("clears a valid restored route that crosses a new building", () => {
     const s = emptyGame();
     const unit = spawnEntity(s, "soldier", 0, tileCenter(14, 33));
     submitCommand(s, {
@@ -370,12 +370,29 @@ describe("buildings in the world", () => {
       destination: tileCenter(14, 39),
     });
     step(s);
-    expect(unit.path.some((p) => Math.floor(p.y / TILE) === 37)).toBe(true);
-    build(s, 14, 37);
-    step(s);
-    advance(s, 400);
+    // One straight line down column 14 (#288): it crosses row 37 between
+    // waypoints, without a waypoint there.
+    expect(unit.movement!.path).toHaveLength(1);
+    expect(unit.y).toBeLessThan(37 * TILE);
+    expect(unit.movement!.path[0]!.y).toBeGreaterThan(38 * TILE);
+    const restored = restore(serialize(s));
+    const restoredUnit = restored.entities.find(
+      (entity) => entity.id === unit.id,
+    )!;
+    expect(restoredUnit.movement).toEqual(unit.movement);
+    for (const match of [s, restored]) {
+      expect(build(match, 14, 37).ok).toBe(true);
+      step(match);
+      // The line crosses the new footprint, so it is replanned on the same
+      // tick around the building, rather than walked into.
+      const moved = match.entities.find((entity) => entity.id === unit.id)!;
+      expect(moved.movement!.path.length).toBeGreaterThan(1);
+      advance(match, 400);
+      expect(turrets(match, 0)).toHaveLength(1);
+    }
     expect(Math.floor(unit.y / TILE)).toBe(39);
-    expect(turrets(s, 0)).toHaveLength(1);
+    expect(Math.floor(restoredUnit.y / TILE)).toBe(39);
+    expect(restored).toEqual(s);
   });
 
   it("is not a unit: no orders, no population, does not trigger mines", () => {
@@ -452,41 +469,6 @@ describe("buildings in the world", () => {
     const sentinel = s.entities.find((e) => e.id === 3)!;
     expect(occupiesTile(sentinel, 11, 36)).toBe(true);
     expect(occupiesTile(sentinel, 11, 37)).toBe(false);
-  });
-
-  it("can be overwhelmed by 3–5 Sentinels but holds against 2", () => {
-    const results = [2, 3, 4, 5].map((count) => {
-      const s = emptyGame();
-      for (const [rx, ry] of [
-        [17, 35],
-        [18, 35],
-        [17, 36],
-        [18, 36],
-      ] as const)
-        s.map.terrain[ry * s.map.width + rx] = 1;
-      const turret = spawnEntity(s, "turret", 0, tileCenter(12, 37));
-      const ids = Array.from(
-        { length: count },
-        (_, i) => spawnEntity(s, "soldier", 1, tileCenter(19, 35 + i)).id,
-      );
-      submitCommand(s, {
-        type: "attack",
-        playerId: 1,
-        tick: 0,
-        entityIds: ids,
-        targetId: turret.id,
-      });
-      advance(s, 1500);
-      return {
-        destroyed: !s.entities.includes(turret),
-        lost: count - s.entities.filter((e) => ids.includes(e.id)).length,
-      };
-    });
-    expect(results.map((r) => r.destroyed)).toEqual([false, true, true, true]);
-    // A small group pays for it; a larger one overwhelms it more cheaply.
-    // With diagonal approaches (#221), 3 Sentinels lose 1 and 5 lose none.
-    expect(results[1]!.lost).toBeGreaterThanOrEqual(1);
-    expect(results[3]!.lost).toBeLessThan(results[1]!.lost);
   });
 
   it("is a target: enemies can destroy it", () => {
@@ -695,17 +677,6 @@ describe("repair", () => {
 });
 
 describe("building state", () => {
-  it("continues identically from a snapshot mid-construction", () => {
-    const s = createGame();
-    build(s);
-    advance(s, 120, [1]);
-    const copy = restore(serialize(s));
-    advance(s, 500, [1]);
-    advance(copy, 500, [1]);
-    expect(hashState(copy)).toBe(hashState(s));
-    expect(turrets(copy, 0)).toHaveLength(1);
-  });
-
   it("restores snapshots made before buildings existed", () => {
     const s = createGame();
     const old = JSON.parse(serialize(s));

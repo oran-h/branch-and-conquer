@@ -49,7 +49,7 @@ test("gameplay, new modules, shared contracts, and test/build configuration requ
   for (const filename of [
     "README.md",
     "apps/web/src/styles/header.css",
-    "docs/student-guide.md",
+    "docs/getting-started.md",
   ])
     assert.equal(requirementsFor([{ filename }]).fullMatch, false, filename);
   assert.equal(
@@ -70,6 +70,7 @@ test("workspace manifests and configuration require additional control review wi
     "new/package.json",
     "new/tsconfig.build.json",
     "new/wrangler.toml",
+    "vercel.json",
   ])
     assert.deepEqual(controlChanges([{ filename }]), [filename]);
   assert.equal(
@@ -145,18 +146,18 @@ test("complete-match helper changes retain control review and a real match even 
 });
 
 test("the combined required browser budget fails closed on absent, duplicate, invalid or excessive timings", () => {
-  const checks = [
-    "pnpm test:browser",
-    "pnpm test:production",
-    "pnpm test:match",
-  ].map((command) => ({ command, exitCode: 0, seconds: 200 }));
+  const checks = ["pnpm test:production", "pnpm test:match"].map((command) => ({
+    command,
+    exitCode: 0,
+    seconds: 300,
+  }));
   assert.equal(browserTiming(checks, true).seconds, 600);
   assert.throws(
     () =>
-      browserTiming([{ ...checks[0], seconds: 201 }, ...checks.slice(1)], true),
+      browserTiming([{ ...checks[0], seconds: 301 }, ...checks.slice(1)], true),
     /budget/,
   );
-  assert.throws(() => browserTiming(checks.slice(0, 2), true), /Missing/);
+  assert.throws(() => browserTiming(checks.slice(0, 1), true), /Missing/);
   assert.throws(() => browserTiming([...checks, checks[0]], true), /Missing/);
   for (const seconds of [NaN, Infinity, -1, undefined])
     assert.throws(
@@ -166,23 +167,77 @@ test("the combined required browser budget fails closed on absent, duplicate, in
     );
 });
 
-// The instructor requested test-deadline maintenance, including this explicit case.
-test("full-skirmish test maintenance needs control review and a complete match", () => {
-  const path = "packages/testing/src/opponent.test.ts";
-  assert.deepEqual(controlChanges([{ filename: path }]), [path]);
-  assert.equal(maintenanceOnly([{ filename: path }]), true);
-  assert.equal(requirementsFor([{ filename: path }]).fullMatch, true);
+// The maintainer requested test-deadline maintenance, including this explicit case.
+test("named full-skirmish test maintenance needs control review and a complete match", () => {
+  for (const path of [
+    "packages/testing/src/opponent.test.ts",
+    "packages/testing/src/supply-drops.test.ts",
+  ]) {
+    assert.deepEqual(controlChanges([{ filename: path }]), [path]);
+    assert.equal(maintenanceOnly([{ filename: path }]), true);
+    assert.equal(requirementsFor([{ filename: path }]).fullMatch, true);
+    const moved = [
+      { filename: "tests/unit/moved.test.ts", previous_filename: path },
+    ];
+    assert.deepEqual(controlChanges(moved), [path]);
+    assert.equal(requirementsFor(moved).fullMatch, true);
+    assert.equal(
+      maintenanceOnly([
+        {
+          filename: path,
+          previous_filename: "packages/simulation/src/systems/combat.ts",
+        },
+      ]),
+      false,
+    );
+    assert.equal(
+      maintenanceOnly([
+        { filename: path },
+        { filename: "packages/computer-ai/src/opponent.ts" },
+      ]),
+      false,
+    );
+  }
   for (const filename of [
     "packages/testing/src/index.ts",
+    "packages/simulation/src/new-feature.test.ts",
     "packages/computer-ai/src/opponent.ts",
     "packages/simulation/src/systems/combat.ts",
   ])
     assert.equal(maintenanceOnly([{ filename }]), false);
-  const renamed = [
-    {
-      filename: path,
-      previous_filename: "packages/simulation/src/systems/combat.ts",
-    },
-  ];
-  assert.equal(maintenanceOnly(renamed), false);
+});
+
+// Owner-authored work still needs checkedControlReview in run.mjs regardless of isControl.
+test("test-only scenario maintenance excludes runtime, helper, mixed and renamed gameplay", () => {
+  for (const path of [
+    "packages/testing/src/difficulty.test.ts",
+    "packages/testing/src/survival.test.ts",
+  ]) {
+    assert.equal(maintenanceOnly([{ filename: path }]), true);
+    assert.equal(requirementsFor([{ filename: path }]).fullMatch, true);
+    assert.equal(
+      maintenanceOnly([
+        {
+          filename: path,
+          previous_filename: "packages/computer-ai/src/opponent.ts",
+        },
+      ]),
+      false,
+    );
+    assert.equal(
+      maintenanceOnly([
+        { filename: path },
+        { filename: "packages/simulation/src/step.ts" },
+      ]),
+      false,
+    );
+  }
+  for (const filename of [
+    "packages/testing/src/index.ts",
+    "packages/testing/src/benchmark.ts",
+    "packages/testing/src/fixture.ts",
+    "packages/simulation/src/combat.test.ts",
+    "packages/computer-ai/src/opponent.ts",
+  ])
+    assert.equal(maintenanceOnly([{ filename }]), false);
 });

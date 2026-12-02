@@ -8,7 +8,7 @@ test("history writer restriction does not give even the publisher a deletion or 
   const [writer, immutable] = historyRules();
   assert.deepEqual(
     writer.bypass_actors.map((x) => [x.actor_id, x.actor_type, x.bypass_mode]),
-    [[121302433, "User", "always"]],
+    [[229341262, "User", "always"]],
   );
   assert.deepEqual(immutable.bypass_actors, []);
   assert.deepEqual(

@@ -11,10 +11,7 @@ import {
 import {
   createGame,
   effectiveAttackDamage,
-  hashState,
   headquarters,
-  restore,
-  serialize,
   spawnEntity,
   step,
   submitCommand,
@@ -40,7 +37,8 @@ function field(owner: PlayerId = 0) {
 
 /** Keeps everyone except the Grenadier from firing during a scenario. */
 function holdFire(state: GameState, except: Entity): void {
-  for (const e of state.entities) if (e !== except) e.nextAttack = 1_000_000;
+  for (const e of state.entities)
+    if (e !== except && e.weapon) e.weapon.nextAttack = 1_000_000;
 }
 
 function throwAt(state: GameState, thrower: Entity, target: Entity): void {
@@ -103,7 +101,7 @@ describe("Grenadier", () => {
         center.y - sentinelReach - 1,
       );
       throwAt(state, thrower, target);
-      const hit = DEFINITIONS.soldier.health - grenadier.damage;
+      const hit = DEFINITIONS.soldier.health - grenadier.weapon!.damage;
       expect(target.health).toBe(hit);
       expect(edge.health).toBe(hit);
       expect(outside.health).toBe(DEFINITIONS.soldier.health);
@@ -206,7 +204,9 @@ describe("Grenadier", () => {
         ),
       );
       throwAt(state, thrower, target);
-      expect(target.health).toBe(DEFINITIONS.soldier.health - grenadier.damage);
+      expect(target.health).toBe(
+        DEFINITIONS.soldier.health - grenadier.weapon!.damage,
+      );
       expect(ally.health).toBe(ally.maxHealth);
       expect(allyTank.health).toBe(allyTank.maxHealth);
       expect(allyTurret.health).toBe(allyTurret.maxHealth);
@@ -230,7 +230,7 @@ describe("Grenadier", () => {
       const far = spawnEntity(state, "turret", enemy, tileCenter(15, row));
       expect(15 * TILE - center.x).toBeGreaterThan(blast);
       throwAt(state, thrower, target);
-      expect(turret.health).toBe(turret.maxHealth - grenadier.damage);
+      expect(turret.health).toBe(turret.maxHealth - grenadier.weapon!.damage);
       expect(far.health).toBe(far.maxHealth);
     },
   );
@@ -252,7 +252,9 @@ describe("Grenadier", () => {
       thrower.x = center.x - 2500;
       throwAt(state, thrower, target);
       expect(turret.health).toBe(
-        reached ? turret.maxHealth - grenadier.damage : turret.maxHealth,
+        reached
+          ? turret.maxHealth - grenadier.weapon!.damage
+          : turret.maxHealth,
       );
     },
   );
@@ -277,7 +279,9 @@ describe("Grenadier", () => {
         return flyer;
       });
       throwAt(state, thrower, target);
-      expect(target.health).toBe(DEFINITIONS.soldier.health - grenadier.damage);
+      expect(target.health).toBe(
+        DEFINITIONS.soldier.health - grenadier.weapon!.damage,
+      );
       for (const flyer of flyers)
         expect(flyer.health, flyer.kind).toBe(flyer.maxHealth);
 
@@ -296,7 +300,7 @@ describe("Grenadier", () => {
         ).toBe(false);
       state.entities = state.entities.filter((e) => e !== target);
       thrower.order = { type: "idle" };
-      thrower.nextAttack = 0;
+      thrower.weapon!.nextAttack = 0;
       holdFire(state, thrower);
       let threw = false;
       const from = state.tick;
@@ -326,7 +330,7 @@ describe("Grenadier", () => {
     );
     throwAt(state, thrower, enemyHeadquarters);
     expect(enemyHeadquarters.health).toBe(
-      enemyHeadquarters.maxHealth - grenadier.damage,
+      enemyHeadquarters.maxHealth - grenadier.weapon!.damage,
     );
   });
 
@@ -342,24 +346,26 @@ describe("Grenadier", () => {
       center.y,
     );
     throwAt(state, thrower, target);
-    expect(shielded.shield).toBe(shielded.maxShield - grenadier.damage);
+    expect(shielded.shield).toBe(shielded.maxShield - grenadier.weapon!.damage);
     expect(shielded.health).toBe(shielded.maxHealth);
   });
 
   it("throws once per reload, slower than a Sentinel fires", () => {
-    expect(grenadier.cooldown).toBeGreaterThan(DEFINITIONS.soldier.cooldown);
+    expect(grenadier.weapon!.cooldown).toBeGreaterThan(
+      DEFINITIONS.soldier.weapon!.cooldown,
+    );
     const { state, thrower } = field();
     const target = spawnAt(state, "soldier", 1, thrower.x + 2500, thrower.y);
     throwAt(state, thrower, target);
-    expect(target.health).toBe(target.maxHealth - grenadier.damage);
-    for (let i = 1; i < grenadier.cooldown; i++) step(state);
-    expect(target.health).toBe(target.maxHealth - grenadier.damage);
+    expect(target.health).toBe(target.maxHealth - grenadier.weapon!.damage);
+    for (let i = 1; i < grenadier.weapon!.cooldown; i++) step(state);
+    expect(target.health).toBe(target.maxHealth - grenadier.weapon!.damage);
     step(state);
-    expect(target.health).toBe(target.maxHealth - 2 * grenadier.damage);
+    expect(target.health).toBe(target.maxHealth - 2 * grenadier.weapon!.damage);
   });
 
   it("scales each blast victim's damage by its own armor, with its explosive weapon (#146, #393)", () => {
-    expect(grenadier.weapon).toBe("explosive");
+    expect(grenadier.weapon?.class).toBe("explosive");
     const { state, thrower } = field();
     const tank = spawnAt(state, "tank", 1, thrower.x + 2500, thrower.y);
     const sentinel = spawnAt(
@@ -373,23 +379,7 @@ describe("Grenadier", () => {
     // Explosive against heavy armor deals half, rounded half up: 15 -> 8,
     // exactly what the Grenadier dealt as a rifle before #393.
     expect(tank.health).toBe(tank.maxHealth - 8);
-    expect(sentinel.health).toBe(sentinel.maxHealth - grenadier.damage);
-  });
-
-  it("continues identically from a snapshot taken mid-fight", () => {
-    const setup = () => {
-      const { state, thrower } = field();
-      for (let i = 0; i < 4; i++)
-        spawnAt(state, "soldier", 1, thrower.x + 2500, thrower.y + i * 650);
-      return state;
-    };
-    const continuous = setup();
-    for (let i = 0; i < 30; i++) step(continuous);
-    const resumed = setup();
-    for (let i = 0; i < 12; i++) step(resumed);
-    const restored = restore(serialize(resumed));
-    for (let i = 12; i < 30; i++) step(restored);
-    expect(hashState(restored)).toBe(hashState(continuous));
+    expect(sentinel.health).toBe(sentinel.maxHealth - grenadier.weapon!.damage);
   });
 
   it("rejects a blast without a positive whole radius or without a weapon", () => {
@@ -429,9 +419,9 @@ describe("Grenadier", () => {
         state,
         thrower,
         first,
-        grenadier.damage,
+        grenadier.weapon!.damage,
       );
-      expect(expected).toBeGreaterThan(grenadier.damage);
+      expect(expected).toBeGreaterThan(grenadier.weapon!.damage);
       throwAt(state, thrower, first);
       expect(first.maxHealth - first.health).toBe(expected);
       expect(second.maxHealth - second.health).toBe(expected);

@@ -56,7 +56,7 @@ function sameVolume(actual, expected) {
   );
 }
 
-// This ignored, instructor-owned configuration is never read from a PR snapshot.
+// This ignored, maintainer-owned configuration is never read from a PR snapshot.
 // Keep the ledger/lock on the Mac; only heavy verification material moves.
 export function workspaceStorage(
   state,

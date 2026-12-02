@@ -20,9 +20,9 @@ export const DRONE_RENEW_TICKS = 1200;
 /** Distance flown per tick, in world units (a 30-tile flight is ~4 s). */
 export const DRONE_SPEED = 360;
 /**
- * Hit points of a drone in flight. Four Sentinel hits bring it down, so a
- * squad of three cannot stop a strike on itself, but a larger guard or a
- * Turret with support can.
+ * Hit points of a drone in flight. Four Sentinel hits bring a low-flying
+ * Strike Drone down, while dedicated Flak Trucks and Turrets intercept them
+ * even faster; cannons and ground-attack Aircraft cannot (#159, #429).
  */
 export const DRONE_HEALTH = 50;
 /** Damage on the target tile, and on the eight tiles around it. */

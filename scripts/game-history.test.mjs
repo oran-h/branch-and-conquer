@@ -52,7 +52,7 @@ test("all versions have reachable gallery pages and source/evidence links", () =
     ...capture,
     revision: i.toString(16).padStart(40, "0"),
   }));
-  const files = galleryFiles(entries, "dk8827/branch-and-conquer");
+  const files = galleryFiles(entries, "oran-h/branch-and-conquer");
   assert.match(files.get("README.md"), /gallery-2.md/);
   assert.match(files.get("gallery-3.md"), /README.md/);
   const pages = [...files.entries()].filter(([path]) => path.endsWith(".md"));
@@ -68,7 +68,7 @@ test("all versions have reachable gallery pages and source/evidence links", () =
   assert.throws(() => galleryFiles(entries, "another/repository"));
 });
 
-const repository = "dk8827/branch-and-conquer";
+const repository = "oran-h/branch-and-conquer";
 const newer = {
   ...capture,
   revision: "b".repeat(40),
@@ -172,7 +172,7 @@ test("corrupt archived alias sources and other repositories are refused", async 
   );
   await assert.rejects(
     historyPublication({ ...options, repository: "another/repository" }),
-    /personal course repository/,
+    /project repository/,
   );
 });
 

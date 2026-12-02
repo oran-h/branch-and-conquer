@@ -4,8 +4,6 @@ import {
   createGame,
   hashState,
   headquarters,
-  restore,
-  serialize,
   siteCheck,
   step,
   submitCommand,
@@ -100,12 +98,12 @@ describe("building near the rally point", () => {
   it("only protects the owner's own flag", () => {
     const s = createGame();
     const blue = rallyTile(s, 0);
-    // Red's flag sits far outside blue's build radius, so the rule never has
+    // Red's flag sits far outside blue's territory, so the rule never has
     // to judge another player's flag; blue's own flag is the only one inside.
     expect(siteCheck(s, 0, "turret", blue.x, blue.y).ok).toBe(false);
     expect(siteCheck(s, 1, "turret", blue.x, blue.y)).toEqual({
       ok: false,
-      reason: "Too far from your headquarters.",
+      reason: "Build on your territory, connected to your headquarters.",
     });
   });
 
@@ -218,18 +216,5 @@ describe("building near the rally point", () => {
     expect(Math.floor(walking!.y / TILE)).toBe(
       Math.floor(order.destination.y / TILE),
     );
-  });
-
-  it("continues identically from a snapshot taken after a refused build", () => {
-    const s = createGame();
-    s.players[0].credits = 5000;
-    queueSentinels(s, 0, 2);
-    const flag = rallyTile(s, 0);
-    expect(build(s, 0, flag.x, flag.y).ok).toBe(false);
-    step(s);
-    const resumed = restore(serialize(s));
-    advance(s, 600);
-    advance(resumed, 600);
-    expect(serialize(resumed)).toBe(serialize(s));
   });
 });

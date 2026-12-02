@@ -1,0 +1,86 @@
+/* Phone mode, portrait: the command panel becomes a bottom sheet so the
+   battlefield uses the whole width. Narrow and upright only (not the short
+   landscape sizes, which phone-mode.css and topbar-fit.css handle). The handle
+   is hidden everywhere else. */
+.sheet-handle {
+  display: none;
+}
+@media (max-width: 699px) and (min-height: 481px) {
+  html.phone-mode .command-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* The sidebar, which was a column, is fixed above the status bar. Closed it
+     is just the handle; open it is up to 60% of the screen and scrolls. */
+  html.phone-mode .sidebar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 35px;
+    z-index: 12;
+    height: min(60dvh, 560px);
+    border-left: 0;
+    border-top: 2px solid #475243;
+    border-radius: 10px 10px 0 0;
+    box-shadow: 0 -6px 18px #000000b3;
+    scroll-padding-top: 44px;
+  }
+  /* Inside the sheet the production block keeps its natural height (as in the
+     short-screen rules in topbar-fit.css, which stop at 480px tall) and the sheet scrolls. */
+  html.phone-mode .selection-panel {
+    flex: 0 0 auto;
+    overflow: visible;
+  }
+  html.phone-mode .selection-hero {
+    position: static;
+  }
+  html.phone-mode .order-actions {
+    flex: 0 0 auto;
+  }
+  html.phone-mode .production-panel {
+    flex: 0 0 auto;
+    overflow: visible;
+  }
+  html.phone-mode .production-groups {
+    flex-shrink: 0;
+  }
+  html.phone-mode .production-group-grid {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+  html.phone-mode .sidebar[data-sheet="closed"] {
+    height: 44px;
+    overflow: hidden;
+  }
+  html.phone-mode .sidebar[data-sheet="closed"] > :not(.sheet-handle) {
+    visibility: hidden;
+  }
+  html.phone-mode .sheet-handle {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    width: 100%;
+    height: 44px;
+    flex-shrink: 0;
+    justify-content: space-between;
+    padding: 0 14px;
+    border-radius: 8px 8px 0 0;
+    font-size: 12px;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    background: linear-gradient(180deg, #252e24 0%, #171d17 100%);
+  }
+  html.phone-mode .sidebar[data-sheet="open"] .sheet-chevron {
+    transform: rotate(180deg);
+  }
+  /* The handle sits at the bottom of the battlefield: lift what lived there. */
+  html.phone-mode .battlefield-actions {
+    bottom: 56px;
+  }
+  html.phone-mode .control-groups {
+    left: 12px;
+    right: 12px;
+    bottom: 104px;
+  }
+}

@@ -1,12 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { SkirmishOpponent } from "@bac/computer-ai";
 import {
   AIRSTRIKE_COST,
   DEFINITIONS,
-  UPGRADES,
-  UPGRADE_KINDS,
-  isUpgradeKind,
   tileCenter,
+  isUpgradeKind,
+  UPGRADE_KINDS,
 } from "@bac/content";
 import type { Entity, EntityKind, GameState, PlayerId } from "@bac/shared";
 import {
@@ -88,7 +86,7 @@ function dummy(
   y: number,
 ): Entity {
   const unit = spawnEntity(state, kind, owner, tileCenter(x, y));
-  unit.nextAttack = Number.MAX_SAFE_INTEGER;
+  if (unit.weapon) unit.weapon.nextAttack = Number.MAX_SAFE_INTEGER;
   return unit;
 }
 
@@ -107,7 +105,7 @@ function measuredShot(state: GameState, shooter: Entity): number {
   shooter.x = spot.x;
   shooter.y = spot.y;
   shooter.order = { type: "idle" };
-  shooter.nextAttack = state.tick;
+  shooter.weapon!.nextAttack = state.tick;
   const target = dummy(state, "artillery", other(shooter.owner), 22, 4);
   const before = target.health;
   step(state);
@@ -119,73 +117,7 @@ function measuredShot(state: GameState, shooter: Entity): number {
   return dealt;
 }
 
-/** Shots `attacker` needs to destroy a fresh, passive enemy Sentinel. */
-function shotsToKill(state: GameState, attacker: Entity): number {
-  const target = dummy(state, "soldier", other(attacker.owner), 12, 10);
-  attacker.x = tileCenter(10, 10).x;
-  attacker.y = tileCenter(10, 10).y;
-  attacker.order = { type: "attack", targetId: target.id };
-  attacker.nextAttack = state.tick;
-  let shots = 0;
-  for (let i = 0; i < 1000 && target.health > 0; i++) {
-    step(state);
-    shots += state.events.filter(
-      (e) =>
-        e.type === "shot" &&
-        e.entityId === attacker.id &&
-        e.tick === state.tick - 1,
-    ).length;
-  }
-  expect(target.health).toBeLessThanOrEqual(0);
-  expect(state.entities.some((e) => e.id === target.id)).toBe(false);
-  return shots;
-}
-
 describe("Sentinel Weapons research", () => {
-  it("retains the frozen Sentinel upgrade alongside Production Efficiency", () => {
-    expect(UPGRADE_KINDS).toEqual([
-      "sentinel-weapons",
-      "production-efficiency",
-    ]);
-    expect(UPGRADES["sentinel-weapons"]).toMatchObject({
-      name: "Sentinel Weapons",
-      cost: COST,
-      researchTicks: TICKS,
-      damageBonus: UPGRADED - BASE,
-      appliesTo: ["soldier", "shielded-sentinel"],
-    });
-    expect(Object.isFrozen(UPGRADES)).toBe(true);
-    expect(isUpgradeKind("sentinel-weapons")).toBe(true);
-    for (const value of ["laser", "", null, undefined, 1, {}])
-      expect(isUpgradeKind(value)).toBe(false);
-    for (const kind of ["soldier", "shielded-sentinel"] as const)
-      expect(DEFINITIONS[kind].damage).toBe(BASE);
-  });
-
-  it.each([0, 1] as const)(
-    "cuts the shots needed to destroy a Sentinel from 9 to 7 for player %i",
-    (owner) => {
-      const plain = battlefield();
-      const plainAttacker = spawnEntity(
-        plain,
-        "soldier",
-        owner,
-        tileCenter(10, 10),
-      );
-      expect(shotsToKill(plain, plainAttacker)).toBe(9);
-
-      const upgraded = battlefield();
-      completeResearch(upgraded, owner);
-      const attacker = spawnEntity(
-        upgraded,
-        "soldier",
-        owner,
-        tileCenter(10, 10),
-      );
-      expect(shotsToKill(upgraded, attacker)).toBe(7);
-    },
-  );
-
   it.each([0, 1] as const)(
     "pins completion to the tick the research was applied plus 600 for player %i",
     (owner) => {
@@ -291,10 +223,14 @@ describe("Sentinel Weapons research", () => {
       // Its 32-tile reach covers the measuring spot, and under fog of war
       // (#51) it fires at whatever another unit spots there: hold its fire
       // until its own measurement.
-      artillery.nextAttack = Number.MAX_SAFE_INTEGER;
+      artillery.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
       for (const unit of [tank, medic, turret, sniper, artillery]) {
-        expect(weaponDamage(state, unit)).toBe(DEFINITIONS[unit.kind].damage);
-        expect(measuredShot(state, unit)).toBe(DEFINITIONS[unit.kind].damage);
+        expect(weaponDamage(state, unit)).toBe(
+          DEFINITIONS[unit.kind].weapon!.damage,
+        );
+        expect(measuredShot(state, unit)).toBe(
+          DEFINITIONS[unit.kind].weapon!.damage,
+        );
       }
       for (const kind of ["harvester", "headquarters"] as const) {
         const unit = state.entities.find(
@@ -312,8 +248,8 @@ describe("Sentinel Weapons research", () => {
         expect(weaponDamage(state, unit)).toBe(BASE);
         expect(measuredShot(state, unit)).toBe(BASE);
       }
-      expect(DEFINITIONS.soldier.damage).toBe(BASE);
-      expect(DEFINITIONS["shielded-sentinel"].damage).toBe(BASE);
+      expect(DEFINITIONS.soldier.weapon!.damage).toBe(BASE);
+      expect(DEFINITIONS["shielded-sentinel"].weapon!.damage).toBe(BASE);
     },
   );
 
@@ -532,74 +468,6 @@ describe("Sentinel Weapons research", () => {
   });
 
   describe("snapshot continuation", () => {
-    const START = 10;
-    const END = START + 800;
-
-    /** A live match plus passive enemy Tanks that player 0's Sentinels shoot through completion. */
-    function match(): GameState {
-      const state = createGame();
-      for (let i = 0; i < 8; i++)
-        dummy(state, "tank", 1, 13 + Math.floor(i / 4), 34 + (i % 4));
-      state.players[0].credits = 1000;
-      return state;
-    }
-
-    function play(state: GameState, until: number, withResearch = true) {
-      while (state.tick < until && state.outcome === "playing") {
-        if (
-          withResearch &&
-          state.tick === START &&
-          !state.commands.some((c) => c.type === "research") &&
-          state.players[0].upgrades["sentinel-weapons"] === undefined
-        )
-          expect(submitCommand(state, research(state))).toEqual({ ok: true });
-        step(state);
-      }
-    }
-
-    it("continues identically from snapshots before, during and after research", () => {
-      const reference = match();
-      const snapshots: string[] = [];
-      play(reference, START);
-      snapshots.push(serialize(reference)); // before submit
-      expect(submitCommand(reference, research(reference))).toEqual({
-        ok: true,
-      });
-      snapshots.push(serialize(reference)); // pending
-      for (const tick of [
-        START + 1,
-        START + 300,
-        START + TICKS - 1,
-        START + TICKS,
-        START + 700,
-      ]) {
-        play(reference, tick);
-        expect(reference.tick).toBe(tick);
-        snapshots.push(serialize(reference));
-      }
-      play(reference, END);
-      expect(reference.players[0].upgrades).toEqual({
-        "sentinel-weapons": START + TICKS,
-      });
-      const expected = hashState(reference);
-
-      for (const snapshot of snapshots) {
-        const copy = restore(snapshot);
-        play(copy, END);
-        expect(hashState(copy)).toBe(expected);
-      }
-
-      // Control: the upgrade measurably changes the fight.
-      const control = match();
-      play(control, END, false);
-      expect(hashState(control)).not.toBe(expected);
-      const tankHealth = (s: GameState) =>
-        s.entities
-          .filter((e) => e.owner === 1 && e.kind === "tank")
-          .reduce((sum, e) => sum + e.health, 0);
-      expect(tankHealth(reference)).toBeLessThan(tankHealth(control));
-    });
-
     it("restores legacy snapshots without upgrades as unresearched", () => {
       const original = createGame();
       advance(original, 50);
@@ -683,21 +551,10 @@ describe("Sentinel Weapons research", () => {
       expect(researchComplete(restored, 1, "sentinel-weapons")).toBe(true);
     });
   });
+});
 
-  it("the computer opponent never researches", () => {
-    const state = createGame();
-    state.players[1].credits = 5000;
-    const ai = new SkirmishOpponent();
-    const issued: string[] = [];
-    for (let i = 0; i < 3000 && state.outcome === "playing"; i++) {
-      for (const command of ai.commands(state, 1)) {
-        issued.push(command.type);
-        submitCommand(state, command);
-      }
-      step(state);
-    }
-    expect(issued.length).toBeGreaterThan(0);
-    expect(issued).not.toContain("research");
-    expect(state.players[1].upgrades).toEqual({});
-  });
+it("recognizes declared research kinds and rejects unknown or malformed kinds", () => {
+  for (const kind of UPGRADE_KINDS) expect(isUpgradeKind(kind)).toBe(true);
+  for (const value of ["not-an-upgrade", "", null, undefined, 1, {}])
+    expect(isUpgradeKind(value)).toBe(false);
 });

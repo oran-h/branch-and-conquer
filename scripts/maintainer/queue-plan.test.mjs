@@ -19,7 +19,7 @@ const handoff = {
   kind: "peer",
   actor: "classmate",
   action: "Re-review the repaired PR",
-  url: "https://github.com/dk8827/branch-and-conquer/pull/1#review",
+  url: "https://github.com/oran-h/branch-and-conquer/pull/1#review",
 };
 
 test("old quiet ready PRs remain ahead of newer work and drafts", () => {
@@ -56,7 +56,7 @@ test("a changed head or discussion invalidates a parked handoff", () => {
   ]) {
     const result = planQueue([pr(1, change)], {}, { 1: handoff }, now);
     assert.deepEqual(result.suggested, [1]);
-    assert.equal(result.entries[1].waitingOn.actor, "dk8827");
+    assert.equal(result.entries[1].waitingOn.actor, "oran-h");
   }
 });
 
@@ -105,4 +105,13 @@ test("a six-item shortlist never truncates the full queue or mutates prior state
   assert.equal(result.suggested.length, 6);
   assert.equal(result.queue.length, 9);
   assert.equal(JSON.stringify(previous), before);
+});
+
+test("newly ready older PRs retain creation priority", () => {
+  const initial = planQueue([pr(1, { draft: true }), pr(2)], {}, {}, now);
+  const readyAt = "2026-11-18T20:00:00Z";
+  const ready = planQueue([pr(2), pr(1)], initial, {}, readyAt);
+  assert.deepEqual(ready.suggested, [1, 2]);
+  assert.equal(ready.entries[1].readySince, readyAt);
+  assert.equal(ready.entries[1].firstSeenAt, now);
 });

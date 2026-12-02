@@ -1,7 +1,8 @@
 .command-layout {
   flex: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 288px;
+  /* --sidebar-width is the player's chosen panel width (#188). */
+  grid-template-columns: minmax(0, 1fr) var(--sidebar-width, 308px);
   min-height: 0;
 }
 .battlefield {
@@ -21,11 +22,18 @@
 #game.attack-cursor canvas {
   cursor: crosshair;
 }
-.map-heading {
+.battlefield-info {
   pointer-events: none;
   position: absolute;
-  left: 23px;
+  left: 22px;
   top: 24px;
+  max-width: calc(100% - 44px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+.map-heading {
   display: flex;
   gap: 10px;
   align-items: flex-start;
@@ -44,6 +52,44 @@
   letter-spacing: 1px;
   font-weight: 400;
   margin-top: 5px;
+}
+.battlefield .objective {
+  pointer-events: none;
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px 6px 10px;
+  background: linear-gradient(
+    90deg,
+    #121712eb 0%,
+    #121712cc 76%,
+    transparent 100%
+  );
+  border-left: 3px solid #d4a62a;
+  border-radius: 2px;
+  text-shadow: 0 1px 4px #000;
+  letter-spacing: normal;
+}
+.battlefield .objective-icon {
+  font-size: 16px;
+  color: #e6bc47;
+  line-height: 1;
+}
+.battlefield .objective h2 {
+  font-family: "Barlow Condensed", Arial, sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #f0f4e8;
+  margin: 0;
+}
+.battlefield .objective p {
+  font-size: 10px;
+  line-height: 1.25;
+  color: #bac7b0;
+  margin: 1px 0 0;
 }
 .battlefield-actions {
   position: absolute;
@@ -72,47 +118,82 @@
   margin-left: 10px;
 }
 .minimap-panel {
-  position: sticky;
-  bottom: 0;
-  z-index: 2;
+  flex-shrink: 0;
   margin-top: auto;
-  padding: 8px 0 10px;
-  border-top: 1px solid var(--line);
-  background: #101b1d;
+  margin-bottom: 6px;
+  padding: 5px 6px 6px;
+  border: 1px solid #485244;
+  border-top: 3px solid #8c7026;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #1e241d 0%, #131712 100%);
+  box-shadow:
+    inset 0 1px 0 #ffffff14,
+    0 4px 12px #00000080;
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 5px;
+  gap: 3px;
 }
 .minimap-dock {
   display: flex;
   align-items: stretch;
   justify-content: space-between;
-  gap: 8px;
+  gap: 5px;
 }
 .minimap {
   display: block;
-  width: 180px;
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
   height: auto;
-  flex-shrink: 0;
-  border: 1px solid #d0dec54d;
+  border: 2px solid #55614f;
   border-radius: 3px;
-  background: #14251d;
-  box-shadow: 0 4px 14px #0009;
+  background: #111c14;
+  box-shadow:
+    inset 0 0 8px #000c,
+    0 2px 8px #0009;
   image-rendering: pixelated;
   cursor: pointer;
   touch-action: none;
 }
 .camera-guide {
-  color: #dce5d0b3;
-  font-size: 9px;
-  letter-spacing: 1px;
-  text-shadow: 0 1px 4px #000;
+  color: #b7c7ae99;
+  font-size: 8px;
+  letter-spacing: 0.8px;
+  line-height: 1.1;
+  text-shadow: 0 1px 3px #000;
 }
 .camera-guide span {
   letter-spacing: 0;
   color: #a8b59f;
   margin: 0 5px;
+}
+
+/*
+ * Supply, attack and Base Blast alerts overlay the battlefield's bottom-right
+ * corner, so showing one never changes the command panel's layout (#675).
+ * The stack sits above the control-group row (see control-groups.css) and
+ * lets clicks through to the battlefield, except on the attack alert's own
+ * button, which jumps to the incident (#752). Empty alerts leave the flow but
+ * stay in the accessibility tree, so their live regions keep announcing.
+ */
+.battlefield-alerts {
+  position: absolute;
+  right: 22px;
+  bottom: 64px;
+  z-index: 3;
+  max-width: calc(100% - 44px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  pointer-events: none;
+}
+.battlefield-alerts > * {
+  box-shadow: 0 2px 8px #0009;
+}
+.battlefield-alerts > :empty {
+  box-shadow: none;
 }
 
 #base-blast-alert {
@@ -132,22 +213,34 @@
 }
 #attack-alert {
   max-width: 180px;
-  color: #ffdb9c;
-  background: #19251df2;
-  border-left: 3px solid #ffc36b;
-  padding: 4px 7px;
   font-size: 12px;
-  font-weight: 600;
   pointer-events: none;
 }
 #attack-alert:empty {
   position: absolute;
-  padding: 0;
-  border: 0;
 }
-#attack-alert[data-loss="true"] {
+/* The button is the whole visible alert, so what is seen is what is hit. */
+#attack-alert button {
+  display: block;
+  width: 100%;
+  color: #ffdb9c;
+  background: #19251df2;
+  border: 0;
+  border-left: 3px solid #ffc36b;
+  border-radius: 0;
+  padding: 4px 7px;
+  font-weight: 600;
+  text-align: left;
+  pointer-events: auto;
+}
+#attack-alert[data-loss="true"] button {
   color: #ffbeb2;
   border-color: #ff8e7a;
+}
+/* A drag or right-drag begun on the battlefield still ends on it: released
+   over a clickable alert, Phaser would drop it as released outside. */
+.battlefield[data-pressed] #attack-alert button {
+  pointer-events: none;
 }
 
 #supply-alert {

@@ -1,58 +1,59 @@
 # Branch & Conquer
 
-**Build a real-time strategy game together.**
+**A real-time strategy game that runs in your browser.**
 
-Branch & Conquer is the shared development project for **Advanced Systems Development Using AI**. You and your classmates will use AI coding agents to design features, change existing systems, review each other's work, and build one game through GitHub pull requests.
+[![Play](https://img.shields.io/badge/play-live%20demo-2ea44f)](https://branch-and-conquer.vercel.app/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Node 24](https://img.shields.io/badge/node-24-339933.svg)](.nvmrc)
 
-**Your goal is to make this an amazing game with as few bugs as possible.** You can add anything that improves it: new mechanics, units, buildings, maps, modes, visual design, sound, accessibility, opponent strategies, or entirely new ideas. You can also redesign existing systems and change the architecture.
+Gather crystals, produce an army, defend your base, and destroy the computer opponent's headquarters. Branch & Conquer is built with TypeScript, Phaser, and a deterministic simulation that runs independently of the browser.
 
-**You are free to create new files, folders, classes, interfaces, packages, and entire systems.** You do not have to fit your ideas into the existing files. Add, reorganize, replace, or remove code as your contribution requires. The current project structure is a starting point that the class can evolve together.
-
-The current game is a playable starting point: gather crystals, produce an army, protect your base, and destroy the computer opponent's headquarters. Take it further, coordinate with your classmates, and keep the whole game working as it grows.
-
-[Play the current game](https://branch-and-conquer.david-kalmanson.workers.dev) · [Production screenshot gallery](https://github.com/dk8827/branch-and-conquer/blob/game-history/README.md) · [Private course repository](https://github.com/dk8827/branch-and-conquer)
+[Play now](https://branch-and-conquer.vercel.app/) · [Gameplay guide](docs/gameplay.md) · [Architecture](docs/architecture.md) · [Report an issue](https://github.com/oran-h/branch-and-conquer/issues/new/choose)
 
 <table>
   <tr>
-    <th>Original</th>
-    <th>Latest verified production</th>
+    <th>Where it started</th>
+    <th>Where it is now</th>
   </tr>
   <tr>
-    <td><a href="https://github.com/dk8827/branch-and-conquer/blob/86110f31e1b38ed8ac0573d9fcb84d88221bd326/docs/images/battlefield.png"><img src="https://github.com/dk8827/branch-and-conquer/blob/86110f31e1b38ed8ac0573d9fcb84d88221bd326/docs/images/battlefield.png?raw=true" width="420" alt="Original game screenshot: the early battlefield and command panel"></a></td>
-    <td><a href="https://github.com/dk8827/branch-and-conquer/blob/game-history/images/latest.jpg"><img src="https://github.com/dk8827/branch-and-conquer/blob/game-history/images/latest.jpg?raw=true" width="420" alt="Latest verified production screenshot of Branch and Conquer"></a></td>
+    <td><a href="docs/images/battlefield.png"><img src="docs/images/battlefield.png" width="420" alt="The original game: a flat battlefield with a minimal command panel"></a></td>
+    <td><a href="docs/images/battlefield-current.png"><img src="docs/images/battlefield-current.png" width="420" alt="The current game: rendered terrain, fog of war, and a tabbed command panel with unit portraits"></a></td>
   </tr>
 </table>
 
-The original stays fixed; the latest image updates automatically after each verified production release. Click either image for the full-size view.
+The original screenshot stays fixed to show how far the game has come. Click either image for the full-size view.
 
-## Get the game running
+## Features
 
-Clone [the course repository](https://github.com/dk8827/branch-and-conquer) and open its folder. You need **Node.js 24** and **pnpm 11.25.0**. If pnpm is not installed, run `npm install --global pnpm@11.25.0` after installing Node.
+- **Economy and production:** harvesters collect crystals and deliver them automatically, and the command panel queues your army.
+- **Ground, air, and naval units:** infantry such as Sentinels, Medics, Grenadiers, RPG soldiers, and Machine Gunners; vehicles; Attack Helicopters; UAVs; and boats.
+- **Base building:** Turrets, Sniper Towers, and Iron Domes, with repairs, airstrikes, map scans, and upgrades.
+- **Shared tunnels:** build an underground link between two entrances that both players can use.
+- **Four modes:** **Skirmish** against the computer opponent, **Survival** against scheduled waves, **Naval Warfare**, and **Sandbox**.
+- **Maps and fog of war:** several battlefields, with weather and limited sight.
+- **A fair opponent:** the computer player uses the same commands and rules as you.
+- **Deterministic simulation:** matches use fixed ticks and stable IDs, so they can be replayed and continued from snapshots.
+
+## Play
+
+Open the [live game](https://branch-and-conquer.vercel.app/) in a modern desktop browser with WebGL. You need a keyboard and mouse; no account is required.
+
+The in-game **Field manual** lists the controls, and the **Almanac** lists every unit. See the [gameplay guide](docs/gameplay.md) for the economy, combat details, and the full controls table.
+
+## Quick start
+
+You need **Node.js 24** and **pnpm 11.25.0**. If you use nvm, `nvm install` and `nvm use` select the version recorded in `.nvmrc`. If pnpm is missing, run `npm install --global pnpm@11.25.0`.
 
 ```sh
+git clone https://github.com/oran-h/branch-and-conquer.git
+cd branch-and-conquer
 pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open the local URL printed in your terminal. The game runs in your browser; you do not need an account, API key, database, or cloud setup to develop it.
+Open the local URL printed in your terminal. Development needs no API key, database, or cloud setup. See [getting started](docs/getting-started.md) for common setup problems.
 
-If you use nvm, `nvm install` and `nvm use` select the version recorded in `.nvmrc`. See [getting started](docs/student-guide.md) for the first-session checklist and common setup problems.
-
-## Contributing
-
-**Whenever you find a bug or have an improvement idea, [create a GitHub issue](https://github.com/dk8827/branch-and-conquer/issues/new/choose).** Search first and add to an existing issue when appropriate. You can report something without implementing it.
-
-About 70 students will develop this game using AI coding agents. Follow [CONTRIBUTING](CONTRIBUTING.md) for the working issue-claim process, validation, and PR review. Maintainers review periodically and merge ready contributions or request fixes on the same PR. You are responsible for understanding and validating your agent's work.
-
-Before coding, check ownership, **assign yourself to an available issue and post a short scope, completion, and validation comment**. See [claim and coordinate](CONTRIBUTING.md#1-claim-and-coordinate) for competing claims, collaboration, and releasing work.
-
-**You can start another issue while waiting for review.** Once your current PR is tested and ready for review, you may claim another available issue and begin work; you do not need to wait for a review, approval or merge. Keep one active implementation at a time: draft PRs count, but tested PRs awaiting review do not. You still own feedback and fixes on earlier PRs, so prioritize requested fixes and address outstanding repairs before starting further work. Reviewing classmates' PRs also helps everyone move forward.
-
-Each student must create at least **5 significant PRs**, open at least **5 useful issues**, and submit substantive reviews on at least **5 classmates' PRs**. See [what counts and what to submit](CONTRIBUTING.md#individual-contribution-requirements). Submit your individual PDF to Moodle only at the end of the assignment.
-
-See [the source map](docs/collaboration.md) to find a system and [development directions](docs/backlog.md) for possible contributions. Those ideas are suggestions; the game and its structure are yours to evolve.
-
-## Find your way around
+## Project layout
 
 | Location               | Responsibility                                            |
 | ---------------------- | --------------------------------------------------------- |
@@ -61,11 +62,11 @@ See [the source map](docs/collaboration.md) to find a system and [development di
 | `packages/content`     | Unit definitions, balance values, and map layout          |
 | `packages/computer-ai` | Opponent decisions expressed as player commands           |
 | `packages/shared`      | State, command, and behavior types                        |
-| `packages/testing`     | Headless scenarios and performance benchmark              |
+| `packages/testing`     | Headless scenarios and performance benchmarks             |
 
-The simulation runs independently of the browser. Read [the architecture](docs/architecture.md) before changing shared behavior, and [testing](docs/testing.md) before opening a PR.
+The simulation does not depend on Phaser or browser APIs. Read the [architecture](docs/architecture.md) before changing shared behavior.
 
-## Check your changes
+## Development
 
 ```sh
 pnpm check
@@ -79,58 +80,22 @@ pnpm test:browser
 pnpm test:production
 ```
 
-Play your change as well. Use `pnpm benchmark` for performance work and `pnpm test:match` for the longer, real-time match check. Build and testing details are in [the testing guide](docs/testing.md).
+Other useful commands: `pnpm benchmark` for performance work, and `pnpm test:match` for an accelerated full-match check. See the [testing guide](docs/testing.md) for details.
 
-## Play
+## Contributing
 
-Elapsed match time stays in the top bar while you scroll the command panel. The clock pauses with the match and resets when you restart. Use the mouse wheel over the battlefield to zoom toward the point under the pointer; near map edges, the camera keeps the view inside its bounds.
+Report bugs and ideas through [GitHub issues](https://github.com/oran-h/branch-and-conquer/issues/new/choose), and search first to avoid duplicates. For code changes, follow [CONTRIBUTING](CONTRIBUTING.md) and the [collaboration guide](docs/collaboration.md). [Development directions](docs/backlog.md) lists ideas for what to build next.
 
-The camera controls above the minimap show the current zoom percentage. Use **− / +** to zoom around the center of your view, or **Fit map** to see the entire battlefield. Fit map keeps the overview complete when you resize the window; moving or zooming the camera returns to normal navigation. Tab between the buttons and press Enter or Space to activate them. These controls also work while paused and while inspecting a completed match.
+## Documentation
 
-Harvesters collect crystals and deliver them automatically. Use the command panel to produce harvesters, Sentinels, Tanks, Medics, Grenadiers, RPG soldiers and Attack Helicopters. A Medic fights weakly, but it heals the most wounded troops around it with every shot and keeps treating them between fights. A Grenadier's grenade bursts on its target and damages every enemy unit and building on the ground in the blast, never your own. The Harvester 3000 Pro Max carries three loads per trip and shrugs off rifle fire, but it is slow and expensive: worth it for far crystal fields, not next to your base. An RPG soldier's rockets hit only vehicles (Tanks, Artillery, Harvesters and Gunboats) and buildings you order it to attack, never infantry. Destroy the red headquarters to win.
-
-**Survival** (main menu, issue #230): red keeps only its headquarters and does not harvest. After a one-minute build-up, three waves arrive one minute apart; red is credited exactly each wave's price and produces it through the ordinary production rules, then attack-moves it toward your headquarters. The top bar shows "Wave N/3" and the countdown. Destroy every wave unit to win; the red headquarters cannot be destroyed in Survival, and losing your headquarters ends the run.
-
-| Control                                | Action                                             |
-| -------------------------------------- | -------------------------------------------------- |
-| Left click / drag                      | Select one / multiple units                        |
-| Shift + select                         | Add to your selection                              |
-| Right click ground, enemy, or crystals | Move, attack, or harvest                           |
-| Right click a friendly Harvester       | Escort it with selected combat units               |
-| Place mine (one Sentinel selected)     | Spend 50 credits to mark its current tile          |
-| Headquarters → Build Turret → click    | Build a turret near your base (270 credits)        |
-| Headquarters → Build Sniper Tower      | A long-range tower near your base (300 credits)    |
-| Damaged building → Repair              | Restore health over 10 s (cost scales with damage) |
-| Sell (units or buildings near base)    | Refund half the price, scaled by health and shield |
-| Headquarters → Airstrike → left click  | Call a three-missile flyover (150 credits)         |
-| Headquarters → Sentinel Weapons        | Research +3 Sentinel damage (150 credits, 30 s)    |
-| Headquarters → Base Blast (twice)      | Once per match: 200 damage in 6.5 tiles, after 4 s |
-| Headquarters selected + right click    | Set the rally point for new combat units           |
-| Patrol, then click                     | Patrol between the starting tile and destination   |
-| E, then click / X                      | Attack move / stop                                 |
-| Headquarters selected + R              | Queue a Sentinel                                   |
-| G                                      | Select all combat units                            |
-| Shift + 1–9 / 1–9                      | Save / select a control group                      |
-| WASD or arrows / mouse wheel           | Pan / zoom                                         |
-| Click or drag the minimap              | Move the camera                                    |
-| E or Patrol, then click the minimap    | Attack-move or patrol to that point                |
-| H / Escape                             | Select and focus headquarters / clear selection    |
-| B                                      | Return to the view left by H or Headquarters       |
-| Space                                  | Pause; restart is available in the pause panel     |
-
-Turrets and Sniper Towers can be placed on open ground within 8 tiles of your headquarters. A Turret takes 12 seconds to build and a Sniper Tower 15; each stays inactive until finished, and a player can place one building every 20 seconds, so defenses need to be planned ahead. A Sniper Tower reaches 7 tiles, much farther than a Turret, but fires one heavy shot every 4 seconds; the ring on its platform shows the reload, and a group that rushes it in between can destroy it. Units path around buildings, and enemies can destroy them with weapons or airstrikes. Damaged buildings can be repaired: the price is proportional to the damage, health returns over 10 seconds, and each building can be repaired again 30 seconds after a repair starts.
-
-An Attack Helicopter flies in a straight line over rocks, buildings, and ground units, so it can raid Harvesters and escape over terrain nothing else can cross. Its rockets hit its target and up to three enemies next to it, and they are strong against Tanks. Against another flyer it fires its chin gun instead, for 60% of the damage and without splash, so helicopters can fight each other. Only Tanks, Turrets and other helicopters can shoot it down: infantry (Sentinels, Shielded Sentinels and Medics), the Sniper Tower and the Artillery cannot. Mines and airstrikes do not affect it. When it is destroyed it spins and falls for a moment, and the wreck damages every ground unit and building beneath it, of either side. Its shadow shows where it is on the ground; click the helicopter itself to select it. The computer opponent builds helicopters too: a few once its army has grown (not in the first three minutes), and more as soon as it sees yours. It hunts the helicopters of yours it can see, then raids the Harvesters it can see, preferring targets it sees no Tank, Turret or helicopter guarding, and attacking a guarded one only with more helicopters than its guards. Any helicopter, yours or the opponent's, breaks off what it is doing to fight an enemy helicopter that comes within its sight, and carries on afterwards; only a plain move order keeps it flying past.
-
-The plane drops on the selected tile and each horizontal neighbor. Each missile deals 80 damage to friendly and enemy units and buildings on its tile at impact; headquarters are not damaged. Escape or right click cancels targeting before purchase.
-
-The in-game **Field manual** has the full controls. Current play targets desktop keyboard and mouse in a modern browser with WebGL graphics available. The Canvas battlefield renderer is not supported. If graphics cannot start, the game shows browser/acceleration guidance and a Retry action.
-
-## Shared tunnels
-
-Select headquarters and choose **Build shared tunnel**, then click two entrance tiles. The horizontal-then-vertical route costs **20 credits per underground block**, excluding entrances; the preview shows the price and build time before purchase. Construction takes **2 seconds per underground block** (five blocks take 10 seconds), and both entrances are protected from enemy weapons and airstrikes until the whole connection is finished. The first entrance stays near your headquarters. Both players can use the completed connection, although only its builder pays. Only ordinary Sentinels and Medics enter: select them and right-click either entrance. They move at **80% speed**, fight and heal inside their own tunnel, then continue and exit automatically. Route rings and the Shared tunnels panel show troops underground. Occupied exits wait; losing either entrance collapses the tunnel and returns survivors to their original side. Use attack mode to attack an enemy entrance. Canceling an unfinished entrance refunds the unbuilt fraction of the paid pair.
-
-See [the tunnel design](docs/decisions/005-shared-tunnel-combat.md) for placement, combat and snapshot rules.
+| Document                                     | Contents                                  |
+| -------------------------------------------- | ----------------------------------------- |
+| [Gameplay guide](docs/gameplay.md)           | Controls, economy, combat, and tunnels    |
+| [Architecture](docs/architecture.md)         | Packages, simulation rules, and contracts |
+| [Collaboration](docs/collaboration.md)       | Where each system lives                   |
+| [Testing](docs/testing.md)                   | Checks, browser tests, and benchmarks     |
+| [UI design system](docs/ui-design-system.md) | Layout conventions and reusable controls  |
+| [Decision records](docs/decisions)           | Why major design choices were made        |
 
 ## License and assets
 

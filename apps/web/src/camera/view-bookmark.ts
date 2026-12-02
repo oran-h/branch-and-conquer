@@ -29,6 +29,8 @@ export function restoredZoom(saved: number, min: number, max: number): number {
  */
 export class ViewBookmark {
   private saved: CameraView | null = null;
+  /** Where the last alert jump (U, #641) left the camera, while unchanged. */
+  private alertLanding: CameraView | null = null;
 
   /**
    * Remembers `before` when a jump to headquarters actually changed the view.
@@ -37,7 +39,26 @@ export class ViewBookmark {
    */
   recordJump(before: CameraView, after: CameraView): boolean {
     if (sameView(before, after)) return false;
-    this.saved = { center: { ...before.center }, zoom: before.zoom };
+    this.saved = copy(before);
+    this.alertLanding = null;
+    return true;
+  }
+
+  /**
+   * An alert jump (U, #641). Jumping on from where the previous alert jump
+   * landed, without the player moving the camera in between, keeps the view
+   * saved before the first one, so B returns there and not to an earlier
+   * alert. Otherwise it records like any other jump. Returns whether a view
+   * to return to was saved or kept by this jump.
+   */
+  recordAlertJump(before: CameraView, after: CameraView): boolean {
+    if (sameView(before, after)) return false;
+    const continuing =
+      this.saved !== null &&
+      this.alertLanding !== null &&
+      sameView(before, this.alertLanding);
+    if (!continuing) this.saved = copy(before);
+    this.alertLanding = copy(after);
     return true;
   }
 
@@ -45,10 +66,17 @@ export class ViewBookmark {
   take(): CameraView | null {
     const saved = this.saved;
     this.saved = null;
+    this.alertLanding = null;
     return saved;
   }
 
   clear(): void {
     this.saved = null;
+    this.alertLanding = null;
   }
 }
+
+const copy = (view: CameraView): CameraView => ({
+  center: { ...view.center },
+  zoom: view.zoom,
+});

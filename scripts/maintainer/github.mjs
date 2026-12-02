@@ -56,7 +56,7 @@ export function client(token, retryDelayMs = 1000) {
 export async function personalClient() {
   const token = execFileSync(
     "gh",
-    ["auth", "token", "--hostname", "github.com", "--user", "dk8827"],
+    ["auth", "token", "--hostname", "github.com", "--user", "oran-h"],
     {
       encoding: "utf8",
       env: personalEnvironment(process.env),
@@ -65,8 +65,8 @@ export async function personalClient() {
   ).trim();
   const api = client(token);
   const user = await api("/user");
-  if (user.id !== MAINTAINER_ID || user.login !== "dk8827")
-    throw new Error("Only the personal university account dk8827 is allowed");
+  if (user.id !== MAINTAINER_ID || user.login !== "oran-h")
+    throw new Error("Only the personal university account oran-h is allowed");
   return { api, token };
 }
 

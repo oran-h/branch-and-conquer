@@ -1,9 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
   MINE_DAMAGE,
-  BUILD_RADIUS_TILES,
-  PORT_RADIUS_TILES,
-  buildRadius,
   CONSTRUCTIBLE_KINDS,
   ANTI_TANK_DRONE_IMPACT_FRACTION,
   DRONE_INFANTRY_IMPACT,
@@ -12,11 +9,16 @@ import {
   HARVEST_AMOUNT,
   HARVEST_CAPACITY,
   HARVEST_TICKS,
+  isHarvester,
   REFINERY_RADIUS_TILES,
   TUNNEL_BUILD_TICKS_PER_TILE,
   TUNNEL_TILE_COST,
 } from "../../packages/content/src";
-import { TICKS_PER_SECOND, TILE } from "../../packages/shared/src";
+import {
+  TICKS_PER_SECOND,
+  TILE,
+  type EntityKind,
+} from "../../packages/shared/src";
 import { almanacEntries } from "../../apps/web/src/ui/almanac-data";
 
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Almanac" });
@@ -107,7 +109,10 @@ test("lists every troop and building with stats taken from the game data", async
         `Build time${decimal(TUNNEL_BUILD_TICKS_PER_TILE / TICKS_PER_SECOND)} s / underground block`,
       );
     } else if (def.cost > 0) {
-      expect(headline).toContain(`Cost◆ ${def.cost}`);
+      // Harvest units escalate in price (#278), so their headline is the base.
+      expect(headline).toContain(
+        `${isHarvester(kind as EntityKind) ? "Base cost" : "Cost"}◆ ${def.cost}`,
+      );
     } else {
       expect(headline).not.toContain("Cost");
     }
@@ -125,14 +130,16 @@ test("lists every troop and building with stats taken from the game data", async
       expect(text).toContain("including diagonals");
       expect(text).not.toContain("Damage / s");
       expect(details).not.toContain("Time between shots");
-    } else if (def.damage > 0) {
+    } else if (def.weapon) {
       expect(headline).toContain(
-        `Damage / s${decimal((def.damage * TICKS_PER_SECOND) / def.cooldown)}`,
+        `Damage / s${decimal((def.weapon.damage * TICKS_PER_SECOND) / def.weapon.cooldown)}`,
       );
-      expect(headline).toContain(`Range${decimal(def.range / TILE)} tiles`);
-      expect(headline).toContain(`Base damage per shot${def.damage}`);
+      expect(headline).toContain(
+        `Range${decimal(def.weapon.range / TILE)} tiles`,
+      );
+      expect(headline).toContain(`Base damage per shot${def.weapon.damage}`);
       expect(details).toContain(
-        `Time between shots${decimal(def.cooldown / TICKS_PER_SECOND)} s`,
+        `Time between shots${decimal(def.weapon.cooldown / TICKS_PER_SECOND)} s`,
       );
     } else {
       // Units without a weapon never show zero combat figures.
@@ -140,7 +147,7 @@ test("lists every troop and building with stats taken from the game data", async
     }
     if (def.category === "unit") {
       expect(details).toContain(
-        `Speed${decimal((def.speed * TICKS_PER_SECOND) / TILE)} tiles / s`,
+        `Speed${decimal((def.movement!.speed * TICKS_PER_SECOND) / TILE)} tiles / s`,
       );
       expect(details).toContain(
         `Build time${decimal(def.buildTicks / TICKS_PER_SECOND)} s`,
@@ -169,17 +176,15 @@ test("lists every troop and building with stats taken from the game data", async
     if (kind === "refinery") {
       expect(details).toContain(`Deposit radius${REFINERY_RADIUS_TILES} tiles`);
       expect(text).toContain("deposit runs dry");
-    } else if ((CONSTRUCTIBLE_KINDS as string[]).includes(kind)) {
-      // Buildings players place say how far from the headquarters they go:
-      // a Port reaches farther, to find a river bank (#312).
-      const radius = buildRadius(kind as keyof typeof DEFINITIONS);
-      expect(radius).toBe(
-        kind === "port" ? PORT_RADIUS_TILES : BUILD_RADIUS_TILES,
+    }
+    if ((CONSTRUCTIBLE_KINDS as string[]).includes(kind)) {
+      // Buildings players place say where they go: territory (#365).
+      expect(details).toContain("Build onYour connected territory");
+      expect(text).toContain(
+        "in your territory connected to your headquarters",
       );
-      expect(details).toContain(`Build radius${radius} tiles`);
-      expect(text).toContain(`within ${radius} tiles`);
     } else {
-      expect(text).not.toContain("Build radius");
+      expect(text).not.toContain("Build on");
     }
   }
 
@@ -188,7 +193,7 @@ test("lists every troop and building with stats taken from the game data", async
     expect(byKind.get(entry.kind)!.portrait).toBe(true);
 
   // "More stats" really opens: the extra figures become visible on a click.
-  const armed = entries.find((e) => DEFINITIONS[e.kind].damage > 0)!;
+  const armed = entries.find((e) => DEFINITIONS[e.kind].weapon)!;
   const extra = card(page, armed.kind).locator(".almanac-details");
   await expect(extra).toBeHidden();
   await card(page, armed.kind).getByText("More stats").click();
@@ -238,13 +243,13 @@ test("shows one piece's health and hit damage in the match and clears them for a
     `${DEFINITIONS.soldier.health} / ${DEFINITIONS.soldier.health}`,
   );
   await expect(damage).toContainText(
-    `${DEFINITIONS.soldier.damage} / shot before armor`,
+    `${DEFINITIONS.soldier.weapon!.damage} / shot before armor`,
   );
   await expect(ability).toHaveText(`Mine damage: ${MINE_DAMAGE}`);
   await expect(page.locator("#place-mine")).toBeVisible();
   await expect(page.locator("#produce-soldier")).toHaveAttribute(
     "title",
-    `Produce Sentinel · ${DEFINITIONS.soldier.buildTicks / TICKS_PER_SECOND} sec training · Max health: ${DEFINITIONS.soldier.health} · Base damage per shot: ${DEFINITIONS.soldier.damage} · Mine damage: ${MINE_DAMAGE}`,
+    `Produce Sentinel · ${DEFINITIONS.soldier.buildTicks / TICKS_PER_SECOND} sec training · Max health: ${DEFINITIONS.soldier.health} · Base damage per shot: ${DEFINITIONS.soldier.weapon!.damage} · Mine damage: ${MINE_DAMAGE}`,
   );
   const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
   await page.mouse.click(hq.x, hq.y);

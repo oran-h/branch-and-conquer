@@ -8,11 +8,18 @@ export function setOrder(
   order: Order,
   clearWaypoints = true,
 ): void {
+  delete entity.ambush;
   entity.order = order;
-  entity.path = [];
-  entity.pathGoal = "";
-  entity.blockedTicks = 0;
+  delete entity.scoutNavigation;
+  delete entity.passageMove;
+  if (entity.movement) {
+    entity.movement.path = [];
+    entity.movement.pathGoal = "";
+    entity.movement.blockedTicks = 0;
+  }
+  delete entity.crowdStall;
   entity.clearProgress = 0;
+  delete entity.guardPost;
   if (clearWaypoints) entity.waypoints = [];
 }
 

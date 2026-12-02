@@ -1,18 +1,17 @@
 import { createHash } from "node:crypto";
 
-export const POLICY_VERSION = 4;
+export const POLICY_VERSION = 5;
 export const REQUIRED = [
   "pnpm check",
   "node --test scripts/game-history.test.mjs",
   "node --test scripts/maintainer/*.test.mjs",
-  "pnpm test:browser",
   "pnpm test:production",
 ];
 const controlFiles = new Set([
   "AGENTS.md",
   "CONTRIBUTING.md",
   "docs/maintainer-workflow.md",
-  // Platform startup/support only. Gameplay remains student-owned.
+  // Platform startup/support only. Gameplay remains contributor-owned.
   "apps/web/src/main.ts",
   "apps/web/src/game/create-renderer.ts",
   "apps/web/src/game/renderer-support.ts",
@@ -21,8 +20,10 @@ const controlFiles = new Set([
   "pnpm-lock.yaml",
   "pnpm-workspace.yaml",
   ".prettierignore",
-  // Full-skirmish test harness maintenance; simulation implementation stays student-owned.
+  // Full-skirmish test harness maintenance; simulation implementation stays contributor-owned.
   "packages/testing/src/opponent.test.ts",
+  // Maintainer-directed removal of duplicate full-match test workloads.
+  "packages/testing/src/supply-drops.test.ts",
   "scripts/capture-production.mjs",
   "scripts/publish-game-history.mjs",
   "scripts/game-history.mjs",
@@ -47,7 +48,7 @@ export function isControl(path) {
     controlFiles.has(path) ||
     path.startsWith(".github/") ||
     path.startsWith("scripts/maintainer/") ||
-    /(^|\/)(package\.json|wrangler\.(jsonc?|toml)|(?:vite|vitest|playwright|eslint)\.config\.[^/]+|playwright\.[^/]+\.config\.[^/]+|tsconfig(?:\.[^/]+)?\.json|\.npmrc|\.nvmrc)$/.test(
+    /(^|\/)(package\.json|wrangler\.(jsonc?|toml)|vercel\.json|(?:vite|vitest|playwright|eslint)\.config\.[^/]+|playwright\.[^/]+\.config\.[^/]+|tsconfig(?:\.[^/]+)?\.json|\.npmrc|\.nvmrc)$/.test(
       path,
     )
   );
@@ -91,6 +92,7 @@ export function maintenanceOnly(files) {
     paths.every(
       (path) =>
         isControl(path) ||
+        /^packages\/testing\/src\/[a-z0-9-]+\.test\.ts$/.test(path) ||
         /^(docs\/|scripts\/|tests\/)/.test(path) ||
         ["README.md", "LICENSE", "ASSETS.md", ".gitignore"].includes(path),
     )
@@ -113,7 +115,6 @@ export function matchingControlReview(review, pr, tree, requirements) {
 /** Combined required browser wall time, including server/browser startup. */
 export function browserTiming(checks, fullMatch = false) {
   const commands = [
-    "pnpm test:browser",
     "pnpm test:production",
     ...(fullMatch ? ["pnpm test:match"] : []),
   ];

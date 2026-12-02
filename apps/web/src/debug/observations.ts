@@ -5,12 +5,33 @@ import { view } from "../game/session";
 import { drawnAirstrikeAim } from "../rendering/airstrikes";
 import { drawnDamage, type DrawnDamage } from "../rendering/damage";
 import { drawnSmoke, type DrawnSmoke } from "../rendering/smoke";
+import { drawnPins, type DrawnPin } from "../rendering/pins";
+import { drawnHulls, type DrawnHull } from "../rendering/hull-markers";
+import {
+  drawnSmokeScreens,
+  type DrawnSmokeScreen,
+} from "../rendering/smoke-screens";
+import { drawnIronCurtainAim } from "../rendering/iron-curtain";
+import {
+  drawnIronCurtainPreview,
+  drawnIronCurtains,
+  type DrawnIronCurtain,
+} from "../rendering/iron-curtain-tint";
+import { drawnSightPreview } from "../rendering/buildings";
+import { drawnExtractorClaim } from "../rendering/buildings";
 import { $ } from "../ui/dom";
+import { damagePontoon } from "../../../../packages/simulation/src/systems/pontoons";
+import { TILE_PIXELS } from "../rendering/metrics";
+import { pontoonPreviewAtHover } from "../input/pontoon";
+import { versionWatch } from "../ui/version-notice";
 declare global {
   interface Window {
     __BAC__?: {
       snapshot: () => { state: typeof view.state; selected: number[] };
       screenPoint: (id: number) => { x: number; y: number } | null;
+      screenTile: (tileX: number, tileY: number) => { x: number; y: number };
+      damagePontoonForTest: (id: number, amount: number) => void;
+      pontoonAim: () => ReturnType<typeof pontoonPreviewAtHover>;
       /** Whether the current camera transform has completed a rendered frame. */
       viewDrawn: () => boolean;
       /**
@@ -19,6 +40,16 @@ declare global {
        * browser tests only; development builds only.
        */
       advance: (ticks: number) => StepResult;
+      /**
+       * Makes the next battle frame throw, as a defect would, to exercise the
+       * crash screen (#793). For browser tests only; development builds only.
+       */
+      crashNextFrame: () => void;
+      /**
+       * Checks for a newer live build now, without the usual one-minute and
+       * five-minute spacing (#816). For browser tests only.
+       */
+      checkVersion: () => Promise<void>;
       /** The event-feed lines on show now, newest first. */
       eventFeed: () => FeedLine[];
       /** Tiles the airstrike aiming preview outlined in the last rendered frame. */
@@ -27,6 +58,23 @@ declare global {
       damaged: () => DrawnDamage[];
       /** Smoke sources drawn in the last rendered frame, in world units. */
       smoke: () => DrawnSmoke[];
+      /** Units drawn with an Attack Dog's pin marker in the last frame (#423). */
+      pins: () => DrawnPin[];
+      /** Units drawn with a chassis-front marker in the last frame (#633). */
+      hulls: () => DrawnHull[];
+      /** Smoke Screens drawn in the last frame (#630). */
+      smokeScreens: () => DrawnSmokeScreen[];
+      /** Entities drawn glowing under an Iron Curtain in the last frame (#810). */
+      ironCurtains: () => DrawnIronCurtain[];
+      /** Own entities the Iron Curtain's aim drew pink last frame (#810). */
+      ironCurtainPreview: () => number[];
+      /** The tile the Iron Curtain's aiming preview circled last frame. */
+      ironCurtainAim: () => { tileX: number; tileY: number } | undefined;
+      /** The Observation Tower reveal ring the last preview frame drew (#351). */
+      sightPreview: () =>
+        { tileX: number; tileY: number; radius: number } | undefined;
+      /** The field the Crystal Extractor preview ringed last frame (#350). */
+      extractorClaim: () => number | undefined;
     };
   }
 }
@@ -74,6 +122,8 @@ export function installObservations(battle: BattleScene): void {
     snapshot: () =>
       structuredClone({ state: view.state, selected: view.selected }),
     advance: (ticks: number) => battle.stepTicks(ticks),
+    crashNextFrame: () => battle.crashNextFrame(),
+    checkVersion: async () => versionWatch()?.check(),
     eventFeed: () =>
       eventFeed
         .visible(view.state.tick)
@@ -81,6 +131,20 @@ export function installObservations(battle: BattleScene): void {
     airstrikeAim: () => drawnAirstrikeAim().map((tile) => ({ ...tile })),
     damaged: () => drawnDamage().map((drawn) => ({ ...drawn })),
     smoke: () => drawnSmoke().map((source) => ({ ...source })),
+    pins: () => drawnPins().map((pin) => ({ ...pin })),
+    hulls: () => drawnHulls().map((hull) => ({ ...hull })),
+    smokeScreens: () => drawnSmokeScreens().map((cloud) => ({ ...cloud })),
+    ironCurtains: () => drawnIronCurtains().map((glow) => ({ ...glow })),
+    ironCurtainPreview: () => [...drawnIronCurtainPreview()],
+    ironCurtainAim: () => {
+      const aim = drawnIronCurtainAim();
+      return aim && { ...aim };
+    },
+    sightPreview: () => {
+      const ring = drawnSightPreview();
+      return ring && { ...ring };
+    },
+    extractorClaim: () => drawnExtractorClaim(),
     screenPoint: (id: number) => {
       const e = view.state.entities.find((e) => e.id === id);
       if (!e || !battle?.cameras?.main) return null;
@@ -91,5 +155,22 @@ export function installObservations(battle: BattleScene): void {
         y: rect.top + (e.y * 0.04 - camera.worldView.y) * camera.zoom,
       };
     },
+    screenTile: (tileX: number, tileY: number) => {
+      const camera = battle.cameras.main;
+      const rect = $("game").getBoundingClientRect();
+      return {
+        x:
+          rect.left +
+          ((tileX + 0.5) * TILE_PIXELS - camera.worldView.x) * camera.zoom,
+        y:
+          rect.top +
+          ((tileY + 0.5) * TILE_PIXELS - camera.worldView.y) * camera.zoom,
+      };
+    },
+    damagePontoonForTest: (id: number, amount: number) => {
+      const pontoon = view.state.pontoons?.find((p) => p.id === id);
+      if (pontoon) damagePontoon(view.state, pontoon, amount);
+    },
+    pontoonAim: () => pontoonPreviewAtHover(),
   };
 }

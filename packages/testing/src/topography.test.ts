@@ -84,7 +84,7 @@ describe("tactical topography", () => {
 
   it("adjusts movement speed to 80% when climbing uphill and 110% when descending", () => {
     const state = createGame();
-    const baseSpeed = DEFINITIONS.soldier.speed;
+    const baseSpeed = DEFINITIONS.soldier.movement!.speed;
     const onPlain = { x: tileCenter(20, 23).x, y: tileCenter(20, 23).y };
     const onHill = { x: tileCenter(20, 22).x, y: tileCenter(20, 22).y };
 
@@ -109,8 +109,8 @@ describe("tactical topography", () => {
     expect(tileElevation(state, 21, 24)).toBe(ELEVATION_PLAIN);
     expect(tileElevation(state, 31, 41)).toBe(ELEVATION_VALLEY);
 
-    const baseRange = DEFINITIONS.soldier.range; // 4400
-    const baseDamage = DEFINITIONS.soldier.damage; // 13
+    const baseRange = DEFINITIONS.soldier.weapon!.range; // 4400
+    const baseDamage = DEFINITIONS.soldier.weapon!.damage; // 13
 
     // Downhill (+1 -> 0): +1000 range, +15% damage (round(13 * 1.15) = 15)
     expect(effectiveAttackRange(state, hillPos, plainPos, baseRange)).toBe(
@@ -185,11 +185,11 @@ describe("tactical topography", () => {
     expect(westBridgeVp.tileX).toBe(20);
     expect(westBridgeVp.tileY).toBe(21);
 
-    // Uncontrolled initially: building on the hill (22, 21) fails with "Too far from your headquarters."
+    // Uncontrolled initially: the hill (22, 21) is outside blue territory, so building there fails.
     expect(vantageOwner(state, westBridgeVp)).toBeNull();
     expect(siteCheck(state, 0, "turret", 22, 21)).toEqual({
       ok: false,
-      reason: "Too far from your headquarters.",
+      reason: "Build on your territory, connected to your headquarters.",
     });
 
     // Harvesters alone do not capture vantage points
@@ -206,8 +206,13 @@ describe("tactical topography", () => {
     // Range from hill with controlled vantage point against plain target: +1000 (hill) + 1000 (vantage) = +2000
     const plainPos = { ...tileCenter(20, 25), owner: 1 as const };
     expect(
-      effectiveAttackRange(state, scout, plainPos, DEFINITIONS.soldier.range),
-    ).toBe(DEFINITIONS.soldier.range + 2000);
+      effectiveAttackRange(
+        state,
+        scout,
+        plainPos,
+        DEFINITIONS.soldier.weapon!.range,
+      ),
+    ).toBe(DEFINITIONS.soldier.weapon!.range + 2000);
 
     // Contested when an enemy combat unit enters the control radius
     const redContester = spawnEntity(state, "soldier", 1, {
@@ -290,7 +295,7 @@ describe("tactical topography", () => {
     const state = createGame();
     const overlook = state.map.vantagePoints![0]!;
     const attacker = spawnEntity(state, "soldier", 0, overlook);
-    const base = DEFINITIONS.soldier.range;
+    const base = DEFINITIONS.soldier.weapon!.range;
     expect(maxEffectiveRange(state, attacker, base)).toBe(5 * TILE);
 
     // A valley diagonally inside the bounding box can still be outside the circle.

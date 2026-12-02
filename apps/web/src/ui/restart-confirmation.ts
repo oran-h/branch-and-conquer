@@ -1,6 +1,8 @@
 import type { GameState } from "@bac/shared";
 import { view } from "../game/session";
 import { $ } from "./dom";
+import { isRestartEffectPending } from "./restart-effects";
+import { preloadRestartTsunamiWaves } from "./restart-tsunami";
 
 /**
  * The pause banner's Restart skirmish asks for a second, deliberate
@@ -25,21 +27,59 @@ let armedFor: { state: GameState; tick: number } | null = null;
 let swallowingEscape = false;
 
 const button = () => $<HTMLButtonElement>("restart-match");
+const nukeButton = () => $<HTMLButtonElement>("restart-nuke");
+const lavaButton = () => $<HTMLButtonElement>("restart-lava");
+const tsunamiButton = () => $<HTMLButtonElement>("restart-tsunami");
+const restartCluster = () => $<HTMLElement>("pause-restart-cluster");
+
+/**
+ * Optional dramatic restart (nuke, etc.) for real skirmish only (#754). Tutorial
+ * uses skirmish simulation state but `view.practice`, like save eligibility.
+ */
+export function dramaticSkirmishRestartEligible(): boolean {
+  if (view.practice) return false;
+  return (view.state.mode ?? "skirmish") === "skirmish";
+}
+
+function focusWithinRestartCluster(target: EventTarget | null): boolean {
+  return target instanceof Node && restartCluster().contains(target);
+}
+
+function syncArmedDramaticButtons(): void {
+  const show =
+    stillArmed() &&
+    dramaticSkirmishRestartEligible() &&
+    !isRestartEffectPending();
+  nukeButton().hidden = !show;
+  lavaButton().hidden = !show;
+  tsunamiButton().hidden = !show;
+  if (show) preloadRestartTsunamiWaves();
+}
+
+export function syncRestartNukeButton(): void {
+  syncArmedDramaticButtons();
+}
 
 function arm(): void {
+  if (isRestartEffectPending()) return;
   armedFor = { state: view.state, tick: view.state.tick };
   button().textContent = ARMED_LABEL;
   button().classList.add("armed");
   $("restart-note").textContent = NOTE;
+  syncArmedDramaticButtons();
 }
 
 /** Puts the button back to its first step. Safe to call at any time. */
 export function disarmRestart(): void {
-  if (!armedFor) return;
-  armedFor = null;
-  button().textContent = LABEL;
-  button().classList.remove("armed");
-  $("restart-note").textContent = "";
+  button().textContent =
+    view.state.mode === "naval" ? "Restart Naval Warfare" : LABEL;
+  const wasArmed = armedFor !== null;
+  if (wasArmed) {
+    armedFor = null;
+    button().classList.remove("armed");
+    $("restart-note").textContent = "";
+  }
+  syncArmedDramaticButtons();
 }
 
 /**
@@ -57,6 +97,20 @@ function stillArmed(): boolean {
   );
 }
 
+function bindRestartClusterFocusOut(disarm: () => void): void {
+  for (const control of [
+    button(),
+    nukeButton(),
+    lavaButton(),
+    tsunamiButton(),
+  ]) {
+    control.addEventListener("focusout", (event) => {
+      if (focusWithinRestartCluster(event.relatedTarget)) return;
+      disarm();
+    });
+  }
+}
+
 export function bindRestartConfirmation(restart: () => void): void {
   const control = button();
   control.addEventListener("click", (event) => {
@@ -66,6 +120,7 @@ export function bindRestartConfirmation(restart: () => void): void {
     }
     // The second click of a double-click is part of the first gesture.
     if (event.detail > 1) return;
+    if (isRestartEffectPending()) return;
     disarmRestart();
     restart();
   });
@@ -82,12 +137,11 @@ export function bindRestartConfirmation(restart: () => void): void {
     disarmRestart();
     if (view.started && view.state.outcome === "playing") view.paused = false;
   });
-  control.addEventListener("focusout", disarmRestart);
+  bindRestartClusterFocusOut(disarmRestart);
   document.addEventListener(
     "pointerdown",
     (event) => {
-      if (event.target instanceof Node && control.contains(event.target))
-        return;
+      if (focusWithinRestartCluster(event.target)) return;
       disarmRestart();
     },
     true,
@@ -119,4 +173,67 @@ export function bindRestartConfirmation(restart: () => void): void {
     },
     true,
   );
+}
+
+/** Skirmish-only alternate restart while the ordinary control is armed. */
+export function bindRestartNuke(onNuke: () => void): void {
+  const control = nukeButton();
+  control.addEventListener("click", (event) => {
+    if (event.detail > 1) return;
+    if (
+      !stillArmed() ||
+      !dramaticSkirmishRestartEligible() ||
+      isRestartEffectPending()
+    )
+      return;
+    disarmRestart();
+    onNuke();
+  });
+  control.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && event.repeat) {
+      event.preventDefault();
+    }
+  });
+}
+
+/** Skirmish-only lava restart while the ordinary control is armed (#824). */
+export function bindRestartLava(onLava: () => void): void {
+  const control = lavaButton();
+  control.addEventListener("click", (event) => {
+    if (event.detail > 1) return;
+    if (
+      !stillArmed() ||
+      !dramaticSkirmishRestartEligible() ||
+      isRestartEffectPending()
+    )
+      return;
+    disarmRestart();
+    onLava();
+  });
+  control.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && event.repeat) {
+      event.preventDefault();
+    }
+  });
+}
+
+/** Skirmish-only tsunami restart while the ordinary control is armed. */
+export function bindRestartTsunami(onTsunami: () => void): void {
+  const control = tsunamiButton();
+  control.addEventListener("click", (event) => {
+    if (event.detail > 1) return;
+    if (
+      !stillArmed() ||
+      !dramaticSkirmishRestartEligible() ||
+      isRestartEffectPending()
+    )
+      return;
+    disarmRestart();
+    onTsunami();
+  });
+  control.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && event.repeat) {
+      event.preventDefault();
+    }
+  });
 }

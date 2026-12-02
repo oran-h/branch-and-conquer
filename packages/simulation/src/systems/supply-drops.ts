@@ -2,12 +2,14 @@ import type { GameState, PlayerId, SupplyDrop } from "@bac/shared";
 import {
   DEFAULT_BATTLEFIELD,
   DEFINITIONS,
+  HEALING_CRATE,
   SUPPLY_DROP,
   isBattlefieldId,
   tileCenter,
   validateRandomSupplySites,
 } from "@bac/content";
 import { supplyDropSite } from "../supply-drop-site";
+import { event } from "../events";
 
 export type SupplyDropPhase =
   | { phase: "none" }
@@ -23,6 +25,23 @@ function announces(tick: number): boolean {
 /** The drop number (0 is the first) of the crate landing on `landTick`. */
 const dropIndex = (landTick: number) =>
   (landTick - SUPPLY_DROP.firstLandTick) / SUPPLY_DROP.intervalTicks;
+
+/** What a crate gives: credits, or healing for every `HEALING_CRATE.every`-th one. */
+export type SupplyDropKind = "credits" | "healing";
+
+/**
+ * The crate's kind follows from its landing tick alone (#421), so it needs
+ * no saved field: the 2nd, 4th, 6th... crate heals. It is public from the
+ * announcement on, like the site.
+ */
+export function supplyDropKind(
+  drop: Pick<SupplyDrop, "landTick">,
+): SupplyDropKind {
+  return dropIndex(drop.landTick) % HEALING_CRATE.every ===
+    HEALING_CRATE.every - 1
+    ? "healing"
+    : "credits";
+}
 
 export type SupplyDropContest = "none" | "neutral" | "contested" | PlayerId;
 
@@ -69,6 +88,7 @@ function soleHolder(state: GameState, drop: SupplyDrop): PlayerId | null {
  * captures nor blocks.
  */
 export function resolveSupplyDrops(state: GameState): void {
+  if (state.mode === "naval" || state.mode === "laboratory") return;
   const tick = state.tick;
   let drop = state.supplyDrop;
   if (drop && tick >= drop.landTick + SUPPLY_DROP.lifetimeTicks) {
@@ -95,8 +115,39 @@ export function resolveSupplyDrops(state: GameState): void {
   drop.progress = holder === drop.holder ? drop.progress + 1 : 1;
   drop.holder = holder;
   if (drop.progress < SUPPLY_DROP.captureTicks) return;
-  state.players[holder].credits += SUPPLY_DROP.reward;
+  if (supplyDropKind(drop) === "healing") healAround(state, drop, holder);
+  else state.players[holder].credits += SUPPLY_DROP.reward;
   state.supplyDrop = null;
+}
+
+/**
+ * A captured healing crate: each living combat unit of `owner` within
+ * `HEALING_CRATE.radius` of the site's tile centre gains `amount` health,
+ * up to its maximum. The same units that can capture a crate (combat
+ * behavior, not in a tunnel) are eligible, so buildings and Harvesters are
+ * never healed. It runs once, on the capturing tick.
+ */
+function healAround(state: GameState, drop: SupplyDrop, owner: PlayerId): void {
+  const centre = tileCenter(drop.tileX, drop.tileY);
+  const limit = HEALING_CRATE.radius * HEALING_CRATE.radius;
+  for (const entity of state.entities) {
+    if (
+      entity.owner !== owner ||
+      entity.health <= 0 ||
+      entity.health >= entity.maxHealth ||
+      entity.tunnel ||
+      DEFINITIONS[entity.kind].behavior !== "combat"
+    )
+      continue;
+    const dx = entity.x - centre.x,
+      dy = entity.y - centre.y;
+    if (dx * dx + dy * dy > limit) continue;
+    entity.health = Math.min(
+      entity.maxHealth,
+      entity.health + HEALING_CRATE.amount,
+    );
+    event(state, "heal", entity, entity);
+  }
 }
 
 /** The crate's phase and the ticks left until it lands or expires. */

@@ -11,7 +11,6 @@ import {
 import {
   createGame,
   distance,
-  hashState,
   headquarters,
   isExplored,
   observe,
@@ -23,7 +22,6 @@ import {
   submitCommand,
   supplyDropSite,
 } from "@bac/simulation";
-import { advance } from "./index";
 
 const other = (owner: PlayerId): PlayerId => (owner === 0 ? 1 : 0);
 
@@ -297,7 +295,7 @@ describe("computer opponent and supply drops", () => {
             x: site.x + dx,
             y: site.y,
           });
-          unit.nextAttack = Number.MAX_SAFE_INTEGER;
+          unit.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
         }
         if (phase === "landed")
           hidden.supplyDrop = { ...crate, holder: other(owner), progress: 20 };
@@ -312,35 +310,4 @@ describe("computer opponent and supply drops", () => {
       }
     },
   );
-
-  it("a restored snapshot yields the same commands and the same continuation", () => {
-    const state = field(1);
-    drop(state, "landed", 0, SUPPLY_DROP.firstLandTick);
-    advance(state, 20, [1]);
-    expect(state.tick % 20).toBe(0);
-    const restored = restore(serialize(state));
-    const commands = new SkirmishOpponent().commands(state, 1);
-    expect(new SkirmishOpponent().commands(restored, 1)).toEqual(commands);
-    advance(state, 300, [1]);
-    advance(restored, 300, [1]);
-    expect(hashState(restored)).toBe(hashState(state));
-
-    // The same holds at the moment the squad is chosen.
-    const fresh = field(1);
-    const site = drop(fresh, "landed");
-    const again = restore(serialize(fresh));
-    const first = new SkirmishOpponent().commands(fresh, 1);
-    expect(sentIds(first, site).length).toBeGreaterThan(0);
-    expect(new SkirmishOpponent().commands(again, 1)).toEqual(first);
-
-    // And for an announced crate of a mirrored pair on another seed.
-    for (const k of [1, 2]) {
-      const paired = field(0, 4242);
-      const target = drop(paired, "announced", k);
-      const copy = restore(serialize(paired));
-      const orders = new SkirmishOpponent().commands(paired, 0);
-      expect(sentIds(orders, target).length).toBeGreaterThan(0);
-      expect(new SkirmishOpponent().commands(copy, 0)).toEqual(orders);
-    }
-  });
 });

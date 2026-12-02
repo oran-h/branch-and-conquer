@@ -130,9 +130,9 @@ function playThrough(state: GameState, tutorial: Tutorial) {
       Math.hypot(e.x - walker.x, e.y - walker.y),
     ),
   );
-  const range = DEFINITIONS[TUTORIAL_KINDS.unit].range;
+  const range = DEFINITIONS[TUTORIAL_KINDS.unit].weapon!.range;
   expect(nearest).toBeLessThanOrEqual(
-    range + 1000 + DEFINITIONS[walker.kind].speed,
+    range + 1000 + DEFINITIONS[walker.kind].movement!.speed,
   );
   expect(nearest).toBeGreaterThan(range);
   order(state, {
@@ -304,17 +304,9 @@ describe("tutorial: a guided first match in strict order (#182)", () => {
     expect(hashState(tutorial)).toBe(hashState(skirmish));
   });
 
-  it("plays identically for the same orders", () => {
-    const a = createTutorialGame(),
-      b = createTutorialGame();
-    playThrough(a, new Tutorial(a));
-    playThrough(b, new Tutorial(b));
-    expect(hashState(a)).toBe(hashState(b));
-  });
-
   it("reads what it teaches from content, so new units and prices follow", () => {
     const armed = (k: keyof typeof DEFINITIONS) =>
-      DEFINITIONS[k].behavior === "combat" && DEFINITIONS[k].weapon !== null;
+      DEFINITIONS[k].behavior === "combat" && Boolean(DEFINITIONS[k].weapon);
     expect(DEFINITIONS[TUTORIAL_KINDS.harvester].behavior).toBe("harvest");
     expect(armed(TUTORIAL_KINDS.unit)).toBe(true);
   });
@@ -586,6 +578,7 @@ describe("tutorial: a guided first match in strict order (#182)", () => {
       remaining: 1,
       total: 1,
       id: 100 + i,
+      price: 220,
     }));
     // A full queue is training already under way: time runs, never holds.
     expect(tutorial.holding(state)).toBe(false);

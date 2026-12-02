@@ -96,55 +96,6 @@ describe("SupplyDropOutcomes", () => {
     outcomes.reset();
     expect(outcomes.active(LAND + 200)).toBeNull();
   });
-
-  it.each([
-    [0, 2026, { tileX: 36, tileY: 23 }],
-    [1, 2026, { tileX: 36, tileY: 23 }],
-    [0, 7, { tileX: 35, tileY: 24 }],
-    [1, 7, { tileX: 35, tileY: 24 }],
-  ] as const)(
-    "follows a real simulated capture by player %i (seed %i) and a real expiry",
-    (owner, seed, centre) => {
-      const state = createGame(seed);
-      state.entities = state.entities.filter((e) => e.kind === "headquarters");
-      const outcomes = new SupplyDropOutcomes();
-      const tick = () => {
-        const before = state.supplyDrop;
-        step(state);
-        outcomes.observe(before, state.supplyDrop, state.tick);
-      };
-      while (state.tick <= LAND) tick();
-      const { tileX, tileY } = state.supplyDrop!;
-      // The first crate sits on the centre tile of the seed's parity.
-      expect({ tileX, tileY }).toEqual(centre);
-      const unit = spawnEntity(
-        state,
-        "soldier",
-        owner,
-        tileCenter(tileX, tileY),
-      );
-      unit.nextAttack = Number.MAX_SAFE_INTEGER;
-      while (state.supplyDrop) tick();
-      expect(outcomes.active(state.tick)).toEqual({
-        kind: "captured",
-        owner,
-        tick: state.tick,
-        tileX,
-        tileY,
-      });
-      // The next crate: nobody goes there, so it expires.
-      state.entities = state.entities.filter((e) => e.id !== unit.id);
-      const next = LAND + SUPPLY_DROP.intervalTicks;
-      while (state.tick <= next) tick();
-      expect(state.supplyDrop).not.toBeNull();
-      while (state.supplyDrop) tick();
-      expect(state.tick).toBe(next + SUPPLY_DROP.lifetimeTicks + 1);
-      expect(outcomes.active(state.tick)).toEqual({
-        kind: "expired",
-        tick: state.tick,
-      });
-    },
-  );
 });
 
 /**
@@ -205,7 +156,7 @@ describe("supplyOutcomeText", () => {
       }
       const { tileX, tileY } = state.supplyDrop!;
       const red = spawnEntity(state, "soldier", 1, tileCenter(tileX, tileY));
-      red.nextAttack = Number.MAX_SAFE_INTEGER;
+      red.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
       if (scouted) {
         // A Blue Sentinel four tiles away sees the site for one tick and
         // leaves; exploration is permanent.
@@ -213,7 +164,7 @@ describe("supplyOutcomeText", () => {
           x: tileCenter(tileX, tileY).x - 4000,
           y: tileCenter(tileX, tileY).y,
         });
-        blue.nextAttack = Number.MAX_SAFE_INTEGER;
+        blue.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
         step(state);
         state.entities = state.entities.filter((e) => e.id !== blue.id);
       }

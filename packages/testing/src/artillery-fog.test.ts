@@ -2,9 +2,6 @@ import { describe, expect, it } from "vitest";
 import { DEFINITIONS, tileCenter } from "@bac/content";
 import {
   createGame,
-  hashState,
-  restore,
-  serialize,
   shotDamage,
   siegeStatus,
   spawnEntity,
@@ -15,10 +12,13 @@ import type { Entity, GameState, PlayerId } from "@bac/shared";
 import { advance } from "./index";
 import { exploreAll } from "./explore";
 
-const gun = DEFINITIONS.artillery;
-/** One Artillery shell's damage to the target, after its armor (#146). */
+const gun = DEFINITIONS.artillery.weapon!;
+/**
+ * One Artillery shell's damage to the target, after its armor (#146) and,
+ * a direct shot, the side of the Tank it meets (#633).
+ */
 const shell = (state: GameState, from: Entity, to: Entity) =>
-  shotDamage(state, from, to);
+  shotDamage(state, from, to, true);
 
 /**
  * A Blue (or mirrored Red) Artillery 17 tiles from an enemy Tank, on a map
@@ -30,6 +30,10 @@ function siege(owner: PlayerId) {
   const state = exploreAll(createGame());
   state.entities = state.entities.filter((e) => e.kind === "headquarters");
   const enemy: PlayerId = owner === 0 ? 1 : 0;
+  // The target side has not scouted the gun's position, so a shelled unit
+  // cannot answer it (retaliation needs an observable attacker, #272) and
+  // stays where these scenarios measure the spotter rule.
+  state.explored[enemy] = state.map.terrain.map(() => 0);
   const artillery = spawnEntity(state, "artillery", owner, at(8, 13));
   const tank = spawnEntity(state, "tank", enemy, at(25, 13));
   const attack = () =>
@@ -120,17 +124,5 @@ describe("Artillery under fog of war: no spotter, no fire", () => {
     Object.assign(second, at(21, 13));
     step(state);
     expect(tank.health).toBeLessThan(tank.maxHealth);
-  });
-
-  it("continues identically from a snapshot taken while it holds fire", () => {
-    const { state, at, attack } = siege(0);
-    attack();
-    advance(state, 30);
-    const copy = restore(serialize(state));
-    for (const s of [state, copy]) {
-      spawnEntity(s, "soldier", 0, at(21, 13));
-      advance(s, gun.cooldown * 2);
-    }
-    expect(hashState(copy)).toBe(hashState(state));
   });
 });

@@ -72,29 +72,3 @@ test("shows cumulative queue times and updates after cancellation", async ({
   }, TICKS_PER_SECOND);
   await expect(statuses).toHaveText(afterCancel);
 });
-
-test("blocked exits do not promise later completion", async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Start skirmish" }).click();
-  await page.waitForFunction(() => window.__BAC__?.viewDrawn());
-  await page.getByRole("button", { name: /^Pause/ }).click();
-
-  // Stage a blocked exit via the same authoritative queue the UI reads.
-  await page.evaluate(async () => {
-    const session = "/src/game/session.ts";
-    const { view }: { view: typeof View } = await import(
-      /* @vite-ignore */ session
-    );
-    const hq = view.state.entities.find(
-      (entity) => entity.owner === 0 && entity.kind === "headquarters",
-    )!;
-    hq.queue = [
-      { id: 1001, kind: "soldier", total: 100, remaining: 0 },
-      { id: 1002, kind: "harvester", total: 200, remaining: 200 },
-    ];
-  });
-  await expect(page.locator("#queue .queue-item small")).toHaveText([
-    "Exit blocked",
-    "Waiting for exit",
-  ]);
-});

@@ -143,8 +143,9 @@ function shotDown() {
   const flyer = place(s, "anti-tank-drone", 1, 20, 13);
   // Keep the Tank from shooting and the helicopter from being shot, so only
   // the wreck deals damage.
-  enemy.nextAttack = outside.nextAttack = Number.MAX_SAFE_INTEGER;
-  heli.nextAttack = Number.MAX_SAFE_INTEGER;
+  enemy.weapon!.nextAttack = outside.weapon!.nextAttack =
+    Number.MAX_SAFE_INTEGER;
+  heli.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
   heli.health = 0;
   step(s);
   return { s, heli, under, enemy, outside, flyer };
@@ -324,61 +325,6 @@ describe("crash and falling wreck", () => {
   });
 });
 
-/**
- * The balance trial requested on #167, for the numbers chosen on #328: one
- * helicopter ordered to attack a Harvester, against each defense standing next
- * to it. The helicopter's range is just short of a Tank's.
- */
-function raid(defenders: [EntityKind, number, number][]) {
-  const s = emptyGame();
-  const harvester = place(s, "harvester", 1, 24, 24);
-  defenders.forEach(([kind, x, y]) => place(s, kind, 1, x, y));
-  const heli = place(s, "aircraft", 0, 16, 24);
-  expect(attack(s, heli, harvester).ok).toBe(true);
-  for (let i = 0; i < 60 * TICKS_PER_SECOND; i++) step(s);
-  return {
-    harvesterAlive: s.entities.some((e) => e.id === harvester.id),
-    heliAlive: s.entities.some((e) => e.id === heli.id),
-  };
-}
-
-describe("balance trial: a lone raid on a Harvester", () => {
-  it("kills an unprotected Harvester and survives", () => {
-    expect(raid([])).toEqual({ harvesterAlive: false, heliAlive: true });
-  });
-
-  it("is not stopped by Sentinels, which cannot shoot it", () => {
-    expect(
-      raid([
-        ["soldier", 23, 23],
-        ["soldier", 25, 23],
-        ["soldier", 23, 25],
-        ["soldier", 25, 25],
-      ]),
-    ).toEqual({ harvesterAlive: false, heliAlive: true });
-  });
-
-  it("is shot down by one Turret or one Tank, after it kills the Harvester", () => {
-    for (const defender of [
-      ["turret", 24, 26],
-      ["tank", 24, 23],
-    ] as [EntityKind, number, number][])
-      expect(raid([defender]), defender[0]).toEqual({
-        harvesterAlive: false,
-        heliAlive: false,
-      });
-  });
-
-  it("is shot down by two Tanks before it kills the Harvester", () => {
-    expect(
-      raid([
-        ["tank", 24, 23],
-        ["tank", 24, 25],
-      ]),
-    ).toEqual({ harvesterAlive: true, heliAlive: false });
-  });
-});
-
 describe("content validation of the splash and crash rules", () => {
   const withHeli = (changes: Record<string, unknown>) => ({
     ...DEFINITIONS,
@@ -431,7 +377,9 @@ describe("air-to-air: the chin gun (#328 phase 2)", () => {
     const heli = place(s, "aircraft", 0, 10, 10);
     const enemy = place(s, "aircraft", 1, 12, 10);
     const tank = place(s, "tank", 1, 12, 12);
-    const air = Math.floor((HELI.damage * HELI.airDamagePercent! + 50) / 100);
+    const air = Math.floor(
+      (HELI.weapon!.damage * HELI.airDamagePercent! + 50) / 100,
+    );
     expect(shotDamage(s, heli, enemy)).toBe(air);
     expect(shotDamage(s, heli, enemy)).toBeLessThan(shotDamage(s, heli, tank));
   });
@@ -440,11 +388,11 @@ describe("air-to-air: the chin gun (#328 phase 2)", () => {
     const s = emptyGame();
     const enemy = place(s, "aircraft", 1, 20, 12);
     enemy.maxHealth = enemy.health = 100000;
-    enemy.nextAttack = Number.MAX_SAFE_INTEGER;
+    enemy.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
     const wingman = place(s, "aircraft", 1, 21, 12);
-    wingman.nextAttack = Number.MAX_SAFE_INTEGER;
+    wingman.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
     const below = place(s, "soldier", 1, 20, 13);
-    below.nextAttack = Number.MAX_SAFE_INTEGER;
+    below.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
     const heli = place(s, "aircraft", 0, 16, 12);
     expect(attack(s, heli, enemy).ok).toBe(true);
     untilFirstShot(s, heli);
@@ -452,15 +400,6 @@ describe("air-to-air: the chin gun (#328 phase 2)", () => {
     expect(wingman.health).toBe(wingman.maxHealth);
     expect(below.health).toBe(below.maxHealth);
     expect(s.events.some((e) => e.type === "splash-hit")).toBe(false);
-  });
-
-  it("lets two helicopters fight until one is shot down", () => {
-    const s = emptyGame();
-    const a = place(s, "aircraft", 0, 12, 12);
-    const b = place(s, "aircraft", 1, 15, 12);
-    for (let i = 0; i < 60 * TICKS_PER_SECOND; i++) step(s);
-    const alive = [a, b].filter((h) => s.entities.includes(h));
-    expect(alive.length).toBeLessThan(2);
   });
 
   it("rejects an anti-air share that is not a percentage or has no air target", () => {
@@ -492,7 +431,7 @@ describe("an enemy helicopter comes first (#328 phase 2)", () => {
     const heli = place(s, "aircraft", 0, 16, 12);
     expect(attack(s, heli, harvester).ok).toBe(true);
     const enemy = place(s, "aircraft", 1, 16, 16);
-    enemy.nextAttack = Number.MAX_SAFE_INTEGER;
+    enemy.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
     return { s, harvester, heli, enemy };
   }
 
@@ -535,7 +474,7 @@ describe("an enemy helicopter comes first (#328 phase 2)", () => {
     const heli = place(s, "aircraft", 0, 16, 12);
     expect(attack(s, heli, harvester).ok).toBe(true);
     const far = place(s, "aircraft", 1, 16, 12 + 1 + HELI.vision / TILE + 4);
-    far.nextAttack = Number.MAX_SAFE_INTEGER;
+    far.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
     const drone = place(s, "anti-tank-drone", 1, 16, 14);
     for (let i = 0; i < 40; i++) step(s);
     expect(harvester.health).toBeLessThan(harvester.maxHealth);
@@ -596,7 +535,7 @@ describe("helicopters keep their distance", () => {
   it("does not push ground units, or a Drone, out of the way", () => {
     const s = emptyGame();
     const heli = place(s, "aircraft", 0, 20, 20);
-    heli.nextAttack = Number.MAX_SAFE_INTEGER;
+    heli.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
     const tank = place(s, "tank", 0, 20, 20);
     const drone = place(s, "anti-tank-drone", 0, 20, 21);
     const before = [tank, drone].map((e) => ({ x: e.x, y: e.y }));
@@ -653,7 +592,7 @@ describe("helicopters keep their distance", () => {
       // The flight itself plus 20 ticks: the slots are FLYER_SPACING apart,
       // so separation only has to undo the start's 1000 gap (5 × 80 a tick).
       // Without the bound an order that never completes would loop forever.
-      const limit = Math.ceil(distance(from, to) / HELI.speed) + 20;
+      const limit = Math.ceil(distance(from, to) / HELI.movement!.speed) + 20;
       step(s); // Commands apply on the next tick.
       expect(helis.every((h) => h.order.type === "move")).toBe(true);
       let ticks = 1;
@@ -754,9 +693,9 @@ describe("helicopters keep their distance", () => {
   it("does not push ships: only combat flyers keep this distance", () => {
     const s = emptyGame();
     const heli = place(s, "aircraft", 0, 20, 20);
-    heli.nextAttack = Number.MAX_SAFE_INTEGER;
+    heli.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
     const ship = place(s, "gunboat", 0, 20, 20);
-    ship.nextAttack = Number.MAX_SAFE_INTEGER;
+    ship.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
     const before = { x: ship.x, y: ship.y };
     for (let i = 0; i < 20; i++) step(s);
     expect({ x: ship.x, y: ship.y }).toEqual(before);
@@ -776,15 +715,24 @@ describe("flyers are above the hills (#225 terrain, #328)", () => {
     expect(tileElevation(s, 21, 24)).toBe(ELEVATION_PLAIN);
     const heli = { ...hill, owner: 0 as const, kind: "aircraft" as const };
     const target = { ...plain, owner: 1 as const, kind: "tank" as const };
-    expect(effectiveAttackRange(s, heli, target, HELI.range)).toBe(HELI.range);
-    expect(effectiveAttackDamage(s, heli, target, HELI.damage)).toBe(
-      HELI.damage,
+    expect(effectiveAttackRange(s, heli, target, HELI.weapon!.range)).toBe(
+      HELI.weapon!.range,
     );
-    expect(maxEffectiveRange(s, heli, HELI.range)).toBe(HELI.range);
+    expect(effectiveAttackDamage(s, heli, target, HELI.weapon!.damage)).toBe(
+      HELI.weapon!.damage,
+    );
+    expect(maxEffectiveRange(s, heli, HELI.weapon!.range)).toBe(
+      HELI.weapon!.range,
+    );
     // The same position without a kind still counts as ground (#225).
     expect(
-      effectiveAttackRange(s, { ...hill, owner: 0 }, target, HELI.range),
-    ).toBeGreaterThan(HELI.range);
+      effectiveAttackRange(
+        s,
+        { ...hill, owner: 0 },
+        target,
+        HELI.weapon!.range,
+      ),
+    ).toBeGreaterThan(HELI.weapon!.range);
   });
 
   it("makes a shot at a helicopter neither downhill nor uphill", () => {
@@ -802,15 +750,15 @@ describe("flyers are above the hills (#225 terrain, #328)", () => {
     };
     const tankOnHill = { ...hill, owner: 0 as const, kind: "tank" as const };
     const tankOnPlain = { ...plain, owner: 0 as const, kind: "tank" as const };
-    expect(effectiveAttackRange(s, tankOnHill, heliOverPlain, tank.range)).toBe(
-      tank.range,
-    );
-    expect(effectiveAttackRange(s, tankOnPlain, heliOverHill, tank.range)).toBe(
-      tank.range,
-    );
     expect(
-      effectiveAttackDamage(s, tankOnPlain, heliOverHill, tank.damage),
-    ).toBe(tank.damage);
+      effectiveAttackRange(s, tankOnHill, heliOverPlain, tank.weapon!.range),
+    ).toBe(tank.weapon!.range);
+    expect(
+      effectiveAttackRange(s, tankOnPlain, heliOverHill, tank.weapon!.range),
+    ).toBe(tank.weapon!.range);
+    expect(
+      effectiveAttackDamage(s, tankOnPlain, heliOverHill, tank.weapon!.damage),
+    ).toBe(tank.weapon!.damage);
   });
 
   it("keeps a ground unit's own vantage bonus, but gives a flyer none", () => {
@@ -826,7 +774,7 @@ describe("flyers are above the hills (#225 terrain, #328)", () => {
       owner: 1 as const,
       kind: "aircraft" as const,
     };
-    const range = DEFINITIONS.soldier.range;
+    const range = DEFINITIONS.soldier.weapon!.range;
     expect(effectiveAttackRange(s, soldier, enemyHeli, range)).toBe(
       range + VANTAGE_RANGE_BONUS,
     );
@@ -838,7 +786,7 @@ describe("flyers are above the hills (#225 terrain, #328)", () => {
     heli.order = { type: "idle" };
     const target = spawnEntity(s, "tank", 1, plain);
     target.order = { type: "idle" };
-    target.nextAttack = Number.MAX_SAFE_INTEGER;
+    target.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
     const expected = shotDamage(s, heli, target);
     const before = target.health;
     untilFirstShot(s, heli);

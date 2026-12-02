@@ -8,10 +8,13 @@ import { move } from "./movement";
 
 type PatrolOrder = Extract<Order, { type: "patrol" }>;
 
-/** Whether the unit can stand at a patrol end (a ship needs water). */
+/**
+ * Whether the unit can stand at a patrol end (a ship needs water). The unit is
+ * passed as the mover so friendly infantry may use their own trenches (#494).
+ */
 function isWalkable(state: GameState, entity: Entity, point: Point): boolean {
   const { tileX, tileY } = tileOf(point);
-  return canStand(state, domainOf(entity.kind), tileX, tileY);
+  return canStand(state, domainOf(entity.kind), tileX, tileY, entity);
 }
 
 export function advancePatrol(
@@ -39,7 +42,12 @@ export function advancePatrol(
   // queueing for the same exact point.
   if (current.tileX === goal.tileX && current.tileY === goal.tileY) {
     setOrder(entity, { ...order, returning: !order.returning });
-  } else if (!flies && !entity.path.length && entity.blockedTicks === 0) {
+  } else if (
+    !flies &&
+    entity.movement &&
+    !entity.movement.path.length &&
+    entity.movement.blockedTicks === 0
+  ) {
     // No route left. A flyer never has a path, so this never ends its patrol.
     setOrder(entity, { type: "idle" });
   }

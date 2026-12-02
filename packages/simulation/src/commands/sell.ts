@@ -5,9 +5,11 @@ import type {
   GameState,
   PlayerId,
 } from "@bac/shared";
-import { buildRadius, DEFINITIONS, SELL_REFUND_RATIO } from "@bac/content";
+import { DEFINITIONS, SELL_REFUND_RATIO } from "@bac/content";
+import { territoryOwner } from "../systems/territory";
 import { headquarters } from "../entities";
 import { tileOf } from "../buildings/occupancy";
+import { productionRefund } from "../systems/production";
 
 type SellCommand = Extract<GameCommand, { type: "sell" }>;
 
@@ -25,14 +27,16 @@ export interface SellSummary {
 
 /**
  * Credits returned for selling `entity`: a fixed share of its price, scaled
- * by the health and shield it has left.
+ * by the health and shield it has left. A producer (a Port) also returns what
+ * Cancel would for every queued unit (#518).
  */
 export function sellRefund(entity: Entity): number {
   const def = DEFINITIONS[entity.kind];
   const left = Math.max(0, entity.health) + Math.max(0, entity.shield);
-  return Math.floor(
+  const own = Math.floor(
     (def.cost * SELL_REFUND_RATIO * left) / (def.health + def.shield),
   );
+  return entity.queue.reduce((sum, item) => sum + productionRefund(item), own);
 }
 
 /**
@@ -62,18 +66,24 @@ export function sellCheck(
       reason: "Use Cancel construction while it is being built.",
     };
   if (entity.repair) return { ok: false, reason: "Repair in progress." };
+  // A loaded Troop Transport (#392) would take its squad down with it.
+  if (entity.passengers?.length)
+    return { ok: false, reason: "Unload passengers before selling." };
+  if (entity.repairBay)
+    return {
+      ok: false,
+      reason: "Wait until the vehicle inside is repaired before selling.",
+    };
   const hq = headquarters(state, owner);
   if (!hq) return { ok: false, reason: "Your headquarters is required." };
-  // Refineries can be sold where they operate, including beyond the HQ radius.
-  if (entity.kind === "refinery") return { ok: true };
-  // The same tile distance as the construction radius (siteCheck).
-  const home = tileOf(hq);
+  // Territory (#365): anything standing on its owner's territory, connected
+  // to the headquarters or not.
   const here = tileOf(entity);
-  if (
-    Math.hypot(here.tileX - home.tileX, here.tileY - home.tileY) >
-    buildRadius(entity.kind)
-  )
-    return { ok: false, reason: "Too far from your headquarters." };
+  if (territoryOwner(state, here.tileX, here.tileY) !== owner)
+    return {
+      ok: false,
+      reason: "Only units and buildings on your territory can be sold.",
+    };
   return { ok: true };
 }
 

@@ -75,8 +75,8 @@ export function enemyAirThreats(
  * buildings it has seen that can shoot a helicopter and would reach one
  * firing at `target`. A helicopter fires from its own range, so a defender
  * covers the target when it stands within (its range + a helicopter's body +
- * a tile of slack - the helicopter's range) of it: a Tank next to a Harvester
- * does, one three tiles away does not.
+ * a tile of slack - the helicopter's range) of it: a Flak Truck next to a
+ * Harvester does, one five tiles away does not.
  */
 export function coverOf(
   seen: Readonly<GameState>,
@@ -85,16 +85,17 @@ export function coverOf(
 ): number {
   const heli = DEFINITIONS.aircraft;
   return seen.entities.filter((e) => {
+    const weapon = DEFINITIONS[e.kind].weapon;
     if (
       e.owner !== other(playerId) ||
       e.health <= 0 ||
       e.construction > 0 ||
       e.id === target.id ||
       !canTarget(e, { kind: "aircraft" }) ||
-      DEFINITIONS[e.kind].damage <= 0
+      !weapon
     )
       return false;
-    const reach = DEFINITIONS[e.kind].range + heli.radius + TILE - heli.range;
+    const reach = weapon.range + heli.radius + TILE - heli.weapon!.range;
     return reach > 0 && distance(e, target) <= reach;
   }).length;
 }

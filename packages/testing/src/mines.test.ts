@@ -95,19 +95,21 @@ describe("crystal mines", () => {
       s,
       "shielded-sentinel",
       1,
-      tileCenter(14, 12),
+      // (15, 12): a 3×3 Storm Beacon lets Blue build up to (14, 12), where
+      // fog-of-war rules refuse Red's mines.
+      tileCenter(15, 12),
     );
     expect(place(s, blueShielded.id, 0).ok).toBe(true);
     expect(place(s, redShielded.id, 1).ok).toBe(true);
     step(s);
     expect(s.mines).toEqual([
       { owner: 0, tileX: 10, tileY: 12 },
-      { owner: 1, tileX: 14, tileY: 12 },
+      { owner: 1, tileX: 15, tileY: 12 },
     ]);
 
     // Separate the two Sentinels outside weapon range before testing mine detonation so rifle fire does not mix with blast damage.
     Object.assign(redShielded, tileCenter(25, 12));
-    Object.assign(blueShielded, tileCenter(14, 12));
+    Object.assign(blueShielded, tileCenter(15, 12));
     step(s);
     expect(blueShielded.shield).toBe(100 - MINE_DAMAGE);
     expect(blueShielded.health).toBe(blueShielded.maxHealth);

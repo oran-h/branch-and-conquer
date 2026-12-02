@@ -1,92 +1,31 @@
 import type Phaser from "phaser";
+import { DEFAULT_BATTLEFIELD } from "@bac/content";
 import { alpineScenery } from "./alpine-scenery";
 import type { Battlefield, GameState } from "@bac/shared";
-import { settings, type TerrainStyle } from "../settings";
 import { vantageOwner } from "@bac/simulation";
-import { ROCK_SHEET, TERRAIN_SHEET } from "../art/units3d";
+import { CRYSTAL_SHEET, GRANITE_SHEET, PINE_SHEET } from "../art/units3d";
 import { bridgeDeckPatches, drawBridgeDecks } from "../art/battlefield-surface";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
-
-/** Crystals drawn on each deposit, spread inside this many screen pixels. */
-const CRYSTALS_PER_DEPOSIT = 7;
-const DEPOSIT_SPREAD = { x: 34, y: 22 };
-/** Rocks are drawn a little smaller than a frame so each stays near its tile. */
-const ROCK_SCALE = 0.86;
-
-const TREE_VARIANTS = [
-  {
-    key: "terrain-tree-0",
-    tiers: [
-      { y: 42, rx: 22, ry: 14, fill: "#284c27", rim: "#183018" },
-      { y: 31, rx: 19, ry: 13, fill: "#366430", rim: "#21401e" },
-      { y: 20, rx: 14, ry: 11, fill: "#4a803b", rim: "#2c5425" },
-    ],
-    top: "#76ab5366",
-  },
-  {
-    key: "terrain-tree-1",
-    tiers: [
-      { y: 43, rx: 23, ry: 13, fill: "#214424", rim: "#142b16" },
-      { y: 33, rx: 18, ry: 12, fill: "#2e592d", rim: "#1b381b" },
-      { y: 23, rx: 13, ry: 10, fill: "#3f7037", rim: "#254922" },
-    ],
-    top: "#679c4b60",
-  },
-  {
-    key: "terrain-tree-2",
-    tiers: [
-      { y: 40, rx: 20, ry: 14, fill: "#2f5328", rim: "#1c3618" },
-      { y: 29, rx: 17, ry: 13, fill: "#3e6c31", rim: "#24441f" },
-      { y: 18, rx: 12, ry: 11, fill: "#568a3e", rim: "#335925" },
-    ],
-    top: "#86b95b6a",
-  },
-] as const;
-
-function ensureTreeTextures(scene: Phaser.Scene): void {
-  for (const variant of TREE_VARIANTS) {
-    if (scene.textures.exists(variant.key)) continue;
-    const canvas = document.createElement("canvas");
-    canvas.width = 64;
-    canvas.height = 72;
-    const c = canvas.getContext("2d")!;
-    // Ground shadow
-    c.fillStyle = "#10201466";
-    c.beginPath();
-    c.ellipse(32, 60, 21, 8, 0, 0, Math.PI * 2);
-    c.fill();
-    // Trunk
-    c.fillStyle = "#4d3523";
-    c.fillRect(28, 44, 8, 16);
-    c.fillStyle = "#2b1c11";
-    c.fillRect(33, 44, 3, 16);
-    // Layered cel-shaded foliage canopy
-    for (const layer of variant.tiers) {
-      c.fillStyle = layer.rim;
-      c.beginPath();
-      c.ellipse(32, layer.y + 2, layer.rx, layer.ry, 0, 0, Math.PI * 2);
-      c.fill();
-      c.fillStyle = layer.fill;
-      c.beginPath();
-      c.ellipse(31, layer.y, layer.rx - 1.5, layer.ry - 1.5, 0, 0, Math.PI * 2);
-      c.fill();
-    }
-    c.fillStyle = variant.top;
-    c.beginPath();
-    c.ellipse(27, 14, 6, 4, -0.3, 0, Math.PI * 2);
-    c.fill();
-    scene.textures.addCanvas(variant.key, canvas);
-  }
-}
+import { SpatialRegistry } from "./spatial-placement";
 
 /**
- * Draws rocks, forest trees, and crystals as depth-sorted sprites standing on
- * the ground. Each one is depth-sorted by its base like a unit, so a unit
- * behind a rock or tree is covered by it.
+ * PBR crystal clusters drawn on each deposit, spread inside this many screen
+ * pixels and scaled to this share of the sheet's size. A deposit blocks only
+ * its own tile (#288), so its crystals stay close to that tile: units walking
+ * beside it never seem to walk through crystals.
+ */
+const CRYSTALS_PER_DEPOSIT = 4;
+const DEPOSIT_SPREAD = { x: 9, y: 6 };
+const CRYSTAL_SCALE = 0.7;
+
+/**
+ * Draws rocks, 3D conifer forest clusters, and crystals as depth-sorted sprites
+ * standing on the ground. Each one is depth-sorted by its base like a unit, so
+ * a unit behind a rock or tree is covered by it.
  * Crystal sprites follow the observer’s known deposits.
  */
 export class TerrainRenderer {
-  private rocks = new Map<number, Phaser.GameObjects.Image>();
+  private rocks = new Map<number, Phaser.GameObjects.Image[]>();
   private alpine?: ReturnType<typeof alpineScenery>;
   private bridges: Phaser.GameObjects.Image[] = [];
   /** Crystal images of each deposit, with the frame each shows while full. */
@@ -104,13 +43,30 @@ export class TerrainRenderer {
     private readonly scene: Phaser.Scene,
     map: Battlefield,
     seed: number,
-    style: TerrainStyle = settings().terrainStyle,
   ) {
-    this.build(map, seed, style);
+    this.build(map, seed);
   }
 
-  private build(map: Battlefield, seed: number, style: TerrainStyle): void {
-    ensureTreeTextures(this.scene);
+  /**
+   * Every bridge deck, rock, tree, Alpine cliff and decoration, and crystal
+   * image still standing, for the fog's blurred copy (#358).
+   */
+  images(): Phaser.GameObjects.Image[] {
+    const alpine = [
+      ...[...(this.alpine?.cliffs.values() ?? [])].flat(),
+      ...(this.alpine?.decorations ?? []),
+    ].filter((o): o is Phaser.GameObjects.Image => o.type === "Image");
+    return [
+      ...this.bridges,
+      ...[...this.rocks.values()].flat(),
+      ...alpine,
+      ...[...this.crystals.values()].flatMap((list) =>
+        list.map((c) => c.image),
+      ),
+    ];
+  }
+
+  private build(map: Battlefield, seed: number): void {
     // Seeded so a match always looks the same; it never affects the simulation.
     let value = (seed ^ 0x9e3779b9) >>> 0;
     const random = () => {
@@ -119,97 +75,240 @@ export class TerrainRenderer {
     };
     const pick = (frames: readonly number[]) =>
       frames[Math.floor(random() * frames.length)]!;
-    const place = (x: number, y: number, frame: number, size: number) =>
+    const placeCrystal = (x: number, y: number, frame: number, size: number) =>
       this.scene.add
-        .image(x, y, TERRAIN_SHEET.texture, frame)
-        .setOrigin(TERRAIN_SHEET.origin.x, TERRAIN_SHEET.origin.y)
+        .image(x, y, CRYSTAL_SHEET.texture, frame)
+        .setOrigin(CRYSTAL_SHEET.origin.x, CRYSTAL_SHEET.origin.y)
         .setDisplaySize(size, size)
         .setDepth(y);
-    const { frames, displaySize } = TERRAIN_SHEET;
     if (map.id === "alpine-spring")
       this.alpine = alpineScenery(this.scene, map, random);
     else {
-      const isRock = (tx: number, ty: number) =>
-        tx >= 0 &&
-        ty >= 0 &&
-        tx < map.width &&
-        ty < map.height &&
-        map.terrain[ty * map.width + tx] === 1;
+      const tileAt = (tx: number, ty: number) =>
+        tx >= 0 && ty >= 0 && tx < map.width && ty < map.height
+          ? map.terrain[ty * map.width + tx]
+          : -1;
+      const elevAt = (tx: number, ty: number) =>
+        tx >= 0 && ty >= 0 && tx < map.width && ty < map.height
+          ? (map.elevation?.[ty * map.width + tx] ?? 0)
+          : 0;
+      const isRock = (tx: number, ty: number) => tileAt(tx, ty) === 1;
+      const isForest = (tx: number, ty: number) => tileAt(tx, ty) === 4;
+      const isCliffEdge = (tx: number, ty: number) => {
+        const e = elevAt(tx, ty);
+        return (
+          elevAt(tx - 1, ty) !== e ||
+          elevAt(tx + 1, ty) !== e ||
+          elevAt(tx, ty - 1) !== e ||
+          elevAt(tx, ty + 1) !== e
+        );
+      };
+      const registry = new SpatialRegistry();
+
+      // Pass 1: Geological ridge-aligned granite placement
+      // (Hero ridge outcrops in interiors -> Medium crags aligned along ridge flanks -> Small edge boulders)
+      for (let y = 0; y < map.height; y++)
+        for (let x = 0; x < map.width; x++) {
+          const index = y * map.width + x;
+          if (map.terrain[index] !== 1 || map.id === "copper-spring") continue;
+          const nW = isRock(x - 1, y) ? 1 : 0;
+          const nE = isRock(x + 1, y) ? 1 : 0;
+          const nN = isRock(x, y - 1) ? 1 : 0;
+          const nS = isRock(x, y + 1) ? 1 : 0;
+          const rockNeighbors = nW + nE + nN + nS;
+          const horizRidge = nW + nE > nN + nS;
+
+          const tier =
+            rockNeighbors >= 3
+              ? "hero"
+              : rockNeighbors === 2
+                ? "medium"
+                : "boulder";
+          const frames =
+            tier === "hero"
+              ? GRANITE_SHEET.hero
+              : tier === "medium"
+                ? GRANITE_SHEET.medium
+                : GRANITE_SHEET.boulder;
+          const rockSize =
+            tier === "hero"
+              ? 122 + random() * 26
+              : tier === "medium"
+                ? 88 + random() * 22
+                : 58 + random() * 18;
+          const footprint = tier === "hero" ? 39 : tier === "medium" ? 28 : 18;
+          const rx = (x + 0.5 + (random() - 0.5) * 0.36) * TILE_PIXELS;
+          const baseY = (y + 0.6 + (random() - 0.5) * 0.24) * TILE_PIXELS;
+
+          if (!registry.canPlace(rx, baseY, footprint, { rock: 0.8 })) {
+            continue;
+          }
+
+          // Subtle aspect ratio alignment along the geological ridge axis (wider along horizontal ridges)
+          const aspectW = horizRidge
+            ? 1.06 + random() * 0.1
+            : 0.94 + random() * 0.1;
+          const aspectH = horizRidge
+            ? 0.84 + random() * 0.1
+            : 0.92 + random() * 0.12;
+          const rockTints = [0xffffff, 0xf4f2ec, 0xeaece8, 0xf7f5ef];
+          const items: Phaser.GameObjects.Image[] = [
+            this.scene.add
+              .image(rx, baseY, GRANITE_SHEET.texture, pick(frames))
+              .setOrigin(GRANITE_SHEET.origin.x, GRANITE_SHEET.origin.y)
+              .setDisplaySize(rockSize * aspectW, rockSize * aspectH)
+              .setFlipX(random() < 0.5)
+              .setTint(rockTints[Math.floor(random() * rockTints.length)]!)
+              .setDepth(baseY),
+          ];
+          registry.add(rx, baseY, footprint, "rock");
+          this.rocks.set(index, items);
+        }
+
+      // Pass 2: Variable-density botanical conifer groves (dense tall core -> mid ring -> feathered edge saplings)
       for (let y = 0; y < map.height; y++)
         for (let x = 0; x < map.width; x++) {
           const index = y * map.width + x;
           const tile = map.terrain[index];
-          if (tile === 1 && map.id !== "copper-spring") {
-            if (style === "classic") {
-              // Consume the same jitter draw as Realistic so trees and crystals keep identical poses.
-              random();
-              this.rocks.set(
-                index,
-                place(
-                  (x + 0.5) * TILE_PIXELS,
-                  (y + 0.6) * TILE_PIXELS,
-                  pick(frames.rocks),
-                  displaySize * ROCK_SCALE,
-                ),
-              );
-              continue;
+          if (tile !== 4 && tile !== 6) continue;
+          if (isCliffEdge(x, y)) continue;
+          const items: Phaser.GameObjects.Image[] = [];
+          if (tile === 6) {
+            // Sparse forest (slow terrain): light botanical saplings & young pines at v5 scale
+            if (random() < 0.72) {
+              const sx = (x + 0.5 + (random() - 0.5) * 0.52) * TILE_PIXELS;
+              const sy = (y + 0.7 + (random() - 0.5) * 0.36) * TILE_PIXELS;
+              const sSize = 62 + random() * 24;
+              if (
+                registry.canPlace(sx, sy, sSize * 0.2, {
+                  rock: 1.2,
+                  tree: 0.76,
+                })
+              ) {
+                items.push(
+                  this.scene.add
+                    .image(sx, sy, PINE_SHEET.texture, pick(PINE_SHEET.scrubs))
+                    .setOrigin(PINE_SHEET.origin.x, PINE_SHEET.origin.y)
+                    .setDisplaySize(sSize, sSize)
+                    .setFlipX(random() < 0.5)
+                    .setDepth(sy),
+                );
+                registry.add(sx, sy, sSize * 0.2, "tree");
+              }
             }
-            const rockNeighbors =
-              (isRock(x - 1, y) ? 1 : 0) +
-              (isRock(x + 1, y) ? 1 : 0) +
-              (isRock(x, y - 1) ? 1 : 0) +
-              (isRock(x, y + 1) ? 1 : 0);
-            const ridgeBoost = rockNeighbors >= 2 ? 1.12 : 1.0;
-            const baseY = (y + 0.6) * TILE_PIXELS;
-            const rockSize = displaySize * ROCK_SCALE * ridgeBoost;
-            this.rocks.set(
-              index,
-              this.scene.add
-                .image(
-                  (x + 0.5 + (random() - 0.5) * 0.08) * TILE_PIXELS,
-                  baseY,
-                  ROCK_SHEET.texture,
-                  pick(ROCK_SHEET.frames),
-                )
-                .setOrigin(ROCK_SHEET.origin.x, ROCK_SHEET.origin.y)
-                .setDisplaySize(rockSize, rockSize)
-                .setDepth(baseY),
-            );
-          } else if (tile === 4) {
-            const baseY = (y + 0.72 + (random() - 0.5) * 0.08) * TILE_PIXELS;
-            const treeSize = 42 + random() * 11;
-            const variant =
-              TREE_VARIANTS[(x * 73 + y * 37) % TREE_VARIANTS.length]!;
-            this.rocks.set(
-              index,
-              this.scene.add
-                .image(
-                  (x + 0.5 + (random() - 0.5) * 0.16) * TILE_PIXELS,
-                  baseY,
-                  variant.key,
-                )
-                .setOrigin(0.5, 0.85)
-                .setDisplaySize(treeSize, treeSize * 1.12)
-                .setDepth(baseY),
-            );
+            if (items.length > 0) this.rocks.set(index, items);
+            continue;
           }
+          const forestNeighbors =
+            (isForest(x - 1, y) ? 1 : 0) +
+            (isForest(x + 1, y) ? 1 : 0) +
+            (isForest(x, y - 1) ? 1 : 0) +
+            (isForest(x, y + 1) ? 1 : 0);
+          const isCore = forestNeighbors >= 3;
+          const isEdge = forestNeighbors <= 1;
+          if (isCore && random() < 0.16) continue;
+          const tx = (x + 0.5 + (random() - 0.5) * 0.5) * TILE_PIXELS;
+          const baseY = (y + 0.7 + (random() - 0.5) * 0.36) * TILE_PIXELS;
+          // Unified ~34 px/unit Vertical Slice v5 conifer scale (majestic 122-160px mature pines!)
+          const treeSize = isCore
+            ? 122 + random() * 38
+            : isEdge
+              ? 74 + random() * 28
+              : 98 + random() * 32;
+          const treeFootprint = treeSize * 0.17;
+
+          if (
+            registry.canPlace(tx, baseY, treeFootprint, {
+              rock: 1.2,
+              tree: isCore ? 0.54 : 0.68,
+            })
+          ) {
+            const tintPool = [0xffffff, 0xf5f9eb, 0xebf3de, 0xf7f5e4, 0xe4eed6];
+            items.push(
+              this.scene.add
+                .image(
+                  tx,
+                  baseY,
+                  PINE_SHEET.texture,
+                  pick(
+                    isEdge && random() < 0.3
+                      ? PINE_SHEET.scrubs
+                      : PINE_SHEET.trees,
+                  ),
+                )
+                .setOrigin(PINE_SHEET.origin.x, PINE_SHEET.origin.y)
+                .setDisplaySize(treeSize, treeSize)
+                .setFlipX(random() < 0.5)
+                .setTint(tintPool[Math.floor(random() * tintPool.length)]!)
+                .setDepth(baseY),
+            );
+            registry.add(tx, baseY, treeFootprint, "tree");
+          }
+
+          // Graduated woodland edge saplings & understory
+          if (random() < (isCore ? 0.44 : isEdge ? 0.38 : 0.42)) {
+            const isScrub = !isCore && random() < 0.65;
+            const cx = (x + 0.5 + (random() - 0.5) * 0.66) * TILE_PIXELS;
+            const cy = (y + 0.72 + (random() - 0.5) * 0.44) * TILE_PIXELS;
+            const cSize = isScrub ? 56 + random() * 22 : 84 + random() * 28;
+            if (
+              registry.canPlace(cx, cy, cSize * 0.18, {
+                rock: 1.22,
+                tree: 0.6,
+              })
+            ) {
+              items.push(
+                this.scene.add
+                  .image(
+                    cx,
+                    cy,
+                    PINE_SHEET.texture,
+                    pick(isScrub ? PINE_SHEET.scrubs : PINE_SHEET.trees),
+                  )
+                  .setOrigin(PINE_SHEET.origin.x, PINE_SHEET.origin.y)
+                  .setDisplaySize(cSize, cSize)
+                  .setFlipX(random() < 0.5)
+                  .setDepth(cy),
+              );
+              registry.add(cx, cy, cSize * 0.18, "tree");
+            }
+          }
+          if (items.length > 0) this.rocks.set(index, items);
         }
     }
     this.buildBridgeDecks(map);
     for (const deposit of map.deposits) {
+      // A salvage pile (from a restored snapshot) is drawn by SalvageRenderer.
+      if (deposit.salvage) continue;
+      const rich = deposit.tier === "rich";
       const crystals: { image: Phaser.GameObjects.Image; frame: number }[] = [];
       for (let i = 0; i < CRYSTALS_PER_DEPOSIT; i++) {
-        const large = i % 3 !== 2;
-        const frame = pick(large ? frames.largeCrystals : frames.smallCrystals);
-        crystals.push({
+        const isCenter = i === 0;
+        const frame = pick(CRYSTAL_SHEET.active);
+        const angle =
+          (i / Math.max(1, CRYSTALS_PER_DEPOSIT - 1)) * Math.PI * 2 +
+          random() * 0.5;
+        const ox = isCenter
+          ? 0
+          : Math.cos(angle) * DEPOSIT_SPREAD.x * (0.65 + random() * 0.4);
+        const oy = isCenter
+          ? 0
+          : Math.sin(angle) * DEPOSIT_SPREAD.y * (0.65 + random() * 0.4);
+        const cSize =
+          CRYSTAL_SCALE *
+          (isCenter
+            ? CRYSTAL_SHEET.displaySize * 1.15
+            : CRYSTAL_SHEET.displaySize * (0.82 + random() * 0.18));
+        const image = placeCrystal(
+          deposit.x * scale + ox,
+          deposit.y * scale + oy,
           frame,
-          image: place(
-            deposit.x * scale + (random() * 2 - 1) * DEPOSIT_SPREAD.x,
-            deposit.y * scale + (random() * 2 - 1) * DEPOSIT_SPREAD.y,
-            frame,
-            displaySize * (0.7 + random() * 0.25),
-          ).setVisible(false),
-        });
+          cSize,
+        )
+          .setFlipX(random() < 0.5)
+          .setVisible(false);
+        if (rich && deposit.amount > 0) image.setTint(0xc084fc);
+        crystals.push({ frame, image });
       }
       this.crystals.set(deposit.id, crystals);
     }
@@ -225,6 +324,15 @@ export class TerrainRenderer {
    */
   private buildBridgeDecks(map: Battlefield): void {
     const density = 2;
+    const isVerdantPbr =
+      (map.id ?? DEFAULT_BATTLEFIELD) === "verdant-divide" &&
+      this.scene.textures.exists("verdant-meadow");
+    const meadowImg = isVerdantPbr
+      ? (this.scene.textures
+          .get("verdant-meadow")
+          .getSourceImage() as HTMLImageElement)
+      : null;
+
     bridgeDeckPatches(map).forEach((patch, index) => {
       const key = `bridge-deck-${index}`;
       const width = (patch.x1 - patch.x0 + 1) * TILE_PIXELS,
@@ -235,7 +343,36 @@ export class TerrainRenderer {
       const c = canvas.getContext("2d")!;
       c.scale(density, density);
       c.translate(-patch.x0 * TILE_PIXELS, -patch.y0 * TILE_PIXELS);
-      drawBridgeDecks(c, map, patch);
+
+      if (meadowImg) {
+        // Sample the exact baked 3D PBR bridge pixels (masked cleanly to bridge tiles)
+        // so ships sail visibly under our 3D PBR bridges without a 2D grey box overlay!
+        c.save();
+        c.beginPath();
+        for (let y = patch.y0; y <= patch.y1; y++) {
+          for (let x = patch.x0; x <= patch.x1; x++) {
+            if (map.terrain[y * map.width + x] !== 3) continue;
+            c.rect(
+              x * TILE_PIXELS - 2,
+              y * TILE_PIXELS - 8,
+              TILE_PIXELS + 4,
+              TILE_PIXELS + 10,
+            );
+          }
+        }
+        c.clip();
+        c.drawImage(
+          meadowImg,
+          0,
+          0,
+          map.width * TILE_PIXELS,
+          map.height * TILE_PIXELS,
+        );
+        c.restore();
+      } else {
+        drawBridgeDecks(c, map, patch);
+      }
+
       if (this.scene.textures.exists(key)) this.scene.textures.remove(key);
       this.scene.textures.addCanvas(key, canvas);
       this.bridges.push(
@@ -253,9 +390,9 @@ export class TerrainRenderer {
    * crystals on those that have run out, and removes sprites of cleared rocks.
    */
   render(state: GameState): void {
-    for (const [index, image] of this.rocks) {
+    for (const [index, images] of this.rocks) {
       if (state.map.terrain[index] === 0) {
-        image.destroy();
+        for (const image of images) image.destroy();
         this.rocks.delete(index);
       }
     }
@@ -272,11 +409,16 @@ export class TerrainRenderer {
       for (const { image } of crystals) image.setVisible(seen.has(id));
     }
     for (const deposit of state.map.deposits) {
+      if (deposit.salvage) continue;
       const depleted = deposit.amount <= 0;
       if (this.depleted.get(deposit.id) === depleted) continue;
       this.depleted.set(deposit.id, depleted);
-      for (const { image, frame } of this.crystals.get(deposit.id) ?? [])
-        image.setFrame(depleted ? frame + TERRAIN_SHEET.depletedOffset : frame);
+      const rich = deposit.tier === "rich";
+      for (const { image, frame } of this.crystals.get(deposit.id) ?? []) {
+        image.setFrame(depleted ? frame + CRYSTAL_SHEET.depletedOffset : frame);
+        if (rich && !depleted) image.setTint(0xc084fc);
+        else image.clearTint();
+      }
     }
     const vps = state.map.vantagePoints ?? [];
     if (this.vantageGraphics && vps.length > 0) {
@@ -311,12 +453,9 @@ export class TerrainRenderer {
     }
   }
 
-  reset(
-    map: Battlefield,
-    seed: number,
-    style: TerrainStyle = settings().terrainStyle,
-  ): void {
-    for (const image of this.rocks.values()) image.destroy();
+  reset(map: Battlefield, seed: number): void {
+    for (const images of this.rocks.values())
+      for (const image of images) image.destroy();
     if (this.alpine) {
       for (const scenery of this.alpine.cliffs.values())
         for (const item of scenery) item.destroy();
@@ -334,6 +473,6 @@ export class TerrainRenderer {
     this.crystals.clear();
     this.depleted.clear();
     this.shown.clear();
-    this.build(map, seed, style);
+    this.build(map, seed);
   }
 }

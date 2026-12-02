@@ -52,7 +52,7 @@ test("Sentinels on both teams run only while covering ground", async ({
         state.map.terrain[ty * state.map.width + x] = 0;
       unit.x = tx * 1000 + 500;
       unit.y = ty * 1000 + 500;
-      unit.path = [];
+      unit.movement!.path = [];
       unit.order = {
         type: "move",
         destination: { x: unit.x + dx * 1000, y: unit.y },

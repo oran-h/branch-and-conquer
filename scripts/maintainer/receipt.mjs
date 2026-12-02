@@ -6,8 +6,8 @@ import {
   matchingControlReview,
 } from "./policy.mjs";
 export { REQUIRED } from "./policy.mjs";
-export const REPOSITORY = "dk8827/branch-and-conquer";
-export const MAINTAINER_ID = 121302433;
+export const REPOSITORY = "oran-h/branch-and-conquer";
+export const MAINTAINER_ID = 229341262;
 export const MARKER = "<!-- bac-local-verification:v1 -->";
 export function matchingReceipt(
   pr,

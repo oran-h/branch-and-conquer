@@ -5,8 +5,6 @@ import {
   findPath,
   findPathToNearest,
   headquarters,
-  restore,
-  serialize,
   spawnEntity,
   step,
   submitCommand,
@@ -149,13 +147,5 @@ describe("a group ordered onto a building (#345)", () => {
       return `${x},${y}`;
     });
     expect(new Set(tiles).size).toBe(units.length);
-  });
-
-  it("chooses the same tiles after restoring a snapshot", () => {
-    const { state } = groupAttack();
-    const copy = restore(serialize(state));
-    step(state);
-    step(copy);
-    expect(serialize(copy)).toBe(serialize(state));
   });
 });

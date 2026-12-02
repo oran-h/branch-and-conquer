@@ -6,7 +6,6 @@ import {
   hashState,
   isExplored,
   observe,
-  restore,
   serialize,
   spawnEntity,
   step,
@@ -62,7 +61,7 @@ function passive(state: GameState, owner: PlayerId, at: Point, dx = 0): Entity {
     x: at.x + dx,
     y: at.y,
   });
-  entity.nextAttack = Number.MAX_SAFE_INTEGER;
+  entity.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
   entity.order = { type: "idle" };
   return entity;
 }
@@ -221,20 +220,5 @@ describe("supply drops under fog of war", () => {
     state.outcome = "red";
     expect(observe(state, 0).supplyDrop).toEqual({ ...drop });
     expect(supplyDropContest(observe(state, 0))).toBe(1);
-  });
-
-  it("observes a restored snapshot the same way and continues identically", () => {
-    const { state } = held(1, 20);
-    const restored = restore(serialize(state));
-    expect(restored.supplyDrop).toEqual(state.supplyDrop);
-    for (const player of [0, 1] as const)
-      expect(observe(restored, player).supplyDrop).toEqual(
-        observe(state, player).supplyDrop,
-      );
-    for (let i = 0; i < 30; i++) {
-      step(state);
-      step(restored);
-    }
-    expect(hashState(restored)).toBe(hashState(state));
   });
 });

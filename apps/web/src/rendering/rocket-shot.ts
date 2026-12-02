@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
-import type { Point } from "@bac/shared";
+import type { PlayerId, Point } from "@bac/shared";
+import { TEAM_SHOT } from "./team-shot";
 
 /**
  * Ticks the missile takes to reach its target. Damage lands on the firing
@@ -35,12 +36,16 @@ export function drawRocketShot(
   to: Point,
   time: number,
   reduced: boolean,
+  owner: PlayerId,
 ): void {
   if (time < 0 || time >= ROCKET_LIFETIME) return;
+  // The smoke trail and the missile's band carry the firing side's colour
+  // (#493); the flame and the impact keep their fire colours.
+  const team = TEAM_SHOT[owner];
   if (reduced) {
     if (time >= Math.max(TRAIL, IMPACT)) return;
     const fade = 1 - time / Math.max(TRAIL, IMPACT);
-    g.lineStyle(3, 0x8a8a80, 0.5 * fade);
+    g.lineStyle(3, team, 0.6 * fade);
     g.lineBetween(from.x, from.y, to.x, to.y);
     g.fillStyle(0xff9a4a, 0.85 * fade);
     g.fillCircle(to.x, to.y, 9);
@@ -55,7 +60,7 @@ export function drawRocketShot(
     const age = time - along * ROCKET_FLIGHT;
     if (age >= TRAIL) continue;
     const fade = 1 - age / TRAIL;
-    g.fillStyle(0xa3a39a, 0.65 * fade);
+    g.fillStyle(team, 0.6 * fade);
     g.fillCircle(
       lerp(from.x, to.x, along),
       lerp(from.y, to.y, along) - age * 0.4,
@@ -80,7 +85,7 @@ export function drawRocketShot(
     g.fillCircle(x - ux * 8, y - uy * 8, 2.6);
     g.lineStyle(5, 0x2f332c, 1);
     g.lineBetween(x - ux * 7, y - uy * 7, x + ux * 6, y + uy * 6);
-    g.lineStyle(2, 0x8d9a6a, 1);
+    g.lineStyle(2, team, 1);
     g.lineBetween(x - ux * 5, y - uy * 5, x + ux * 4, y + uy * 4);
     return;
   }

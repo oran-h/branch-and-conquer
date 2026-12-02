@@ -8,11 +8,17 @@ import type {
 import { TILE } from "@bac/shared";
 import {
   DEFINITIONS,
-  PORT_RADIUS_TILES,
   MAX_SHIPS_PER_PORT,
+  domainOf,
   isHarvester,
 } from "@bac/content";
-import { canStand, distance, siteCheck } from "@bac/simulation";
+import {
+  canStand,
+  canTarget,
+  connectedTerritory,
+  distance,
+  siteCheck,
+} from "@bac/simulation";
 
 /** The opponent starts to think about a port from this tick (2 minutes). */
 export const NAVY_FROM_TICK = 2400;
@@ -36,7 +42,7 @@ const SIDES = [
 
 /**
  * The legal site nearest to the opponent's headquarters for a port: open
- * ground on a bank within the port radius, on ground it has explored, found
+ * ground on a bank of its connected territory, on ground it has explored, found
  * with the same `siteCheck` the player's placement uses. Undefined when it has
  * not explored a bank yet (its scout does that).
  */
@@ -44,26 +50,43 @@ export function portSite(
   seen: GameState,
   playerId: PlayerId,
   hq: Entity,
+  sitesChecked = SITES_CHECKED,
 ): { tileX: number; tileY: number } | undefined {
+  for (const { x, y } of portBanks(seen, playerId, hq).slice(0, sitesChecked))
+    if (siteCheck(seen, playerId, "port", x, y).ok)
+      return { tileX: x, tileY: y };
+  return undefined;
+}
+
+/**
+ * Explored open bank tiles on the opponent's own territory connected to its
+ * headquarters (#365), nearest first. One flood fill; `siteCheck` is left to
+ * `portSite`, so deciding whether to save stays cheap.
+ */
+function portBanks(
+  seen: GameState,
+  playerId: PlayerId,
+  hq: Entity,
+): { x: number; y: number; reach: number }[] {
   const { width, height, terrain } = seen.map;
   const explored = seen.explored[playerId];
+  const connected = connectedTerritory(seen, playerId);
   const home = { x: hq.x / TILE, y: hq.y / TILE };
   const wet = (x: number, y: number) =>
     x >= 0 && y >= 0 && x < width && y < height && terrain[y * width + x] === 2;
   const banks: { x: number; y: number; reach: number }[] = [];
   for (let y = 0; y < height; y++)
     for (let x = 0; x < width; x++) {
-      if (terrain[y * width + x] !== 0 || explored[y * width + x] !== 1)
-        continue;
+      const i = y * width + x;
+      if (terrain[i] !== 0 || explored[i] !== 1 || connected[i] !== 1) continue;
       if (!SIDES.some(([dx, dy]) => wet(x + dx, y + dy))) continue;
-      const reach = Math.hypot(x + 0.5 - home.x, y + 0.5 - home.y);
-      if (reach <= PORT_RADIUS_TILES) banks.push({ x, y, reach });
+      banks.push({
+        x,
+        y,
+        reach: Math.hypot(x + 0.5 - home.x, y + 0.5 - home.y),
+      });
     }
-  banks.sort((a, b) => a.reach - b.reach || a.y - b.y || a.x - b.x);
-  for (const { x, y } of banks.slice(0, SITES_CHECKED))
-    if (siteCheck(seen, playerId, "port", x, y).ok)
-      return { tileX: x, tileY: y };
-  return undefined;
+  return banks.sort((a, b) => a.reach - b.reach || a.y - b.y || a.x - b.x);
 }
 
 export interface NavyPlan {
@@ -97,8 +120,13 @@ export function navyPlan(
       seen.tick >= NAVY_FROM_TICK &&
       groundFighters >= NAVY_MIN_FIGHTERS &&
       harvesters >= 2;
-    if (!ready || seen.tick % BUILD_EVERY !== 0)
-      return { saving: ready && credits < DEFINITIONS.port.cost, commands };
+    // Save only while its territory reaches a bank (#365): it may have none
+    // until its ground reaches the river. The full site check runs only when
+    // it tries to build.
+    if (!ready || portBanks(seen, playerId, hq).length === 0)
+      return { saving: false, commands };
+    if (seen.tick % BUILD_EVERY !== 0)
+      return { saving: credits < DEFINITIONS.port.cost, commands };
     const site = portSite(seen, playerId, hq);
     if (!site) return { saving: false, commands };
     if (credits >= DEFINITIONS.port.cost)
@@ -129,7 +157,7 @@ export function navyPlan(
 
 /** How much a piece is worth to a ship: other ships and the port, then Harvesters, then buildings. */
 function worth(e: Entity): number {
-  if (e.kind === "gunboat" || e.kind === "port") return 4;
+  if (domainOf(e.kind) === "water" || e.kind === "port") return 4;
   if (isHarvester(e.kind)) return 3;
   if (DEFINITIONS[e.kind].category === "building") return 2;
   return 1;
@@ -148,7 +176,7 @@ function waterTiles(seen: GameState): Point[] {
 
 /**
  * The water tile from which ships can hit the most that is worth hitting: the
- * pieces it has seen, within the Gunboat's range of the tile, weighted by what
+ * pieces it has seen, within the fleet's shortest range of the tile, weighted by what
  * they are. A tile with nothing in reach scores nothing, so the ships are not
  * sent to a bank where they could only sit (an enemy base far from the river
  * is out of their reach). Ties go to the tile nearest the ships.
@@ -158,11 +186,17 @@ export function firingPosition(
   playerId: PlayerId,
   ships: readonly Entity[],
 ): { point: Point; score: number } | undefined {
+  if (!ships.length) return undefined;
   const targets = seen.entities.filter(
-    (e) => e.owner !== playerId && e.health > 0,
+    (e) =>
+      e.owner !== playerId &&
+      e.health > 0 &&
+      ships.every((ship) => canTarget(ship, e)),
   );
   if (!targets.length) return undefined;
-  const reach = DEFINITIONS.gunboat.range - RANGE_MARGIN;
+  const reach =
+    Math.min(...ships.map((ship) => DEFINITIONS[ship.kind].weapon!.range)) -
+    RANGE_MARGIN;
   const center = {
     x: ships.reduce((sum, e) => sum + e.x, 0) / ships.length,
     y: ships.reduce((sum, e) => sum + e.y, 0) / ships.length,
@@ -197,6 +231,18 @@ export function shipOrders(
   ships: readonly Entity[],
   enemy: Point,
 ): GameCommand[] {
+  // Each hull type uses its own range: a rifle craft must close in while the
+  // Warship can bombard from farther out.
+  const kinds = [...new Set(ships.map((ship) => ship.kind))];
+  if (kinds.length > 1)
+    return kinds.flatMap((kind) =>
+      shipOrders(
+        seen,
+        playerId,
+        ships.filter((ship) => ship.kind === kind),
+        enemy,
+      ),
+    );
   const base = { playerId, tick: seen.tick };
   const position = firingPosition(seen, playerId, ships);
   if (position) {
@@ -205,7 +251,7 @@ export function shipOrders(
         !(
           e.order.type === "attack-move" &&
           distance(e.order.destination, position.point) < 2 * TILE
-        ) && distance(e, position.point) > 1.5 * TILE,
+        ) && distance(e, position.point) > RANGE_MARGIN / 2,
     );
     return idle.length
       ? [

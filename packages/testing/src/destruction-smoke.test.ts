@@ -12,8 +12,15 @@ type View = Pick<GameState, "tick" | "entities" | "events">;
 const entity = (id: number, kind: Entity["kind"]) =>
   ({ id, kind, x: id * 1000, y: 2000 }) as Entity;
 
+// Plain positional events only: a delivery carries its own presentation
+// fields, so it is not built by this factory.
+type PositionalEvent = Exclude<
+  BattleEvent["type"],
+  "delivered" | "credits-stolen"
+>;
+
 const happened = (
-  type: BattleEvent["type"],
+  type: PositionalEvent,
   id: number,
   tick: number,
 ): BattleEvent => ({
@@ -48,6 +55,7 @@ function match(): { tracker: SmokeTracker; view: View } {
         entity(6, "harvester"),
         entity(7, "artillery"),
         entity(8, "medic"),
+        entity(9, "iron-dome"),
       ],
       events: [],
     };
@@ -60,7 +68,7 @@ describe("smoke", () => {
     const { tracker, view } = match();
     // The destroyed entities have already left the state.
     view.entities = [];
-    view.events = [1, 2, 3, 4, 5, 6, 7, 8].map((id) =>
+    view.events = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((id) =>
       happened("destroyed", id, view.tick),
     );
     play(tracker, view, 1);
@@ -71,6 +79,7 @@ describe("smoke", () => {
       ["plume", 5],
       ["plume", 6],
       ["plume", 7],
+      ["plume", 9],
     ]);
   });
 

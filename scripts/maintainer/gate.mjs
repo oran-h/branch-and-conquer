@@ -89,7 +89,7 @@ for (const sha of new Set([
         : "Local verification required",
       summary: matched
         ? `Maintainer receipt verifies head ${pr.head.sha}, base ${pr.base.sha}, and merge ${pr.merge_commit_sha}. All required checks ran locally. [Evidence](${matched.comment.html_url}).`
-        : "A maintainer must review this exact revision and run the full local suite. Drafts, changed bases, missing checks, and student-authored receipts cannot pass. No test code runs in this GitHub job.",
+        : "A maintainer must review this exact revision and run the full local suite. Drafts, changed bases, missing checks, and contributor-authored receipts cannot pass. No test code runs in this GitHub job.",
     },
   });
 }

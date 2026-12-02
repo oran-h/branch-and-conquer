@@ -9,3 +9,5 @@ output/
 .DS_Store
 .wrangler/
 .playwright-cli/
+tools/render-studio/assets/
+tools/audio-preview/sfx-src/
