@@ -32,6 +32,8 @@ export function replayBar(): string {
   return `<section id="replay-bar" class="replay-bar" aria-label="Match replay" hidden>
     <span class="eyebrow">REPLAY</span>
     <button id="replay-toggle" type="button" class="small-button"${keyShortcuts("Space")}>Pause <kbd>SPACE</kbd></button>
+    <button id="replay-back" type="button" class="small-button" aria-label="Back 10 seconds" title="Back 10 seconds">−10s</button>
+    <button id="replay-forward" type="button" class="small-button" aria-label="Forward 10 seconds" title="Forward 10 seconds">+10s</button>
     <input id="replay-seek" type="range" min="0" max="1" step="1" value="0" aria-label="Replay position" />
     <span id="replay-time" class="replay-time" aria-hidden="true">00:00 / 00:00</span>
     <span class="replay-speeds" role="group" aria-label="Replay speed">${speeds}</span>
@@ -126,6 +128,8 @@ export function bindReplay(battle: BattleScene, toMenu: () => void): void {
     close();
   });
   $("replay-toggle").addEventListener("click", togglePause);
+  $("replay-back").addEventListener("click", () => view.replay?.skip(-10));
+  $("replay-forward").addEventListener("click", () => view.replay?.skip(10));
   for (const button of document.querySelectorAll<HTMLElement>(
     "[data-replay-speed]",
   ))

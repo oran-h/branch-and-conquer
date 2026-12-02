@@ -277,7 +277,9 @@
     margin-top: 2px;
   }
   .queue-item {
-    grid-template-columns: auto 18px minmax(0, 1fr) 48px auto 18px;
+    grid-template-columns:
+      auto 18px minmax(0, 1fr) var(--queue-actions-width, 48px)
+      auto 18px;
     padding: 2px 4px;
     margin-bottom: 2px;
     font-size: 10px;

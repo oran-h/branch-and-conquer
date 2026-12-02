@@ -127,8 +127,33 @@ test("a finished Live Sight match downloads as a replay file that opens after a 
     path: info.outputPath("replay-from-file.png"),
   });
 
+  // Imported recordings use the same skip controls and preserve pause/speed.
+  const toggle = page.locator("#replay-toggle");
+  await toggle.click();
+  await expect(toggle).toContainText("Play");
+  await expect(toggle).toHaveAttribute("aria-keyshortcuts", "Space");
+  await page.locator("#replay-seek").fill("0");
+  await expect.poll(() => replayTick(page), SEEK).toBe(0);
+  await page.locator('[data-replay-speed="2"]').click();
+  await toggle.focus();
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#replay-back")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#replay-forward")).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect.poll(() => replayTick(page), SEEK).toBe(200);
+  await expect(toggle).toContainText("Play");
+  await page.locator("#replay-forward").click({ clickCount: 3 });
+  await expect.poll(() => replayTick(page), SEEK).toBe(800);
+  await page.locator("#replay-back").click();
+  await expect.poll(() => replayTick(page), SEEK).toBe(600);
+  await expect(page.locator('[data-replay-speed="2"]')).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.screenshot({ path: info.outputPath("imported-replay-skips.png") });
+
   // Played to the end, it matches the recorded match exactly.
-  await page.locator("#replay-toggle").click();
   await page.locator("#replay-seek").fill(String(end));
   await expect.poll(() => replayTick(page), SEEK).toBe(end);
   await expect(page.locator("#replay-status")).toHaveText(

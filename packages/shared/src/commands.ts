@@ -164,6 +164,13 @@ export type GameCommand =
     })
   | (CommandBase & { type: "produce"; headquartersId: number; kind: UnitKind })
   | (CommandBase & {
+      type: "reorder-production";
+      headquartersId: number;
+      productionId: number;
+      adjacentId: number;
+      direction: "up" | "down";
+    })
+  | (CommandBase & {
       type: "cancel";
       headquartersId: number;
       productionId?: number;

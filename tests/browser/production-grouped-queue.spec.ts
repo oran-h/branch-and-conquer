@@ -85,6 +85,22 @@ test("mixed orders retain their build order and cancel the newest order of the c
     "soldier",
     "tank",
   ]);
+  const individual = page.getByRole("button", {
+    name: "Show individual orders",
+  });
+  await individual.press("Enter");
+  await expect(rows.locator("strong")).toHaveText([
+    "Sentinel",
+    "Tank",
+    "Sentinel",
+    "Tank",
+  ]);
+  await expect(rows.nth(2).locator(".queue-up")).toHaveAttribute(
+    "data-production-id",
+    String(original[2]!.id),
+  );
+  await individual.press("Enter");
+  await expect(rows.locator("strong")).toHaveText(["Sentinel X2", "Tank X2"]);
   const cancelSoldier = page.getByRole("button", {
     name: /^Cancel newest Sentinel/,
   });

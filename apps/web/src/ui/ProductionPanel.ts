@@ -36,12 +36,13 @@ function createQueueRow(kind: Production["kind"]) {
   const element = document.createElement("div");
   element.className = "queue-item";
   element.innerHTML =
-    '<span></span><canvas class="queue-thumb" aria-hidden="true"></canvas><strong><span></span><span class="queue-quantity" hidden></span></strong><small></small><button type="button" class="queue-cancel">✕</button><div aria-hidden="true"></div>';
-  const [number, thumb, label, status, cancel, progress] = [
+    '<span></span><canvas class="queue-thumb" aria-hidden="true"></canvas><strong><span></span><span class="queue-quantity" hidden></span></strong><small></small><span class="queue-order-actions" hidden><button type="button" class="queue-up">↑</button><button type="button" class="queue-down">↓</button></span><button type="button" class="queue-cancel">✕</button><div aria-hidden="true"></div>';
+  const [number, thumb, label, status, actions, cancel, progress] = [
     ...element.children,
   ] as [
     HTMLElement,
     HTMLCanvasElement,
+    HTMLElement,
     HTMLElement,
     HTMLElement,
     HTMLButtonElement,
@@ -51,17 +52,44 @@ function createQueueRow(kind: Production["kind"]) {
   name.textContent = DEFINITIONS[kind].name;
   cancel.title =
     "Cancel the newest order in this row. The refund is based on progress when the cancellation is processed.";
-  return { element, number, thumb, quantity, status, cancel, progress };
+  const up = actions.querySelector<HTMLButtonElement>(".queue-up")!;
+  const down = actions.querySelector<HTMLButtonElement>(".queue-down")!;
+  up.setAttribute(
+    "aria-label",
+    `Move ${DEFINITIONS[kind].name} earlier in queue`,
+  );
+  down.setAttribute(
+    "aria-label",
+    `Move ${DEFINITIONS[kind].name} later in queue`,
+  );
+  return {
+    element,
+    number,
+    thumb,
+    quantity,
+    status,
+    actions,
+    up,
+    down,
+    cancel,
+    progress,
+  };
 }
 
 export class ProductionPanel {
   private readonly rows = new Map<
-    Production["kind"],
+    number | Production["kind"],
     ReturnType<typeof createQueueRow>
   >();
   private atPort = false;
   private baseTabId = "production-group-toggle-infantry";
-  constructor(private readonly scene: Phaser.Scene) {}
+  private showIndividual = false;
+
+  constructor(private readonly scene: Phaser.Scene) {
+    $<HTMLButtonElement>("queue-individual").onclick = () => {
+      this.showIndividual = !this.showIndividual;
+    };
+  }
 
   /**
    * `hq` is the building that trains units now: the headquarters, or the
@@ -211,23 +239,41 @@ export class ProductionPanel {
         return { ...item, total, remaining: total };
       }),
       view.paused || !view.started || state.outcome !== "playing",
+      hq?.kind === "headquarters",
     );
   }
 
-  private updateQueue(items: Production[], disabled: boolean): void {
+  private updateQueue(
+    items: Production[],
+    disabled: boolean,
+    isHeadquarters: boolean,
+  ): void {
     const queue = $("queue");
+    const focused = document.activeElement;
+    const focusedRow =
+      focused instanceof HTMLButtonElement && queue.contains(focused)
+        ? focused.closest(".queue-item")
+        : null;
+    const hasDuplicates =
+      new Set(items.map(({ kind }) => kind)).size < items.length;
+    const toggle = $("queue-individual");
+    toggle.hidden = !isHeadquarters || !hasDuplicates;
+    const individual =
+      isHeadquarters && (!hasDuplicates || this.showIndividual);
+    toggle.setAttribute("aria-pressed", String(this.showIndividual));
     queue.classList.toggle("is-empty", !items.length);
     const groups = new Map<
-      Production["kind"],
+      number | Production["kind"],
       { firstIndex: number; newest: Production; count: number }
     >();
     items.forEach((item, index) => {
-      const group = groups.get(item.kind);
+      const key = individual ? item.id : item.kind;
+      const group = groups.get(key);
       if (group) {
         group.newest = item;
         group.count++;
       } else {
-        groups.set(item.kind, { firstIndex: index, newest: item, count: 1 });
+        groups.set(key, { firstIndex: index, newest: item, count: 1 });
       }
     });
     for (const [kind, row] of this.rows) {
@@ -245,13 +291,14 @@ export class ProductionPanel {
     queue.querySelector(".empty-queue")?.remove();
     const statuses = productionQueueStatuses(items);
     let rowIndex = 0;
-    for (const [kind, { firstIndex, newest, count }] of groups) {
+    for (const [key, { firstIndex, newest, count }] of groups) {
       const next = items[firstIndex]!;
-      let row = this.rows.get(kind);
+      const { kind } = next;
+      let row = this.rows.get(key);
       if (!row) {
         row = createQueueRow(kind);
         drawPortrait(this.scene, kind, 0, row.thumb);
-        this.rows.set(kind, row);
+        this.rows.set(key, row);
       }
       // Preserve queue order without moving unchanged DOM rows every frame.
       if (queue.children[rowIndex] !== row.element)
@@ -276,8 +323,32 @@ export class ProductionPanel {
       const refundLabel = `Cancel ${targetName} · Refund ${refund} credits`;
       if (row.cancel.getAttribute("aria-label") !== refundLabel)
         row.cancel.setAttribute("aria-label", refundLabel);
+      row.actions.hidden = !individual;
+      const earlier =
+        individual && firstIndex > 1 ? items[firstIndex - 1] : undefined;
+      const later =
+        individual && firstIndex > 0 ? items[firstIndex + 1] : undefined;
+      row.up.disabled = disabled || !earlier;
+      row.down.disabled = disabled || !later;
+      row.up.dataset.productionId = cancelTarget;
+      row.down.dataset.productionId = cancelTarget;
+      row.up.dataset.adjacentId = earlier ? String(earlier.id) : "";
+      row.down.dataset.adjacentId = later ? String(later.id) : "";
       if (row.cancel.disabled !== disabled) row.cancel.disabled = disabled;
       row.progress.style.width = `${(1 - next.remaining / next.total) * 100}%`;
+      if (
+        focused instanceof HTMLButtonElement &&
+        focusedRow === row.element &&
+        (document.activeElement === document.body ||
+          document.activeElement === focused)
+      ) {
+        // Moving an existing row can blur its button. At a queue boundary,
+        // use the other arrow, or Cancel if neither arrow is available.
+        const target = focused.disabled
+          ? [row.up, row.down, row.cancel].find((button) => !button.disabled)
+          : focused;
+        if (target && document.activeElement !== target) target.focus();
+      }
     }
   }
 }

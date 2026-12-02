@@ -111,6 +111,12 @@ export function validateCommand(
     scan: ["headquartersId"],
     "base-blast": ["headquartersId"],
     cancel: ["headquartersId", "productionId"],
+    "reorder-production": [
+      "headquartersId",
+      "productionId",
+      "adjacentId",
+      "direction",
+    ],
     build: ["buildingKind", "tileX", "tileY"],
     "cancel-build": ["buildingId"],
     "sniper-priority": ["buildingId", "priority"],
@@ -346,13 +352,41 @@ export function validateCommand(
       c.tileX,
       c.tileY,
     );
-  if (c.type === "produce" || c.type === "cancel") {
+  if (
+    c.type === "produce" ||
+    c.type === "cancel" ||
+    c.type === "reorder-production"
+  ) {
     // The command field is `headquartersId`, but a port trains units too.
     const hq = state.entities.find((e) => e.id === c.headquartersId);
     if (!hq || hq.owner !== c.playerId || !isProducer(hq))
       return { ok: false, reason: "Select your headquarters." };
     if (hq.construction > 0)
       return { ok: false, reason: "It is still being built." };
+
+    if (c.type === "reorder-production") {
+      if (hq.kind !== "headquarters")
+        return {
+          ok: false,
+          reason: "Only headquarters queues can be reordered.",
+        };
+
+      if (
+        !Number.isSafeInteger(c.productionId) ||
+        !Number.isSafeInteger(c.adjacentId)
+      )
+        return { ok: false, reason: "Invalid production item." };
+
+      const index = hq.queue.findIndex((item) => item.id === c.productionId);
+      const otherIndex = hq.queue.findIndex((item) => item.id === c.adjacentId);
+
+      return index >= 1 &&
+        otherIndex >= 1 &&
+        ((c.direction === "up" && otherIndex === index - 1) ||
+          (c.direction === "down" && otherIndex === index + 1))
+        ? { ok: true }
+        : { ok: false, reason: "Queued units are no longer adjacent." };
+    }
     if (c.type === "cancel") {
       if (Object.hasOwn(c, "productionId"))
         return Number.isSafeInteger(c.productionId) &&

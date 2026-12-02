@@ -229,13 +229,40 @@ export function bindControls(battle: BattleScene): void {
     const button = (event.target as Element).closest<HTMLButtonElement>(
       "button[data-production-id]",
     );
-    // The queue on screen belongs to the headquarters or to the selected Port.
+    // The visible queue belongs to the active producer (HQ or Port).
     const producer = activeProducer();
-    if (button && !button.disabled && producer)
+    if (!button || button.disabled || !producer) return;
+
+    const productionId = Number(button.dataset.productionId);
+
+    if (
+      button.classList.contains("queue-up") ||
+      button.classList.contains("queue-down")
+    ) {
+      // Reordering is currently supported only for HQ production.
+      if (producer.kind !== "headquarters") return;
+
+      const adjacentId = Number(button.dataset.adjacentId);
+
+      if (
+        Number.isSafeInteger(productionId) &&
+        Number.isSafeInteger(adjacentId) &&
+        adjacentId > 0
+      ) {
+        issue({
+          type: "reorder-production",
+          headquartersId: producer.id,
+          productionId,
+          adjacentId,
+          direction: button.classList.contains("queue-up") ? "up" : "down",
+        });
+      }
+    } else if (button.classList.contains("queue-cancel")) {
       issue({
         type: "cancel",
         headquartersId: producer.id,
-        productionId: Number(button.dataset.productionId),
+        productionId,
       });
+    }
   });
 }

@@ -87,6 +87,41 @@ test("a finished match can be watched again, paused, sped up and sought", async 
     "aria-valuetext",
     `00:00 of ${clock(end)}`,
   );
+  // Skip using a mouse, then the native keyboard activation. The paused
+  // replay remains paused, and the start boundary never goes negative.
+  const back = page.getByRole("button", {
+    name: "Back 10 seconds",
+    exact: true,
+  });
+  const forward = page.getByRole("button", {
+    name: "Forward 10 seconds",
+    exact: true,
+  });
+  await forward.click();
+  await expect.poll(() => replayTick(page), SEEK).toBe(200);
+  await expect(toggle).toContainText("Play");
+  await page.keyboard.press("Shift+Tab");
+  await expect(back).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => replayTick(page), SEEK).toBe(0);
+  await back.press("Enter");
+  await expect.poll(() => replayTick(page), SEEK).toBe(0);
+  await expect(back).toBeFocused();
+  await page.screenshot({ path: info.outputPath("replay-skip-controls.png") });
+  const bar = await page.locator("#replay-bar").boundingBox();
+  expect(bar).not.toBeNull();
+  for (const control of [
+    back,
+    forward,
+    seek,
+    toggle,
+    page.locator("#replay-close"),
+  ]) {
+    const box = (await control.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(bar!.x);
+    expect(box.x + box.width).toBeLessThanOrEqual(bar!.x + bar!.width + 1);
+    expect(box.y + box.height).toBeLessThanOrEqual(bar!.y + bar!.height + 1);
+  }
   await page.evaluate(() => window.__BAC__!.advance(600));
   expect(await replayTick(page)).toBe(600);
   await expect(page.locator("#replay-time")).toHaveText(
@@ -262,7 +297,14 @@ test("a finished match can be watched again, paused, sped up and sought", async 
   );
 
   // Seeking to the end ends in exactly the state the match ended in.
-  await seek.fill(String(end));
+  await seek.fill(String(end - 100));
+  await expect.poll(() => replayTick(page), SEEK).toBe(end - 100);
+  await forward.click();
+  await expect(toggle).toContainText("Play");
+  await expect(page.locator('[data-replay-speed="4"]')).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await expect(page.locator("#replay-status")).toContainText(
     "matches the recorded match",
     SEEK,
@@ -274,6 +316,16 @@ test("a finished match can be watched again, paused, sped up and sought", async 
   expect(await replayTick(page)).toBe(end);
   expect(await liveState(page)).toBe(finalState);
   await expect(page.locator("#result-screen")).toBeHidden();
+
+  // Retain the slider-to-end path as well as reaching the end with a skip.
+  await back.click();
+  await expect.poll(() => replayTick(page), SEEK).toBe(end - 200);
+  await seek.fill(String(end));
+  await expect(page.locator("#replay-status")).toContainText(
+    "matches the recorded match",
+    SEEK,
+  );
+  expect(await liveState(page)).toBe(finalState);
 
   // Back to results shows the finished match again, unchanged, with focus on
   // the button that opened the replay.

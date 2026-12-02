@@ -939,7 +939,9 @@
 .queue-item {
   position: relative;
   display: grid;
-  grid-template-columns: auto 20px minmax(0, 1fr) 56px auto 20px;
+  grid-template-columns:
+    auto 20px minmax(0, 1fr) var(--queue-actions-width, 56px)
+    auto 20px;
   gap: 5px;
   align-items: center;
   padding: 3px 6px;
@@ -987,6 +989,57 @@
   flex-shrink: 0;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
+}
+.queue-item .queue-order-actions:not([hidden]) {
+  display: flex;
+  gap: 3px;
+  grid-column: 4;
+  grid-row: 1;
+}
+.queue-item:has(.queue-order-actions:not([hidden])) {
+  --queue-actions-width: 62px;
+}
+.queue-item:has(.queue-order-actions:not([hidden])) > div {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  grid-column: 1 / -1;
+}
+.queue-view-toggle {
+  margin-inline: auto 6px;
+  padding: 2px 5px;
+  border: 1px solid var(--border-panel);
+  border-radius: var(--radius-sm);
+  background: var(--surface-card);
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+.queue-view-toggle[aria-pressed="true"],
+.queue-view-toggle:hover {
+  border-color: var(--accent);
+}
+.queue-view-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.queue-order-actions button {
+  min-width: 26px;
+  min-height: 24px;
+  padding: 0;
+  border: 1px solid #648488;
+  background: #17291b;
+  color: #c3d78e;
+  cursor: pointer;
+}
+.queue-order-actions button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.queue-order-actions button:focus-visible {
+  outline: 2px solid #d3e7b6;
+  outline-offset: 1px;
 }
 .queue-item > div {
   grid-column: 4;

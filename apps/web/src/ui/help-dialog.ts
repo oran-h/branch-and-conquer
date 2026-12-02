@@ -151,7 +151,8 @@ export function helpDialog(): string {
       <dt>Headquarters + ${BUILD_SHORTCUTS.turret}</dt><dd>Start placing a Turret; press again to cancel (same rules as its Build button)</dd>
       <dt>Headquarters + ${BUILD_SHORTCUTS["sniper-tower"]}</dt><dd>Start placing a Sniper Tower; press again to cancel (same rules as its Build button)</dd>
       <dt>Headquarters + ${BUILD_SHORTCUTS.port}</dt><dd>Start placing a Port; press again to cancel (same rules as its Build button)</dd>
-      <dt>Production queue → Cancel</dt><dd>Each row groups orders of the same unit type. Cancel removes the newest order in that row and refunds the part of the price that is not built yet. A finished unit that is still waiting for a free exit refunds its full price, since you never received it.</dd>
+      <dt>Headquarters → Queue order</dt><dd>Use Move earlier or Move later to prioritize a waiting order. The active first order stays in place. When unit types are grouped, choose Show individual orders to reorder them. Port queues keep the grouped cancellation controls.</dd>
+      <dt>Production queue → Cancel</dt><dd>Grouped rows combine orders of the same unit type. Cancel removes the newest order in the selected row and refunds the part of the price that is not built yet. A finished unit that is still waiting for a free exit refunds its full price, since you never received it.</dd>
       <dt>G</dt><dd>Select all combat units</dd>
       <dt>N / Shift + N</dt><dd>Switch control to the next / previous single combat unit (keeps the camera steady when on-screen; centers only if off-screen)</dd>
       <dt>Right click ground</dt><dd>Move selected units</dd>

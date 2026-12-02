@@ -133,10 +133,43 @@ export function applyCommand(state: GameState, command: GameCommand): void {
     return applyRearm(state, command.playerId, command.entityIds);
   if (command.type === "return-cargo")
     return applyReturnCargo(state, command.playerId, command.harvesterId);
-  if (command.type === "produce" || command.type === "cancel") {
-    // A headquarters or a port (the field keeps its old name for saved games).
+  if (
+    command.type === "produce" ||
+    command.type === "cancel" ||
+    command.type === "reorder-production"
+  ) {
+    // Production belongs to a headquarters or a port.
     const hq = producerOf(state, command.playerId, command.headquartersId);
     if (!hq) return;
+
+    if (command.type === "reorder-production") {
+      // Reordering currently applies only to headquarters production.
+      if (hq.kind !== "headquarters") return;
+
+      const index = hq.queue.findIndex(
+        (item) => item.id === command.productionId,
+      );
+      const adjacent = hq.queue.findIndex(
+        (item) => item.id === command.adjacentId,
+      );
+
+      // Recheck adjacency at execution time to reject stale commands.
+      if (
+        index < 1 ||
+        adjacent < 1 ||
+        !(
+          (command.direction === "up" && adjacent === index - 1) ||
+          (command.direction === "down" && adjacent === index + 1)
+        )
+      )
+        return;
+
+      [hq.queue[index], hq.queue[adjacent]] = [
+        hq.queue[adjacent]!,
+        hq.queue[index]!,
+      ];
+      return;
+    }
     if (command.type === "cancel") {
       const index =
         command.productionId === undefined
