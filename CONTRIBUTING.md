@@ -16,11 +16,11 @@ Reporting an issue does not reserve the work or commit you to implementing it.
 
 Choose an issue or open one for your contribution. Read its assignee, recent comments, related issues, and open PRs before claiming. An existing owner or earlier valid claim takes precedence; creating an issue alone does not claim it.
 
-**Assign yourself and post a short scope comment before coding.** Use the issue's **Assignees** control to select yourself. Your comment should say what you will implement, what establishes completion, and how you will validate it. For example:
+**Post a short scope comment before coding (and assign yourself if you have permission).** External contributors do not have write or self-assignment permissions by default, so posting your scope comment on the issue is the authoritative way to record a claim. Your comment should say what you will implement, what establishes completion, and how you will validate it. For example:
 
 > Claiming this issue. I will add keyboard navigation to the pause menu. Scope excludes battlefield controls. Complete when every menu action is reachable and focus returns correctly after closing. I will validate keyboard-only use, mouse use, and restarting a match.
 
-If assignment is unavailable, a comment containing the same information records your claim; mention the assignment problem so a maintainer can help. Refresh after posting to check for a competing claim. For simultaneous claims on available work, the earliest valid scope comment takes precedence. Agree on separate scope or ask a maintainer to resolve a dispute before either implementation proceeds. Never remove another owner's assignment or add yourself to their task without agreement.
+Refresh after posting to check for a competing claim. For simultaneous claims on available work, the earliest valid scope comment takes precedence. Agree on separate scope or ask the maintainer to resolve a dispute before either implementation proceeds. Never remove another owner's assignment or add yourself to their task without agreement.
 
 **Keep one active implementation at a time.** Unfinished work, including a draft PR, counts as an active implementation. A tested, ready-for-review PR that is waiting for review does not, so you can claim another issue once your current PR is ready. You remain responsible for responses and fixes on every earlier PR: prioritize requested fixes before starting further work, and do not reserve several future tasks at once.
 
@@ -34,9 +34,11 @@ GitHub assignments show responsibility but do not enforce exclusive ownership. T
 
 Labels help people scan the queue: `idea` for discussion, `ready` for a scoped task, `in-progress` for active work, and `needs-review` for an open PR awaiting review. Keep them and the issue's assignee current. A label alone does not reserve work.
 
-## 2. Develop on a branch
+## 2. Develop on a fork and branch
 
-Start from current `main` and use a branch or fork. If you use an AI coding agent, give it the issue, this workflow, and the relevant architecture. You remain responsible for understanding the generated code, its design decisions, interactions, tests, and limitations.
+Fork the repository, start from current `main`, and work on a dedicated branch. If you use an AI coding agent, give it the issue, this workflow, and the relevant architecture. You remain responsible for understanding the generated code, its design decisions, interactions, tests, and limitations.
+
+All participation is governed by our [Code of Conduct](CODE_OF_CONDUCT.md) and [Governance](GOVERNANCE.md). Report security vulnerabilities privately via [SECURITY.md](SECURITY.md).
 
 Keep the PR focused. Create modules where they give behavior a clear responsibility. Update all affected consumers when changing a shared contract, and update documentation and asset attribution when relevant. See [the source map](docs/collaboration.md).
 

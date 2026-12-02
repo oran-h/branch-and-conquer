@@ -8,7 +8,7 @@ The project can use Codex desktop for periodic maintainer review. Contributors s
 
 The maintainer's Codex task checks approximately every hour while this Mac and the app are running. It reads new or updated issues, PRs, and feedback; reviews ready contributions; tests the exact merged candidate; requests specific fixes or approves and merges suitable work; then verifies the actual-main build and its explicit test provenance independently from publishing production and updating the gallery. It does not implement contributors' larger gameplay features or promise a review deadline.
 
-Use only the personal GitHub account `oran-h` for this university repository. Never borrow work-account credentials, organization access, or another identity for reviews. The helper explicitly retrieves and verifies the personal account rather than switching the global GitHub login.
+Use only the personal GitHub account `oran-h` for this repository. Never borrow work-account credentials, organization access, or another identity for reviews. The helper explicitly retrieves and verifies the personal account rather than switching the global GitHub login.
 
 Codex has delegated authority to handle routine code, configuration, dependency, workflow, and publishing maintenance in the existing project. Sensitive files receive an additional focused control review, not a routine maintainer approval request. Ask the project owner only for exceptional decisions: unavailable credentials/MFA or access only they can grant; new spending/accounts; or an irreversible or ambiguous authority decision that cannot be resolved within the existing project. Request fixes from contributors when their PR needs work.
 
@@ -92,7 +92,7 @@ Docker Desktop is used locally, not registered as a GitHub runner. Build the tru
 docker build -t bac-maintainer:node24-pw1.65.0 scripts/maintainer
 ```
 
-The image contains Node 24.14.0, pnpm 11.25.0, and Playwright 1.65.0's headless Chromium and system libraries. The helper creates a private client configuration, pins the local Docker socket, and clones each immutable source revision into a separate workspace directory. On the maintainer's Mac, these heavy workspaces are on the external SSD as described below. It does not change the maintainer's working files. Git metadata is mounted read-only.
+The image contains Node 24.14.0, pnpm 11.25.0, and Playwright 1.65.0's headless Chromium and system libraries. The helper creates a private client configuration, pins the local Docker socket, and clones each immutable source revision into a separate workspace directory. It does not change the maintainer's working files. Git metadata is mounted read-only.
 
 Dependency installation has network access inside the container and a package-cache volume. Tests run with external networking disabled, limited CPU/memory/processes, a read-only root filesystem, and only their source/build directory mounted. No host home, Docker socket, GitHub token, Cloudflare credential, SSH agent, or other project is mounted or forwarded. Local Vite servers and browsers communicate inside the container. Future features that require a new test service or network fixture need a reviewed harness change.
 
@@ -122,17 +122,7 @@ If publishing succeeds but later capture/archive fails, the next run repairs the
 
 For a locally verified review preview, `node scripts/maintainer/run.mjs preview 123` publishes a version alias without changing production. Root publishing configuration must remain the maintainer-reviewed configuration. An out-of-band Cloudflare deployment bypasses this loop; reconcile production with verified `main` before resuming ordinary releases.
 
-Small local integration, coordination and recovery records persist in `output/maintainer`; snapshot evidence stays with its external workspace. A command lock prevents overlapping tests, publishing, recovery, and cleanup. Finish an active cycle before another begins; unchanged work does not need repeated tests or comments.
-
-### External build and test storage
-
-The maintainer's OWC SSD holds an APFS sparse bundle in `branch-and-conquer/Builds.sparsebundle`. This gives Git and package-manager links a native filesystem without reformatting the ExFAT drive or changing its other files. The mounted `BranchConquerBuilds` volume contains immutable verification snapshots, their dependencies, builds, screenshots, reports and traces, the source mirror, and the npm publisher cache. Docker Desktop's disk image was also moved there through its supported settings, so container images, package-cache volumes and Docker build caches use the SSD. Docker Desktop uses this disk image for its other local projects too; existing images and volumes are preserved.
-
-Run `node scripts/maintainer/run.mjs storage-status` before starting Docker or running heavy work. The ignored, maintainer-owned `output/maintainer/storage.json` records the workspace path, sparse-bundle path, and both volume UUIDs. When the expected SSD is connected, the helper attaches its workspace automatically if needed, then verifies the mounted volume identity and writability. A missing, wrong, or read-only drive stops dependent work; it never silently falls back to the primary disk. Do not recreate mount directories, remove this configuration to bypass the check, or start Docker against a missing disk image. An unchanged idle queue can still be inspected without the SSD.
-
-The command lock, release ledger/journal, coordination state, review summaries and local storage configuration stay in the maintainer checkout on the primary disk. Unplugging the SSD cannot erase a freeze, quarantine or known-good recovery record. Stop containers and quit Docker Desktop before ejecting the workspace and SSD; reconnecting it lets the next trusted storage check mount it again. This setup is local to the maintainer: contributors' normal development commands and checkouts do not require this drive. Without a local storage configuration, other maintainer installations retain the original `output/maintainer` workspace layout.
-
-For migration, hold the existing command lock and ensure no active container mounts the source material. Copy the four heavy directories (`runs`, `mirror.git`, `npm-cache`, `tools`) to a fresh workspace, preserving links and permissions. Verify file contents, links and modes before activating the local configuration and removing the old copies. Preserve the small recovery records in place. Use Docker Desktop's Disk image location setting to move its disk image; do not manually move a running VM disk or delete unrelated images/volumes. Retention applies to the configured external snapshots and preserves the same evidence and recovery targets.
+Small local integration, coordination and recovery records persist in `output/maintainer`. A command lock prevents overlapping tests, publishing, recovery, and cleanup. Finish an active cycle before another begins; unchanged work does not need repeated tests or comments.
 
 ## Release freeze and recovery
 

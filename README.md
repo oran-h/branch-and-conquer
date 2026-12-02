@@ -84,19 +84,24 @@ Other useful commands: `pnpm benchmark` for performance work, and `pnpm test:mat
 
 ## Contributing
 
-Report bugs and ideas through [GitHub issues](https://github.com/oran-h/branch-and-conquer/issues/new/choose), and search first to avoid duplicates. For code changes, follow [CONTRIBUTING](CONTRIBUTING.md) and the [collaboration guide](docs/collaboration.md). [Development directions](docs/backlog.md) lists ideas for what to build next.
+Report bugs and ideas through [GitHub issues](https://github.com/oran-h/branch-and-conquer/issues/new/choose), and search first to avoid duplicates. For code changes, fork the repository and follow [CONTRIBUTING](CONTRIBUTING.md), [the collaboration guide](docs/collaboration.md), and our [Code of Conduct](CODE_OF_CONDUCT.md). [Development directions](docs/backlog.md) lists ideas for what to build next.
+
+For security vulnerabilities, see [SECURITY.md](SECURITY.md) rather than opening a public issue.
 
 ## Documentation
 
-| Document                                     | Contents                                  |
-| -------------------------------------------- | ----------------------------------------- |
-| [Gameplay guide](docs/gameplay.md)           | Controls, economy, combat, and tunnels    |
-| [Architecture](docs/architecture.md)         | Packages, simulation rules, and contracts |
-| [Collaboration](docs/collaboration.md)       | Where each system lives                   |
-| [Testing](docs/testing.md)                   | Checks, browser tests, and benchmarks     |
-| [UI design system](docs/ui-design-system.md) | Layout conventions and reusable controls  |
-| [Decision records](docs/decisions)           | Why major design choices were made        |
+| Document                                     | Contents                                     |
+| -------------------------------------------- | -------------------------------------------- |
+| [Gameplay guide](docs/gameplay.md)           | Controls, economy, combat, and tunnels       |
+| [Architecture](docs/architecture.md)         | Packages, simulation rules, and contracts    |
+| [Collaboration](docs/collaboration.md)       | Where each system lives                      |
+| [Testing](docs/testing.md)                   | Checks, browser tests, and benchmarks        |
+| [UI design system](docs/ui-design-system.md) | Layout conventions and reusable controls     |
+| [Decision records](docs/decisions)           | Why major design choices were made           |
+| [Governance](GOVERNANCE.md)                  | Maintainer model, reviews, and merge policy  |
+| [Security policy](SECURITY.md)               | Private vulnerability reporting and scope    |
+| [Credits](CREDITS.md)                        | Founding authors, contributors, and licenses |
 
 ## License and assets
 
-Original code and artwork are [MIT licensed](LICENSE). Check [asset attribution](ASSETS.md) and record the source and license whenever you add third-party assets.
+Original code and artwork are [MIT licensed](LICENSE). Check [asset attribution](ASSETS.md) and [credits](CREDITS.md), and record the source and license whenever you add third-party assets.

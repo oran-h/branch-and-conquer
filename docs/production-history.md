@@ -2,13 +2,13 @@
 
 > **Legacy publishing notes.** The release steps below were written for a local Docker verification flow that published to Cloudflare Workers. Production now deploys from `main` on Vercel (see [`vercel.json`](../vercel.json)). Commands that call Wrangler, such as `publish-main`, `preview`, and `rollback`, will not work until they are adapted.
 
-The [gallery](https://github.com/dk8827/branch-and-conquer/blob/game-history/README.md) records how the deployed game changes. It is part of the private repository, so viewers need repository access to view it.
+The [gallery](https://github.com/oran-h/branch-and-conquer/blob/game-history/README.md) records how the deployed game changes.
 
 After the local maintainer publisher validates and publishes a `main` commit, it verifies production's full source revision, opens the real production URL in isolated Chromium at 1920 x 1080, starts a match, waits for gameplay and fonts, and takes a screenshot. It checks the loaded game's build label and verifies production's revision again after capture. A mismatch, browser error, or failed capture stops publication of the evidence.
 
 The image, capture time, source revision, and image digest are committed to the separate `game-history` branch using the personal maintainer's GitHub access outside the test container. A publisher-only ruleset restricts writes to `oran-h`; a separate ruleset blocks deletion and force pushes without a publisher bypass. The maintainer reconciles these protections before publishing. Earlier entries retain their GitHub workflow links. The gallery shows 20 captures per page with links to all older pages. A repeat of the same source revision keeps the original capture. Archive writes never change `main`, start another deployment, or count as contributor contributions.
 
-The local command lock covers publishing, verification, capture, and the archive write. PR previews do not enter this gallery. Codex's periodic maintainer task handles screenshots; contributors do not need to capture each release themselves. No database or paid screenshot service is required. This local flow needs the maintainer's Mac, Docker Desktop, and Codex app running.
+The local command lock covers publishing, verification, capture, and the archive write. PR previews do not enter this gallery. The maintainer's release flow handles screenshots; contributors do not need to capture each release themselves. No database or paid screenshot service is required. This legacy flow requires Docker Desktop until the cloud CD migration completes.
 
 History begins with the current production baseline, captured when this mechanism was introduced. Earlier versions are not reconstructed or presented as historical evidence.
 
