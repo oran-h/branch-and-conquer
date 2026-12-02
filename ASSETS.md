@@ -1,5 +1,7 @@
 # Asset attribution
 
+Original code, procedural geometry, and contributed artwork in Branch & Conquer are licensed under the repository's [MIT License](LICENSE) (see also [CREDITS.md](CREDITS.md)). Third-party fonts, audio recordings, textures, and 3D models are licensed under SIL OFL 1.1 or CC0 1.0 as documented below, in `apps/web/public/licenses/`, and in `tools/sprite-baker/models/README.md`.
+
 - Sentinel Jet Ski and Warship: original procedural geometry in
   `tools/render-studio/naval-3d.js`, baked with the roster's 42° lighting into
   two team sheets per unit. Original project code and generated sprites, MIT;

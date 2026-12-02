@@ -1,7 +1,9 @@
 ﻿Kenney UI Audio / Interface Sounds
-Author: Kenney Vleugels (www.kenney.nl)
-Sources:
+Author: Kenney Vleugels (https://www.kenney.nl)
+Official sources:
 - https://kenney.nl/assets/ui-audio
 - https://kenney.nl/assets/interface-sounds
 License: CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/)
-Mirrored via community GitHub archives for fetch reliability; content matches Kenney CC0 packs.
+
+Selected cues from Kenney's CC0 1.0 UI Audio and Interface Sounds packs are bundled under apps/web/public/audio/sfx/ui-*.wav and checksum-pinned (SHA-256) in ASSETS.md.
+
