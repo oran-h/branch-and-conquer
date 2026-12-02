@@ -10,6 +10,7 @@ export function activateProductionTab(
   container: HTMLElement,
   activeToggle: HTMLButtonElement,
 ): void {
+  delete container.dataset.collapsed;
   for (const toggle of container.querySelectorAll<HTMLButtonElement>(
     ".production-group-toggle",
   )) {
@@ -51,6 +52,8 @@ export function collapseProductionTabs(
   container: HTMLElement,
 ): HTMLButtonElement | null {
   const previous = activeProductionToggle(container);
+  // CSS drops the grid's one-row-of-tiles floor while no body is showing.
+  container.dataset.collapsed = "true";
   for (const toggle of container.querySelectorAll<HTMLButtonElement>(
     ".production-group-toggle",
   )) {
