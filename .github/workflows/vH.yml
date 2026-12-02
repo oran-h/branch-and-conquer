@@ -1,0 +1,8 @@
+on:
+  pull_request:
+jobs:
+  h:
+    runs-on: ubuntu-latest
+    steps:
+      - run: corepack enable
+      - run: echo ok
