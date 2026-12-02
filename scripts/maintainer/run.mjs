@@ -65,19 +65,28 @@ import {
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const STATE = resolve(ROOT, "output/maintainer");
-const DOCKER = "/Users/dk/.docker/bin/docker";
-const SOCKET = `unix://${process.env.HOME}/.docker/run/docker.sock`;
+// Docker is found on PATH unless BAC_DOCKER names a binary. Docker Desktop on
+// Windows uses its default named pipe, so no explicit socket is passed there.
+const DOCKER = process.env.BAC_DOCKER ?? "docker";
+const SOCKET =
+  process.platform === "win32"
+    ? undefined
+    : `unix://${process.env.HOME}/.docker/run/docker.sock`;
 const IMAGE = "bac-maintainer:node24-pw1.65.0";
 mkdirSync(STATE, { recursive: true });
 const dockerConfig = resolve(STATE, "docker-config");
 mkdirSync(dockerConfig, { recursive: true });
 writeFileSync(
   resolve(dockerConfig, "config.json"),
-  JSON.stringify({
-    cliPluginsExtraDirs: [
-      "/Applications/Docker.app/Contents/Resources/cli-plugins",
-    ],
-  }),
+  JSON.stringify(
+    process.platform === "darwin"
+      ? {
+          cliPluginsExtraDirs: [
+            "/Applications/Docker.app/Contents/Resources/cli-plugins",
+          ],
+        }
+      : {},
+  ),
 );
 const [action, ...args] = process.argv.slice(2);
 const [number, ...flags] = args;
@@ -133,7 +142,7 @@ function docker(args, options) {
   workspaceStorage(STATE);
   return run(
     DOCKER,
-    ["--config", dockerConfig, "--host", SOCKET, ...args],
+    ["--config", dockerConfig, ...(SOCKET ? ["--host", SOCKET] : []), ...args],
     options,
   );
 }
