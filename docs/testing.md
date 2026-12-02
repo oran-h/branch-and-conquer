@@ -465,3 +465,5 @@ The separate replay-engine suite retains its existing Hard/Survival/Naval recons
 Positive crowd-arrival cases stop simulation when their units become idle, within the original800/600/900/1500/3000-tick maxima. All28 cases, idle/destination/reach assertions and40-tick position/facing stability checks remain. The first wave is already idle before wave two starts. Fixed snapshot continuation1500+1500, timed combat250/300, initial command tick,39-tick stagger and the distinct600-tick exact-reach traveller case remain unchanged.
 
 This removes long post-success idle/late-weather horizons from the positive arrival fixtures and changes the first-wave setup from an absolute800-tick start. It is a coverage reduction, not an identical soak test. Compare required-log per-file wall times cautiously because Vitest workers overlap and provider/resource conditions vary; do not add them as CPU or claim a whole-suite speedup from one file.
+
+Guard smoke test (clean).
