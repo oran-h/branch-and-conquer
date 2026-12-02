@@ -70,6 +70,7 @@ test("workspace manifests and configuration require additional control review wi
     "new/package.json",
     "new/tsconfig.build.json",
     "new/wrangler.toml",
+    "vercel.json",
   ])
     assert.deepEqual(controlChanges([{ filename }]), [filename]);
   assert.equal(
