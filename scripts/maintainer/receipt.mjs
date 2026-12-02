@@ -4,6 +4,7 @@ import {
   requirementsFor,
   requirementsDigest,
   matchingControlReview,
+  needsControlReview,
 } from "./policy.mjs";
 export { REQUIRED } from "./policy.mjs";
 export const REPOSITORY = "oran-h/branch-and-conquer";
@@ -57,7 +58,7 @@ export function matchingReceipt(
             Number.isSafeInteger(receipt.matchEvidence?.passedTests) &&
             receipt.matchEvidence.passedTests > 0 &&
             /^[a-f0-9]{64}$/.test(receipt.matchEvidence.reportDigest ?? ""))) &&
-        (!requirements.controls.length ||
+        (!needsControlReview(requirements) ||
           matchingControlReview(receipt.controlReview, pr, tree, requirements))
       )
         return { receipt, comment };

@@ -20,7 +20,7 @@ const pr = {
 const tree = "d".repeat(40);
 const receipt = {
   schema: 1,
-  policyVersion: 5,
+  policyVersion: 6,
   requirementsDigest: requirementsDigest(requirementsFor([])),
   repository: REPOSITORY,
   pr: 20,
@@ -61,7 +61,11 @@ test("only the complete maintainer receipt for the current merge passes", () => 
 
 test("an ordinary green suite cannot replace a required complete match, including skipped matches", () => {
   const requirements = requirementsFor([
-    { filename: "packages/simulation/src/systems/combat.ts" },
+    {
+      filename: "packages/simulation/src/systems/combat.ts",
+      status: "modified",
+      patch: "@@ -1 +1 @@\n-export const RANGE = 4;\n+export const RANGE = 5;",
+    },
   ]);
   const value = {
     ...receipt,

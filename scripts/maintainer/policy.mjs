@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
+import { suspiciousFindings } from "./suspicious.mjs";
 
-export const POLICY_VERSION = 5;
+export const POLICY_VERSION = 6;
 export const REQUIRED = [
   "pnpm check",
   "node --test scripts/game-history.test.mjs",
@@ -77,8 +78,12 @@ export function requirementsFor(files) {
     fullMatch,
     browserBudgetSeconds: 600,
     controls: controlChanges(files),
+    suspicious: suspiciousFindings(files),
     commands: [...REQUIRED, ...(fullMatch ? ["pnpm test:match"] : [])],
   };
+}
+export function needsControlReview(requirements) {
+  return requirements.controls.length > 0 || requirements.suspicious.length > 0;
 }
 export function requirementsDigest(requirements) {
   return createHash("sha256")

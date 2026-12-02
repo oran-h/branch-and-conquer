@@ -36,6 +36,7 @@ import {
   requirementsDigest,
   matchingControlReview,
   maintenanceOnly,
+  needsControlReview,
 } from "./policy.mjs";
 import {
   ReleaseLedger,
@@ -413,7 +414,7 @@ async function checkedPr() {
 function checkedControlReview(checked) {
   const proof = load(resolve(checked.result.dir, "control-review.json"));
   if (
-    (checked.requirements.controls.length ||
+    (needsControlReview(checked.requirements) ||
       checked.pr.user.id === MAINTAINER_ID) &&
     !matchingControlReview(
       proof,
@@ -1020,6 +1021,13 @@ try {
     )
       throw new Error(
         "Control review must explain Changes, Verification, and Authority within the existing project",
+      );
+    if (
+      checked.requirements.suspicious.length &&
+      !review.includes("Suspicious")
+    )
+      throw new Error(
+        "Control review must explain every suspicious-code finding in a Suspicious section",
       );
     const recovery = args.includes("--recovery");
     if (
