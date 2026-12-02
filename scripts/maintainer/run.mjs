@@ -65,7 +65,7 @@ import {
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const STATE = resolve(ROOT, "output/maintainer");
-const DOCKER = "/Users/dk/.docker/bin/docker";
+const DOCKER = process.env.BAC_DOCKER_BIN || "docker";
 const SOCKET = `unix://${process.env.HOME}/.docker/run/docker.sock`;
 const IMAGE = "bac-maintainer:node24-pw1.65.0";
 mkdirSync(STATE, { recursive: true });
@@ -472,7 +472,9 @@ function wrangler(args, capture = false) {
       cwd: tools,
       env: {
         ...personalEnvironment(process.env),
-        CLOUDFLARE_ACCOUNT_ID: "c15ce659bfc8573f3523e537ae533b52",
+        ...(process.env.CLOUDFLARE_ACCOUNT_ID
+          ? { CLOUDFLARE_ACCOUNT_ID: process.env.CLOUDFLARE_ACCOUNT_ID }
+          : {}),
         NPM_CONFIG_CACHE: storagePath(STATE, "npm-cache"),
       },
       ...(capture ? { stdio: ["ignore", "pipe", "pipe"] } : {}),
