@@ -26,6 +26,15 @@ test("archive refuses mismatched or preview evidence", () => {
   );
 });
 
+test("accepts captures from the live Vercel site and the legacy Cloudflare site", () => {
+  const vercel = {
+    ...capture,
+    productionUrl: "https://branch-and-conquer.vercel.app/",
+  };
+  assert.equal(addCapture([], vercel, image).length, 1);
+  assert.equal(addCapture([], capture, image).length, 1);
+});
+
 test("duplicate builds retain original evidence and new builds are ordered", () => {
   const first = addCapture([], capture, image);
   assert.equal(

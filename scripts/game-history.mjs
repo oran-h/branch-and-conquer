@@ -2,13 +2,19 @@ import { createHash } from "node:crypto";
 
 export const HISTORY_BRANCH = "game-history";
 
+// Production captures come from the live site. The legacy Cloudflare URL stays
+// accepted so existing history entries remain valid.
+const ACCEPTED_PRODUCTION_URLS = new Set([
+  "https://branch-and-conquer.vercel.app/",
+  "https://branch-and-conquer.david-kalmanson.workers.dev/",
+]);
+
 export function addCapture(entries, capture, image) {
   if (
     !Array.isArray(entries) ||
     !/^[a-f0-9]{40}$/.test(capture.revision ?? "") ||
     !Number.isFinite(Date.parse(capture.capturedAt)) ||
-    capture.productionUrl !==
-      "https://branch-and-conquer.david-kalmanson.workers.dev/" ||
+    !ACCEPTED_PRODUCTION_URLS.has(capture.productionUrl) ||
     !image.length ||
     image.length > 5_000_000 ||
     image[0] !== 0xff ||
