@@ -59,6 +59,21 @@ export function verifyVercelOutput({ config, vercelJson, files }) {
   return problems;
 }
 
+// Vercel writes route sources as regular expressions, for example
+// "^/assets(?:/(.*))$" for a vercel.json source of "/assets/(.*)". So an entry
+// counts only if its regex matches a real path under the prefix and does not
+// match the root page, which rules out catch-all routes.
+const ROOT_PROBE = "/index.html";
+function routeCovers(source, prefix) {
+  let matcher;
+  try {
+    matcher = new RegExp(source);
+  } catch {
+    return false;
+  }
+  return matcher.test(prefix + "probe-asset.js") && !matcher.test(ROOT_PROBE);
+}
+
 function hasHeader(config, prefix, key, value) {
   if (!isObject(config)) return false;
   const entries = [...arrayOf(config.routes), ...arrayOf(config.headers)];
@@ -67,7 +82,7 @@ function hasHeader(config, prefix, key, value) {
     const sources = [entry.src, entry.source].filter(
       (s) => typeof s === "string",
     );
-    if (!sources.some((source) => source.includes(prefix))) return false;
+    if (!sources.some((source) => routeCovers(source, prefix))) return false;
     const wanted = key.toLowerCase();
     if (Array.isArray(entry.headers)) {
       return entry.headers.some(

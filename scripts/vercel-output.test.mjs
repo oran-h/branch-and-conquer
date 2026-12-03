@@ -39,6 +39,35 @@ test("a complete v3 output with the asset cache rule passes", () => {
   assert.deepEqual(verify(), []);
 });
 
+test("accepts the route shape Vercel build actually writes", () => {
+  const config = {
+    version: 3,
+    routes: [
+      {
+        src: "^/assets(?:/(.*))$",
+        headers: { "Cache-Control": "public, max-age=31536000, immutable" },
+        continue: true,
+      },
+      { handle: "error" },
+      { status: 404, src: "^(?!/api).*$", dest: "/404.html" },
+    ],
+  };
+  assert.deepEqual(verify({ config }), []);
+});
+
+test("rejects a catch-all route that would attach the header to every page", () => {
+  const config = {
+    version: 3,
+    routes: [
+      {
+        src: "^/(.*)$",
+        headers: { "cache-control": "public, max-age=31536000, immutable" },
+      },
+    ],
+  };
+  assert.equal(verify({ config }).length, 1);
+});
+
 test("accepts header entries written as key/value arrays", () => {
   const config = {
     version: 3,
