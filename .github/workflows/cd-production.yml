@@ -1,0 +1,45 @@
+name: CD production
+
+# Trusted: runs only for pushes to main (or a manual run from main). It never
+# checks out pull request code. Stage 1 builds the Build Output API v3 artifact,
+# verifies it, and uploads a staged deployment. It does not promote to the live
+# domain yet; promotion is added after the staged path is proven.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cd-production
+  cancel-in-progress: false
+
+jobs:
+  stage:
+    name: stage
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    env:
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - name: Link and pull production settings
+        run: npx --yes vercel@68.4.0 pull --yes --environment=production
+      - name: Build Build Output API v3 artifact
+        run: npx --yes vercel@68.4.0 build --prod
+      - name: Verify artifact before upload
+        run: node scripts/vercel-output.mjs
+      - name: Upload staged deployment (not promoted)
+        run: npx --yes vercel@68.4.0 deploy --prebuilt --yes
