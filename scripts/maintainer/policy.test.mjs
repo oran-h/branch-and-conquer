@@ -20,12 +20,20 @@ test("ordinary game changes remain open, while maintainer controls need an addit
     controlChanges([
       { filename: ".github/workflows/ci.yml" },
       { filename: "package.json" },
+      { filename: "scripts/vercel-cd.mjs" },
+      { filename: "scripts/verify-live.mjs" },
       {
         filename: "renamed.mjs",
         previous_filename: "scripts/maintainer/gate.mjs",
       },
     ]),
-    [".github/workflows/ci.yml", "package.json", "scripts/maintainer/gate.mjs"],
+    [
+      ".github/workflows/ci.yml",
+      "package.json",
+      "scripts/maintainer/gate.mjs",
+      "scripts/vercel-cd.mjs",
+      "scripts/verify-live.mjs",
+    ],
   );
 });
 
