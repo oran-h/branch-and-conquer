@@ -1,0 +1,52 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { liveProblems } from "./verify-live.mjs";
+
+const REVISION = "a".repeat(40);
+const CACHE = "public, max-age=31536000, immutable";
+const html = '<script type="module" src="/assets/index-BfMAc3Tc.js"></script>';
+
+const good = {
+  buildInfoText: JSON.stringify({ version: "1.0.0", revision: REVISION }),
+  indexHtml: html,
+  assetCacheControl: CACHE,
+  expectedRevision: REVISION,
+  expectedCacheControl: CACHE,
+};
+
+test("a live site serving the deployed commit with the cache policy passes", () => {
+  assert.deepEqual(liveProblems(good), []);
+});
+
+test("rejects a site still serving the previous commit", () => {
+  const problems = liveProblems({
+    ...good,
+    buildInfoText: JSON.stringify({ revision: "b".repeat(40) }),
+  });
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /does not match deployed commit/);
+});
+
+test("rejects build-info.json that is not JSON", () => {
+  assert.deepEqual(liveProblems({ ...good, buildInfoText: "<html>" }), [
+    "build-info.json is not valid JSON",
+  ]);
+});
+
+test("rejects an index page without a hashed script", () => {
+  const problems = liveProblems({ ...good, indexHtml: "<html></html>" });
+  assert.deepEqual(problems, [
+    "index.html does not reference a hashed index script",
+  ]);
+});
+
+test("rejects a hashed script that lost the immutable cache policy", () => {
+  const problems = liveProblems({ ...good, assetCacheControl: "no-cache" });
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /Cache-Control no-cache/);
+});
+
+test("rejects a hashed script with no Cache-Control header at all", () => {
+  const problems = liveProblems({ ...good, assetCacheControl: null });
+  assert.match(problems[0], /\(none\)/);
+});
