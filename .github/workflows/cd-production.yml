@@ -23,8 +23,6 @@ jobs:
     timeout-minutes: 30
     environment: production
     env:
-      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -36,6 +34,9 @@ jobs:
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
       - name: Link and pull production settings
+        env:
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
         run: npx --yes vercel@68.4.0 pull --yes --environment=production
       - name: Build Build Output API v3 artifact
         run: npx --yes vercel@68.4.0 build --prod
