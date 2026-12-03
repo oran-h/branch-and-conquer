@@ -45,17 +45,15 @@ try {
   }
   const build = await verifyRevision();
   await page.goto(url.href, { waitUntil: "networkidle" });
-  // The header also has a help button; open the visible title-menu action.
-  await page
-    .locator("#start-screen")
-    .getByRole("button", { name: "How to play", exact: true })
-    .click();
+  await page.locator("#start:not([disabled])").waitFor({ state: "visible" });
+  await page.locator("#menu-help-toggle").click();
+  await page.locator("#menu-help").click();
   const label = await page.locator("#build-version").innerText();
   if (!label.endsWith(revision.slice(0, 7))) {
     throw new Error(`Loaded page has a different revision: ${label}`);
   }
   await page.getByRole("button", { name: "Close field manual" }).click();
-  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.locator("#start").click();
   await page.locator("#game canvas").waitFor({ state: "visible" });
   // Require actual simulation progress, not a loading/start overlay.
   // Software-renderer frame pacing is not a wall-clock gameplay benchmark.

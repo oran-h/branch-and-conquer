@@ -75,6 +75,20 @@ Pages: ${links}
     );
   }
   files.set("releases.json", JSON.stringify(entries, null, 2) + "\n");
+  files.set(
+    "vercel.json",
+    JSON.stringify(
+      {
+        git: {
+          deploymentEnabled: {
+            [HISTORY_BRANCH]: false,
+          },
+        },
+      },
+      null,
+      2,
+    ) + "\n",
+  );
   return files;
 }
 

@@ -107,7 +107,8 @@ jobs:
           steps.head-precheck.outputs.superseded != 'true' &&
           steps.head-promote-check.outputs.superseded != 'true'
         run: node scripts/vercel-cd.mjs promote
-      - name: Verify the live site serves this commit
+      - id: verify-live
+        name: Verify the live site serves this commit
         if: >-
           steps.head-precheck.outputs.superseded != 'true' &&
           steps.head-promote-check.outputs.superseded != 'true'
@@ -138,3 +139,29 @@ jobs:
           UPDATED_BY: cd-production
           QUARANTINED_SHA: ${{ github.sha }}
         run: node scripts/ci/freeze.mjs freeze
+      - id: history-token
+        name: Mint release bot token for game-history archive
+        if: >-
+          success() &&
+          steps.verify-live.outcome == 'success' &&
+          vars.RELEASE_BOT_APP_ID != ''
+        continue-on-error: true
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ vars.RELEASE_BOT_APP_ID }}
+          private-key: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+      - name: Capture and archive verified production screenshot (non-blocking)
+        if: >-
+          success() &&
+          steps.verify-live.outcome == 'success' &&
+          steps.history-token.outcome == 'success'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ steps.history-token.outputs.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          pnpm exec playwright install --with-deps chromium
+          node scripts/capture-production.mjs "https://${PRODUCTION_HOST}/" "${GITHUB_SHA}" "$RUNNER_TEMP/game-history-capture"
+          node scripts/publish-game-history.mjs "$RUNNER_TEMP/game-history-capture"

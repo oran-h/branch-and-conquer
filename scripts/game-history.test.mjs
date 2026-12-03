@@ -66,6 +66,9 @@ test("all versions have reachable gallery pages and source/evidence links", () =
   assert.match(files.get("gallery-3.md"), /README.md/);
   const pages = [...files.entries()].filter(([path]) => path.endsWith(".md"));
   assert.equal(pages.length, 3);
+  assert.deepEqual(JSON.parse(files.get("vercel.json")), {
+    git: { deploymentEnabled: { "game-history": false } },
+  });
   for (const entry of entries) {
     const matches = pages.filter(([, text]) =>
       text.includes(`images/${entry.revision}.jpg`),
