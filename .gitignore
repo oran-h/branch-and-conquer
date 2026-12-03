@@ -11,3 +11,4 @@ output/
 .playwright-cli/
 tools/render-studio/assets/
 tools/audio-preview/sfx-src/
+.vercel/
