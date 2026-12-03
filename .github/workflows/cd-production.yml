@@ -72,7 +72,7 @@ jobs:
         run: |
           set -o pipefail
           npx --yes vercel@68.4.0 list --environment production --status READY -n 5 --json > deployments.json
-          previous=$(node scripts/vercel-previous.mjs deployments.json "$STAGED_URL")
+          previous=$(node scripts/vercel-previous.mjs deployments.json "$STAGED_URL" branch-and-conquer-)
           echo "PREVIOUS_URL=$previous" >> "$GITHUB_ENV"
           echo "Will restore $previous if the live check fails"
       - id: promote
