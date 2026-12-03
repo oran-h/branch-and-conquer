@@ -41,5 +41,10 @@ jobs:
         run: npx --yes vercel@68.4.0 build --prod
       - name: Verify artifact before upload
         run: node scripts/vercel-output.mjs
+      - name: Show artifact shape when verification fails
+        if: failure()
+        run: |
+          cat .vercel/output/config.json
+          find .vercel/output/static -type f | sort | head -50
       - name: Upload staged deployment (not promoted)
         run: npx --yes vercel@68.4.0 deploy --prebuilt --yes
