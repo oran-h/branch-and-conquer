@@ -5,6 +5,7 @@ const ALLOWED_HOSTS = new Set([
   "127.0.0.1",
   "github.com",
   "api.github.com",
+  "api.vercel.com",
   "opengameart.org",
   "get.webgl.org",
   "www.w3.org",

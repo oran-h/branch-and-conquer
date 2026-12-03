@@ -5,10 +5,11 @@ name: CD production
 # environment, whose required reviewer approves each release before any secret
 # is exposed. Without that approval nothing builds, uploads, or promotes.
 #
-# 1. Build the Build Output API v3 artifact and verify it.
-# 2. Upload it as a production deployment without assigning the domains.
-# 3. Record the live deployment, promote the new one, verify the live site
-#    serves this commit, and restore the recorded deployment if it does not.
+# 1. Run a read-only Vercel preflight (token, team scope, project, live target).
+# 2. Link/pull production settings, verify link alignment, build and check v3 output.
+# 3. Upload a staged production deployment without assigning domains (--skip-domain).
+# 4. Record the live PROMOTED deployment, promote via REST API, verify the live
+#    site serves this commit, and roll back via REST API if verification fails.
 #
 # Vercel's own Git deployments are disabled for main in vercel.json, so this
 # workflow is the only automatic path to production. The release freeze
@@ -34,6 +35,10 @@ jobs:
     environment: production
     env:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      VERCEL_API_ORIGIN: https://api.vercel.com
+      PRODUCTION_HOST: branch-and-conquer.vercel.app
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -41,13 +46,14 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version-file: .nvmrc
+      - name: Read-only Vercel preflight
+        run: node scripts/vercel-cd.mjs preflight
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
       - name: Link and pull production settings
-        env:
-          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-        run: npx --yes vercel@68.4.0 pull --yes --environment=production
+        run: |
+          npx --yes vercel@68.4.0 pull --yes --environment=production
+          node scripts/vercel-cd.mjs verify-link
       - name: Build Build Output API v3 artifact
         run: npx --yes vercel@68.4.0 build --prod
       - name: Verify artifact before upload
@@ -61,27 +67,18 @@ jobs:
       # --skip-domain keeps the production domains on the current live deployment.
       - name: Upload staged deployment (not promoted)
         run: |
-          set -o pipefail
-          url=$(npx --yes vercel@68.4.0 deploy --prebuilt --prod --skip-domain --yes | tail -n 1)
-          case "$url" in
-            https://*.vercel.app) ;;
-            *) echo "Unexpected upload output: $url"; exit 1 ;;
-          esac
-          echo "STAGED_URL=$url" >> "$GITHUB_ENV"
-      - name: Record the live deployment to restore on failure
-        run: |
-          set -o pipefail
-          npx --yes vercel@68.4.0 list --environment production --status READY -n 5 --json > deployments.json
-          previous=$(node scripts/vercel-previous.mjs deployments.json "$STAGED_URL" branch-and-conquer-)
-          echo "PREVIOUS_URL=$previous" >> "$GITHUB_ENV"
-          echo "Will restore $previous if the live check fails"
+          npx --yes vercel@68.4.0 deploy --prebuilt --prod --skip-domain --yes --format=json > "$RUNNER_TEMP/vercel-deploy.json"
+          node scripts/vercel-cd.mjs parse-deploy "$RUNNER_TEMP/vercel-deploy.json"
+      - id: record
+        name: Record the live deployment to restore on failure
+        run: node scripts/vercel-cd.mjs record
       - id: promote
         name: Promote the staged deployment to production
-        run: npx --yes vercel@68.4.0 promote "$STAGED_URL" --yes --timeout 5m
+        run: node scripts/vercel-cd.mjs promote
       - name: Verify the live site serves this commit
         env:
           EXPECTED_REVISION: ${{ github.sha }}
         run: node scripts/verify-live.mjs
       - name: Restore the recorded production deployment
-        if: failure() && steps.promote.outcome == 'success'
-        run: npx --yes vercel@68.4.0 promote "$PREVIOUS_URL" --yes --timeout 5m
+        if: failure() && steps.record.outcome == 'success'
+        run: node scripts/vercel-cd.mjs rollback

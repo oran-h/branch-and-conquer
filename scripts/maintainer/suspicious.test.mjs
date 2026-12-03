@@ -126,11 +126,13 @@ test("tests may not spawn processes or open raw network modules", () => {
 });
 
 test("external hosts outside the allowlist are flagged in any code file", () => {
+  const vercelApiHost = "api.vercel.com";
   assert.deepEqual(
     rules([
       added("scripts/report.mjs", [
         'await fetch("https://webhook.site/abc");',
         'const ok = "https://api.github.com/repos";',
+        `const vercel = "https://${vercelApiHost}/v9/projects";`,
         'const fixture = "https://game.example/";',
       ]),
     ]),

@@ -44,13 +44,17 @@ export function liveProblems({
 }
 
 async function readLive(origin, expectedRevision, expectedCacheControl) {
-  const buildInfoText = await (await fetch(`${origin}/build-info.json`)).text();
-  const indexHtml = await (await fetch(`${origin}/`)).text();
+  const buildInfoText = await (
+    await fetch(`${origin}/build-info.json`, { cache: "no-store" })
+  ).text();
+  const indexHtml = await (
+    await fetch(`${origin}/`, { cache: "no-store" })
+  ).text();
   const asset = INDEX_SCRIPT.exec(indexHtml)?.[0];
   const assetCacheControl = asset
-    ? (await fetch(origin + asset, { method: "HEAD" })).headers.get(
-        "cache-control",
-      )
+    ? (
+        await fetch(origin + asset, { method: "HEAD", cache: "no-store" })
+      ).headers.get("cache-control")
     : null;
   return liveProblems({
     buildInfoText,
