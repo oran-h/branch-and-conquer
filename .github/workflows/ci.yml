@@ -29,3 +29,6 @@ jobs:
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
+      - run: node --test scripts/*.test.mjs
+      - run: node --test scripts/maintainer/*.test.mjs
+      - run: node --test scripts/ci/*.test.mjs

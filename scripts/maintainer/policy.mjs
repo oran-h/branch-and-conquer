@@ -1,11 +1,12 @@
 import { createHash } from "node:crypto";
 import { suspiciousFindings } from "./suspicious.mjs";
 
-export const POLICY_VERSION = 6;
+export const POLICY_VERSION = 7;
 export const REQUIRED = [
   "pnpm check",
-  "node --test scripts/game-history.test.mjs",
+  "node --test scripts/*.test.mjs",
   "node --test scripts/maintainer/*.test.mjs",
+  "node --test scripts/ci/*.test.mjs",
   "pnpm test:production",
 ];
 const controlFiles = new Set([
@@ -53,6 +54,7 @@ export function isControl(path) {
     controlFiles.has(path) ||
     path.startsWith(".github/") ||
     path.startsWith("scripts/maintainer/") ||
+    path.startsWith("scripts/ci/") ||
     /(^|\/)(package\.json|wrangler\.(jsonc?|toml)|vercel\.json|(?:vite|vitest|playwright|eslint)\.config\.[^/]+|playwright\.[^/]+\.config\.[^/]+|tsconfig(?:\.[^/]+)?\.json|\.npmrc|\.nvmrc)$/.test(
       path,
     )
