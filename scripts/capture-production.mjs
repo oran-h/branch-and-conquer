@@ -2,6 +2,7 @@ import { chromium } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { jpegUnderBudget } from "./capture-budget.mjs";
 
 const [baseUrl, revision, destination] = process.argv.slice(2);
 if (!baseUrl || !/^[a-f0-9]{40}$/.test(revision ?? "") || !destination) {
@@ -66,7 +67,9 @@ try {
   if (await page.evaluate(() => typeof window.__BAC__ !== "undefined")) {
     throw new Error("Production exposes the development test hook");
   }
-  const screenshot = await page.screenshot({ type: "jpeg", quality: 78 });
+  const { image: screenshot } = await jpegUnderBudget((quality) =>
+    page.screenshot({ type: "jpeg", quality }),
+  );
   await verifyRevision();
   if (errors.length)
     throw new Error(`Production page errors: ${errors.join("; ")}`);
