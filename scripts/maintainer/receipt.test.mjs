@@ -20,7 +20,7 @@ const pr = {
 const tree = "d".repeat(40);
 const receipt = {
   schema: 1,
-  policyVersion: 6,
+  policyVersion: 7,
   requirementsDigest: requirementsDigest(requirementsFor([])),
   repository: REPOSITORY,
   pr: 20,
