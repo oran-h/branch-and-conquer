@@ -1,6 +1,6 @@
 # Local maintainer verification
 
-> **Legacy publishing notes.** The release steps below were written for a local Docker verification flow that published to Cloudflare Workers. Production now deploys from `main` on Vercel (see [`vercel.json`](../vercel.json)). Commands that call Wrangler, such as `publish-main`, `preview`, and `rollback`, will not work until they are adapted.
+> **Legacy publishing notes.** The release steps below were written for a local Docker verification flow that published to Cloudflare Workers. Production now deploys from `main` on Vercel; see the [release process](release-process.md) and [`vercel.json`](../vercel.json). Commands that call Wrangler, such as `publish-main`, `preview`, and `rollback`, will not work until they are adapted.
 
 The project can use Codex desktop for periodic maintainer review. Contributors still run their own checks, report useful issues, claim work, open PRs, and review other contributors' PRs through [CONTRIBUTING](../CONTRIBUTING.md). A passing test is evidence for review, not an automatic decision that a feature belongs in the game.
 

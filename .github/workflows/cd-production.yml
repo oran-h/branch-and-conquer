@@ -1,9 +1,19 @@
 name: CD production
 
 # Trusted: runs only for pushes to main (or a manual run from main). It never
-# checks out pull request code. Stage 1 builds the Build Output API v3 artifact,
-# verifies it, and uploads a staged deployment. It does not promote to the live
-# domain yet; promotion is added after the staged path is proven.
+# runs pull request code. The single job below uses the `production`
+# environment, whose required reviewer approves each release before any secret
+# is exposed. Without that approval nothing builds, uploads, or promotes.
+#
+# 1. Build the Build Output API v3 artifact and verify it.
+# 2. Upload it as a production deployment without assigning the domains.
+# 3. Record the live deployment, promote the new one, verify the live site
+#    serves this commit, and restore the recorded deployment if it does not.
+#
+# Vercel's own Git deployments are disabled for main in vercel.json, so this
+# workflow is the only automatic path to production. The release freeze
+# (ops-state) is not in place yet: a failed rollback does not block the next
+# approved release.
 on:
   push:
     branches: [main]
@@ -17,10 +27,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  stage:
-    name: stage
+  release:
+    name: release
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     environment: production
     env:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
@@ -47,7 +57,31 @@ jobs:
         run: |
           cat .vercel/output/config.json
           find .vercel/output/static -type f | sort | head -50
-      # The artifact is built for production, so the upload must target it too.
+      # The artifact is built for production, so the upload targets production too.
       # --skip-domain keeps the production domains on the current live deployment.
       - name: Upload staged deployment (not promoted)
-        run: npx --yes vercel@68.4.0 deploy --prebuilt --prod --skip-domain --yes
+        run: |
+          set -o pipefail
+          url=$(npx --yes vercel@68.4.0 deploy --prebuilt --prod --skip-domain --yes | tail -n 1)
+          case "$url" in
+            https://*.vercel.app) ;;
+            *) echo "Unexpected upload output: $url"; exit 1 ;;
+          esac
+          echo "STAGED_URL=$url" >> "$GITHUB_ENV"
+      - name: Record the live deployment to restore on failure
+        run: |
+          set -o pipefail
+          npx --yes vercel@68.4.0 list --environment production --status READY -n 5 --json > deployments.json
+          previous=$(node scripts/vercel-previous.mjs deployments.json "$STAGED_URL")
+          echo "PREVIOUS_URL=$previous" >> "$GITHUB_ENV"
+          echo "Will restore $previous if the live check fails"
+      - id: promote
+        name: Promote the staged deployment to production
+        run: npx --yes vercel@68.4.0 promote "$STAGED_URL" --yes --timeout 5m
+      - name: Verify the live site serves this commit
+        env:
+          EXPECTED_REVISION: ${{ github.sha }}
+        run: node scripts/verify-live.mjs
+      - name: Restore the recorded production deployment
+        if: failure() && steps.promote.outcome == 'success'
+        run: npx --yes vercel@68.4.0 promote "$PREVIOUS_URL" --yes --timeout 5m
