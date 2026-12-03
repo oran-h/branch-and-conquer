@@ -21,9 +21,10 @@ export function previousProductionUrl(listing, stagedUrl) {
       "Unrecognised output from vercel list; refusing to promote",
     );
   }
+  const staged = normalizeUrl(stagedUrl);
   for (const deployment of list) {
     const url = normalizeUrl(deployment?.url);
-    if (!url || url === stagedUrl) continue;
+    if (!url || url === staged) continue;
     if (deployment.target && deployment.target !== "production") continue;
     const state = deployment.readyState ?? deployment.state;
     if (state && state !== "READY") continue;
