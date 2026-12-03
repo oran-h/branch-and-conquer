@@ -1,4 +1,5 @@
 import { expect, test, type Locator } from "@playwright/test";
+import { clickMenuUtility } from "./menu-helpers";
 
 async function fitsHorizontally(dialog: Locator) {
   expect(
@@ -49,17 +50,26 @@ test("settings fit without scrolling and retain keyboard and audio controls", as
 });
 
 for (const entry of [
-  { button: "How to play", id: "help-dialog", close: "Close field manual" },
-  { button: "Almanac", id: "almanac-dialog", close: "Close almanac" },
+  {
+    button: "How to play",
+    menu: "help" as const,
+    itemId: "menu-help",
+    id: "help-dialog",
+    close: "Close field manual",
+  },
+  {
+    button: "Almanac",
+    menu: "tools" as const,
+    itemId: "menu-almanac",
+    id: "almanac-dialog",
+    close: "Close almanac",
+  },
 ]) {
   test(`${entry.button} keeps its close action visible after scrolling`, async ({
     page,
   }, info) => {
     await page.goto("/");
-    await page
-      .getByRole("navigation", { name: "Main menu" })
-      .getByRole("button", { name: entry.button, exact: true })
-      .click();
+    await clickMenuUtility(page, entry.menu, entry.itemId);
     const dialog = page.locator(`#${entry.id}`);
     await expect(dialog).toBeVisible();
     await fitsHorizontally(dialog);
