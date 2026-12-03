@@ -47,5 +47,7 @@ jobs:
         run: |
           cat .vercel/output/config.json
           find .vercel/output/static -type f | sort | head -50
+      # The artifact is built for production, so the upload must target it too.
+      # --skip-domain keeps the production domains on the current live deployment.
       - name: Upload staged deployment (not promoted)
-        run: npx --yes vercel@68.4.0 deploy --prebuilt --yes
+        run: npx --yes vercel@68.4.0 deploy --prebuilt --prod --skip-domain --yes
