@@ -1,0 +1,72 @@
+name: Release control
+
+# Trusted: manages release-freeze.json on the ops-state branch.
+# Restricted to the repository owner on main, gated by the production environment
+# reviewer so freeze/allow-repair/unfreeze mutations always require explicit approval.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "Freeze control action"
+        required: true
+        type: choice
+        options:
+          - freeze
+          - allow-repair
+          - unfreeze
+      reason:
+        description: "Short explanation recorded in release-freeze.json"
+        required: true
+        type: string
+      quarantined_sha:
+        description: "Optional 40-char main SHA to quarantine (for freeze)"
+        required: false
+        type: string
+      repair_pr:
+        description: "Optional repair PR number (required for allow-repair)"
+        required: false
+        type: string
+      repair_head_sha:
+        description: "Optional 40-char repair PR head SHA (required for allow-repair)"
+        required: false
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: ops-state-freeze
+  cancel-in-progress: false
+
+jobs:
+  update-freeze:
+    name: update-freeze
+    if: github.ref == 'refs/heads/main' && github.actor_id == '229341262'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+      - id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ vars.RELEASE_BOT_APP_ID }}
+          private-key: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+      - name: Update release-freeze.json on ops-state
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          REPOSITORY: ${{ github.repository }}
+          FREEZE_REASON: ${{ inputs.reason }}
+          UPDATED_BY: ${{ github.actor }}
+          QUARANTINED_SHA: ${{ inputs.quarantined_sha }}
+          REPAIR_PR: ${{ inputs.repair_pr }}
+          REPAIR_HEAD_SHA: ${{ inputs.repair_head_sha }}
+        run: node scripts/ci/freeze.mjs "${{ inputs.action }}"
