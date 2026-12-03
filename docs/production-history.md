@@ -1,6 +1,6 @@
 # Production screenshot history
 
-> **Legacy publishing notes.** The release steps below were written for a local Docker verification flow that published to Cloudflare Workers. Production now deploys from `main` on Vercel (see [`vercel.json`](../vercel.json)). Commands that call Wrangler, such as `publish-main`, `preview`, and `rollback`, will not work until they are adapted.
+> **Legacy publishing notes.** The release steps below were written for a local Docker verification flow that published to Cloudflare Workers. Production now deploys from `main` on Vercel; see the [release process](release-process.md) and [`vercel.json`](../vercel.json). Commands that call Wrangler, such as `publish-main`, `preview`, and `rollback`, will not work until they are adapted.
 
 The [gallery](https://github.com/oran-h/branch-and-conquer/blob/game-history/README.md) records how the deployed game changes.
 
