@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "frozen": false,
+  "reason": "Release lane active",
+  "updatedAt": "2026-12-03T20:33:35.727Z",
+  "updatedBy": "oran-h",
+  "quarantinedSha": null,
+  "repair": null
+}
