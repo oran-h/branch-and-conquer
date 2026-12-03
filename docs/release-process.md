@@ -6,13 +6,18 @@ local Docker and Cloudflare publishing steps described in the legacy notes of
 
 ## Path to production
 
-1. A pull request merges into `main`. Only the maintainer merges; `CODEOWNERS`
-   requires `@oran-h` for every file.
+1. An approved pull request passes isolated candidate verification and merges
+   into `main` through [`Merge lane`](merge-lane.md).
 2. The `CD production` workflow starts on that push. Its single job uses the
    `production` GitHub environment, so it waits for the required reviewer before
-   any secret is exposed. A manual run from `main` (`workflow_dispatch`) uses
-   the same environment and the same approval.
-3. After approval, the job runs `scripts/vercel-cd.mjs` and `vercel@68.4.0`:
+   any secret is exposed. A manual run from `main` (`workflow_dispatch`,
+   restricted to the maintainer) uses the same environment and approval gate.
+3. After approval, the job runs `scripts/ci/freeze.mjs`, `scripts/vercel-cd.mjs`,
+   and `vercel@68.4.0`:
+   - **Anti-downgrade head check** (`node scripts/ci/freeze.mjs check-main-head`)
+     confirms `refs/heads/main` has not already advanced past `GITHUB_SHA`
+     before building and again right before promoting, preventing an older
+     queued run from overwriting a newer commit on `main`.
    - **Read-only preflight** (`node scripts/vercel-cd.mjs preflight`) verifies
      `VERCEL_TOKEN`, `VERCEL_ORG_ID` (must be a `team_...` scope), and
      `VERCEL_PROJECT_ID` via Vercel's REST API before installing or building.
@@ -46,6 +51,11 @@ local Docker and Cloudflare publishing steps described in the legacy notes of
      it restores the recorded deployment via
      `POST /v1/projects/{projectId}/rollback/{deploymentId}` and confirms the
      live alias returns to the recorded deployment.
+   - **Automatic release freeze** (`node scripts/ci/freeze.mjs freeze`) runs
+     whenever a failure occurs at or after promotion dispatch, writing
+     `frozen: true` and `quarantinedSha` to `release-freeze.json` on `ops-state`
+     so `Merge lane` halts new merges until a repair is approved or the freeze
+     is lifted via `release-control.yml` (see [merge-lane.md](merge-lane.md)).
 
 ## Token scope and Vercel CLI notes
 
@@ -75,9 +85,8 @@ found.` for Team- and Project-scoped tokens) and ignore `VERCEL_ORG_ID` when
 - **No approval, no secrets.** The Vercel token and IDs exist only as secrets of
   the `production` environment, which accepts only the `main` branch. A pull
   request workflow cannot read them, and `CI` runs with `contents: read` only.
-- **Required reviewer.** The `production` environment must keep
-  `can_admins_bypass: false` and list `@oran-h` under `required_reviewers`.
-  Check it with `gh api repos/oran-h/branch-and-conquer/environments/production`.
+- **Required reviewer.** The `production` environment enforces a required
+  reviewer without admin bypass before exposing production credentials.
 - **Dashboard actions** such as Instant Rollback or Promote need the
   maintainer's Vercel login.
 
@@ -92,6 +101,9 @@ found.` for Team- and Project-scoped tokens) and ignore `VERCEL_ORG_ID` when
   deployment is promoted; promoting the next approved release restores normal
   state. For older revisions, revert the commit on `main` and approve the new
   release.
-- **No release freeze yet.** The planned `ops-state` branch would block new
-  releases after a failed rollback; until it exists the maintainer decides.
+- **Release freeze (`ops-state`).** Post-promote failures automatically freeze
+  `release-freeze.json` on `ops-state` (and missing/invalid freeze state fails
+  closed in `Merge lane`). Use `Release control` (`release-control.yml`) to
+  `freeze`, `allow-repair` (for one exact PR and head SHA), or `unfreeze`; see
+  [merge-lane.md](merge-lane.md).
 - Game History capture is not part of this workflow yet.
