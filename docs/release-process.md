@@ -90,17 +90,13 @@ found.` for Team- and Project-scoped tokens) and ignore `VERCEL_ORG_ID` when
 - **Dashboard actions** such as Instant Rollback or Promote need the
   maintainer's Vercel login.
 
-## Limits and free-tier boundaries
+## Operational notes
 
-- **Zero-cost plans.** The deployment pipeline uses GitHub Free (public
-  repository Actions) and Vercel Hobby (`$0`, 100 deployments per day, 100 builds
-  per hour, Instant Rollback 1 step back).
-- **One-step rollback & post-rollback state.** Vercel Hobby Instant Rollback
-  restores only the immediately previous production deployment. After a
-  rollback, Vercel pauses automatic production domain assignment until a newer
-  deployment is promoted; promoting the next approved release restores normal
-  state. For older revisions, revert the commit on `main` and approve the new
-  release.
+- **One-step rollback & post-rollback state.** Instant Rollback restores only
+  the immediately previous production deployment. After a rollback, Vercel
+  pauses automatic production domain assignment until a newer deployment is
+  promoted; promoting the next approved release restores normal state. For older
+  revisions, revert the commit on `main` and approve the new release.
 - **Release freeze (`ops-state`).** Post-promote failures automatically freeze
   `release-freeze.json` on `ops-state` (and missing/invalid freeze state fails
   closed in `Merge lane`). Use `Release control` (`release-control.yml`) to
