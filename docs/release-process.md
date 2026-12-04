@@ -106,4 +106,9 @@ found.` for Team- and Project-scoped tokens) and ignore `VERCEL_ORG_ID` when
   closed in `Merge lane`). Use `Release control` (`release-control.yml`) to
   `freeze`, `allow-repair` (for one exact PR and head SHA), or `unfreeze`; see
   [merge-lane.md](merge-lane.md).
-- Game History capture is not part of this workflow yet.
+- **Production history (`game-history`).** After a release is promoted and live
+  verification succeeds, `CD production` captures a `1920×1080` production
+  screenshot (`scripts/capture-production.mjs`) and publishes it to the
+  protected `game-history` branch (`scripts/publish-game-history.mjs`). This
+  archive step is non-blocking so a transient capture failure never rolls back
+  or freezes an already-verified live release.
