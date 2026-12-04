@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 import {
   buildUntrustedEnv,
   buildVerifyCommands,
-  validatePlaywrightVersion,
+  resolvePlaywrightVersion,
   validateVerifyInputs,
 } from "./verify-candidate-plan.mjs";
 
@@ -16,7 +16,7 @@ const CANDIDATE_DIR = `${UNTRUSTED_HOME}/candidate`;
 
 function runChecked(command, args, options = {}) {
   const result = spawnSync(command, args, {
-    stdio: "inherit",
+    stdio: ["ignore", "inherit", "inherit"],
     ...options,
   });
   if (result.error) {
@@ -36,44 +36,63 @@ function runAsUntrusted(
 ) {
   const envEntries = Object.entries(env).map(([k, v]) => `${k}=${v}`);
   const fullArgs = [
+    "-n",
+    "runuser",
     "-u",
     UNTRUSTED_USER,
-    "-H",
+    "--",
     "env",
     "-i",
     ...envEntries,
+    "bash",
+    "-c",
+    'cd "$1" && shift && exec "$@"',
+    "_",
+    cwd,
     command,
     ...args,
   ];
   return spawnSync("sudo", fullArgs, {
-    cwd,
+    cwd: "/tmp",
     timeout: timeoutMs,
     encoding: "utf8",
-    stdio: capture ? "pipe" : "inherit",
+    stdio: capture
+      ? ["ignore", "pipe", "pipe"]
+      : ["ignore", "inherit", "inherit"],
   });
 }
 
 function ensureUntrustedUser() {
   const check = spawnSync("id", [UNTRUSTED_USER], { stdio: "ignore" });
   if (check.status !== 0) {
-    runChecked("sudo", ["useradd", "-m", "-s", "/bin/bash", UNTRUSTED_USER]);
+    runChecked("sudo", [
+      "-n",
+      "useradd",
+      "-m",
+      "-s",
+      "/bin/bash",
+      UNTRUSTED_USER,
+    ]);
   }
-  runChecked("sudo", ["rm", "-rf", CANDIDATE_DIR]);
-  runChecked("sudo", ["mkdir", "-p", CANDIDATE_DIR]);
+  runChecked("sudo", ["-n", "rm", "-rf", CANDIDATE_DIR]);
+  runChecked("sudo", ["-n", "mkdir", "-p", CANDIDATE_DIR]);
   runChecked("sudo", [
+    "-n",
     "chown",
     "-R",
     `${UNTRUSTED_USER}:${UNTRUSTED_USER}`,
     UNTRUSTED_HOME,
   ]);
-  runChecked("sudo", ["chmod", "700", UNTRUSTED_HOME]);
+  runChecked("sudo", ["-n", "chmod", "700", UNTRUSTED_HOME]);
 }
 
 function installPlaywrightOsDeps() {
   const pkg = JSON.parse(readFileSync("package.json", "utf8"));
-  const version = validatePlaywrightVersion(
-    pkg.devDependencies?.["@playwright/test"],
-  );
+  const lockfileText = readFileSync("pnpm-lock.yaml", "utf8");
+  const version = resolvePlaywrightVersion({
+    lockfileText,
+    versionRange: pkg.devDependencies?.["@playwright/test"],
+  });
   const scratchDir = mkdtempSync(join(tmpdir(), "pw-deps-"));
   try {
     runChecked(
@@ -116,7 +135,9 @@ function assertIsolation(env) {
     capture: true,
   });
   if (envDump.status !== 0) {
-    throw new Error("Failed to inspect untrusted environment");
+    throw new Error(
+      `Failed to inspect untrusted environment (status=${String(envDump.status)}, signal=${String(envDump.signal)})`,
+    );
   }
   for (const line of envDump.stdout.split("\n")) {
     if (/^(GITHUB_|ACTIONS_|RUNNER_)/.test(line)) {
@@ -155,8 +176,19 @@ function assertIsolation(env) {
 function readCandidateGitRef(spec) {
   return execFileSync(
     "sudo",
-    ["-u", UNTRUSTED_USER, "git", "-C", CANDIDATE_DIR, "rev-parse", spec],
-    { encoding: "utf8" },
+    [
+      "-n",
+      "runuser",
+      "-u",
+      UNTRUSTED_USER,
+      "--",
+      "git",
+      "-C",
+      CANDIDATE_DIR,
+      "rev-parse",
+      spec,
+    ],
+    { cwd: "/tmp", encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
   ).trim();
 }
 
@@ -196,7 +228,8 @@ function checkoutCandidate(inputs, env) {
 }
 
 function cleanupUntrustedProcesses() {
-  spawnSync("sudo", ["pkill", "-KILL", "-u", UNTRUSTED_USER], {
+  spawnSync("sudo", ["-n", "pkill", "-KILL", "-u", UNTRUSTED_USER], {
+    cwd: "/tmp",
     stdio: "ignore",
   });
 }
@@ -248,15 +281,18 @@ async function main() {
     const status = execFileSync(
       "sudo",
       [
+        "-n",
+        "runuser",
         "-u",
         UNTRUSTED_USER,
+        "--",
         "git",
         "-C",
         CANDIDATE_DIR,
         "status",
         "--porcelain",
       ],
-      { encoding: "utf8" },
+      { cwd: "/tmp", encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
     ).trim();
     if (status) {
       throw new Error(`Verification left dirty working tree:\n${status}`);

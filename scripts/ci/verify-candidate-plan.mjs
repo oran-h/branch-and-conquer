@@ -30,6 +30,18 @@ export function validatePlaywrightVersion(versionRange) {
   return versionRange.trim().replace(/^[\^~]/, "");
 }
 
+export function resolvePlaywrightVersion({ lockfileText = "", versionRange }) {
+  if (typeof lockfileText === "string" && lockfileText) {
+    const match = lockfileText.match(
+      /['"]?@playwright\/test['"]?:\s*\r?\n\s+specifier:[^\r\n]+\r?\n\s+version:\s*(\d+\.\d+\.\d+)/,
+    );
+    if (match?.[1]) {
+      return validatePlaywrightVersion(match[1]);
+    }
+  }
+  return validatePlaywrightVersion(versionRange);
+}
+
 export function buildUntrustedEnv({ homeDir, pathEnv }) {
   if (typeof homeDir !== "string" || !homeDir.startsWith("/")) {
     throw new Error(`Invalid homeDir: ${String(homeDir)}`);

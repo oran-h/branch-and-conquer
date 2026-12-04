@@ -228,7 +228,10 @@ export function verifyPreviewDeploymentJson(raw, { orgId, projectId }) {
 }
 
 function runChecked(command, args, options = {}) {
-  const res = spawnSync(command, args, { stdio: "inherit", ...options });
+  const res = spawnSync(command, args, {
+    stdio: ["ignore", "inherit", "inherit"],
+    ...options,
+  });
   if (res.error) throw res.error;
   if (res.status !== 0) {
     throw new Error(
@@ -245,29 +248,55 @@ function runAsUntrusted(
   const envEntries = Object.entries(env).map(([k, v]) => `${k}=${v}`);
   return spawnSync(
     "sudo",
-    ["-u", UNTRUSTED_USER, "-H", "env", "-i", ...envEntries, command, ...args],
-    {
+    [
+      "-n",
+      "runuser",
+      "-u",
+      UNTRUSTED_USER,
+      "--",
+      "env",
+      "-i",
+      ...envEntries,
+      "bash",
+      "-c",
+      'cd "$1" && shift && exec "$@"',
+      "_",
       cwd,
+      command,
+      ...args,
+    ],
+    {
+      cwd: "/tmp",
       timeout: timeoutMs,
       encoding: "utf8",
-      stdio: capture ? "pipe" : "inherit",
+      stdio: capture
+        ? ["ignore", "pipe", "pipe"]
+        : ["ignore", "inherit", "inherit"],
     },
   );
 }
 
 function setupUntrustedUserAndAssertIsolation(env) {
   if (spawnSync("id", [UNTRUSTED_USER], { stdio: "ignore" }).status !== 0) {
-    runChecked("sudo", ["useradd", "-m", "-s", "/bin/bash", UNTRUSTED_USER]);
+    runChecked("sudo", [
+      "-n",
+      "useradd",
+      "-m",
+      "-s",
+      "/bin/bash",
+      UNTRUSTED_USER,
+    ]);
   }
-  runChecked("sudo", ["rm", "-rf", CANDIDATE_DIR]);
-  runChecked("sudo", ["mkdir", "-p", CANDIDATE_DIR]);
+  runChecked("sudo", ["-n", "rm", "-rf", CANDIDATE_DIR]);
+  runChecked("sudo", ["-n", "mkdir", "-p", CANDIDATE_DIR]);
   runChecked("sudo", [
+    "-n",
     "chown",
     "-R",
     `${UNTRUSTED_USER}:${UNTRUSTED_USER}`,
     UNTRUSTED_HOME,
   ]);
-  runChecked("sudo", ["chmod", "700", UNTRUSTED_HOME]);
+  runChecked("sudo", ["-n", "chmod", "700", UNTRUSTED_HOME]);
 
   if (
     runAsUntrusted("sudo", ["-n", "true"], {
@@ -362,8 +391,19 @@ async function main() {
 
       const actualHead = execFileSync(
         "sudo",
-        ["-u", UNTRUSTED_USER, "git", "-C", CANDIDATE_DIR, "rev-parse", "HEAD"],
-        { encoding: "utf8" },
+        [
+          "-n",
+          "runuser",
+          "-u",
+          UNTRUSTED_USER,
+          "--",
+          "git",
+          "-C",
+          CANDIDATE_DIR,
+          "rev-parse",
+          "HEAD",
+        ],
+        { cwd: "/tmp", encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
       ).trim();
       if (actualHead !== headSha) {
         throw new Error(
@@ -387,10 +427,13 @@ async function main() {
         }
       }
     } finally {
-      spawnSync("sudo", ["pkill", "-KILL", "-u", UNTRUSTED_USER], {
+      spawnSync("sudo", ["-n", "pkill", "-KILL", "-u", UNTRUSTED_USER], {
+        cwd: "/tmp",
         stdio: "ignore",
       });
     }
+
+    runChecked("sudo", ["-n", "chmod", "-R", "a+rX", UNTRUSTED_HOME]);
 
     const result = preparePrebuiltFromDist({
       distDir: join(CANDIDATE_DIR, "apps/web/dist"),

@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
   buildUntrustedEnv,
   buildVerifyCommands,
+  resolvePlaywrightVersion,
   validatePlaywrightVersion,
   validateVerifyInputs,
 } from "./verify-candidate-plan.mjs";
@@ -54,6 +56,16 @@ test("validatePlaywrightVersion strips prefix and rejects unsafe version strings
   assert.equal(validatePlaywrightVersion("1.56.0"), "1.56.0");
   assert.throws(() => validatePlaywrightVersion("1.56.0 && rm -rf /"));
   assert.throws(() => validatePlaywrightVersion("latest"));
+
+  const lockfileText = readFileSync("pnpm-lock.yaml", "utf8");
+  assert.equal(
+    resolvePlaywrightVersion({ lockfileText, versionRange: "^1.56.0" }),
+    "1.65.0",
+  );
+  assert.equal(
+    resolvePlaywrightVersion({ lockfileText: "", versionRange: "^1.56.0" }),
+    "1.56.0",
+  );
 });
 
 test("buildUntrustedEnv exposes only minimal non-secret environment variables", () => {
