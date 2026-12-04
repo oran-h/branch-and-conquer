@@ -247,3 +247,22 @@ test("findings require a control review that is bound to the requirements digest
   assert.deepEqual(flagged.controls, []);
   assert.equal(flagged.suspicious.length, 2);
 });
+
+test("secrets, artifact files, local paths, and private agent internals are flagged", () => {
+  const token = ["ghp", "123456789012345678901234"].join("_");
+  assert.deepEqual(
+    suspiciousFindings([
+      added(".env.local", [`API_KEY=${token}`]),
+      added("tsconfig.tsbuildinfo", ['{"root":[]}']),
+      added("scripts/helper.mjs", ['const p = "/Users/dev/project/bin";']),
+      added("scripts/helper.mjs", ['const m = "ai-gateway.kilo.ai";']),
+    ]).map(({ path, rule }) => `${path} ${rule}`),
+    [
+      ".env.local sensitive-or-artifact-file",
+      ".env.local secret-or-token",
+      "scripts/helper.mjs personal-local-path",
+      "scripts/helper.mjs private-agent-leak",
+      "tsconfig.tsbuildinfo sensitive-or-artifact-file",
+    ],
+  );
+});

@@ -13,7 +13,7 @@ Help contributors build an amazing game with as few bugs as possible. They can a
 - Use ordinary TypeScript modules, interfaces, composition, and focused inheritance as appropriate. Add abstractions to support actual behavior.
 - Many contributors share the codebase. Keep responsibilities in focused system, class, feature, and scenario files. Follow `docs/collaboration.md`; avoid collecting unrelated additions in entrypoints or central controllers.
 - Follow the existing code style. Use Node 24 and the pnpm version pinned in `package.json`.
-- Never commit credentials, personal data, or local environment files. Changes to CI, publishing, or repository permissions need maintainer agreement.
+- Never commit credentials, personal data, local environment files, personal filesystem paths, build caches (`*.tsbuildinfo`), or ad-hoc PR screenshot dumps. Changes to CI, publishing, or repository permissions need maintainer agreement.
 
 ## Simulation contracts
 
