@@ -4,7 +4,13 @@ Real screenshots of the deployed game, newest first. Each distinct production co
 
 [Play production](https://branch-and-conquer.vercel.app/) · [Repository](https://github.com/oran-h/branch-and-conquer)
 
-357 captured versions · Pages: **1** · [2](gallery-2.md) · [3](gallery-3.md) · [4](gallery-4.md) · [5](gallery-5.md) · [6](gallery-6.md) · [7](gallery-7.md) · [8](gallery-8.md) · [9](gallery-9.md) · [10](gallery-10.md) · [11](gallery-11.md) · [12](gallery-12.md) · [13](gallery-13.md) · [14](gallery-14.md) · [15](gallery-15.md) · [16](gallery-16.md) · [17](gallery-17.md) · [18](gallery-18.md)
+358 captured versions · Pages: **1** · [2](gallery-2.md) · [3](gallery-3.md) · [4](gallery-4.md) · [5](gallery-5.md) · [6](gallery-6.md) · [7](gallery-7.md) · [8](gallery-8.md) · [9](gallery-9.md) · [10](gallery-10.md) · [11](gallery-11.md) · [12](gallery-12.md) · [13](gallery-13.md) · [14](gallery-14.md) · [15](gallery-15.md) · [16](gallery-16.md) · [17](gallery-17.md) · [18](gallery-18.md)
+
+## 2026-12-04 · bdeabf1
+
+[Source revision](https://github.com/oran-h/branch-and-conquer/commit/bdeabf1dde6a9343b92360edd45608e6698f1b4b) · [Deployment checks](https://github.com/oran-h/branch-and-conquer/actions/runs/47417547232) · [Capture metadata](captures/bdeabf1dde6a9343b92360edd45608e6698f1b4b.json)
+
+![Production game at bdeabf1](images/bdeabf1dde6a9343b92360edd45608e6698f1b4b.jpg)
 
 ## 2026-12-04 · 69de559
 
@@ -119,11 +125,5 @@ Real screenshots of the deployed game, newest first. Each distinct production co
 [Source revision](https://github.com/oran-h/branch-and-conquer/commit/ae3d4e754e9532464607f680d11fda90d855b777) · [Capture metadata](captures/ae3d4e754e9532464607f680d11fda90d855b777.json)
 
 ![Production game at ae3d4e7](images/ae3d4e754e9532464607f680d11fda90d855b777.jpg)
-
-## 2026-12-01 · c51392f
-
-[Source revision](https://github.com/oran-h/branch-and-conquer/commit/c51392f45eeccc418b984025d97ed0b1d11c9ba2) · [Capture metadata](captures/c51392f45eeccc418b984025d97ed0b1d11c9ba2.json)
-
-![Production game at c51392f](images/c51392f45eeccc418b984025d97ed0b1d11c9ba2.jpg)
 
 Pages: **1** · [2](gallery-2.md) · [3](gallery-3.md) · [4](gallery-4.md) · [5](gallery-5.md) · [6](gallery-6.md) · [7](gallery-7.md) · [8](gallery-8.md) · [9](gallery-9.md) · [10](gallery-10.md) · [11](gallery-11.md) · [12](gallery-12.md) · [13](gallery-13.md) · [14](gallery-14.md) · [15](gallery-15.md) · [16](gallery-16.md) · [17](gallery-17.md) · [18](gallery-18.md)
