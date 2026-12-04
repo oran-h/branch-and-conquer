@@ -121,7 +121,6 @@ export function preparePrebuiltFromDist({
 
   const copiedFiles = [];
   for (const entry of entries) {
-    if (entry.relPosix === "_headers") continue;
     const dst = join(staticDir, ...entry.relPosix.split("/"));
     mkdirSync(dirname(dst), { recursive: true });
     copyFileSync(entry.fullPath, dst);

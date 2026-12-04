@@ -134,11 +134,7 @@ test("rejects output without a hashed assets directory", () => {
   assert.deepEqual(problems, ["static output has no assets/ directory"]);
 });
 
-test("allows the documented legacy _headers file until PR 6 removes it", () => {
-  assert.deepEqual(verify({ files: [...validFiles, "_headers"] }), []);
-});
-
-test("rejects an unknown underscore file that Vercel would serve as plain text", () => {
+test("rejects an underscore file that Vercel would serve as plain text", () => {
   const problems = verify({ files: [...validFiles, "_secrets.txt"] });
   assert.equal(problems.length, 1);
   assert.match(problems[0], /publishes _secrets\.txt/);
