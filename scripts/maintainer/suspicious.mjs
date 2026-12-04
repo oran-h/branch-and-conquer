@@ -44,6 +44,14 @@ function isRuntime(path) {
   );
 }
 
+const SENSITIVE_OR_ARTIFACT_FILE =
+  /(?:^|\/)(?:\.env(?:\.(?!example$)[^/]+)?|\.DS_Store|\.cursor\/.*|.*\.tsbuildinfo|.*\.(?:pem|key|p12|pfx))$/;
+const SECRET_TOKEN =
+  /\b(?:gh[pous]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|gsk_[A-Za-z0-9]{20,}|AIzaSy[A-Za-z0-9_-]{30,}|nvapi-[A-Za-z0-9_-]{20,})\b|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/;
+const PERSONAL_LOCAL_PATH = /(?:C:[\\/]|\/)Users[\\/][A-Za-z0-9._-]+(?=[\\/])/i;
+const PRIVATE_AGENT_LEAK =
+  /\b(?:bac_triage|agno\.agent|ai-gateway\.kilo\.ai|nemotron-3|gpt-oss-120b)\b/i;
+
 const RULES = [
   {
     rule: "hidden-unicode",
@@ -143,6 +151,21 @@ const RULES = [
     applies: (path) => PACKAGE_CONFIG.test(path),
     test: (line) => line.trim() !== "",
   },
+  {
+    rule: "secret-or-token",
+    applies: (path) => !LOCKFILE.test(path),
+    test: (line) => SECRET_TOKEN.test(line),
+  },
+  {
+    rule: "personal-local-path",
+    applies: (path) => !LOCKFILE.test(path) && !isTest(path),
+    test: (line) => PERSONAL_LOCAL_PATH.test(line),
+  },
+  {
+    rule: "private-agent-leak",
+    applies: (path) => !LOCKFILE.test(path) && !isTest(path),
+    test: (line) => PRIVATE_AGENT_LEAK.test(line),
+  },
 ];
 
 function* addedLines(patch) {
@@ -164,6 +187,8 @@ function fileFindings(file) {
   const findings = [];
   if (EXECUTABLE.test(path))
     findings.push({ path, line: 0, rule: "executable-file" });
+  if (SENSITIVE_OR_ARTIFACT_FILE.test(path))
+    findings.push({ path, line: 0, rule: "sensitive-or-artifact-file" });
   if (typeof file.patch !== "string") {
     const pureRename = file.status === "renamed" && !file.changes;
     if (!MEDIA.test(path) && !EXECUTABLE.test(path) && !pureRename)
