@@ -1,13 +1,12 @@
 {
-  "revision": "597fab685bb652fb8b065dd89524fa44ffc863d1",
+  "revision": "69de559d5cf6f31fc56facda962fab1e75ea75ab",
   "version": "0.1.0",
-  "capturedAt": "2026-12-01T22:13:44.985Z",
-  "productionUrl": "https://branch-and-conquer.david-kalmanson.workers.dev/",
+  "capturedAt": "2026-12-04T08:20:32.030Z",
+  "productionUrl": "https://branch-and-conquer.vercel.app/",
   "viewport": {
     "width": 1920,
     "height": 1080
   },
-  "imageSha256": "c4f80f0e6e6f8911577669193335864083ffce845fe5ab33020c873950470519",
-  "workflowUrl": null,
-  "source": "verified-hosted-journey"
+  "imageSha256": "77aaeebf7cd3fae9fe950ab16677d2585127cbfbe66e6c429f26faa118372e57",
+  "workflowUrl": "https://github.com/oran-h/branch-and-conquer/actions/runs/47296233410"
 }

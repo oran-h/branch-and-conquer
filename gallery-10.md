@@ -2,128 +2,128 @@
 
 Real screenshots of the deployed game, newest first. Each distinct production commit is captured automatically after publishing and revision verification. PR previews are excluded. History starts with the baseline capture; earlier releases are not reconstructed.
 
-[Play production](https://branch-and-conquer.david-kalmanson.workers.dev/) · [Course repository](https://github.com/dk8827/branch-and-conquer)
+[Play production](https://branch-and-conquer.vercel.app/) · [Repository](https://github.com/oran-h/branch-and-conquer)
 
-356 captured versions · Pages: [1](README.md) · [2](gallery-2.md) · [3](gallery-3.md) · [4](gallery-4.md) · [5](gallery-5.md) · [6](gallery-6.md) · [7](gallery-7.md) · [8](gallery-8.md) · [9](gallery-9.md) · **10** · [11](gallery-11.md) · [12](gallery-12.md) · [13](gallery-13.md) · [14](gallery-14.md) · [15](gallery-15.md) · [16](gallery-16.md) · [17](gallery-17.md) · [18](gallery-18.md)
+357 captured versions · Pages: [1](README.md) · [2](gallery-2.md) · [3](gallery-3.md) · [4](gallery-4.md) · [5](gallery-5.md) · [6](gallery-6.md) · [7](gallery-7.md) · [8](gallery-8.md) · [9](gallery-9.md) · **10** · [11](gallery-11.md) · [12](gallery-12.md) · [13](gallery-13.md) · [14](gallery-14.md) · [15](gallery-15.md) · [16](gallery-16.md) · [17](gallery-17.md) · [18](gallery-18.md)
+
+## 2026-11-26 · 535c95a
+
+[Source revision](https://github.com/oran-h/branch-and-conquer/commit/535c95afc50749d387e0d6cdc07de7e0f9c630bb) · [Capture metadata](captures/535c95afc50749d387e0d6cdc07de7e0f9c630bb.json)
+
+![Production game at 535c95a](images/535c95afc50749d387e0d6cdc07de7e0f9c630bb.jpg)
 
 ## 2026-11-26 · b8f0002
 
-[Source revision](https://github.com/dk8827/branch-and-conquer/commit/b8f00023bfd1eea622f9c58cc1a6f8414b6de6a7) · [Capture metadata](captures/b8f00023bfd1eea622f9c58cc1a6f8414b6de6a7.json)
+[Source revision](https://github.com/oran-h/branch-and-conquer/commit/b8f00023bfd1eea622f9c58cc1a6f8414b6de6a7) · [Capture metadata](captures/b8f00023bfd1eea622f9c58cc1a6f8414b6de6a7.json)
 
 ![Production game at b8f0002](images/b8f00023bfd1eea622f9c58cc1a6f8414b6de6a7.jpg)
 
 ## 2026-11-25 · cd7695f
 
-[Source revision](https://github.com/dk8827/branch-and-conquer/commit/cd7695feededd877e87ce54d675fb399814e3d10) · [Capture metadata](captures/cd7695feededd877e87ce54d675fb399814e3d10.json)
+[Source revision](https://github.com/oran-h/branch-and-conquer/commit/cd7695feededd877e87ce54d675fb399814e3d10) · [Capture metadata](captures/cd7695feededd877e87ce54d675fb399814e3d10.json)
 
 ![Production game at cd7695f](images/cd7695feededd877e87ce54d675fb399814e3d10.jpg)
 
 ## 2026-11-25 · a3870f3
 
-[Source revision](https://github.com/dk8827/branch-and-conquer/commit/a3870f33de88fae713b8ebf2eebb3ff2549b8e2c) · [Capture metadata](captures/a3870f33de88fae713b8ebf2eebb3ff2549b8e2c.json)
+[Source revision](https://github.com/oran-h/branch-and-conquer/commit/a3870f33de88fae713b8ebf2eebb3ff2549b8e2c) · [Capture metadata](captures/a3870f33de88fae713b8ebf2eebb3ff2549b8e2c.json)
 
 ![Production game at a3870f3](images/a3870f33de88fae713b8ebf2eebb3ff2549b8e2c.jpg)
 
 ## 2026-11-25 · 247bd87
 
-[Source revision](https://github.com/dk8827/branch-and-conquer/commit/247bd87518aebadd631dc6e77532c74cafd879d2) · [Capture metadata](captures/247bd87518aebadd631dc6e77532c74cafd879d2.json)
+[Source revision](https://github.com/oran-h/branch-and-conquer/commit/247bd87518aebadd631dc6e77532c74cafd879d2) · [Capture metadata](captures/247bd87518aebadd631dc6e77532c74cafd879d2.json)
 
 ![Production game at 247bd87](images/247bd87518aebadd631dc6e77532c74cafd879d2.jpg)
 
 ## 2026-11-25 · e4150a2
 
-[Source revision](https://github.com/dk8827/branch-and-conquer/commit/e4150a2dbaa1ec65c78451fe2d37793fe55ab8c0) · [Capture metadata](captures/e4150a2dbaa1ec65c78451fe2d37793fe55ab8c0.json)
+[Source revision](https://github.com/oran-h/branch-and-conquer/commit/e4150a2dbaa1ec65c78451fe2d37793fe55ab8c0) · [Capture metadata](captures/e4150a2dbaa1ec65c78451fe2d37793fe55ab8c0.json)
 
 ![Production game at e4150a2](images/e4150a2dbaa1ec65c78451fe2d37793fe55ab8c0.jpg)
 
 ## 2026-11-25 · 4ab905f
 
-[Source revision](https://github.com/dk8827/branch-and-conquer/commit/4ab905f53352b5e0e9f07c51f1b736abeef21f1b) · [Capture metadata](captures/4ab905f53352b5e0e9f07c51f1b736abeef21f1b.json)
+[Source revision](https://github.com/oran-h/branch-and-conquer/commit/4ab905f53352b5e0e9f07c51f1b736abeef21f1b) · [Capture metadata](captures/4ab905f53352b5e0e9f07c51f1b736abeef21f1b.json)
 
 ![Production game at 4ab905f](images/4ab905f53352b5e0e9f07c51f1b736abeef21f1b.jpg)
 
 ## 2026-11-25 · d60b120
 
-[Source revision](https://github.com/dk8827/branch-and-conquer/commit/d60b1204b0a74a8a317373634a8bfc670914e803) · [Capture metadata](captures/d60b1204b0a74a8a317373634a8bfc670914e803.json)
+[Source revision](https://github.com/oran-h/branch-and-conquer/commit/d60b1204b0a74a8a317373634a8bfc670914e803) · [Capture metadata](captures/d60b1204b0a74a8a317373634a8bfc670914e803.json)
 
 ![Production game at d60b120](images/d60b1204b0a74a8a317373634a8bfc670914e803.jpg)
 
 ## 2026-11-25 · e32805e
 
-[Source revision](https://github.com/dk8827/branch-and-conquer/commit/e32805e9cfbf307374c3ea66a7e7c1165b91e921) · [Capture metadata](captures/e32805e9cfbf307374c3ea66a7e7c1165b91e921.json)
+[Source revision](https://github.com/oran-h/branch-and-conquer/commit/e32805e9cfbf307374c3ea66a7e7c1165b91e921) · [Capture metadata](captures/e32805e9cfbf307374c3ea66a7e7c1165b91e921.json)
 
 ![Production game at e32805e](images/e32805e9cfbf307374c3ea66a7e7c1165b91e921.jpg)
 
 ## 2026-11-25 · 7d04127
 
-[Source revision](https://github.com/dk8827/branch-and-conquer/commit/7d041276429071e788a8e6fd19aafaf50b3e85c6) · [Capture metadata](captures/7d041276429071e788a8e6fd19aafaf50b3e85c6.json)
+[Source revision](https://github.com/oran-h/branch-and-conquer/commit/7d041276429071e788a8e6fd19aafaf50b3e85c6) · [Capture metadata](captures/7d041276429071e788a8e6fd19aafaf50b3e85c6.json)
 
 ![Production game at 7d04127](images/7d041276429071e788a8e6fd19aafaf50b3e85c6.jpg)
 
 ## 2026-11-25 · 58460b6
 
-[Source revision](https://github.com/dk8827/branch-and-conquer/commit/58460b632b200f3d4ca9d0bca9cd0fa2ab497046) · [Capture metadata](captures/58460b632b200f3d4ca9d0bca9cd0fa2ab497046.json)
+[Source revision](https://github.com/oran-h/branch-and-conquer/commit/58460b632b200f3d4ca9d0bca9cd0fa2ab497046) · [Capture metadata](captures/58460b632b200f3d4ca9d0bca9cd0fa2ab497046.json)
 
 ![Production game at 58460b6](images/58460b632b200f3d4ca9d0bca9cd0fa2ab497046.jpg)
 
 ## 2026-11-25 · 1adf157
 
-[Source revision](https://github.com/dk8827/branch-and-conquer/commit/1adf157707081858c96721faccd4c51b2d95cdf1) · [Capture metadata](captures/1adf157707081858c96721faccd4c51b2d95cdf1.json)
+[Source revision](https://github.com/oran-h/branch-and-conquer/commit/1adf157707081858c96721faccd4c51b2d95cdf1) · [Capture metadata](captures/1adf157707081858c96721faccd4c51b2d95cdf1.json)
 
 ![Production game at 1adf157](images/1adf157707081858c96721faccd4c51b2d95cdf1.jpg)
 
 ## 2026-11-25 · e40d800
 
-[Source revision](https://github.com/dk8827/branch-and-conquer/commit/e40d800be7915dae01608a70435e8ff61ccf90a0) · [Capture metadata](captures/e40d800be7915dae01608a70435e8ff61ccf90a0.json)
+[Source revision](https://github.com/oran-h/branch-and-conquer/commit/e40d800be7915dae01608a70435e8ff61ccf90a0) · [Capture metadata](captures/e40d800be7915dae01608a70435e8ff61ccf90a0.json)
 
 ![Production game at e40d800](images/e40d800be7915dae01608a70435e8ff61ccf90a0.jpg)
 
 ## 2026-11-25 · 9642d55
 
-[Source revision](https://github.com/dk8827/branch-and-conquer/commit/9642d5532b7566b5f1baf10bcba468f4003c6a54) · [Capture metadata](captures/9642d5532b7566b5f1baf10bcba468f4003c6a54.json)
+[Source revision](https://github.com/oran-h/branch-and-conquer/commit/9642d5532b7566b5f1baf10bcba468f4003c6a54) · [Capture metadata](captures/9642d5532b7566b5f1baf10bcba468f4003c6a54.json)
 
 ![Production game at 9642d55](images/9642d5532b7566b5f1baf10bcba468f4003c6a54.jpg)
 
 ## 2026-11-25 · ee190d8
 
-[Source revision](https://github.com/dk8827/branch-and-conquer/commit/ee190d8ec62d161ed2f7b8a716522792cb63ab29) · [Capture metadata](captures/ee190d8ec62d161ed2f7b8a716522792cb63ab29.json)
+[Source revision](https://github.com/oran-h/branch-and-conquer/commit/ee190d8ec62d161ed2f7b8a716522792cb63ab29) · [Capture metadata](captures/ee190d8ec62d161ed2f7b8a716522792cb63ab29.json)
 
 ![Production game at ee190d8](images/ee190d8ec62d161ed2f7b8a716522792cb63ab29.jpg)
 
 ## 2026-11-25 · 921f736
 
-[Source revision](https://github.com/dk8827/branch-and-conquer/commit/921f736e4e6c54e34464e9b1625d95b6f858a6fe) · [Capture metadata](captures/921f736e4e6c54e34464e9b1625d95b6f858a6fe.json)
+[Source revision](https://github.com/oran-h/branch-and-conquer/commit/921f736e4e6c54e34464e9b1625d95b6f858a6fe) · [Capture metadata](captures/921f736e4e6c54e34464e9b1625d95b6f858a6fe.json)
 
 ![Production game at 921f736](images/921f736e4e6c54e34464e9b1625d95b6f858a6fe.jpg)
 
 ## 2026-11-25 · 03b5218
 
-[Source revision](https://github.com/dk8827/branch-and-conquer/commit/03b5218718530f0458f2690337740ee0050ef941) · [Capture metadata](captures/03b5218718530f0458f2690337740ee0050ef941.json)
+[Source revision](https://github.com/oran-h/branch-and-conquer/commit/03b5218718530f0458f2690337740ee0050ef941) · [Capture metadata](captures/03b5218718530f0458f2690337740ee0050ef941.json)
 
 ![Production game at 03b5218](images/03b5218718530f0458f2690337740ee0050ef941.jpg)
 
 ## 2026-11-25 · f0956f7
 
-[Source revision](https://github.com/dk8827/branch-and-conquer/commit/f0956f79701542b91a2b84e07de0a345eff80342) · [Capture metadata](captures/f0956f79701542b91a2b84e07de0a345eff80342.json)
+[Source revision](https://github.com/oran-h/branch-and-conquer/commit/f0956f79701542b91a2b84e07de0a345eff80342) · [Capture metadata](captures/f0956f79701542b91a2b84e07de0a345eff80342.json)
 
 ![Production game at f0956f7](images/f0956f79701542b91a2b84e07de0a345eff80342.jpg)
 
 ## 2026-11-25 · 2de9dc6
 
-[Source revision](https://github.com/dk8827/branch-and-conquer/commit/2de9dc6499c0b4cbb1c61e75958f2751a6da5026) · [Capture metadata](captures/2de9dc6499c0b4cbb1c61e75958f2751a6da5026.json)
+[Source revision](https://github.com/oran-h/branch-and-conquer/commit/2de9dc6499c0b4cbb1c61e75958f2751a6da5026) · [Capture metadata](captures/2de9dc6499c0b4cbb1c61e75958f2751a6da5026.json)
 
 ![Production game at 2de9dc6](images/2de9dc6499c0b4cbb1c61e75958f2751a6da5026.jpg)
 
 ## 2026-11-25 · 7900863
 
-[Source revision](https://github.com/dk8827/branch-and-conquer/commit/7900863ccb9a2438f1e6652a0e6637302cb3460a) · [Capture metadata](captures/7900863ccb9a2438f1e6652a0e6637302cb3460a.json)
+[Source revision](https://github.com/oran-h/branch-and-conquer/commit/7900863ccb9a2438f1e6652a0e6637302cb3460a) · [Capture metadata](captures/7900863ccb9a2438f1e6652a0e6637302cb3460a.json)
 
 ![Production game at 7900863](images/7900863ccb9a2438f1e6652a0e6637302cb3460a.jpg)
-
-## 2026-11-25 · 6c238a8
-
-[Source revision](https://github.com/dk8827/branch-and-conquer/commit/6c238a87013d1a5b4ffb9d244cffe03481eca093) · [Capture metadata](captures/6c238a87013d1a5b4ffb9d244cffe03481eca093.json)
-
-![Production game at 6c238a8](images/6c238a87013d1a5b4ffb9d244cffe03481eca093.jpg)
 
 Pages: [1](README.md) · [2](gallery-2.md) · [3](gallery-3.md) · [4](gallery-4.md) · [5](gallery-5.md) · [6](gallery-6.md) · [7](gallery-7.md) · [8](gallery-8.md) · [9](gallery-9.md) · **10** · [11](gallery-11.md) · [12](gallery-12.md) · [13](gallery-13.md) · [14](gallery-14.md) · [15](gallery-15.md) · [16](gallery-16.md) · [17](gallery-17.md) · [18](gallery-18.md)
