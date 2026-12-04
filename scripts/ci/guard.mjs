@@ -1,6 +1,9 @@
 import { pathToFileURL } from "node:url";
-import { needsControlReview, requirementsFor } from "../maintainer/policy.mjs";
-import { MAINTAINER_ID } from "../maintainer/receipt.mjs";
+import {
+  MAINTAINER_ID,
+  needsControlReview,
+  requirementsFor,
+} from "../maintainer/policy.mjs";
 import {
   assertPrNumber,
   assertRepository,

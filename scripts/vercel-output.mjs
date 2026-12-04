@@ -8,13 +8,6 @@ import { pathToFileURL } from "node:url";
 
 const OUTPUT_DIR = ".vercel/output";
 
-// Vercel ignores `_headers` (a Cloudflare convention), so it has no effect on
-// the live site. It stays only because the legacy Cloudflare deployment still
-// reads it. Remove this exception together with that file in PR 6.
-export const KNOWN_UNUSED_STATIC_FILES = {
-  _headers: "legacy Cloudflare cache rules; removed in PR 6",
-};
-
 /**
  * Returns human-readable problems; an empty list means the output is valid.
  * @param {{ config: unknown, vercelJson: unknown, files: string[] }} input
@@ -34,10 +27,10 @@ export function verifyVercelOutput({ config, vercelJson, files }) {
   if (!files.some((file) => file.startsWith("assets/"))) {
     problems.push("static output has no assets/ directory");
   }
-  // Any other underscore-prefixed file is one Vercel does not interpret, so it
-  // would be published as plain text.
+  // Any underscore-prefixed file is one Vercel does not interpret, so it would
+  // be published as plain text.
   for (const file of files) {
-    if (file.startsWith("_") && !(file in KNOWN_UNUSED_STATIC_FILES)) {
+    if (file.startsWith("_")) {
       problems.push(
         `static output publishes ${file}, which Vercel does not interpret`,
       );

@@ -51,7 +51,7 @@ test("assertOpenPullAtHead accepts open PR at matching head and rejects closed o
   );
 });
 
-test("preparePrebuiltFromDist and verifyPrebuiltOutputDir validate static bundle and strip _headers", () => {
+test("preparePrebuiltFromDist and verifyPrebuiltOutputDir validate static bundle", () => {
   const scratch = mkdtempSync(join(tmpdir(), "bac-preview-test-"));
   try {
     const distDir = join(scratch, "dist");
@@ -68,10 +68,6 @@ test("preparePrebuiltFromDist and verifyPrebuiltOutputDir validate static bundle
     writeFileSync(
       join(distDir, "assets", "index-AbCd1234.js"),
       "console.log(1);",
-    );
-    writeFileSync(
-      join(distDir, "_headers"),
-      "/assets/*\n  Cache-Control: immutable\n",
     );
 
     const prepared = preparePrebuiltFromDist({

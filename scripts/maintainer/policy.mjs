@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import { suspiciousFindings } from "./suspicious.mjs";
 
 export const POLICY_VERSION = 7;
+export const REPOSITORY = "oran-h/branch-and-conquer";
+export const MAINTAINER_ID = 229341262;
 export const REQUIRED = [
   "pnpm check",
   "node --test scripts/*.test.mjs",

@@ -1,7 +1,6 @@
 import { appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { requirementsFor } from "../maintainer/policy.mjs";
-import { MAINTAINER_ID } from "../maintainer/receipt.mjs";
+import { MAINTAINER_ID, requirementsFor } from "../maintainer/policy.mjs";
 import { freezeBlocks, readFreezeState } from "./freeze.mjs";
 import {
   assertPrNumber,

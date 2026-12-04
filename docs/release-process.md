@@ -1,8 +1,6 @@
 # Release process
 
-How a change reaches `https://branch-and-conquer.vercel.app/`. This replaces the
-local Docker and Cloudflare publishing steps described in the legacy notes of
-[maintainer-workflow.md](maintainer-workflow.md).
+How a change reaches `https://branch-and-conquer.vercel.app/` through [`Merge lane`](merge-lane.md) and `CD production`.
 
 ## Path to production
 
