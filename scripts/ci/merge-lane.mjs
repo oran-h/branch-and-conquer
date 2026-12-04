@@ -8,12 +8,14 @@ import {
   assertRepository,
   assertSha,
   createGitHubClient,
+  isPositiveInt,
   isValidSha,
   latestCheckRunPassed,
   latestStatusForContext,
 } from "./github.mjs";
 import {
   CONTEXT as GUARD_CONTEXT,
+  checkOwnerApprovalInfo,
   checkOwnerApproved,
   evaluateGuard,
   guardStatusNeedsUpdate,
@@ -21,6 +23,136 @@ import {
 
 export const MERGE_GATE_CONTEXT = "merge-gate";
 export const RETRY_COOLDOWN_MS = 6 * 60 * 60 * 1000;
+export const DEFAULT_REVIEW_BOT_LOGIN = "bac-review-bot[bot]";
+
+const REVIEW_GATE_MARKER_RE =
+  /<!--\s*bac-review:v1:kind=pr:pr=(\d+):sha=([a-f0-9]{40}):verdict=(changes_requested|commented|clean)\s*-->/i;
+
+function isTrustedReviewBotAuthor(
+  user,
+  { reviewBotLogin = DEFAULT_REVIEW_BOT_LOGIN, ownerId = MAINTAINER_ID } = {},
+) {
+  if (!user) return false;
+  if (
+    typeof reviewBotLogin === "string" &&
+    reviewBotLogin.length > 0 &&
+    user.type === "Bot" &&
+    user.login === reviewBotLogin
+  ) {
+    return true;
+  }
+  return isPositiveInt(ownerId) && user.id === ownerId;
+}
+
+export function evaluateReviewBotGate({
+  prNumber,
+  headSha,
+  reviews = [],
+  comments = [],
+  ownerApprovedAtMs = null,
+  reviewBotLogin = DEFAULT_REVIEW_BOT_LOGIN,
+  ownerId = MAINTAINER_ID,
+} = {}) {
+  if (!isPositiveInt(prNumber) || !isValidSha(headSha)) {
+    return { blocked: false, overriddenByOwner: false, verdict: null };
+  }
+  const entries = [];
+
+  if (Array.isArray(reviews)) {
+    for (const review of reviews) {
+      if (
+        !isTrustedReviewBotAuthor(review?.user, { reviewBotLogin, ownerId })
+      ) {
+        continue;
+      }
+      const body = typeof review?.body === "string" ? review.body : "";
+      const match = REVIEW_GATE_MARKER_RE.exec(body);
+      let verdict = null;
+      if (match) {
+        if (
+          Number(match[1]) !== prNumber ||
+          match[2].toLowerCase() !== headSha
+        ) {
+          continue;
+        }
+        verdict = match[3].toLowerCase();
+      } else if (
+        review?.user?.type === "Bot" &&
+        review?.commit_id === headSha &&
+        review?.state === "CHANGES_REQUESTED"
+      ) {
+        verdict = "changes_requested";
+      }
+      if (!verdict) continue;
+      const atMs = Date.parse(review?.submitted_at ?? "") || 0;
+      entries.push({ verdict, atMs, id: review?.id ?? 0 });
+    }
+  }
+
+  if (Array.isArray(comments)) {
+    for (const comment of comments) {
+      if (
+        !isTrustedReviewBotAuthor(comment?.user, { reviewBotLogin, ownerId })
+      ) {
+        continue;
+      }
+      const body = typeof comment?.body === "string" ? comment.body : "";
+      const match = REVIEW_GATE_MARKER_RE.exec(body);
+      if (!match) continue;
+      if (Number(match[1]) !== prNumber || match[2].toLowerCase() !== headSha) {
+        continue;
+      }
+      const atMs = Date.parse(comment?.created_at ?? "") || 0;
+      entries.push({
+        verdict: match[3].toLowerCase(),
+        atMs,
+        id: comment?.id ?? 0,
+      });
+    }
+  }
+
+  if (entries.length === 0) {
+    return { blocked: false, overriddenByOwner: false, verdict: null };
+  }
+
+  entries.sort((a, b) => {
+    if (a.atMs !== b.atMs) return a.atMs - b.atMs;
+    if (a.verdict !== b.verdict) {
+      if (b.verdict === "changes_requested") return -1;
+      if (a.verdict === "changes_requested") return 1;
+    }
+    return a.id - b.id;
+  });
+
+  const latest = entries[entries.length - 1];
+  if (latest.verdict !== "changes_requested") {
+    return {
+      blocked: false,
+      overriddenByOwner: false,
+      verdict: latest.verdict,
+    };
+  }
+
+  const overridden =
+    ownerApprovedAtMs !== null &&
+    Number.isFinite(ownerApprovedAtMs) &&
+    ownerApprovedAtMs > latest.atMs;
+
+  if (overridden) {
+    return {
+      blocked: false,
+      overriddenByOwner: true,
+      verdict: latest.verdict,
+    };
+  }
+
+  return {
+    blocked: true,
+    overriddenByOwner: false,
+    verdict: latest.verdict,
+    reason: "Automated review requested changes on current head commit",
+  };
+}
 
 export function baseTag(baseSha) {
   return `[base:${String(baseSha).slice(0, 7)}]`;
@@ -62,6 +194,7 @@ export function assessCandidate({
   checkPassed,
   guardDecision,
   reviewThreads,
+  reviewGate,
   freezeState,
   lastGateStatus,
   requirements,
@@ -126,6 +259,16 @@ export function assessCandidate({
       reason: reviewThreads?.truncated
         ? "Review thread list truncated; cannot verify all threads resolved"
         : `${reviewThreads?.unresolvedCount ?? "Unresolved"} review thread(s) remain open`,
+    };
+  }
+
+  if (reviewGate?.blocked) {
+    return {
+      eligible: false,
+      reasonCode: "review-changes-requested",
+      reason:
+        reviewGate.reason ??
+        "Automated review requested changes on current head commit",
     };
   }
 
@@ -197,6 +340,7 @@ async function gatherPullFacts(
     pr,
     mainSha,
     ownerId,
+    reviewBotLogin = DEFAULT_REVIEW_BOT_LOGIN,
     freezeState,
     postGuardStatus = false,
     pollMergeRef = true,
@@ -204,11 +348,12 @@ async function gatherPullFacts(
   },
 ) {
   const headSha = pr.head?.sha;
-  const ownerApproved = await checkOwnerApproved(client, repository, {
+  const approvalInfo = await checkOwnerApprovalInfo(client, repository, {
     ownerId,
     prNumber: pr.number,
     headSha,
   });
+  const ownerApproved = approvalInfo.approved;
 
   if (!ownerApproved) {
     return {
@@ -226,6 +371,7 @@ async function gatherPullFacts(
           unresolvedCount: 0,
           truncated: false,
         },
+        reviewGate: null,
         freezeState,
         lastGateStatus: null,
         requirements: null,
@@ -234,7 +380,7 @@ async function gatherPullFacts(
     };
   }
 
-  const [mergeState, files, checkRuns, statuses, reviewThreads] =
+  const [mergeState, files, checkRuns, statuses, reviewThreads, comments] =
     await Promise.all([
       client.resolvePullMergeState(repository, pr.number, mainSha, {
         maxAttempts: pollMergeRef ? 4 : 1,
@@ -243,12 +389,24 @@ async function gatherPullFacts(
       client.listCheckRuns(repository, headSha),
       client.listCommitStatuses(repository, headSha),
       client.getUnresolvedReviewThreads(repository, pr.number),
+      typeof client.listIssueComments === "function"
+        ? client.listIssueComments(repository, pr.number)
+        : Promise.resolve([]),
     ]);
 
   const fullPr = mergeState.pr;
   const mergeCommit = mergeState.mergeCommit;
   const requirements = requirementsFor(files);
   const guardDecision = evaluateGuard(files, { ownerApproved });
+  const reviewGate = evaluateReviewBotGate({
+    prNumber: pr.number,
+    headSha,
+    reviews: approvalInfo.reviews,
+    comments,
+    ownerApprovedAtMs: approvalInfo.approvedAtMs,
+    reviewBotLogin,
+    ownerId,
+  });
 
   // Only the plan job updates guard so guard and merge-gate keep distinct status issuers.
   if (postGuardStatus && guardStatusNeedsUpdate(statuses, guardDecision)) {
@@ -269,6 +427,7 @@ async function gatherPullFacts(
     checkPassed,
     guardDecision,
     reviewThreads,
+    reviewGate,
     freezeState,
     lastGateStatus,
     requirements,
@@ -279,7 +438,13 @@ async function gatherPullFacts(
 
 export async function planLane(
   client,
-  { repository, ownerId = MAINTAINER_ID, dryRun = false, nowMs = Date.now() },
+  {
+    repository,
+    ownerId = MAINTAINER_ID,
+    reviewBotLogin = DEFAULT_REVIEW_BOT_LOGIN,
+    dryRun = false,
+    nowMs = Date.now(),
+  },
 ) {
   assertRepository(repository);
   const mainRef = await client.getRef(repository, "heads/main");
@@ -323,6 +488,7 @@ export async function planLane(
       pr,
       mainSha,
       ownerId,
+      reviewBotLogin,
       freezeState: freezeRecord.state,
       postGuardStatus: !dryRun,
       pollMergeRef: true,
@@ -383,6 +549,7 @@ export async function landCandidate(
   {
     repository,
     ownerId = MAINTAINER_ID,
+    reviewBotLogin = DEFAULT_REVIEW_BOT_LOGIN,
     dryRun = false,
     candidate,
     hasMoreApproved = false,
@@ -456,6 +623,7 @@ export async function landCandidate(
     pr,
     mainSha: liveMainSha,
     ownerId,
+    reviewBotLogin,
     freezeState: freezeRecord.state,
     postGuardStatus: false,
     pollMergeRef: false,
@@ -577,12 +745,19 @@ async function main() {
   const ownerId = process.env.OWNER_ID
     ? Number(process.env.OWNER_ID)
     : MAINTAINER_ID;
+  const reviewBotLogin =
+    process.env.REVIEW_BOT_LOGIN || DEFAULT_REVIEW_BOT_LOGIN;
   const mode = process.env.MERGE_LANE_MODE ?? "dry-run";
   const dryRun = mode !== "active";
   const client = createGitHubClient({ token: process.env.GH_TOKEN });
 
   if (command === "plan") {
-    const result = await planLane(client, { repository, ownerId, dryRun });
+    const result = await planLane(client, {
+      repository,
+      ownerId,
+      reviewBotLogin,
+      dryRun,
+    });
     console.log(
       JSON.stringify({
         mainSha: result.mainSha,
@@ -613,6 +788,7 @@ async function main() {
     const result = await landCandidate(client, {
       repository,
       ownerId,
+      reviewBotLogin,
       dryRun,
       candidate,
       hasMoreApproved,
