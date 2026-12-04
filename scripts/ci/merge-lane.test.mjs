@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { computeNextFreezeState } from "./freeze.mjs";
 import {
+  DEFAULT_REVIEW_BOT_LOGIN,
   MERGE_GATE_CONTEXT,
   RETRY_COOLDOWN_MS,
   assessCandidate,
   baseTag,
+  evaluateReviewBotGate,
   failureCommentMarker,
   landCandidate,
   planLane,
@@ -93,6 +95,17 @@ test("assessCandidate accepts a fully eligible PR and rejects each failing gate"
       }),
     ).reasonCode,
     "unresolved-threads",
+  );
+  assert.equal(
+    assessCandidate(
+      baseFacts({
+        reviewGate: {
+          blocked: true,
+          reason: "Automated review requested changes on current head commit",
+        },
+      }),
+    ).reasonCode,
+    "review-changes-requested",
   );
   assert.equal(
     assessCandidate(
@@ -412,6 +425,75 @@ test("landCandidate merges, verifies post-merge commit parent and tree, and disp
   assert.equal(statuses.length, 1);
   assert.equal(statuses[0].context, MERGE_GATE_CONTEXT);
   assert.equal(statuses[0].state, "success");
+});
+
+test("evaluateReviewBotGate blocks on trusted bot changes_requested, ignores untrusted spoofs, and allows post-review owner override", () => {
+  const reviewTime = "2026-12-03T12:05:00.000Z";
+  const earlierApprovalMs = Date.parse("2026-12-03T12:00:00.000Z");
+  const laterApprovalMs = Date.parse("2026-12-03T12:10:00.000Z");
+  const botMarker = `<!-- bac-review:v1:kind=pr:pr=101:sha=${HEAD}:verdict=changes_requested -->\nBlocking defect found.`;
+
+  const spoofOnly = evaluateReviewBotGate({
+    prNumber: 101,
+    headSha: HEAD,
+    comments: [
+      {
+        id: 1,
+        user: { id: 999999, login: "random-dev", type: "User" },
+        body: botMarker,
+        created_at: reviewTime,
+      },
+    ],
+    ownerApprovedAtMs: earlierApprovalMs,
+    ownerId: OWNER_ID,
+  });
+  assert.equal(spoofOnly.blocked, false);
+
+  const blockedByBot = evaluateReviewBotGate({
+    prNumber: 101,
+    headSha: HEAD,
+    reviews: [
+      {
+        id: 2,
+        user: { id: 777, login: DEFAULT_REVIEW_BOT_LOGIN, type: "Bot" },
+        state: "CHANGES_REQUESTED",
+        commit_id: HEAD,
+        body: botMarker,
+        submitted_at: reviewTime,
+      },
+    ],
+    comments: [
+      {
+        id: 3,
+        user: { id: 999999, login: "random-dev", type: "User" },
+        body: `<!-- bac-review:v1:kind=pr:pr=101:sha=${HEAD}:verdict=clean -->`,
+        created_at: "2026-12-03T12:06:00.000Z",
+      },
+    ],
+    ownerApprovedAtMs: earlierApprovalMs,
+    ownerId: OWNER_ID,
+  });
+  assert.equal(blockedByBot.blocked, true);
+  assert.equal(blockedByBot.overriddenByOwner, false);
+
+  const overriddenByOwner = evaluateReviewBotGate({
+    prNumber: 101,
+    headSha: HEAD,
+    reviews: [
+      {
+        id: 2,
+        user: { id: 777, login: DEFAULT_REVIEW_BOT_LOGIN, type: "Bot" },
+        state: "CHANGES_REQUESTED",
+        commit_id: HEAD,
+        body: botMarker,
+        submitted_at: reviewTime,
+      },
+    ],
+    ownerApprovedAtMs: laterApprovalMs,
+    ownerId: OWNER_ID,
+  });
+  assert.equal(overriddenByOwner.blocked, false);
+  assert.equal(overriddenByOwner.overriddenByOwner, true);
 });
 
 test("landCandidate rejects malformed candidate identifiers", async () => {

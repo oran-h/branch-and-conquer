@@ -16,7 +16,7 @@ test("JSONC comments and trailing commas remain valid without evaluating host bu
   );
   for (const extra of [
     { main: "src/worker.ts" },
-    { build: { command: "run-student-code" } },
+    { build: { command: "run-untrusted-code" } },
     { env: { production: { name: "other-worker" } } },
     { name: "other-worker" },
     { routes: ["other.example/*"] },

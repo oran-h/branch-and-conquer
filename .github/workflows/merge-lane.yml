@@ -30,6 +30,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+      issues: read
       pull-requests: read
       actions: read
       checks: read
@@ -92,6 +93,7 @@ jobs:
     environment: merge-lane
     permissions:
       contents: read
+      issues: read
       pull-requests: read
       actions: read
       checks: read
@@ -112,6 +114,7 @@ jobs:
           private-key: ${{ secrets.MERGE_BOT_PRIVATE_KEY }}
           repositories: ${{ github.event.repository.name }}
           permission-contents: write
+          permission-issues: read
           permission-pull-requests: write
           permission-statuses: write
           permission-checks: read

@@ -6,7 +6,7 @@ import {
   assertRepository,
   assertSha,
   createGitHubClient,
-  hasOwnerReviewApproval,
+  latestOwnerReviewApprovalAt,
   latestStatusForContext,
 } from "./github.mjs";
 
@@ -55,18 +55,51 @@ export function guardStatusNeedsUpdate(statuses, decision) {
   );
 }
 
+export async function checkOwnerApprovalInfo(
+  client,
+  repository,
+  { ownerId = MAINTAINER_ID, prNumber, headSha, reviews = null },
+) {
+  const pullReviews =
+    reviews ?? (await client.listPullReviews(repository, prNumber));
+  const reviewAtMs = latestOwnerReviewApprovalAt(pullReviews, ownerId, headSha);
+  let runAtMs = null;
+  if (typeof client.latestOwnerApprovalRunAt === "function") {
+    runAtMs = await client.latestOwnerApprovalRunAt(repository, {
+      ownerId,
+      prNumber,
+      headSha,
+    });
+  } else if (typeof client.hasOwnerApprovalRun === "function") {
+    const hasRun = await client.hasOwnerApprovalRun(repository, {
+      ownerId,
+      prNumber,
+      headSha,
+    });
+    if (hasRun) runAtMs = 0;
+  }
+  const timestamps = [reviewAtMs, runAtMs].filter((ts) => ts !== null);
+  if (timestamps.length === 0) {
+    return { approved: false, approvedAtMs: null, reviews: pullReviews };
+  }
+  return {
+    approved: true,
+    approvedAtMs: Math.max(...timestamps),
+    reviews: pullReviews,
+  };
+}
+
 export async function checkOwnerApproved(
   client,
   repository,
   { ownerId = MAINTAINER_ID, prNumber, headSha },
 ) {
-  const reviews = await client.listPullReviews(repository, prNumber);
-  if (hasOwnerReviewApproval(reviews, ownerId, headSha)) return true;
-  return client.hasOwnerApprovalRun(repository, {
+  const info = await checkOwnerApprovalInfo(client, repository, {
     ownerId,
     prNumber,
     headSha,
   });
+  return info.approved;
 }
 
 async function approveSinglePull(client, repository, prNumber, headSha) {

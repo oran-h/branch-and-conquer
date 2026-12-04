@@ -81,7 +81,7 @@ test("release/capture failures do not replace independent main health; deliberat
     () => assertMayVerifyMain(emptyIntegration(), release, revision),
     /Quarantined/,
   );
-  const operator = freezeRelease(release, revision, "Instructor hold");
+  const operator = freezeRelease(release, revision, "Maintainer hold");
   assert.throws(() => assertMayMerge(operator), /operator hold/);
   assert.throws(() => assertMayMerge(operator, true), /operator hold/);
 });

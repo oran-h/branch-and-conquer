@@ -14,7 +14,7 @@ If candidate verification or landing fails against the current `main`, the workf
 
 ## Maintainer approval and control files
 
-- **Contributor pull requests** require maintainer approval on the current head commit with all review threads resolved. Pushing new commits or requesting changes invalidates earlier approval.
+- **Contributor pull requests** require maintainer approval on the current head commit with all review threads resolved and no active change requests on that head. Pushing new commits invalidates earlier approval.
 - **Control-file changes** (`.github/`, `scripts/maintainer/`, `scripts/ci/`, manifests, lockfiles, and build/test configs) start with `guard` in `pending` and transition to `success` once maintainer approval is verified for that exact head commit (including via [`.github/workflows/owner-approve.yml`](../.github/workflows/owner-approve.yml) for maintainer-authored pull requests).
 - **Suspicious findings** flagged by `scripts/maintainer/suspicious.mjs` and empty file diffs always fail `guard`.
 

@@ -44,13 +44,13 @@ export function expectedApprovalRunTitle(prNumber, headSha) {
   return `Owner approval #${assertPrNumber(prNumber)} @ ${assertSha(headSha, "head SHA")}`;
 }
 
-export function hasOwnerReviewApproval(reviews, ownerId, headSha) {
+export function latestOwnerReviewApprovalAt(reviews, ownerId, headSha) {
   if (
     !Array.isArray(reviews) ||
     !isPositiveInt(ownerId) ||
     !isValidSha(headSha)
   ) {
-    return false;
+    return null;
   }
   const ownerReviews = reviews.filter(
     (review) =>
@@ -58,7 +58,7 @@ export function hasOwnerReviewApproval(reviews, ownerId, headSha) {
       review.state !== "COMMENTED" &&
       review.state !== "PENDING",
   );
-  if (ownerReviews.length === 0) return false;
+  if (ownerReviews.length === 0) return null;
   const sorted = [...ownerReviews].sort((a, b) => {
     const timeA = Date.parse(a.submitted_at ?? "") || 0;
     const timeB = Date.parse(b.submitted_at ?? "") || 0;
@@ -66,7 +66,15 @@ export function hasOwnerReviewApproval(reviews, ownerId, headSha) {
     return (a.id ?? 0) - (b.id ?? 0);
   });
   const latest = sorted[sorted.length - 1];
-  return latest.state === "APPROVED" && latest.commit_id === headSha;
+  if (latest.state !== "APPROVED" || latest.commit_id !== headSha) {
+    return null;
+  }
+  const ts = Date.parse(latest.submitted_at ?? "");
+  return Number.isFinite(ts) ? ts : 0;
+}
+
+export function hasOwnerReviewApproval(reviews, ownerId, headSha) {
+  return latestOwnerReviewApprovalAt(reviews, ownerId, headSha) !== null;
 }
 
 export function matchesApprovalWorkflowRun(
@@ -398,7 +406,7 @@ export function createGitHubClient({
       return data;
     },
 
-    async hasOwnerApprovalRun(
+    async latestOwnerApprovalRunAt(
       repository,
       {
         ownerId,
@@ -422,6 +430,7 @@ export function createGitHubClient({
           run.conclusion === "success" &&
           run.display_title === expectedTitle,
       );
+      let latestMs = null;
       for (const run of candidates) {
         const approvals = await this.listRunApprovals(repository, run.id);
         if (
@@ -434,10 +443,20 @@ export function createGitHubClient({
             defaultBranch,
           })
         ) {
-          return true;
+          const ts = Date.parse(run.updated_at ?? run.created_at ?? "");
+          const resolved = Number.isFinite(ts) ? ts : 0;
+          if (latestMs === null || resolved > latestMs) {
+            latestMs = resolved;
+          }
         }
       }
-      return false;
+      return latestMs;
+    },
+
+    async hasOwnerApprovalRun(repository, options) {
+      return (
+        (await this.latestOwnerApprovalRunAt(repository, options)) !== null
+      );
     },
 
     async getFileContent(repository, path, ref) {

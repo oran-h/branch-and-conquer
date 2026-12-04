@@ -5,7 +5,7 @@ import { planQueue } from "./queue-plan.mjs";
 const now = "2026-11-18T19:00:00Z";
 const pr = (number, extra = {}) => ({
   number,
-  author: "student",
+  author: "contributor",
   head: "a".repeat(40),
   base: "b".repeat(40),
   draft: false,
@@ -17,7 +17,7 @@ const handoff = {
   head: "a".repeat(40),
   updatedAt: now,
   kind: "peer",
-  actor: "classmate",
+  actor: "peer-reviewer",
   action: "Re-review the repaired PR",
   url: "https://github.com/oran-h/branch-and-conquer/pull/1#review",
 };
@@ -44,7 +44,7 @@ test("current explicit handoffs park external waits without hiding them", () => 
   const result = planQueue([pr(1), pr(2)], {}, { 1: handoff }, now);
   assert.deepEqual(result.suggested, [2]);
   assert.equal(result.summary.contributor, 1);
-  assert.equal(result.entries[1].waitingOn.actor, "classmate");
+  assert.equal(result.entries[1].waitingOn.actor, "peer-reviewer");
   assert.equal(result.queue.length, 2);
   assert.equal(result.advisoryOnly, true);
 });
