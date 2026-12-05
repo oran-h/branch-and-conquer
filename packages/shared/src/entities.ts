@@ -465,6 +465,12 @@ export interface Entity extends Point {
    */
   lastAttackerId: number | null;
   lastAttackedTick: number;
+  /**
+   * Original idle position before chasing an attacker (#843). The optional
+   * elapsed return ticks count only while attempting to walk back.
+   * Cleared on arrival, abandonment, or a new order.
+   */
+  retaliationPost?: Point & { returnTicks?: number };
   /** Ticks accumulated toward clearing the current obstacle tile. */
   clearProgress: number;
   /**

@@ -133,7 +133,7 @@ test("Save and leave, then Continue, returns to the same paused match", async ({
   expect(errors).toEqual([]);
 });
 
-test("a slot from other rules is refused with a reason and kept; the menu stays", async ({
+test("incompatible rules and behavior revisions are refused without deleting the slot", async ({
   page,
 }) => {
   test.setTimeout(TWO_RESTART_BUDGET);
@@ -142,28 +142,39 @@ test("a slot from other rules is refused with a reason and kept; the menu stays"
   await page.getByRole("button", { name: "Save and leave" }).click();
   await expect(page.locator("#start-screen")).toBeVisible();
 
-  const edited = await page.evaluate((key) => {
-    const envelope = JSON.parse(localStorage.getItem(key)!);
-    envelope.rules = "00000000";
-    localStorage.setItem(key, JSON.stringify(envelope));
-    return localStorage.getItem(key);
-  }, SLOT);
-
-  await page.reload();
-  await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
+  const current = (await slot(page))!;
   const continueButton = page.getByRole("button", {
     name: /Continue saved match/,
   });
-  await expect(continueButton).toBeVisible();
+  for (const [override, reason] of [
+    [{ rules: "00000000" }, "different game rules"],
+    [{ behaviorVersion: 1 }, "different version of the game engine"],
+  ] as const) {
+    const edited = JSON.stringify({ ...JSON.parse(current), ...override });
+    await page.evaluate(({ key, value }) => localStorage.setItem(key, value), {
+      key: SLOT,
+      value: edited,
+    });
+    await page.reload();
+    await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
+    await expect(continueButton).toBeVisible();
+    await continueButton.click();
+    await expect(page.locator("#continue-note")).toContainText(reason);
+    await expect(page.locator("#start-screen")).toBeVisible();
+    expect(await slot(page)).toBe(edited);
+  }
+  // Restoring the current envelope still resumes the saved game.
+  const envelope = JSON.parse(current);
+  expect(envelope.behaviorVersion).toBe(2);
+  await page.evaluate(({ key, value }) => localStorage.setItem(key, value), {
+    key: SLOT,
+    value: current,
+  });
   await continueButton.click();
-  await expect(page.locator("#continue-note")).toContainText(
-    "different game rules",
+  await expect(page.locator("#paused-banner")).toBeVisible();
+  expect(await page.evaluate(() => window.__BAC__!.snapshot().state)).toEqual(
+    JSON.parse(envelope.snapshot),
   );
-  await expect(page.locator("#start-screen")).toBeVisible();
-  expect(await slot(page)).toBe(edited);
-  // The title screen still starts a new match.
-  await page.getByRole("button", { name: "Start skirmish" }).click();
-  await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
   expect(errors).toEqual([]);
 });
 

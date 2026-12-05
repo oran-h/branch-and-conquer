@@ -1,3 +1,4 @@
+import { RETURN_TO_POST_MAX_TICKS } from "./systems/combat";
 import { restoreFreezeShots } from "./systems/freeze-shot";
 import { FLAME_BURN_TICKS } from "@bac/content";
 import { validScatteredTargets } from "./systems/airstrikes";
@@ -783,6 +784,26 @@ export function restore(snapshot: string): GameState {
         entity.guardPost.y > state.map.height * TILE)
     )
       throw new Error("Unsupported or invalid snapshot");
+    const post = entity.retaliationPost;
+    if (
+      post !== undefined &&
+      (!post ||
+        typeof post !== "object" ||
+        entity.order?.type !== "idle" ||
+        !entity.weapon ||
+        !entity.movement ||
+        !Number.isSafeInteger(post.x) ||
+        post.x < 0 ||
+        post.x >= state.map.width * TILE ||
+        !Number.isSafeInteger(post.y) ||
+        post.y < 0 ||
+        post.y >= state.map.height * TILE ||
+        (post.returnTicks !== undefined &&
+          (!Number.isSafeInteger(post.returnTicks) ||
+            post.returnTicks < 0 ||
+            post.returnTicks >= RETURN_TO_POST_MAX_TICKS)))
+    )
+      throw new Error("Invalid retaliation post in snapshot");
     // Older snapshots omit `crowdStall` (#228); a present one must hold
     // non-negative integers.
     if (
