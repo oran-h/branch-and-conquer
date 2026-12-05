@@ -54,10 +54,10 @@
 
 <br /><br />
 
-https://github.com/user-attachments/assets/27234f61-0d7e-4dd0-8bbf-c5807964104c
+https://github.com/user-attachments/assets/df115107-3203-4164-b89a-5f91f968ffb0
 
 <div align="center">
-  <sub>Gameplay Trailer (1080p) · <a href="https://github.com/user-attachments/assets/27234f61-0d7e-4dd0-8bbf-c5807964104c">Direct MP4 link</a> · <a href="https://branch-and-conquer.vercel.app/">Play live in browser</a></sub>
+  <sub>Gameplay Trailer (1080p) · <a href="https://github.com/user-attachments/assets/df115107-3203-4164-b89a-5f91f968ffb0">Direct MP4 link</a> · <a href="https://branch-and-conquer.vercel.app/">Play live in browser</a></sub>
 </div>
 
 <br />
