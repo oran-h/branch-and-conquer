@@ -140,6 +140,7 @@ export function mountLayout(root: HTMLElement): void {
             <label id="sniper-priority-control" hidden>Target priority <select id="sniper-priority"><option value="nearest">Nearest</option><option value="light">Light armor</option><option value="heavy">Heavy armor</option></select></label>
           </div>
         </div>
+        <div id="unit-type-filter" class="unit-type-filter" role="group" aria-label="Filter selected units by type" hidden></div>
         ${damageStat()}
         ${classesStat()}
         <p id="selection-ability" class="selection-ability" hidden></p>
