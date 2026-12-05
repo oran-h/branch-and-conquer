@@ -4,40 +4,41 @@
   <img src="docs/readme/hero-banner.jpg" alt="Branch &amp; Conquer — Build. Command. Conquer." width="100%" />
 </a>
 
-<br />
-
-<h1>Branch &amp; Conquer</h1>
-
-<p><strong>Build. Command. Conquer.</strong></p>
+<h1>Real-Time Strategy Across Land, Air, and Sea</h1>
 
 <p>
-  Branch &amp; Conquer is a real-time strategy game built for the web. Establish your base, manage your economy, build powerful armies, exploit the terrain, and outmaneuver your opponents across land, air, and sea.
+  An open-source real-time strategy game built for the web. Master your economy, command combined-arms forces, control strategic terrain, and outmaneuver your enemies.
 </p>
 
 <p>
-  <a href="https://branch-and-conquer.vercel.app/"><strong>▶ Play Now in Browser</strong></a>
-  &nbsp;&nbsp;·&nbsp;&nbsp;
+  <a href="https://branch-and-conquer.vercel.app/"><img src="https://img.shields.io/badge/▶_Play_Now_in_Browser-6cf536?style=for-the-badge&amp;labelColor=101815" alt="Play Now in Browser" /></a>
+</p>
+
+<p>
+  <a href="#gameplay-showcase">Showcase</a>
+  &nbsp;·&nbsp;
   <a href="#core-gameplay">Core Gameplay</a>
-  &nbsp;&nbsp;·&nbsp;&nbsp;
+  &nbsp;·&nbsp;
   <a href="#game-modes">Game Modes</a>
-  &nbsp;&nbsp;·&nbsp;&nbsp;
-  <a href="#units--arsenal">Units &amp; Arsenal</a>
-  &nbsp;&nbsp;·&nbsp;&nbsp;
+  &nbsp;·&nbsp;
+  <a href="#units--arsenal">Arsenal</a>
+  &nbsp;·&nbsp;
   <a href="#battlefields">Battlefields</a>
-  &nbsp;&nbsp;·&nbsp;&nbsp;
+  &nbsp;·&nbsp;
   <a href="#under-the-hood">Architecture</a>
-  &nbsp;&nbsp;·&nbsp;&nbsp;
+  &nbsp;·&nbsp;
+  <a href="#getting-started">Quick Start</a>
+  &nbsp;·&nbsp;
   <a href="#contributing">Contribute</a>
 </p>
 
 <p>
-  <a href="https://branch-and-conquer.vercel.app/"><img src="https://img.shields.io/badge/Play-Live_in_Browser-6cf536?style=for-the-badge&amp;labelColor=101815" alt="Play Live in Browser" /></a>
-  <a href="https://www.typescriptlang.org/"><img src="https://img.shields.io/badge/TypeScript-Monorepo-3178C6?style=for-the-badge&amp;labelColor=101815" alt="TypeScript Monorepo" /></a>
-  <a href="https://phaser.io/"><img src="https://img.shields.io/badge/Phaser-WebGL-f7d665?style=for-the-badge&amp;labelColor=101815" alt="Phaser WebGL" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-c1d990?style=for-the-badge&amp;labelColor=101815" alt="MIT License" /></a>
+  <a href="https://www.typescriptlang.org/"><img src="https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&amp;labelColor=101815" alt="TypeScript" /></a>
+  <a href="https://phaser.io/"><img src="https://img.shields.io/badge/Phaser-WebGL-f0cf65?style=flat-square&amp;labelColor=101815" alt="Phaser WebGL" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-8fb07a?style=flat-square&amp;labelColor=101815" alt="MIT License" /></a>
 </p>
 
-<sub>Recommended: modern desktop browser with WebGL, keyboard, and mouse. No account required.</sub>
+<sub>Desktop browser with WebGL, keyboard, and mouse · No account required.</sub>
 
 </div>
 
@@ -46,23 +47,17 @@
 ## Gameplay Showcase
 
 <a href="docs/readme/screenshots/land-combat.jpg">
-  <img src="docs/readme/screenshots/land-combat.jpg" alt="Branch &amp; Conquer 4K live battlefield gameplay showing armored tanks, artillery, bridges, territory borders, and the tactical command HUD" width="100%" />
+  <img src="docs/readme/screenshots/land-combat.jpg" alt="Armored tanks and artillery contesting bridges and the central island on Verdant Divide" width="100%" />
 </a>
 
-<sub>Live 4K in-game capture from Verdant Divide: armored spearheads contesting bridges and the central island. Click to inspect full resolution.</sub>
+<sub>Sandbox match on Verdant Divide: armored spearheads contesting river bridges, territory borders, and Shared Tunnels.</sub>
 
 <br /><br />
-
-<div align="center">
-  <a href="https://github.com/user-attachments/assets/27234f61-0d7e-4dd0-8bbf-c5807964104c">
-    <img src="docs/readme/trailer-cover.png" alt="Watch the Branch &amp; Conquer Gameplay Trailer (39s, 1080p)" width="100%" />
-  </a>
-</div>
 
 https://github.com/user-attachments/assets/27234f61-0d7e-4dd0-8bbf-c5807964104c
 
 <div align="center">
-  <sub>Gameplay Trailer (1080p) · <a href="https://branch-and-conquer.vercel.app/">Deploy straight into the live WebGL build</a></sub>
+  <sub>Gameplay Trailer (1080p) · <a href="https://github.com/user-attachments/assets/27234f61-0d7e-4dd0-8bbf-c5807964104c">Direct MP4 link</a> · <a href="https://branch-and-conquer.vercel.app/">Play live in browser</a></sub>
 </div>
 
 <br />
@@ -71,24 +66,13 @@ https://github.com/user-attachments/assets/27234f61-0d7e-4dd0-8bbf-c5807964104c
   <tr>
     <td width="50%" valign="top">
       <a href="docs/readme/screenshots/base-and-economy.jpg">
-        <img src="docs/readme/screenshots/base-and-economy.jpg" alt="Developed base with Refinery, Crystal Extractor, Repair Depot, Sniper Tower, Iron Dome, Turrets, and Harvesters mining crystals" width="100%" />
+        <img src="docs/readme/screenshots/base-and-economy.jpg" alt="Developed base with Refineries, Crystal Extractors, Turrets, Iron Dome, Repair Depot, and active Harvesters" width="100%" />
       </a>
       <br />
       <strong>Base &amp; Crystal Economy</strong>
       <br />
-      <sub>Fortified headquarters perimeter with Refineries, Crystal Extractors, Repair Depot, Turrets, Iron Dome, and active Harvesters.</sub>
+      <sub>Fortified perimeter with Refineries, Crystal Extractors, Repair Depot, Iron Dome, and Harvesters (Sandbox).</sub>
     </td>
-    <td width="50%" valign="top">
-      <a href="docs/readme/screenshots/air-and-anti-air.jpg">
-        <img src="docs/readme/screenshots/air-and-anti-air.jpg" alt="Attack Helicopters, UAV, Airstrike flyover, and mobile Flak Trucks in clear airspace" width="100%" />
-      </a>
-      <br />
-      <strong>Air Power &amp; Anti-Air Defense</strong>
-      <br />
-      <sub>Attack Helicopters, high-altitude UAVs, and Airstrike flyovers countered by Flak Trucks and Iron Dome batteries.</sub>
-    </td>
-  </tr>
-  <tr>
     <td width="50%" valign="top">
       <a href="docs/readme/screenshots/naval-combat.jpg">
         <img src="docs/readme/screenshots/naval-combat.jpg" alt="Naval Warfare fleet battle on Tidal Reach with coastal Ports, Gunboats, Sentinel Jet Skis, and a Warship" width="100%" />
@@ -96,16 +80,27 @@ https://github.com/user-attachments/assets/27234f61-0d7e-4dd0-8bbf-c5807964104c
       <br />
       <strong>Naval Warfare on Tidal Reach</strong>
       <br />
-      <sub>Coastal Ports, Gunboats, Sentinel Jet Skis, and Warships battling across sea lanes for the resource-rich central island.</sub>
+      <sub>Coastal Ports, Gunboats, and Warships contesting sea lanes and the resource-rich central island.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/readme/screenshots/air-and-anti-air.jpg">
+        <img src="docs/readme/screenshots/air-and-anti-air.jpg" alt="Attack Helicopters, UAV, Airstrike flyover, and mobile Flak Trucks" width="100%" />
+      </a>
+      <br />
+      <strong>Air Power &amp; Anti-Air</strong>
+      <br />
+      <sub>Attack Helicopters, UAVs, and Airstrike flyovers countered by mobile Flak Trucks (Sandbox).</sub>
     </td>
     <td width="50%" valign="top">
       <a href="docs/readme/screenshots/terrain-and-abilities.jpg">
-        <img src="docs/readme/screenshots/terrain-and-abilities.jpg" alt="Tactical abilities including Smoke Screen, Iron Curtain, Airstrike, and Shared Tunnels across elevated terrain" width="100%" />
+        <img src="docs/readme/screenshots/terrain-and-abilities.jpg" alt="Shared Tunnels, elevated ridges, Smoke Screen, and Iron Curtain protection" width="100%" />
       </a>
       <br />
       <strong>Terrain &amp; Tactical Abilities</strong>
       <br />
-      <sub>Elevated ridges, river crossings, and Shared Tunnels combined with Smoke Screen, Iron Curtain, and Airstrike support.</sub>
+      <sub>Elevated ridges, Shared Tunnels, Smoke Screen cover, and Iron Curtain shielding (Sandbox).</sub>
     </td>
   </tr>
 </table>
@@ -114,48 +109,41 @@ https://github.com/user-attachments/assets/27234f61-0d7e-4dd0-8bbf-c5807964104c
 
 ## Core Gameplay
 
-<picture>
-  <source srcset="docs/readme/core-pillars-dark.svg" type="image/svg+xml" />
-  <img src="docs/readme/core-pillars-dark.png" alt="Branch &amp; Conquer Core Gameplay Pillars: Base Building, Resource Economy, Army Production, Combined Arms, Tactical Command, Strategic Terrain" width="100%" />
-</picture>
-
-<br />
-
 <table>
   <tr>
     <td width="50%" valign="top">
       <img src="docs/readme/gifs/build-and-expand.gif" alt="Building a Refinery and defensive structures around Headquarters to expand territory" width="100%" />
-      <h3>Base Building &amp; Fortification</h3>
-      Expand from your Headquarters with interlocking <strong>Defensive Walls</strong>, <strong>Turrets</strong>, long-range <strong>Sniper Towers</strong>, anti-air <strong>Iron Domes</strong>, <strong>Observation Towers</strong>, <strong>Repair Depots</strong>, coastal <strong>Ports</strong>, and underground <strong>Shared Tunnels</strong> that move Sentinels and Medics beneath contested terrain.
+      <h3>Build &amp; Expand</h3>
+      Anchor your territory around Headquarters with layered turrets, sniper towers, anti-air defenses, and walls. Extend your reach with coastal Ports and underground Shared Tunnels beneath contested ground.
     </td>
     <td width="50%" valign="top">
-      <img src="docs/readme/gifs/harvest-and-produce.gif" alt="Harvesters delivering crystals while Tanks and Attack Helicopters queue for production" width="100%" />
-      <h3>Crystal Economy &amp; Production</h3>
-      Harvest crystal fields with standard <strong>Harvesters</strong> or armored <strong>Harvester 3000 Pro Max</strong> units (carrying 3 loads per trip), process resources at <strong>Refineries</strong>, and deploy <strong>Crystal Extractors</strong> while balancing escalating collector costs against military tempo.
+      <img src="docs/readme/gifs/harvest-and-produce.gif" alt="Harvesters delivering crystals while combat units queue for production" width="100%" />
+      <h3>Harvest &amp; Produce</h3>
+      Balance military tempo against escalating collector costs as Harvesters mine crystal fields. Place forward Refineries and Crystal Extractors near contested deposits to sustain late-game production.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
       <img src="docs/readme/gifs/command-and-maneuver.gif" alt="Selecting a combined-arms battlegroup and maneuvering across river bridges" width="100%" />
       <h3>Command &amp; Maneuver</h3>
-      Box-select squads, assign control groups (<code>1</code>–<code>9</code>), issue attack-move, patrol, or escort orders, set category rally points, and coordinate synchronized pushes across bridges, plateaus, and sea lanes.
+      Box-select squads, bind control groups (<code>1</code>–<code>9</code>), and coordinate attack-move, patrol, or escort orders. Synchronize multi-prong pushes across choke points and sea lanes with category rally points.
     </td>
     <td width="50%" valign="top">
       <img src="docs/readme/gifs/combined-arms-combat.gif" alt="Combined-arms clash with Tanks, Artillery, Flak Trucks, Infantry, and Attack Helicopters" width="100%" />
-      <h3>Combined-Arms Warfare</h3>
-      Build balanced battlegroups across every domain: <strong>Sentinels</strong>, <strong>Shielded Sentinels</strong>, <strong>RPG Soldiers</strong>, <strong>Grenadiers</strong>, <strong>Machine Gunners</strong>, and <strong>Medics</strong> on foot; directional-armor <strong>Tanks</strong>, long-range <strong>Artillery</strong>, and <strong>Flak Trucks</strong> on land; <strong>Attack Helicopters</strong> and <strong>UAVs</strong> in the air; <strong>Gunboats</strong>, <strong>Warships</strong>, and <strong>Sentinel Jet Skis</strong> at sea.
+      <h3>Combined-Arms Combat</h3>
+      Pair frontline infantry with directional-armor tanks, siege artillery, mobile anti-air, aircraft, and naval fleets. Armor matchups and flanking decide every engagement—no single unit wins alone.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
       <img src="docs/readme/gifs/tactical-abilities.gif" alt="Activating Airstrike, Smoke Screen, Iron Curtain, Strike Drone, and Base Blast" width="100%" />
-      <h3>Tactical Command &amp; Abilities</h3>
-      Swing engagements with HQ research upgrades (<strong>Sentinel Weapons</strong>, <strong>Fortification</strong>, <strong>Production Efficiency</strong>), per-unit upgrades (<strong>Tank Cannon</strong>, <strong>Siege Shells</strong>), and active abilities including <strong>Airstrike</strong>, <strong>Scattered Airstrike</strong>, <strong>Smoke Screen</strong>, <strong>Iron Curtain</strong>, <strong>Strike Drone</strong>, <strong>Recon Drone</strong>, <strong>Map Scan</strong>, <strong>Combat Stim</strong>, <strong>Mines</strong>, and once-per-match <strong>Base Blast</strong>.
+      <h3>Tactical Abilities</h3>
+      Swing close battles with HQ research, per-unit weapon upgrades, and timed field powers including Airstrikes, Smoke Screens, Iron Curtain shields, reconnaissance drones, and Base Blast.
     </td>
     <td width="50%" valign="top">
       <img src="docs/readme/gifs/strategic-terrain.gif" alt="Units navigating rock ridges, bridges, and elevated terrain with tactical support" width="100%" />
-      <h3>Strategic Terrain Control</h3>
-      Exploit high-ground observation overlooks, narrow river bridges, dense forest flanks, snowy cable-car crossings, clearable rock obstacles with <strong>Bulldozers</strong>, and dynamic rain cycles that slow ground movement across the map.
+      <h3>Strategic Terrain</h3>
+      Exploit high-ground observation overlooks, river bridges, forest flanks, cable-car passes, and weather cycles that slow ground troops. Clear obstacles with Bulldozers or bypass them by air and tunnel.
     </td>
   </tr>
 </table>
@@ -171,14 +159,14 @@ https://github.com/user-attachments/assets/27234f61-0d7e-4dd0-8bbf-c5807964104c
         <img src="docs/readme/screenshots/mode-skirmish.jpg" alt="Skirmish mode live gameplay on Copper Spring" width="100%" />
       </a>
       <h3>Skirmish</h3>
-      Classic base-versus-base RTS against the computer opponent. Grow your crystal economy, scout enemy expansions, research upgrades, and destroy the red Headquarters.
+      Classic base-versus-base warfare against a fair computer opponent playing by the exact same rules. Grow your economy, contest map control, and destroy the enemy Headquarters.
     </td>
     <td width="50%" valign="top">
       <a href="docs/readme/screenshots/mode-survival.jpg">
         <img src="docs/readme/screenshots/mode-survival.jpg" alt="Survival mode wave defense on Alpine Spring" width="100%" />
       </a>
       <h3>Survival</h3>
-      Fortify your perimeter and withstand three escalating scheduled enemy waves (60s, 120s, and 180s) culminating in combined infantry and armored assaults.
+      Fortify your perimeter and hold out against three escalating enemy waves of combined infantry and heavy armor.
     </td>
   </tr>
   <tr>
@@ -187,14 +175,14 @@ https://github.com/user-attachments/assets/27234f61-0d7e-4dd0-8bbf-c5807964104c
         <img src="docs/readme/screenshots/mode-naval.jpg" alt="Naval Warfare mode on Tidal Reach with coastal Port and ships" width="100%" />
       </a>
       <h3>Naval Warfare</h3>
-      Set on <strong>Tidal Reach</strong>. Establish coastal <strong>Ports</strong>, contest sea lanes with <strong>Gunboat</strong>, <strong>Warship</strong>, and <strong>Sentinel Jet Ski</strong> fleets, secure central island port sites, and execute amphibious landings.
+      Set on <strong>Tidal Reach</strong>. Build coastal Ports, contest sea lanes with naval fleets, secure central island deposits, and execute amphibious landings.
     </td>
     <td width="50%" valign="top">
       <a href="docs/readme/screenshots/mode-sandbox.jpg">
         <img src="docs/readme/screenshots/mode-sandbox.jpg" alt="Sandbox mode with configurable opponent, unlimited credits, and map reveal" width="100%" />
       </a>
       <h3>Sandbox</h3>
-      Experiment freely with unlimited credits, map reveal, and configurable opponent behavior (Off, Passive, Normal, Hard) to test builds, counters, abilities, and terrain control without affecting match records.
+      Experiment freely with unlimited credits, optional map reveal, and configurable opponent intensity (<code>Off</code>, <code>Passive</code>, <code>Normal</code>, <code>Hard</code>) without affecting match records.
     </td>
   </tr>
 </table>
