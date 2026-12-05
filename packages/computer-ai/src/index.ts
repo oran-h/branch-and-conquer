@@ -611,6 +611,15 @@ export class SkirmishOpponent implements OpponentStrategy {
       ? assessEnemyTurtle(seen, playerId, enemy)
       : undefined;
 
+    // The tactics above (an Iron Curtain costs credits) are already in this
+    // decision, so production and every planner after it, which spend from
+    // what production leaves, see only the credits left after them (#914).
+    const creditsAfterTactics =
+      seen.players[playerId].credits -
+      result.reduce(
+        (spent, command) => spent + commandCost(seen, command, playerId),
+        0,
+      );
     const productionPlan = planHeadquartersProduction(
       seen,
       playerId,
@@ -618,7 +627,7 @@ export class SkirmishOpponent implements OpponentStrategy {
       harvesters,
       fighters,
       towers,
-      seen.players[playerId].credits,
+      creditsAfterTactics,
       profile,
       turtle,
       Boolean(threat),
