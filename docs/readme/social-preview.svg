@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-label="Branch &amp; Conquer — Build. Command. Conquer. Social Preview">
+  <defs>
+    <pattern id="soc-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#c1d990" stroke-opacity="0.06" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <rect width="1280" height="640" fill="#101815"/>
+  <rect width="1280" height="640" fill="url(#soc-grid)"/>
+  <polygon points="840,0 1280,0 1280,640 740,640" fill="#14201a"/>
+  <line x1="840" y1="0" x2="740" y2="640" stroke="#364334" stroke-width="2"/>
+
+  <!-- Top accent bar -->
+  <rect x="0" y="0" width="840" height="8" fill="#6cf536"/>
+  <rect x="840" y="0" width="440" height="8" fill="#f7d665"/>
+
+  <!-- Tactical radar backdrop on right -->
+  <g transform="translate(1035, 305)">
+    <circle r="210" fill="#0d1512" fill-opacity="0.65" stroke="#4a5546" stroke-width="1.5" stroke-dasharray="6 8"/>
+    <circle r="150" fill="none" stroke="#6cf536" stroke-opacity="0.26" stroke-width="1.2"/>
+    <circle r="90" fill="none" stroke="#6cf536" stroke-opacity="0.34" stroke-width="1.2"/>
+    <line x1="-225" y1="0" x2="225" y2="0" stroke="#6cf536" stroke-opacity="0.18" stroke-width="1.2"/>
+    <line x1="0" y1="-225" x2="0" y2="225" stroke="#6cf536" stroke-opacity="0.18" stroke-width="1.2"/>
+    <path d="M 0,0 L 148,-148 A 210,210 0 0,1 210,0 Z" fill="#6cf536" fill-opacity="0.14"/>
+    <line x1="0" y1="0" x2="148" y2="-148" stroke="#6cf536" stroke-opacity="0.85" stroke-width="2.2"/>
+    <!-- Maneuver arcs -->
+    <path d="M -140,110 Q -50,40 12,-14" fill="none" stroke="#6cf536" stroke-width="3" stroke-dasharray="8 6"/>
+    <path d="M -110,145 Q 10,120 82,42" fill="none" stroke="#58a6ff" stroke-width="2.5" stroke-dasharray="7 5"/>
+    <path d="M -150,20 Q -40,-85 60,-90" fill="none" stroke="#f7d665" stroke-width="2.5" stroke-dasharray="6 5"/>
+    <!-- Allied HQ -->
+    <rect x="-154" y="96" width="28" height="28" rx="4" fill="#17211c" stroke="#6cf536" stroke-width="2.5"/>
+    <rect x="-146" y="104" width="12" height="12" fill="#6cf536"/>
+    <!-- Crystal -->
+    <polygon points="15,-4 25,10 15,24 5,10" fill="#f7d665"/>
+    <!-- Hostile HQ -->
+    <g transform="translate(110, -96)">
+      <polygon points="0,-16 16,0 0,16 -16,0" fill="#2b1614" stroke="#ff7a5c" stroke-width="2.5"/>
+      <circle r="5" fill="#ff7a5c"/>
+    </g>
+  </g>
+
+  <!-- Corner Brackets -->
+  <g fill="none" stroke="#6cf536" stroke-opacity="0.7" stroke-width="3">
+    <path d="M 36,78 V 36 H 78"/>
+    <path d="M 1202,36 H 1244 V 78"/>
+    <path d="M 36,562 V 604 H 78"/>
+    <path d="M 1202,604 H 1244 V 562"/>
+  </g>
+
+  <!-- Large Emblem + Brand Stack -->
+  <g transform="translate(76, 90) scale(5.4)">
+    
+    <polygon points="20,2 36,9 36,24 20,38 4,24 4,9" fill="#1e2a1e" stroke="#758f68" stroke-width="1.6"/>
+    <polygon points="20,5 33,11 33,23 20,34.5 7,23 7,11" fill="none" stroke="#b9d38b" stroke-opacity=".28" stroke-width="1"/>
+    <path d="M12 27V18.5L20 12.5" fill="none" stroke="#d9e5cc" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M28 27V18.5L20 12.5" fill="none" stroke="#8fb07a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M20 29V11M14.5 16L20 9.5L25.5 16" fill="none" stroke="#6cf536" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="12" cy="27.2" r="2" fill="#f7d665"/>
+    <circle cx="28" cy="27.2" r="2" fill="#8fb07a"/>
+
+  </g>
+  <g font-family="ui-monospace,Consolas,monospace" font-size="16" font-weight="700" letter-spacing="3">
+    <rect x="306" y="128" width="12" height="12" rx="2" fill="#6cf536"/>
+    <text x="330" y="140" fill="#c1d990">OPEN-SOURCE WEB RTS</text>
+  </g>
+
+  <g font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
+    <text x="76" y="382" fill="#f1f5eb" font-size="68" font-weight="900" letter-spacing="1">BRANCH <tspan fill="#6cf536">&amp;</tspan> CONQUER</text>
+    <text x="78" y="444" fill="#f7d665" font-size="28" font-weight="800" letter-spacing="6">BUILD. COMMAND. CONQUER.</text>
+    <text x="78" y="494" fill="#c1d990" font-size="20" font-weight="500">Combined-arms warfare across land, air, and sea.</text>
+  </g>
+
+  <!-- Bottom Meta Strip -->
+  <g transform="translate(78, 536)" font-family="ui-monospace,Consolas,monospace" font-size="14" font-weight="700" letter-spacing="1.5">
+    <rect x="0" y="0" width="215" height="40" rx="6" fill="#17211c" stroke="#4a5546" stroke-width="1.5"/>
+    <text x="107" y="25" text-anchor="middle" fill="#e6edf3">TYPESCRIPT + PHASER</text>
+
+    <rect x="232" y="0" width="210" height="40" rx="6" fill="#17211c" stroke="#4a5546" stroke-width="1.5"/>
+    <text x="337" y="25" text-anchor="middle" fill="#f7d665">DETERMINISTIC SIM</text>
+
+    <rect x="459" y="0" width="180" height="40" rx="6" fill="#1b301c" stroke="#6cf536" stroke-width="1.5"/>
+    <text x="549" y="25" text-anchor="middle" fill="#6cf536">▶ PLAY IN WEB</text>
+  </g>
+</svg>

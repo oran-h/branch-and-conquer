@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="310" viewBox="0 0 1200 310" role="img" aria-label="Core Gameplay Systems: Base Building, Resource Economy, Army Production, Combined Arms, Tactical Command, Strategic Terrain">
+  <rect width="1200" height="310" rx="12" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.5"/>
+  
+        <g transform="translate(20, 20)">
+          <rect width="372" height="124" rx="8" fill="#ffffff" stroke="#d0d7de" stroke-width="1.5"/>
+          <rect x="0" y="0" width="5" height="124" rx="2" fill="#6cf536"/>
+          <text x="22" y="30" fill="#2b7a14" font-family="ui-monospace,Consolas,monospace" font-size="12" font-weight="800" letter-spacing="2">01 // SYSTEM</text>
+          <text x="22" y="58" fill="#1f2328" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif" font-size="19" font-weight="800" letter-spacing="0.5">BASE BUILDING</text>
+          <text x="22" y="84" fill="#59636e" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif" font-size="13.5">Fortify your HQ with turrets, sniper towers,</text>
+          <text x="22" y="104" fill="#59636e" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif" font-size="13.5">Iron Dome AA, walls, ports &amp; shared tunnels.</text>
+        </g>
+        <g transform="translate(412, 20)">
+          <rect width="372" height="124" rx="8" fill="#ffffff" stroke="#d0d7de" stroke-width="1.5"/>
+          <rect x="0" y="0" width="5" height="124" rx="2" fill="#f7d665"/>
+          <text x="22" y="30" fill="#2b7a14" font-family="ui-monospace,Consolas,monospace" font-size="12" font-weight="800" letter-spacing="2">02 // SYSTEM</text>
+          <text x="22" y="58" fill="#1f2328" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif" font-size="19" font-weight="800" letter-spacing="0.5">RESOURCE ECONOMY</text>
+          <text x="22" y="84" fill="#59636e" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif" font-size="13.5">Expand to rich crystal deposits with Harvesters,</text>
+          <text x="22" y="104" fill="#59636e" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif" font-size="13.5">Heavy Harvesters, Refineries &amp; Extractors.</text>
+        </g>
+        <g transform="translate(804, 20)">
+          <rect width="372" height="124" rx="8" fill="#ffffff" stroke="#d0d7de" stroke-width="1.5"/>
+          <rect x="0" y="0" width="5" height="124" rx="2" fill="#58a6ff"/>
+          <text x="22" y="30" fill="#2b7a14" font-family="ui-monospace,Consolas,monospace" font-size="12" font-weight="800" letter-spacing="2">03 // SYSTEM</text>
+          <text x="22" y="58" fill="#1f2328" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif" font-size="19" font-weight="800" letter-spacing="0.5">ARMY PRODUCTION</text>
+          <text x="22" y="84" fill="#59636e" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif" font-size="13.5">Queue specialized infantry, armor, air &amp; naval</text>
+          <text x="22" y="104" fill="#59636e" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif" font-size="13.5">units while researching global HQ upgrades.</text>
+        </g>
+        <g transform="translate(20, 164)">
+          <rect width="372" height="124" rx="8" fill="#ffffff" stroke="#d0d7de" stroke-width="1.5"/>
+          <rect x="0" y="0" width="5" height="124" rx="2" fill="#ff7a5c"/>
+          <text x="22" y="30" fill="#2b7a14" font-family="ui-monospace,Consolas,monospace" font-size="12" font-weight="800" letter-spacing="2">04 // SYSTEM</text>
+          <text x="22" y="58" fill="#1f2328" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif" font-size="19" font-weight="800" letter-spacing="0.5">COMBINED ARMS</text>
+          <text x="22" y="84" fill="#59636e" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif" font-size="13.5">Coordinate Sentinels, Tanks, Artillery, Attack</text>
+          <text x="22" y="104" fill="#59636e" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif" font-size="13.5">Helicopters, UAVs, Gunboats &amp; Warships.</text>
+        </g>
+        <g transform="translate(412, 164)">
+          <rect width="372" height="124" rx="8" fill="#ffffff" stroke="#d0d7de" stroke-width="1.5"/>
+          <rect x="0" y="0" width="5" height="124" rx="2" fill="#c1d990"/>
+          <text x="22" y="30" fill="#2b7a14" font-family="ui-monospace,Consolas,monospace" font-size="12" font-weight="800" letter-spacing="2">05 // SYSTEM</text>
+          <text x="22" y="58" fill="#1f2328" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif" font-size="19" font-weight="800" letter-spacing="0.5">TACTICAL COMMAND</text>
+          <text x="22" y="84" fill="#59636e" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif" font-size="13.5">Deploy mines, Combat Stim, Airstrikes, Map</text>
+          <text x="22" y="104" fill="#59636e" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif" font-size="13.5">Scans, Smoke Screens, Iron Curtain &amp; Base Blast.</text>
+        </g>
+        <g transform="translate(804, 164)">
+          <rect width="372" height="124" rx="8" fill="#ffffff" stroke="#d0d7de" stroke-width="1.5"/>
+          <rect x="0" y="0" width="5" height="124" rx="2" fill="#6cf536"/>
+          <text x="22" y="30" fill="#2b7a14" font-family="ui-monospace,Consolas,monospace" font-size="12" font-weight="800" letter-spacing="2">06 // SYSTEM</text>
+          <text x="22" y="58" fill="#1f2328" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif" font-size="19" font-weight="800" letter-spacing="0.5">STRATEGIC TERRAIN</text>
+          <text x="22" y="84" fill="#59636e" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif" font-size="13.5">Control river bridges, high-ground overlooks,</text>
+          <text x="22" y="104" fill="#59636e" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif" font-size="13.5">forest flanks, mesas, cable cars &amp; sea lanes.</text>
+        </g>
+</svg>
