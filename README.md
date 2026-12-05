@@ -191,131 +191,153 @@ https://github.com/user-attachments/assets/27234f61-0d7e-4dd0-8bbf-c5807964104c
 
 ## Units &amp; Arsenal
 
-Every unit and structure in Branch &amp; Conquer has a distinct battlefield role and counterplay profile, rendered from the project's 3D Render Studio asset pipeline (`apps/web/src/art/units3d/`).
+Every unit and structure brings a distinct tactical role and counterplay profile, baked from the project's 3D Render Studio pipeline (`apps/web/src/art/units3d/`).
 
 <h3>Infantry</h3>
 <table>
   <tr>
-    <td align="center" valign="top" width="20%">
-      <img src="docs/readme/units/soldier.png" width="76" height="76" alt="Sentinel portrait" /><br />
+    <td align="center" valign="top" width="33%">
+      <img src="docs/readme/units/soldier.png" width="96" height="96" alt="Sentinel portrait" /><br />
       <strong>Sentinel</strong><br />
-      <sub>Core frontline rifleman · mines &amp; tunnel transit</sub>
+      <sub>Frontline rifleman · mines &amp; tunnel transit</sub>
     </td>
-    <td align="center" valign="top" width="20%">
-      <img src="docs/readme/units/shielded-sentinel.png" width="76" height="76" alt="Shielded Sentinel portrait" /><br />
+    <td align="center" valign="top" width="33%">
+      <img src="docs/readme/units/shielded-sentinel.png" width="96" height="96" alt="Shielded Sentinel portrait" /><br />
       <strong>Shielded Sentinel</strong><br />
-      <sub>100-point shield · absorbs opening volleys</sub>
+      <sub>Energy-shielded vanguard absorbing opening fire</sub>
     </td>
-    <td align="center" valign="top" width="20%">
-      <img src="docs/readme/units/rpg-soldier.png" width="76" height="76" alt="RPG Soldier portrait" /><br />
+    <td align="center" valign="top" width="33%">
+      <img src="docs/readme/units/rpg-soldier.png" width="96" height="96" alt="RPG Soldier portrait" /><br />
       <strong>RPG Soldier</strong><br />
-      <sub>Anti-armor &amp; anti-structure rocket specialist</sub>
+      <sub>Dedicated anti-armor &amp; anti-structure rockets</sub>
     </td>
-    <td align="center" valign="top" width="20%">
-      <img src="docs/readme/units/grenadier.png" width="76" height="76" alt="Grenadier portrait" /><br />
+  </tr>
+  <tr>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/readme/units/grenadier.png" width="96" height="96" alt="Grenadier portrait" /><br />
       <strong>Grenadier</strong><br />
-      <sub>Splash-damage area denial vs infantry</sub>
+      <sub>Splash-damage area denial vs. clusters</sub>
     </td>
-    <td align="center" valign="top" width="20%">
-      <img src="docs/readme/units/machine-gunner.png" width="76" height="76" alt="Machine Gunner portrait" /><br />
+    <td align="center" valign="top" width="33%">
+      <img src="docs/readme/units/machine-gunner.png" width="96" height="96" alt="Machine Gunner portrait" /><br />
       <strong>Machine Gunner</strong><br />
       <sub>Braced heavy suppression line fire</sub>
     </td>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/readme/units/cryo-trooper.png" width="96" height="96" alt="Cryo Trooper portrait" /><br />
+      <strong>Cryo Trooper</strong><br />
+      <sub>Stasis freeze shot halting enemy movement</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/readme/units/flame-trooper.png" width="96" height="96" alt="Flame Trooper portrait" /><br />
+      <strong>Flame Trooper</strong><br />
+      <sub>Close-range incendiary cone &amp; burn damage</sub>
+    </td>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/readme/units/attack-dog.png" width="96" height="96" alt="Attack Dog portrait" /><br />
+      <strong>Attack Dog</strong><br />
+      <sub>Fast pursuit unit pinning enemy infantry</sub>
+    </td>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/readme/units/thief.png" width="96" height="96" alt="Thief portrait" /><br />
+      <strong>Thief</strong><br />
+      <sub>Covert raider siphoning enemy Refineries</sub>
+    </td>
   </tr>
 </table>
-<sub>Additional specialists in the Infantry tab: <strong>Cryo Trooper</strong>, <strong>Flame Trooper</strong>, <strong>Attack Dog</strong>, and <strong>Thief</strong>.</sub>
 
-<h3>Armored Vehicles</h3>
+<h3>Armored &amp; Engineering Vehicles</h3>
 <table>
   <tr>
-    <td align="center" valign="top" width="20%">
-      <img src="docs/readme/units/tank.png" width="76" height="76" alt="Tank portrait" /><br />
+    <td align="center" valign="top" width="33%">
+      <img src="docs/readme/units/tank.png" width="96" height="96" alt="Tank portrait" /><br />
       <strong>Tank</strong><br />
-      <sub>Directional armor · crushes foot infantry</sub>
+      <sub>Directional-armor spearhead · crushes infantry</sub>
     </td>
-    <td align="center" valign="top" width="20%">
-      <img src="docs/readme/units/artillery.png" width="76" height="76" alt="Artillery portrait" /><br />
+    <td align="center" valign="top" width="33%">
+      <img src="docs/readme/units/artillery.png" width="96" height="96" alt="Artillery portrait" /><br />
       <strong>Artillery</strong><br />
       <sub>Long-range indirect siege bombardment</sub>
     </td>
-    <td align="center" valign="top" width="20%">
-      <img src="docs/readme/units/flak-truck.png" width="76" height="76" alt="Flak Truck portrait" /><br />
+    <td align="center" valign="top" width="33%">
+      <img src="docs/readme/units/flak-truck.png" width="96" height="96" alt="Flak Truck portrait" /><br />
       <strong>Flak Truck</strong><br />
-      <sub>Mobile anti-air escort vs flyers &amp; drones</sub>
+      <sub>Mobile anti-air escort vs. flyers &amp; drones</sub>
     </td>
-    <td align="center" valign="top" width="20%">
-      <img src="docs/readme/units/troop-transport.png" width="76" height="76" alt="Troop Transport portrait" /><br />
+  </tr>
+  <tr>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/readme/units/troop-transport.png" width="96" height="96" alt="Troop Transport portrait" /><br />
       <strong>Troop Transport</strong><br />
-      <sub>Fast unarmed carrier for 4 Sentinels</sub>
+      <sub>Fast unarmed carrier for infantry squads</sub>
     </td>
-    <td align="center" valign="top" width="20%">
-      <img src="docs/readme/units/bulldozer.png" width="76" height="76" alt="Bulldozer portrait" /><br />
+    <td align="center" valign="top" width="33%">
+      <img src="docs/readme/units/attack-jeep.png" width="96" height="96" alt="Attack Jeep portrait" /><br />
+      <strong>Attack Jeep</strong><br />
+      <sub>Light rapid-response reconnaissance guntruck</sub>
+    </td>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/readme/units/bulldozer.png" width="96" height="96" alt="Bulldozer portrait" /><br />
       <strong>Bulldozer</strong><br />
       <sub>Clears rock obstacles &amp; enemy trenches</sub>
     </td>
   </tr>
 </table>
-<sub>Also available in Vehicles: <strong>Attack Jeep</strong> and <strong>Pontoon Bridgelayer</strong>.</sub>
+<sub>Also deployable from Vehicles: <strong>Pontoon Bridgelayer</strong> for temporary water crossings.</sub>
 
-<h3>Aircraft</h3>
+<h3>Air, Naval &amp; Support Forces</h3>
 <table>
   <tr>
     <td align="center" valign="top" width="33%">
-      <img src="docs/readme/units/aircraft.png" width="76" height="76" alt="Attack Helicopter portrait" /><br />
+      <img src="docs/readme/units/aircraft.png" width="96" height="96" alt="Attack Helicopter portrait" /><br />
       <strong>Attack Helicopter</strong><br />
-      <sub>Terrain-ignoring gunship with anti-armor rocket salvos</sub>
+      <sub>Aircraft · terrain-ignoring rocket gunship</sub>
     </td>
     <td align="center" valign="top" width="33%">
-      <img src="docs/readme/units/uav.png" width="76" height="76" alt="UAV portrait" /><br />
+      <img src="docs/readme/units/uav.png" width="96" height="96" alt="UAV portrait" /><br />
       <strong>UAV</strong><br />
-      <sub>High-altitude reconnaissance &amp; 15-munition precision strikes</sub>
+      <sub>Aircraft · high-altitude recon &amp; precision strikes</sub>
     </td>
     <td align="center" valign="top" width="33%">
-      <img src="docs/readme/units/anti-tank-drone.png" width="76" height="76" alt="Anti-Tank Drone portrait" /><br />
+      <img src="docs/readme/units/anti-tank-drone.png" width="96" height="96" alt="Anti-Tank Drone portrait" /><br />
       <strong>Anti-Tank Drone</strong><br />
-      <sub>Airborne single-use strike vs tanks or infantry clusters</sub>
+      <sub>Aircraft · single-use airborne strike drone</sub>
     </td>
   </tr>
-</table>
-
-<h3>Naval Forces</h3>
-<table>
   <tr>
     <td align="center" valign="top" width="33%">
-      <img src="docs/readme/units/gunboat.png" width="76" height="76" alt="Gunboat portrait" /><br />
+      <img src="docs/readme/units/gunboat.png" width="96" height="96" alt="Gunboat portrait" /><br />
       <strong>Gunboat</strong><br />
-      <sub>Sea-lane warship · carries 4 Sentinels for amphibious landings</sub>
+      <sub>Naval · sea-lane combat &amp; amphibious landings</sub>
     </td>
     <td align="center" valign="top" width="33%">
-      <img src="docs/readme/units/warship.png" width="76" height="76" alt="Warship portrait" /><br />
+      <img src="docs/readme/units/warship.png" width="96" height="96" alt="Warship portrait" /><br />
       <strong>Warship</strong><br />
-      <sub>Heavy naval assault hull with long-range bombardment cannon</sub>
+      <sub>Naval · heavy coastal bombardment vessel</sub>
     </td>
     <td align="center" valign="top" width="33%">
-      <img src="docs/readme/units/jet-ski.png" width="76" height="76" alt="Sentinel Jet Ski portrait" /><br />
+      <img src="docs/readme/units/jet-ski.png" width="96" height="96" alt="Sentinel Jet Ski portrait" /><br />
       <strong>Sentinel Jet Ski</strong><br />
-      <sub>Fast lightly armored watercraft for scouting &amp; coastal raids</sub>
+      <sub>Naval · fast coastal scout &amp; raider</sub>
     </td>
   </tr>
-</table>
-
-<h3>Support Units</h3>
-<table>
   <tr>
     <td align="center" valign="top" width="33%">
-      <img src="docs/readme/units/medic.png" width="76" height="76" alt="Medic portrait" /><br />
+      <img src="docs/readme/units/medic.png" width="96" height="96" alt="Medic portrait" /><br />
       <strong>Medic</strong><br />
-      <sub>Continuous battlefield triage · compatible with Shared Tunnels</sub>
+      <sub>Support · continuous triage &amp; tunnel transit</sub>
     </td>
     <td align="center" valign="top" width="33%">
-      <img src="docs/readme/units/engineer.png" width="76" height="76" alt="Engineer portrait" /><br />
+      <img src="docs/readme/units/engineer.png" width="96" height="96" alt="Engineer portrait" /><br />
       <strong>Engineer</strong><br />
-      <sub>Captures damaged enemy structures below 50% integrity</sub>
+      <sub>Support · captures weakened enemy structures</sub>
     </td>
     <td align="center" valign="top" width="33%">
-      <img src="docs/readme/units/scout.png" width="76" height="76" alt="Scout portrait" /><br />
+      <img src="docs/readme/units/scout.png" width="96" height="96" alt="Scout portrait" /><br />
       <strong>Scout</strong><br />
-      <sub>Wide-vision tactical reconnaissance unit</sub>
+      <sub>Support · wide-vision field reconnaissance</sub>
     </td>
   </tr>
 </table>
@@ -323,83 +345,92 @@ Every unit and structure in Branch &amp; Conquer has a distinct battlefield role
 <h3>Defensive Structures</h3>
 <table>
   <tr>
-    <td align="center" valign="top" width="20%">
-      <img src="docs/readme/units/turret.png" width="76" height="76" alt="Turret portrait" /><br />
+    <td align="center" valign="top" width="33%">
+      <img src="docs/readme/units/turret.png" width="96" height="96" alt="Turret portrait" /><br />
       <strong>Turret</strong><br />
-      <sub>All-around base defense vs ground &amp; air</sub>
+      <sub>All-around perimeter gun vs. ground &amp; air</sub>
     </td>
-    <td align="center" valign="top" width="20%">
-      <img src="docs/readme/units/sniper-tower.png" width="76" height="76" alt="Sniper Tower portrait" /><br />
+    <td align="center" valign="top" width="33%">
+      <img src="docs/readme/units/sniper-tower.png" width="96" height="96" alt="Sniper Tower portrait" /><br />
       <strong>Sniper Tower</strong><br />
-      <sub>Long-range heavy tower with target priority</sub>
+      <sub>Long-range tower with armor priority</sub>
     </td>
-    <td align="center" valign="top" width="20%">
-      <img src="docs/readme/units/iron-dome.png" width="76" height="76" alt="Iron Dome portrait" /><br />
+    <td align="center" valign="top" width="33%">
+      <img src="docs/readme/units/iron-dome.png" width="96" height="96" alt="Iron Dome portrait" /><br />
       <strong>Iron Dome</strong><br />
-      <sub>Anti-air battery vs helicopters, drones &amp; airstrikes</sub>
+      <sub>Anti-air battery vs. flyers, drones &amp; airstrikes</sub>
     </td>
-    <td align="center" valign="top" width="20%">
-      <img src="docs/readme/units/wall.png" width="76" height="76" alt="Defensive Wall portrait" /><br />
+  </tr>
+  <tr>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/readme/units/wall.png" width="96" height="96" alt="Defensive Wall portrait" /><br />
       <strong>Defensive Wall</strong><br />
       <sub>Destructible barrier shaping ground paths</sub>
     </td>
-    <td align="center" valign="top" width="20%">
-      <img src="docs/readme/units/tunnel-entrance.png" width="76" height="76" alt="Tunnel Entrance portrait" /><br />
+    <td align="center" valign="top" width="33%">
+      <img src="docs/readme/units/tunnel-entrance.png" width="96" height="96" alt="Tunnel Entrance portrait" /><br />
       <strong>Tunnel Entrance</strong><br />
-      <sub>Subterranean transit for Sentinels &amp; Medics</sub>
+      <sub>Shared underground transit for foot troops</sub>
+    </td>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/readme/units/observation-tower.png" width="96" height="96" alt="Observation Tower portrait" /><br />
+      <strong>Observation Tower</strong><br />
+      <sub>Wide-radius early-warning radar outpost</sub>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="3" align="center" valign="top">
+      <img src="docs/readme/units/storm-beacon.png" width="96" height="96" alt="Storm Beacon portrait" /><br />
+      <strong>Storm Beacon</strong><br />
+      <sub>Strategic superstructure charging a map-wide lightning strike</sub>
     </td>
   </tr>
 </table>
-<sub>Also constructible: <strong>Observation Tower</strong> and <strong>Storm Beacon</strong>.</sub>
 
 <h3>Economy &amp; Infrastructure</h3>
 <table>
   <tr>
     <td align="center" valign="top" width="33%">
-      <img src="docs/readme/units/headquarters.png" width="76" height="76" alt="Headquarters portrait" /><br />
+      <img src="docs/readme/units/headquarters.png" width="96" height="96" alt="Headquarters portrait" /><br />
       <strong>Headquarters</strong><br />
-      <sub>Command center, unit production, HQ research &amp; abilities</sub>
+      <sub>Command center, production, research &amp; abilities</sub>
     </td>
     <td align="center" valign="top" width="33%">
-      <img src="docs/readme/units/refinery.png" width="76" height="76" alt="Refinery portrait" /><br />
+      <img src="docs/readme/units/refinery.png" width="96" height="96" alt="Refinery portrait" /><br />
       <strong>Refinery</strong><br />
-      <sub>Forward crystal drop-off shortening harvester runs</sub>
+      <sub>Forward crystal drop-off shortening harvest trips</sub>
     </td>
     <td align="center" valign="top" width="33%">
-      <img src="docs/readme/units/crystal-extractor.png" width="76" height="76" alt="Crystal Extractor portrait" /><br />
+      <img src="docs/readme/units/crystal-extractor.png" width="96" height="96" alt="Crystal Extractor portrait" /><br />
       <strong>Crystal Extractor</strong><br />
-      <sub>Automated direct mining beside crystal fields</sub>
+      <sub>Automated direct crystal mining beside deposits</sub>
     </td>
   </tr>
   <tr>
     <td align="center" valign="top" width="33%">
-      <img src="docs/readme/units/port.png" width="76" height="76" alt="Port portrait" /><br />
+      <img src="docs/readme/units/port.png" width="96" height="96" alt="Port portrait" /><br />
       <strong>Port</strong><br />
-      <sub>Coastal shipyard, fleet repair &amp; island Harvester hub</sub>
+      <sub>Coastal shipyard, fleet repair &amp; island base</sub>
     </td>
     <td align="center" valign="top" width="33%">
-      <img src="docs/readme/units/harvester.png" width="76" height="76" alt="Harvester portrait" /><br />
+      <img src="docs/readme/units/harvester.png" width="96" height="96" alt="Harvester portrait" /><br />
       <strong>Harvester</strong><br />
-      <sub>Automated crystal collector powering base income</sub>
+      <sub>Automated crystal collector powering economy</sub>
     </td>
     <td align="center" valign="top" width="33%">
-      <img src="docs/readme/units/heavy-harvester.png" width="76" height="76" alt="Harvester 3000 Pro Max portrait" /><br />
+      <img src="docs/readme/units/heavy-harvester.png" width="96" height="96" alt="Harvester 3000 Pro Max portrait" /><br />
       <strong>Harvester 3000 Pro Max</strong><br />
-      <sub>Armored heavy harvester carrying 3 loads per trip</sub>
+      <sub>Armored long-range crystal collector</sub>
     </td>
   </tr>
 </table>
-<sub>Also constructible: <strong>Repair Depot</strong> for repairing damaged ground vehicles.</sub>
-
-<br />
-
-Explore complete stats, counters, and hotkeys in the in-game **Almanac** or read the [Gameplay Guide](docs/gameplay.md).
+<sub>Also constructible: <strong>Repair Depot</strong> for repairing damaged ground vehicles. Full stats and counters live in the in-game <strong>Almanac</strong> and <a href="docs/gameplay.md">Gameplay Guide</a>.</sub>
 
 <br />
 
 ## Battlefields
 
-Terrain shapes every match — from river choke points and high-ground overlooks to cable-car valleys and island sea lanes.
+Every theater demands a different opening—from multi-bridge river control and narrow alpine choke points to island naval logistics.
 
 <table>
   <tr>
@@ -410,7 +441,7 @@ Terrain shapes every match — from river choke points and high-ground overlooks
       <br />
       <strong>Verdant Divide</strong> <code>72 × 48</code>
       <br />
-      <sub>Competitive diagonal theater split by a winding river, central fortified island, 6 strategic bridges, mountain choke points, dense forest flanks, 8 crystal deposits, and 6 capturable observation overlooks.</sub>
+      <sub>Macro theater split by a winding river, fortified central island, bridges, forest flanks, and high-ground overlooks.</sub>
     </td>
     <td width="50%" valign="top">
       <a href="apps/web/src/assets/map-previews/alpine-spring.jpg">
@@ -419,7 +450,7 @@ Terrain shapes every match — from river choke points and high-ground overlooks
       <br />
       <strong>Alpine Spring</strong> <code>40 × 28</code>
       <br />
-      <sub>Tight symmetric mountain valley surrounding an impassable central lake. Rock cliffs frame two main ground lanes, twin cable-car stations, and 4 crystal deposits (two rich) that reward aggressive flanking.</sub>
+      <sub>Symmetric mountain valley framing a central lake, tight cliff chokepoints, and twin cable-car infantry crossings.</sub>
     </td>
   </tr>
   <tr>
@@ -430,7 +461,7 @@ Terrain shapes every match — from river choke points and high-ground overlooks
       <br />
       <strong>Copper Spring</strong> <code>40 × 28</code>
       <br />
-      <sub>Fast-paced desert plateau featuring twin half-turn symmetric mesas with open infantry shoulders, rock borders, a central spring, and contested rich crystal fields built for rapid combined-arms clashes.</sub>
+      <sub>Fast-paced desert mesas with open flanking shoulders, rock rims, and contested central rich crystal fields.</sub>
     </td>
     <td width="50%" valign="top">
       <a href="apps/web/src/assets/map-previews/tidal-reach.jpg">
@@ -439,39 +470,25 @@ Terrain shapes every match — from river choke points and high-ground overlooks
       <br />
       <strong>Tidal Reach</strong> <code>72 × 48</code>
       <br />
-      <sub>Archipelago theater designed for Naval Warfare: two home islands separated by dual sea lanes around a resource-bearing central island with symmetric coastal Port sites for fleet and landing operations.</sub>
+      <sub>Archipelago theater built for Naval Warfare, connecting two home islands around a resource-bearing central island.</sub>
     </td>
   </tr>
 </table>
 
-> **Procedural Battlefields:** In addition to the four handcrafted maps, Branch &amp; Conquer includes a **deterministic seeded map generator** (`72 × 48`) that produces balanced rivers, bridges, forests, rock ridges, and crystal fields from any seed.
+> **Procedural Battlefields (`72 × 48`):** Beyond the four handcrafted maps, a deterministic seeded generator builds balanced rivers, bridges, forests, ridges, and crystal fields from any seed.
 
 <br />
 
 ## Under the Hood
 
-Branch &amp; Conquer separates presentation from rules at the package boundary. The entire game runs on a **fixed-tick deterministic simulation** (`packages/simulation`) with zero Phaser or browser dependencies, enabling repeatable matches, fair AI, headless testing, and verifiable replays.
+Branch &amp; Conquer enforces a strict package boundary between rules and presentation. The entire game runs inside a **fixed-tick deterministic simulation** (`packages/simulation`) with zero Phaser or browser API dependencies—giving you verifiable `.bacreplay` matches, a fair AI opponent that issues the exact same commands as a human player, and fast headless testing without launching a browser.
 
-<picture>
-  <source srcset="docs/readme/architecture-dark.svg" type="image/svg+xml" />
-  <img src="docs/readme/architecture-dark.png" alt="Branch &amp; Conquer Architecture Diagram separating Runtime Browser Client, Computer AI, Deterministic Simulation, Content &amp; Shared Contracts, and Offline Testing &amp; PBR Asset Tooling" width="100%" />
-</picture>
+<img src="docs/readme/architecture-dark.svg" alt="Branch &amp; Conquer System Architecture showing Runtime Application (apps/web, packages/computer-ai, packages/simulation, packages/content, packages/shared) and Offline Development &amp; Verification (packages/testing, tools/render-studio &amp; sprite-baker, tests/browser)" width="100%" />
 
 <br />
 
-### Runtime Systems
-
-- **Deterministic Fixed-Tick Simulation (`packages/simulation`)** — Pure TypeScript engine governing pathfinding, crystal harvesting, production queues, directional armor, combat, and victory conditions independently of rendering frame rate.
-- **Strict Command Validation** — Every player input and every **Computer Opponent (`packages/computer-ai`)** decision passes through the exact same legal command pipeline. The AI plays by the same rules as the human player.
-- **Phaser + WebGL Presentation (`apps/web`)** — Handles WebGL terrain and sprite rendering, camera controls, selection, tactical HUD, Web Audio soundscape, and crash-safe autosave recovery checkpoints (`localStorage` every 1,200 ticks).
-- **Replays &amp; Snapshots (`.bacreplay`)** — Matches serialize with `rulesFingerprint` verification, command logs, state hashes, and snapshot restore (`parseReplayFile` / `parseSavedGame`) for exact same-version playback and continuation.
-- **Data-Driven Content &amp; Balance (`packages/content`, `packages/shared`)** — Unit specifications, balance constants, map layouts, and serializable contracts live in dedicated validated packages.
-
-### Offline Verification &amp; Asset Tooling
-
-- **Headless Testing, Combat Lab &amp; Benchmarks (`packages/testing`)** — Runs full Vitest simulation suites, pathfinding and group-movement benchmarks, and interactive unit-vs-unit balance trials (`pnpm lab tank,tank soldier,soldier`) without launching a browser.
-- **PBR 3D Asset Pipeline (`tools/render-studio`, `tools/sprite-baker`)** — Offline Three.js studio that bakes 3D models, 128×128 unit portraits, and Poly Haven PBR terrain tiles into lightweight runtime atlases — never bundled into the browser client.
-- **Automated Browser &amp; Soak Verification** — Playwright production and feature suites verify live builds, WebGL fallback handling, and extended match stability (`pnpm test:production`, `pnpm test:soak`).
+- **Runtime Core (`apps/web`, `packages/computer-ai`, `packages/simulation`)** — Phaser + WebGL handles rendering, camera, HUD, Web Audio, and autosaves, while `packages/simulation` and `packages/computer-ai` run pure deterministic state transitions over shared `packages/content` and `packages/shared` contracts.
+- **Offline Verification &amp; Asset Pipeline (`packages/testing`, `tools/`, `tests/browser/`)** — Vitest suites, Combat Lab balance trials (`pnpm lab`), benchmarks, Playwright E2E checks, and the Three.js PBR pipeline (`tools/render-studio`, `tools/sprite-baker`) run strictly offline and are never bundled into the browser client.
 
 Deep dives: [Architecture](docs/architecture.md) · [Testing &amp; Benchmarks](docs/testing.md) · [PBR Asset Pipeline](docs/pbr-integration.md) · [UI Design System](docs/ui-design-system.md)
 
@@ -479,7 +496,7 @@ Deep dives: [Architecture](docs/architecture.md) · [Testing &amp; Benchmarks](d
 
 ## Getting Started
 
-**Prerequisites:** [Node.js 24](.nvmrc) (`>=24 <25`) and `pnpm 11.25.0`. No API keys, cloud accounts, or external databases are required.
+**Prerequisites:** [Node.js 24](.nvmrc) (`24.14.0`, `>=24 <25`) and `pnpm 11.25.0`. No API keys, cloud accounts, or external databases are required.
 
 ```bash
 git clone https://github.com/oran-h/branch-and-conquer.git
@@ -490,55 +507,33 @@ pnpm dev
 
 Open the local URL printed by Vite (default `http://localhost:5173`).
 
-### Common Developer Commands
+| Command                              | Purpose                                                                      |
+| :----------------------------------- | :--------------------------------------------------------------------------- |
+| `pnpm dev`                           | Start the local Vite development server                                      |
+| `pnpm check`                         | Run full verification (`typecheck`, `lint`, `format:check`, `test`, `build`) |
+| `pnpm test`                          | Run headless Vitest simulation and unit tests                                |
+| `pnpm test:browser`                  | Run Playwright browser smoke &amp; UI checks                                 |
+| `pnpm lab tank,tank soldier,soldier` | Run unit-vs-unit balance experiments in Combat Lab                           |
+| `pnpm benchmark`                     | Run simulation performance benchmarks                                        |
 
-| Command                              | Purpose                                                                               |
-| :----------------------------------- | :------------------------------------------------------------------------------------ |
-| `pnpm dev`                           | Start the local Vite development server                                               |
-| `pnpm check`                         | Run full verification (typecheck, lint, formatting, headless tests, production build) |
-| `pnpm test`                          | Run headless Vitest simulation and unit tests                                         |
-| `pnpm lab tank,tank soldier,soldier` | Run headless unit-vs-unit balance experiments in the Combat Lab CLI                   |
-| `pnpm benchmark`                     | Run simulation performance benchmarks                                                 |
-
-See [docs/getting-started.md](docs/getting-started.md) for troubleshooting and Playwright browser setup.
+See [docs/getting-started.md](docs/getting-started.md) for troubleshooting and Playwright setup.
 
 <br />
 
 ## Contributing
 
-Branch &amp; Conquer is open to community contributions across engineering, design, and creative disciplines:
+Contributions are welcome across **engineering**, **map design**, **game balance**, **UI/UX**, **accessibility**, **audio**, **3D art**, **testing**, and **documentation**.
 
-| Discipline                | Areas to Contribute                                                                  |
-| :------------------------ | :----------------------------------------------------------------------------------- |
-| **Engineering**           | Gameplay Development · Engine &amp; Simulation · Computer AI · Performance · Testing |
-| **Design &amp; Content**  | Map Design · Game Balance · UI &amp; UX · Accessibility                              |
-| **Art, Audio &amp; Docs** | 3D Art &amp; Animation · Audio · Documentation                                       |
-
-Before opening a pull request, read [CONTRIBUTING.md](CONTRIBUTING.md) and review [GOVERNANCE.md](GOVERNANCE.md) to understand how proposals, reviews, and merges are coordinated by the project maintainer. You can browse active ideas in [docs/backlog.md](docs/backlog.md) or open an issue on [GitHub Issues](https://github.com/oran-h/branch-and-conquer/issues).
+1. Read [CONTRIBUTING.md](CONTRIBUTING.md) and review [GOVERNANCE.md](GOVERNANCE.md) for ownership, review flow, and maintainer model.
+2. Pick an open idea in [docs/backlog.md](docs/backlog.md) or open a proposal on [GitHub Issues](https://github.com/oran-h/branch-and-conquer/issues).
+3. Consult [docs/collaboration.md](docs/collaboration.md) and [docs/decisions/](docs/decisions) before changing shared simulation or UI contracts.
 
 <br />
 
-## Documentation &amp; Direction
+## Documentation &amp; License
 
-| Resource                                             | Description                                                     |
-| :--------------------------------------------------- | :-------------------------------------------------------------- |
-| [docs/gameplay.md](docs/gameplay.md)                 | Mechanics, units, structures, upgrades, abilities, and controls |
-| [docs/architecture.md](docs/architecture.md)         | Monorepo boundaries, simulation design, replays, and snapshots  |
-| [docs/getting-started.md](docs/getting-started.md)   | Local development setup and troubleshooting                     |
-| [docs/testing.md](docs/testing.md)                   | Headless tests, Combat Lab, benchmarks, and Playwright E2E      |
-| [docs/pbr-integration.md](docs/pbr-integration.md)   | Offline Three.js Render Studio and PBR terrain/unit baking      |
-| [docs/ui-design-system.md](docs/ui-design-system.md) | Official color palette, HUD surfaces, and UI conventions        |
-| [docs/backlog.md](docs/backlog.md)                   | Public engineering and gameplay exploration directions          |
-| [docs/decisions/](docs/decisions)                    | Architecture Decision Records (ADRs)                            |
-
-<br />
-
-## Credits &amp; License
-
-Branch &amp; Conquer builds on the founding architecture and collective work of its original authors and contributors. See [CREDITS.md](CREDITS.md) for project origins and full contributor attribution.
-
-- **Source Code:** Licensed under the [MIT License](LICENSE).
-- **Third-Party Assets:** Fonts, audio, and PBR textures are documented with provenance and licenses in [ASSETS.md](ASSETS.md).
+- **Guides:** [Gameplay](docs/gameplay.md) · [Architecture](docs/architecture.md) · [Getting Started](docs/getting-started.md) · [Testing](docs/testing.md) · [PBR Pipeline](docs/pbr-integration.md) · [UI Design System](docs/ui-design-system.md)
+- **Credits &amp; Licenses:** Original code and artwork are licensed under the [MIT License](LICENSE). Founding origins and contributor attribution live in [CREDITS.md](CREDITS.md), and third-party asset provenance in [ASSETS.md](ASSETS.md).
 - **Community &amp; Security:** [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) · [GOVERNANCE.md](GOVERNANCE.md) · [SECURITY.md](SECURITY.md)
 
 <br />
