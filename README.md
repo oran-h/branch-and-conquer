@@ -1,10 +1,7 @@
 <div align="center">
 
 <a href="https://branch-and-conquer.vercel.app/">
-  <picture>
-    <source srcset="docs/readme/hero-banner-dark.svg" type="image/svg+xml" />
-    <img src="docs/readme/hero-banner.png" alt="Branch &amp; Conquer — Build. Command. Conquer." width="100%" />
-  </picture>
+  <img src="docs/readme/hero-banner.jpg" alt="Branch &amp; Conquer — Build. Command. Conquer." width="100%" />
 </a>
 
 <br />
