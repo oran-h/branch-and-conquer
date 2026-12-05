@@ -4,7 +4,13 @@ Real screenshots of the deployed game, newest first. Each distinct production co
 
 [Play production](https://branch-and-conquer.vercel.app/) · [Repository](https://github.com/oran-h/branch-and-conquer)
 
-361 captured versions · Pages: [1](README.md) · [2](gallery-2.md) · [3](gallery-3.md) · [4](gallery-4.md) · [5](gallery-5.md) · [6](gallery-6.md) · [7](gallery-7.md) · [8](gallery-8.md) · [9](gallery-9.md) · [10](gallery-10.md) · [11](gallery-11.md) · **12** · [13](gallery-13.md) · [14](gallery-14.md) · [15](gallery-15.md) · [16](gallery-16.md) · [17](gallery-17.md) · [18](gallery-18.md) · [19](gallery-19.md)
+362 captured versions · Pages: [1](README.md) · [2](gallery-2.md) · [3](gallery-3.md) · [4](gallery-4.md) · [5](gallery-5.md) · [6](gallery-6.md) · [7](gallery-7.md) · [8](gallery-8.md) · [9](gallery-9.md) · [10](gallery-10.md) · [11](gallery-11.md) · **12** · [13](gallery-13.md) · [14](gallery-14.md) · [15](gallery-15.md) · [16](gallery-16.md) · [17](gallery-17.md) · [18](gallery-18.md) · [19](gallery-19.md)
+
+## 2026-11-25 · e06b432
+
+[Source revision](https://github.com/oran-h/branch-and-conquer/commit/e06b43258e2a1667756a7ceeff2ae272b8ca8b6f) · [Capture metadata](captures/e06b43258e2a1667756a7ceeff2ae272b8ca8b6f.json)
+
+![Production game at e06b432](images/e06b43258e2a1667756a7ceeff2ae272b8ca8b6f.jpg)
 
 ## 2026-11-25 · ae52dd0
 
@@ -119,11 +125,5 @@ Real screenshots of the deployed game, newest first. Each distinct production co
 [Source revision](https://github.com/oran-h/branch-and-conquer/commit/15382efd6c9ee423814c7fbd91a35eb2815dcbcc) · [Capture metadata](captures/15382efd6c9ee423814c7fbd91a35eb2815dcbcc.json)
 
 ![Production game at 15382ef](images/15382efd6c9ee423814c7fbd91a35eb2815dcbcc.jpg)
-
-## 2026-11-24 · 7428675
-
-[Source revision](https://github.com/oran-h/branch-and-conquer/commit/74286756cdb1d6d7d23bbff6e05d9d924136918a) · [Capture metadata](captures/74286756cdb1d6d7d23bbff6e05d9d924136918a.json)
-
-![Production game at 7428675](images/74286756cdb1d6d7d23bbff6e05d9d924136918a.jpg)
 
 Pages: [1](README.md) · [2](gallery-2.md) · [3](gallery-3.md) · [4](gallery-4.md) · [5](gallery-5.md) · [6](gallery-6.md) · [7](gallery-7.md) · [8](gallery-8.md) · [9](gallery-9.md) · [10](gallery-10.md) · [11](gallery-11.md) · **12** · [13](gallery-13.md) · [14](gallery-14.md) · [15](gallery-15.md) · [16](gallery-16.md) · [17](gallery-17.md) · [18](gallery-18.md) · [19](gallery-19.md)

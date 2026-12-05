@@ -4,7 +4,13 @@ Real screenshots of the deployed game, newest first. Each distinct production co
 
 [Play production](https://branch-and-conquer.vercel.app/) · [Repository](https://github.com/oran-h/branch-and-conquer)
 
-361 captured versions · Pages: [1](README.md) · [2](gallery-2.md) · **3** · [4](gallery-4.md) · [5](gallery-5.md) · [6](gallery-6.md) · [7](gallery-7.md) · [8](gallery-8.md) · [9](gallery-9.md) · [10](gallery-10.md) · [11](gallery-11.md) · [12](gallery-12.md) · [13](gallery-13.md) · [14](gallery-14.md) · [15](gallery-15.md) · [16](gallery-16.md) · [17](gallery-17.md) · [18](gallery-18.md) · [19](gallery-19.md)
+362 captured versions · Pages: [1](README.md) · [2](gallery-2.md) · **3** · [4](gallery-4.md) · [5](gallery-5.md) · [6](gallery-6.md) · [7](gallery-7.md) · [8](gallery-8.md) · [9](gallery-9.md) · [10](gallery-10.md) · [11](gallery-11.md) · [12](gallery-12.md) · [13](gallery-13.md) · [14](gallery-14.md) · [15](gallery-15.md) · [16](gallery-16.md) · [17](gallery-17.md) · [18](gallery-18.md) · [19](gallery-19.md)
+
+## 2026-11-30 · accf67b
+
+[Source revision](https://github.com/oran-h/branch-and-conquer/commit/accf67bd707f28d45b76ce75a59e8ba78987e6cd) · [Capture metadata](captures/accf67bd707f28d45b76ce75a59e8ba78987e6cd.json)
+
+![Production game at accf67b](images/accf67bd707f28d45b76ce75a59e8ba78987e6cd.jpg)
 
 ## 2026-11-30 · f975139
 
@@ -119,11 +125,5 @@ Real screenshots of the deployed game, newest first. Each distinct production co
 [Source revision](https://github.com/oran-h/branch-and-conquer/commit/181e9f02b15a56247c53fbe9fd117a37d779a64f) · [Capture metadata](captures/181e9f02b15a56247c53fbe9fd117a37d779a64f.json)
 
 ![Production game at 181e9f0](images/181e9f02b15a56247c53fbe9fd117a37d779a64f.jpg)
-
-## 2026-11-30 · 965ae2d
-
-[Source revision](https://github.com/oran-h/branch-and-conquer/commit/965ae2df09444d77843820e75d80c60217b84ff9) · [Capture metadata](captures/965ae2df09444d77843820e75d80c60217b84ff9.json)
-
-![Production game at 965ae2d](images/965ae2df09444d77843820e75d80c60217b84ff9.jpg)
 
 Pages: [1](README.md) · [2](gallery-2.md) · **3** · [4](gallery-4.md) · [5](gallery-5.md) · [6](gallery-6.md) · [7](gallery-7.md) · [8](gallery-8.md) · [9](gallery-9.md) · [10](gallery-10.md) · [11](gallery-11.md) · [12](gallery-12.md) · [13](gallery-13.md) · [14](gallery-14.md) · [15](gallery-15.md) · [16](gallery-16.md) · [17](gallery-17.md) · [18](gallery-18.md) · [19](gallery-19.md)
