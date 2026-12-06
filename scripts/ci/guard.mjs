@@ -131,6 +131,22 @@ async function approveSinglePull(client, repository, prNumber, headSha) {
   );
 }
 
+/**
+ * Finds open pull requests whose current head matches `sha`. GitHub's
+ * `/commits/{sha}/pulls` returns empty for commits on external forks, so fall
+ * back to listing open PRs when needed.
+ */
+export async function findOpenPullsAtHead(client, repository, sha) {
+  const { data: pulls } = await client.request(
+    `/repos/${repository}/commits/${sha}/pulls`,
+  );
+  const matchesHead = (pull) => pull.state === "open" && pull.head?.sha === sha;
+  const direct = (Array.isArray(pulls) ? pulls : []).filter(matchesHead);
+  if (direct.length > 0) return direct;
+  const openPulls = await client.listOpenPulls(repository);
+  return (Array.isArray(openPulls) ? openPulls : []).filter(matchesHead);
+}
+
 async function main() {
   const mode = process.argv[2] ?? "guard-sha";
   const repository = assertRepository(process.env.REPOSITORY);
@@ -146,12 +162,7 @@ async function main() {
     return;
   }
 
-  const { data: pulls } = await client.request(
-    `/repos/${repository}/commits/${sha}/pulls`,
-  );
-  const open = (Array.isArray(pulls) ? pulls : []).filter(
-    (pull) => pull.state === "open" && pull.head?.sha === sha,
-  );
+  const open = await findOpenPullsAtHead(client, repository, sha);
   if (open.length === 0) {
     console.log("No open pull request at this head; nothing to guard.");
     return;

@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { evaluateGuard, guardStatusNeedsUpdate } from "./guard.mjs";
+import {
+  evaluateGuard,
+  findOpenPullsAtHead,
+  guardStatusNeedsUpdate,
+} from "./guard.mjs";
 
 const file = (filename, patch, status = "modified") => ({
   filename,
@@ -85,5 +89,60 @@ test("guardStatusNeedsUpdate suppresses duplicate status posts", () => {
       decision,
     ),
     true,
+  );
+});
+
+test("findOpenPullsAtHead uses direct commit pulls first and falls back to open PRs for forks", async () => {
+  const HEAD = "a".repeat(40);
+  const OTHER = "b".repeat(40);
+  let listedOpen = false;
+  const directClient = {
+    async request(path) {
+      assert.equal(
+        path,
+        `/repos/oran-h/branch-and-conquer/commits/${HEAD}/pulls`,
+      );
+      return {
+        data: [
+          { number: 1, state: "closed", head: { sha: HEAD } },
+          { number: 2, state: "open", head: { sha: HEAD } },
+        ],
+      };
+    },
+    async listOpenPulls() {
+      listedOpen = true;
+      return [];
+    },
+  };
+  const directMatches = await findOpenPullsAtHead(
+    directClient,
+    "oran-h/branch-and-conquer",
+    HEAD,
+  );
+  assert.deepEqual(
+    directMatches.map((p) => p.number),
+    [2],
+  );
+  assert.equal(listedOpen, false);
+
+  const forkClient = {
+    async request() {
+      return { data: [] };
+    },
+    async listOpenPulls() {
+      return [
+        { number: 986, state: "open", head: { sha: OTHER } },
+        { number: 987, state: "open", head: { sha: HEAD } },
+      ];
+    },
+  };
+  const forkMatches = await findOpenPullsAtHead(
+    forkClient,
+    "oran-h/branch-and-conquer",
+    HEAD,
+  );
+  assert.deepEqual(
+    forkMatches.map((p) => p.number),
+    [987],
   );
 });
