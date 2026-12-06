@@ -98,7 +98,7 @@ describe("tunnel travel and encounters", () => {
           const initial = unit.tunnel!.progress;
           step(g.s);
           expect(Math.abs(unit.tunnel!.progress - initial)).toBe(68);
-          expect(68).toBe(DEFINITIONS.soldier.speed * 0.8);
+          expect(68).toBe(DEFINITIONS.soldier.movement!.speed * 0.8);
           advance(g.s, 120);
           expect(unit.tunnel).toBeUndefined();
           expect(unit.order.type).toBe("idle");
@@ -188,7 +188,7 @@ describe("tunnel travel and encounters", () => {
       advance(g.s, UPGRADES["sentinel-weapons"].researchTicks + 1);
       const attacker = entrant(g, owner, 0),
         target = entrant(g, owner === 0 ? 1 : 0, 1);
-      target.unit.nextAttack = 100000;
+      target.unit.weapon!.nextAttack = 100000;
       expect(
         submitCommand(g.s, { ...attacker.command, tick: g.s.tick }).ok,
       ).toBe(true);
@@ -237,7 +237,7 @@ describe("tunnel travel and encounters", () => {
     });
     surface.order = { type: "idle" };
     surface.health = 40;
-    medic.unit.nextAttack = 0;
+    medic.unit.weapon!.nextAttack = 0;
     step(g.s);
     expect(a.unit.health).toBeGreaterThan(40);
     expect(surface.health).toBe(40);
@@ -276,7 +276,7 @@ describe("tunnel travel and encounters", () => {
         sentinelId: a.unit.id,
       }).ok,
     ).toBe(false);
-    a.unit.nextAttack = 100000;
+    a.unit.weapon!.nextAttack = 100000;
     advance(g.s, 12);
     expect(a.unit.health).toBe(a.unit.maxHealth);
     expect(ground.health).toBeLessThan(ground.maxHealth);

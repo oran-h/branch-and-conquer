@@ -7,8 +7,12 @@ import { entitySheet, sheetTexture } from "../art/units3d";
  * it has one, else its single image. A building that changes owner (#365)
  * asks again, so it is redrawn in the new colour.
  */
-export function spriteTexture(kind: EntityKind, owner: PlayerId): string {
+export function spriteTexture(
+  kind: EntityKind,
+  owner: PlayerId,
+  upgraded = false,
+): string {
   return entitySheet(kind)
-    ? sheetTexture(kind, owner)
+    ? sheetTexture(kind, owner, upgraded)
     : entityTexture(kind, owner);
 }

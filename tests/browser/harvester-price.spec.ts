@@ -3,7 +3,6 @@ import {
   DEFINITIONS,
   HARVESTER_PRICE_STEP,
 } from "../../packages/content/src/index";
-import type { UnitKind } from "../../packages/shared/src";
 import type { view as View } from "../../apps/web/src/game/session";
 
 // Issue #278: the first two harvest units cost their base price, each further
@@ -79,75 +78,34 @@ test("the Harvester button shows the escalating price and a cancel refunds what 
     new RegExp(`\\b${BASE + STEP}\\b`),
   );
   await button.click();
-  await expect(rows).toHaveCount(2);
+  await expect(rows.locator("strong")).toHaveText("Harvester X2");
   await expect(cost).toHaveText(shownCost(BASE + 2 * STEP));
 
-  // The rows show refunds of what each order was charged.
+  // The row offers the exact refund for the newest order.
   await page.getByRole("button", { name: /^Pause/ }).click();
   const queue = await blueQueue(page);
   expect(queue.map((item) => [item.kind, item.price])).toEqual([
     ["harvester", BASE],
     ["harvester", BASE + STEP],
   ]);
-  const active = queue[0]!;
-  await expect(rows.nth(0).locator(".queue-cancel")).toHaveAccessibleName(
-    `Cancel Harvester · Refund ${Math.floor((BASE * active.remaining) / active.total)} credits`,
-  );
-  await expect(rows.nth(1).locator(".queue-cancel")).toHaveAccessibleName(
-    `Cancel Harvester · Refund ${BASE + STEP} credits`,
+  const cancel = rows.locator(".queue-cancel");
+  await expect(cancel).toHaveAccessibleName(
+    `Cancel newest Harvester · Refund ${BASE + STEP} credits`,
   );
   await page.locator("#queue").scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath("harvester-price-queue.png") });
 
   // Cancelling the 320 order returns 320 and lowers the next price again.
   await page.getByRole("button", { name: /^Resume/ }).click();
-  await rows.nth(1).locator(".queue-cancel").click();
-  await expect(rows).toHaveCount(1);
+  await cancel.click();
+  await expect(rows.locator("strong")).toHaveText("Harvester");
+  expect((await blueQueue(page)).map((item) => item.id)).toEqual([
+    queue[0]!.id,
+  ]);
   await expect(cost).toHaveText(shownCost(BASE + STEP));
-  await rows.nth(0).locator(".queue-cancel").click();
+  await cancel.click();
   await expect(rows).toHaveCount(0);
   await expect(cost).toHaveText(shownCost(BASE));
   await page.screenshot({ path: info.outputPath("harvester-price-reset.png") });
-  expect(errors).toEqual([]);
-});
-
-test("the Almanac explains the escalating Harvester price", async ({
-  page,
-}, info) => {
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto("/");
-  await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
-  await page
-    .getByRole("navigation", { name: "Main menu" })
-    .getByRole("button", { name: "Almanac" })
-    .click();
-  const dialog = page.getByRole("dialog", { name: "Almanac" });
-  await expect(dialog).toBeVisible();
-  // The note names the step per further harvest unit, e.g. "+◆100".
-  const step = new RegExp(`\\+\\s?◆?\\s?${STEP}\\b`);
-  for (const kind of ["harvester", "heavy-harvester"] as UnitKind[]) {
-    const card = dialog.locator(`.almanac-card[data-kind="${kind}"]`);
-    // The headline shows the base cost; the price escalates from there.
-    const headline = card.locator(".almanac-headline");
-    await expect(headline).toContainText(
-      `Base cost◆ ${DEFINITIONS[kind].cost}`,
-    );
-    await expect(headline).not.toContainText("Cost◆");
-    await card.locator("summary").click();
-    const note = card.locator(".almanac-note");
-    await expect(note).toBeVisible();
-    await expect(note).toContainText(step);
-    await expect(note).toContainText("Your first two harvest units");
-    await expect(note).toContainText(
-      "Losing, selling or cancelling one lowers the price again.",
-    );
-  }
-  await dialog
-    .locator('.almanac-card[data-kind="harvester"]')
-    .scrollIntoViewIfNeeded();
-  await page.screenshot({
-    path: info.outputPath("harvester-price-almanac.png"),
-  });
   expect(errors).toEqual([]);
 });

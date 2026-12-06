@@ -39,3 +39,12 @@ export const WEAPON_LABELS: Readonly<Record<WeaponClass, string>> =
 export const ARMOR_LABELS: Readonly<Record<ArmorClass, string>> = Object.freeze(
   { light: "Light", heavy: "Heavy", structure: "Structure" },
 );
+
+/**
+ * Directional armor arcs (#633), in degrees either side of the chassis
+ * heading: the front is within FRONT_ARC_DEGREES of straight ahead, the rear
+ * within REAR_ARC_DEGREES of straight behind, and the sides are the rest.
+ * An angle exactly on a boundary counts as a side.
+ */
+export const FRONT_ARC_DEGREES = 60;
+export const REAR_ARC_DEGREES = 45;

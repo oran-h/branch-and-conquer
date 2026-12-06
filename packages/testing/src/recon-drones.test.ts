@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  DEFINITIONS,
   RECON_COST,
   RECON_ENDURANCE_TICKS,
   RECON_HEALTH,
@@ -70,7 +71,7 @@ function launch(
 
 function place(
   state: GameState,
-  kind: UnitKind | "turret",
+  kind: UnitKind | "turret" | "iron-dome",
   owner: PlayerId,
   tileX: number,
   tileY: number,
@@ -278,7 +279,7 @@ describe("recon sight, camouflage and territory", () => {
   /** A red Sentinel on the drone's path, reloading so it cannot fire at it. */
   function sentinelOnRoute(state: GameState, camouflaged: boolean) {
     const sentinel = place(state, "soldier", 1, 30, 37);
-    sentinel.nextAttack = Number.MAX_SAFE_INTEGER;
+    sentinel.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
     if (camouflaged) sentinel.camouflagedUntil = Number.MAX_SAFE_INTEGER;
     return sentinel;
   }
@@ -351,9 +352,9 @@ describe("recon sight and tunnels", () => {
     inside.order = { type: "idle" };
     inside.tunnel = { id: game.t.id, entry: 0, progress: 0.5 };
     Object.assign(inside, tunnelPoint(game.t.route, 0.5));
-    inside.nextAttack = Number.MAX_SAFE_INTEGER;
+    inside.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
     const above = place(state, "soldier", 1, 27, 12);
-    above.nextAttack = Number.MAX_SAFE_INTEGER;
+    above.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
     state.explored[0].fill(0);
     state.players[0].credits = 1000;
     submitCommand(
@@ -546,7 +547,10 @@ describe("spotting ends with the recon drone's sight", () => {
 
 describe("shooting a recon drone down", () => {
   /** Red guards on both sides of the route, already able to see it. */
-  function guarded(kind: UnitKind | "turret", count: number): GameState {
+  function guarded(
+    kind: UnitKind | "turret" | "iron-dome",
+    count: number,
+  ): GameState {
     const state = battlefield();
     state.explored[1].fill(1);
     for (let i = 0; i < count; i++)
@@ -630,7 +634,7 @@ describe("shooting a recon drone down", () => {
       }
       expect(fired()).toBe(true);
       // The shot was really spent and hit; one Sentinel does not bring it down.
-      expect(sentinel.nextAttack).toBeGreaterThan(state.tick);
+      expect(sentinel.weapon!.nextAttack).toBeGreaterThan(state.tick);
       const recon = state.recons.find((r) => r.owner === scout)!;
       expect(recon).toBeDefined();
       expect(recon.health).toBeLessThan(RECON_HEALTH);
@@ -646,6 +650,58 @@ describe("shooting a recon drone down", () => {
         Math.floor(sentinel.y / 1000) * state.map.width +
         Math.floor(sentinel.x / 1000);
       expect(state.explored[scout][tile]).toBe(0);
+    },
+  );
+
+  // The Iron Dome intercepts drones through the shared interceptor (#474),
+  // so it is eligible against a recon drone too, with the same one reload
+  // window as its other targets, while ordinary cannons stay excluded.
+  it("an Iron Dome beside the route shoots it down and spends its shared reload (#474)", () => {
+    const state = guarded("iron-dome", 1);
+    const dome = state.entities.find((e) => e.kind === "iron-dome")!;
+    dome.construction = 0;
+    submitCommand(state, launch(state, EAST));
+    let shotTick = -1;
+    for (let i = 0; i < 600 && (i === 0 || state.recons.length); i++) {
+      step(state);
+      const shot = state.events.find(
+        (e) => e.type === "intercept" && e.entityId === dome.id,
+      );
+      if (shot && shotTick < 0) shotTick = shot.tick;
+    }
+    expect(shotTick).toBeGreaterThanOrEqual(0);
+    expect(state.events.some((e) => e.type === "recon-down")).toBe(true);
+    expect(dome.weapon!.nextAttack).toBe(
+      shotTick + DEFINITIONS["iron-dome"].weapon!.cooldown,
+    );
+  });
+
+  it("an Iron Dome that is still reloading, or still being built, does not fire", () => {
+    for (const blocked of ["reload", "construction"] as const) {
+      const state = guarded("iron-dome", 1);
+      const dome = state.entities.find((e) => e.kind === "iron-dome")!;
+      // Construction counts down a tick at a time; keep it unfinished for
+      // longer than the whole flight (RECON_ENDURANCE_TICKS).
+      dome.construction =
+        blocked === "construction" ? RECON_ENDURANCE_TICKS * 10 : 0;
+      if (blocked === "reload") dome.weapon!.nextAttack = state.tick + 10_000;
+      submitCommand(state, launch(state, EAST));
+      untilLanded(state);
+      expect(
+        state.events.some((e) => e.type === "intercept"),
+        blocked,
+      ).toBe(false);
+    }
+  });
+
+  it.each(["tank", "artillery"] as const)(
+    "an ordinary cannon (%s) beside the route never fires at it",
+    (kind) => {
+      const state = guarded(kind, 2);
+      submitCommand(state, launch(state, EAST));
+      untilLanded(state);
+      expect(state.events.some((e) => e.type === "intercept")).toBe(false);
+      expect(state.events.some((e) => e.type === "recon-down")).toBe(false);
     },
   );
 

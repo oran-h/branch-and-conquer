@@ -2,20 +2,21 @@ import { TILE, type Entity, type GameState } from "@bac/shared";
 
 /**
  * Recon contacts (#370): an enemy the player observes while it stands on
- * ground the player has not explored. Only a recon drone's live sight can
- * show such a piece (`canObserve`), so the battlefield and the minimap both
- * draw it above their shroud while it is seen, and it disappears with the
- * drone's sight. Exploration itself never changes.
+ * ground outside the player's own sight: unexplored ground in Classic, and
+ * with live sight (#358) any ground out of current sight. Only a recon
+ * drone's live sight can show such a piece (`canObserve`), so the battlefield
+ * and the minimap both draw it above their shroud or fog while it is seen,
+ * and it disappears with the drone's sight. Exploration itself never changes.
  */
 export function isReconContact(
   state: Readonly<GameState>,
   entity: Pick<Entity, "owner" | "x" | "y">,
 ): boolean {
-  const explored = state.explored[0];
-  if (entity.owner === 0 || !explored?.length) return false;
+  const sight = state.liveSight ? state.visible?.[0] : state.explored[0];
+  if (entity.owner === 0 || !sight?.length) return false;
   const tileX = Math.floor(entity.x / TILE),
     tileY = Math.floor(entity.y / TILE);
-  return explored[tileY * state.map.width + tileX] !== 1;
+  return sight[tileY * state.map.width + tileX] !== 1;
 }
 
 /** Flyers sort above the overlay layer (depth 10000), so nothing hides them. */

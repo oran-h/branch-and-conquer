@@ -55,7 +55,8 @@ function drawFittedPortrait(
       }
     }
   }
-  const size = 96;
+  // Match the baked 24° hero cell so PBR portraits are not downscaled first.
+  const size = 128;
   target.width = size;
   target.height = size;
   const dstCtx = context(target);
@@ -81,8 +82,9 @@ export function drawPortrait(
   kind: EntityKind,
   owner: PlayerId,
   canvas: HTMLCanvasElement,
+  upgraded = false,
 ): boolean {
-  const frame = portraitFrame(scene, kind, owner);
+  const frame = portraitFrame(scene, kind, owner, upgraded);
   if (frame) {
     const crop = portraitFrames.get(frame);
     drawFittedPortrait(crop, canvas);

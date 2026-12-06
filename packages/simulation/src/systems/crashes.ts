@@ -10,6 +10,8 @@ import { applyDamage } from "../entities";
 import { distance } from "../geometry";
 import { protectedTunnel } from "../tunnels/protection";
 import { layerOf } from "../targeting";
+import { garrisonDistance } from "../garrisons/state";
+import { damageGarrison } from "../garrisons/damage";
 
 /**
  * A destroyed unit with a `crash` rule (the Attack Helicopter) does not vanish:
@@ -48,6 +50,9 @@ export function resolveWrecks(
   for (const wreck of landed) {
     const crash = DEFINITIONS[wreck.kind].crash;
     if (!crash) continue;
+    for (const building of state.garrisons ?? [])
+      if (garrisonDistance(building, wreck) <= crash.tileRadius * TILE)
+        damageGarrison(state, building, crash.damage);
     for (const entity of state.entities)
       if (
         entity.health > 0 &&

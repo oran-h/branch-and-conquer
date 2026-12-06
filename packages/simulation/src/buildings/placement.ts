@@ -1,4 +1,5 @@
 import { availableInMode } from "@bac/content";
+import { extractorClaim } from "../systems/extraction";
 import {
   TERRAIN_RAMP,
   TICKS_PER_SECOND,
@@ -11,6 +12,7 @@ import {
   type PlayerId,
 } from "@bac/shared";
 import {
+  BUILD_LIMIT,
   BUILD_RADIUS_TILES,
   CONSTRUCTIBLE_KINDS,
   DEFINITIONS,
@@ -33,6 +35,7 @@ import {
 } from "../topography";
 import {
   blockedByStructure,
+  depositAt,
   footprintCovers,
   isBuilding,
   isGroundUnit,
@@ -88,11 +91,19 @@ export function inBuildArea(
 ): boolean {
   const hq = headquarters(state, owner);
   if (!hq) return false;
+  // Exact for square footprints: the tile is covered when some site centre
+  // within BUILD_RADIUS_TILES lies within the largest footprint's half-size
+  // of it. (A radius plus the half-size misses a 3×3 footprint's corners.)
   const home = tileOf(hq),
-    reach =
-      BUILD_RADIUS_TILES +
-      Math.max(...CONSTRUCTIBLE_KINDS.map((kind) => FOOTPRINT[kind]));
-  return Math.hypot(tileX - home.tileX, tileY - home.tileY) <= reach;
+    half = Math.max(...CONSTRUCTIBLE_KINDS.map((kind) => FOOTPRINT[kind]));
+  for (let dy = -half; dy <= half; dy++)
+    for (let dx = -half; dx <= half; dx++)
+      if (
+        Math.hypot(tileX + dx - home.tileX, tileY + dy - home.tileY) <=
+        BUILD_RADIUS_TILES
+      )
+        return true;
+  return false;
 }
 
 /**
@@ -150,6 +161,11 @@ export function siteCheck(
         reason: "Build the Refinery near an active crystal deposit.",
       };
   }
+  // A Crystal Extractor needs a free crystal field in reach (#350).
+  if (kind === "crystal-extractor") {
+    const claim = extractorClaim(state, owner, tileX, tileY);
+    if (!claim.ok) return claim;
+  }
   // Water and rock never belong to anyone (#365); say why the site is
   // refused instead of pointing at territory.
   if (tiles.some(({ x, y }) => !isOwnable(state, x, y)))
@@ -162,9 +178,12 @@ export function siteCheck(
   const owned = tiles.every(
     ({ x, y }) => state.territory?.owner[y * width + x] === owner,
   );
-  const connected = owned ? connectedTerritory(state, owner) : undefined;
+  const islandPort = state.mode === "naval" && kind === "port" && owned;
+  const connected =
+    owned && !islandPort ? connectedTerritory(state, owner) : undefined;
   const onTerritory =
-    !!connected && tiles.every(({ x, y }) => connected[y * width + x] === 1);
+    islandPort ||
+    (!!connected && tiles.every(({ x, y }) => connected[y * width + x] === 1));
   const siteElevation = tileElevation(state, tileX, tileY);
   const withinVantage =
     kind !== "refinery" &&
@@ -180,7 +199,10 @@ export function siteCheck(
   if (withinBuildRadius && !onTerritory && !withinVantage)
     return {
       ok: false,
-      reason: "Build on your territory, connected to your headquarters.",
+      reason:
+        state.mode === "naval" && kind === "port"
+          ? "Secure the island coast with your Sentinels before building a Port."
+          : "Build on your territory, connected to your headquarters.",
     };
   if (kind === "port") {
     // A port needs a river bank, which can be far from home: the player must
@@ -201,7 +223,9 @@ export function siteCheck(
   }
   // New recruits are ordered to the rally tile; a building there would leave
   // them pushing against it forever.
-  const rally = tileOf(hq.rally);
+  const rallies = [hq.rally, ...Object.values(hq.rallyOverrides ?? {})].map(
+    tileOf,
+  );
   const remote =
     kind === "port" || kind === "refinery" || kind === "tunnel-entrance";
   for (const { x, y } of tiles) {
@@ -221,7 +245,7 @@ export function siteCheck(
       return { ok: false, reason: "A trench blocks construction there." };
     if (blockedByStructure(state, x, y))
       return { ok: false, reason: "Another building is in the way." };
-    if (x === rally.tileX && y === rally.tileY)
+    if (rallies.some((rally) => x === rally.tileX && y === rally.tileY))
       return {
         ok: false,
         reason: "Move the rally point before building here.",
@@ -230,21 +254,14 @@ export function siteCheck(
     // nothing can, so it would stay on the map (and count towards the mine
     // limit) without ever being able to trigger.
     // Remote sites must not reveal enemy mines or units. A successful
-    // refinery build clears any enemy mine under its footprint.
+    // remote build clears any enemy mine under its footprint (#831).
     if (
       state.mines.some(
         (m) => m.tileX === x && m.tileY === y && (!remote || m.owner === owner),
       )
     )
       return { ok: false, reason: "Mine occupies this tile." };
-    if (
-      state.map.deposits.some(
-        (d) =>
-          d.amount > 0 &&
-          Math.floor(d.x / TILE) === x &&
-          Math.floor(d.y / TILE) === y,
-      )
-    )
+    if (depositAt(state, x, y))
       return { ok: false, reason: "Crystals are in the way." };
     if (
       state.entities.some((e) => {
@@ -432,6 +449,17 @@ export function buildReadiness(
     return { ok: false, reason: "Naval Warfare supports Port construction." };
   if (!headquarters(state, owner))
     return { ok: false, reason: "Your headquarters is required." };
+  const limit = BUILD_LIMIT[kind];
+  if (
+    limit !== undefined &&
+    state.entities.filter(
+      (e) => e.kind === kind && e.owner === owner && e.health > 0,
+    ).length >= limit
+  )
+    return {
+      ok: false,
+      reason: `You can have only ${limit} ${DEFINITIONS[kind].name}.`,
+    };
   const cooldown = buildCooldownRemaining(state, owner);
   if (cooldown > 0)
     return {

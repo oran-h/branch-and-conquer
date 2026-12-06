@@ -24,7 +24,8 @@ import { weaponDamage } from "../research";
 import { validStrikeTile } from "./airstrikes";
 import { reveal } from "./camouflage";
 import { interceptor } from "./drones";
-import { isExplored } from "./vision";
+import { weaponCooldown } from "./combat-stim";
+import { isVisible } from "./vision";
 
 /**
  * Recon drones (#370). A headquarters ability: the player chooses a route of
@@ -152,9 +153,10 @@ export function resolveRecons(state: GameState): void {
     for (const entity of state.entities) {
       if (recon.health <= 0) break;
       if (entity.owner === recon.owner || !interceptor(state, entity)) continue;
-      // Like any shot, only at what the shooter's side can observe.
+      // Like any shot, only at what the shooter's side can observe: a recon
+      // drone over ground it sees now (#358), or in its own recon's sight.
       if (
-        !isExplored(
+        !isVisible(
           state,
           entity.owner,
           Math.floor(recon.x / TILE),
@@ -163,7 +165,7 @@ export function resolveRecons(state: GameState): void {
         !reconSees(state, entity.owner, recon)
       )
         continue;
-      const range = DEFINITIONS[entity.kind].range;
+      const range = DEFINITIONS[entity.kind].weapon!.range;
       const dx = recon.x - entity.x,
         dy = recon.y - entity.y;
       if (dx * dx + dy * dy > range * range) continue;
@@ -171,7 +173,7 @@ export function resolveRecons(state: GameState): void {
       // Firing at a recon drone gives a camouflaged unit away, like any
       // shot (#321); a recon drone is not a unit, so nothing else would.
       reveal(entity);
-      entity.nextAttack = state.tick + DEFINITIONS[entity.kind].cooldown;
+      entity.weapon!.nextAttack = state.tick + weaponCooldown(state, entity);
       recon.health -= weaponDamage(state, entity);
       state.events.push({
         tick: state.tick,

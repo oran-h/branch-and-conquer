@@ -37,7 +37,7 @@ export function drawIronDomeEffects(
   if (building.kind !== "iron-dome" || building.construction > 0) return;
   const def = DEFINITIONS[building.kind];
   const reduced = reducedMotion?.matches ?? false;
-  const remaining = building.nextAttack - tick;
+  const remaining = building.weapon!.nextAttack - tick;
   const ready = remaining <= 0;
 
   // Radar dish: a flat disc whose width follows a sweep, so it seems to turn.
@@ -57,7 +57,7 @@ export function drawIronDomeEffects(
   g.fillCircle(dishX, dishY - 8, 1.8);
 
   // Launch flash at the tubes' mouths.
-  const age = def.cooldown - remaining;
+  const age = def.weapon!.cooldown - remaining;
   if (age >= 0 && age < FLASH_TICKS) {
     const mouth = muzzle(building.kind, x, y, building.facing)!;
     const fade = (FLASH_TICKS - age) / FLASH_TICKS;

@@ -5,11 +5,11 @@ import {
   type SupplyDrop,
 } from "@bac/shared";
 import { HEALING_CRATE, SUPPLY_DROP } from "@bac/content";
-import { isExplored, supplyDropKind } from "@bac/simulation";
+import { isVisible, supplyDropKind } from "@bac/simulation";
 
 /**
  * How a crate ended. A capture keeps the crate's tile, since under fog of war
- * its message depends on whether Blue has explored that tile.
+ * its message depends on whether Blue sees that tile.
  */
 export type SupplyDropOutcome =
   | {
@@ -70,7 +70,7 @@ export class SupplyDropOutcomes {
 /**
  * The status text for an outcome, from Blue's observation (`observe(state,
  * 0)`). Blue's own capture names the reward. Red's capture names Red only if
- * Blue has explored the crate's tile, as the hold itself was shown only then;
+ * Blue sees the crate's tile (#358), as the hold itself is shown only then;
  * otherwise Blue learns just that the public crate is gone.
  */
 export function supplyOutcomeText(
@@ -81,7 +81,7 @@ export function supplyOutcomeText(
   if (outcome.owner === 0 && outcome.healing)
     return `Healing crate captured: +${HEALING_CRATE.amount} health nearby`;
   if (outcome.owner === 0) return `Supply captured: +${SUPPLY_DROP.reward}`;
-  return isExplored(observed, 0, outcome.tileX, outcome.tileY)
+  return isVisible(observed, 0, outcome.tileX, outcome.tileY)
     ? "Red captured the supply crate"
     : "Supply crate claimed";
 }

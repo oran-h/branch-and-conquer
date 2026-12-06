@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { tileCenter } from "../../packages/content/src/index";
+import {
+  HARVEST_AMOUNT,
+  HARVEST_CAPACITY,
+  HARVEST_TICKS,
+  tileCenter,
+} from "../../packages/content/src/index";
 import type {
   BattleEvent,
   EntityKind,
@@ -309,4 +314,67 @@ describe("event feed and fog of war", () => {
     expect(site.construction).toBe(0);
     expect(feed.visible(state.tick)).toEqual([]);
   });
+});
+
+describe("low crystal notices", () => {
+  it("warns at two loads remaining after a real pickup, once per feed session", () => {
+    const { state, feed } = quiet();
+    const deposit = state.map.deposits[0]!;
+    const harvester = spawnEntity(state, "harvester", 0, deposit);
+    harvester.order = { type: "harvest", depositId: deposit.id };
+    deposit.amount = 2 * HARVEST_CAPACITY + 2 * HARVEST_AMOUNT;
+
+    const pickup = () => {
+      harvester.harvestProgress = HARVEST_TICKS - 1;
+      tick(state, feed);
+    };
+
+    pickup();
+    expect(feed.history()).toEqual([]);
+    pickup();
+    expect(deposit.amount).toBe(2 * HARVEST_CAPACITY);
+    expect(feed.history()).toMatchObject([
+      {
+        kind: "crystal-low",
+        text: "Crystal patch nearly depleted",
+        at: { x: deposit.x, y: deposit.y },
+      },
+    ]);
+    pickup();
+    expect(feed.history()).toHaveLength(1);
+
+    feed.reset();
+    tick(state, feed);
+    pickup();
+    expect(feed.history()).toHaveLength(1);
+  });
+
+  it.each(["enemy", "hidden", "empty", "salvage", "no pickup"] as const)(
+    "does not warn for %s",
+    (scenario) => {
+      const { state, feed } = quiet(scenario !== "hidden");
+      const deposit = state.map.deposits.find((deposit) =>
+        scenario === "hidden"
+          ? !pointExplored(state, 0, deposit)
+          : pointExplored(state, 0, deposit),
+      )!;
+      const source = state.entities.find((entity) => entity.owner === 0)!;
+      deposit.amount = scenario === "empty" ? 0 : HARVEST_AMOUNT;
+      if (scenario === "salvage") deposit.salvage = true;
+      if (scenario !== "no pickup") {
+        state.events = [
+          {
+            type: "crystal-pickup",
+            tick: state.tick - 1,
+            owner: scenario === "enemy" ? 1 : 0,
+            entityId: source.id,
+            from: source,
+            to: deposit,
+          },
+        ];
+      }
+      feed.record(observe(state, 0));
+      expect(feed.history()).toEqual([]);
+    },
+  );
 });

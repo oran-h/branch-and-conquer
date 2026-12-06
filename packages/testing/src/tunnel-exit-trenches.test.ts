@@ -1,0 +1,117 @@
+import { describe, expect, it } from "vitest";
+import type { PlayerId } from "@bac/shared";
+import { tileCenter, tunnelLength } from "@bac/content";
+import {
+  hashState,
+  restore,
+  serialize,
+  spawnEntity,
+  submitCommand,
+} from "@bac/simulation";
+import { advance } from "./index";
+import { entrant, tunnelGame } from "./tunnel-fixtures";
+
+const CARDINAL = [
+  [1, 0],
+  [0, 1],
+  [-1, 0],
+  [0, -1],
+] as const;
+const DIAGONAL = [
+  [1, 1],
+  [-1, 1],
+  [-1, -1],
+  [1, -1],
+] as const;
+
+function trenchesAround(
+  g: ReturnType<typeof tunnelGame>,
+  tile: { tileX: number; tileY: number },
+  owner: PlayerId,
+  offsets: readonly (readonly [number, number])[],
+) {
+  for (const [dx, dy] of offsets)
+    g.s.trenches.push({
+      owner,
+      tileX: tile.tileX + dx,
+      tileY: tile.tileY + dy,
+    });
+}
+
+describe("tunnel exits blocked by trenches (#826)", () => {
+  it("leaves through a diagonal tile when enemy trenches cover every side of the exit", () => {
+    const g = tunnelGame(),
+      a = entrant(g, 0, 0);
+    trenchesAround(g, g.end, 1, CARDINAL);
+    expect(submitCommand(g.s, a.command).ok).toBe(true);
+    advance(g.s, 200);
+    expect(a.unit.tunnel).toBeUndefined();
+    expect(a.unit.order.type).toBe("idle");
+    const tileX = Math.floor(a.unit.x / 1000),
+      tileY = Math.floor(a.unit.y / 1000);
+    expect(Math.abs(tileX - g.end.tileX)).toBe(1);
+    expect(Math.abs(tileY - g.end.tileY)).toBe(1);
+  });
+
+  it("steps into the unit's own trench next to its own exit", () => {
+    const g = tunnelGame(),
+      a = entrant(g, 0, 0);
+    trenchesAround(g, g.end, 0, [...CARDINAL, ...DIAGONAL]);
+    expect(submitCommand(g.s, a.command).ok).toBe(true);
+    advance(g.s, 200);
+    expect(a.unit.tunnel).toBeUndefined();
+    expect(
+      Math.abs(Math.floor(a.unit.x / 1000) - g.end.tileX) +
+        Math.abs(Math.floor(a.unit.y / 1000) - g.end.tileY),
+    ).toBe(1);
+  });
+
+  it("turns back and leaves at its entry when the far exit is sealed on all sides", () => {
+    const g = tunnelGame(),
+      a = entrant(g, 0, 0);
+    trenchesAround(g, g.end, 1, [...CARDINAL, ...DIAGONAL]);
+    expect(submitCommand(g.s, a.command).ok).toBe(true);
+    advance(g.s, 60);
+    expect(a.unit.tunnel).toBeDefined();
+    const copy = restore(serialize(g.s));
+    advance(g.s, 300);
+    advance(copy, 300);
+    expect(hashState(copy)).toBe(hashState(g.s));
+    expect(a.unit.tunnel).toBeUndefined();
+    expect(a.unit.order.type).toBe("idle");
+    expect(
+      Math.abs(Math.floor(a.unit.x / 1000) - g.start.tileX),
+    ).toBeLessThanOrEqual(1);
+  });
+
+  it("keeps using a side tile when only the corners have trenches", () => {
+    const g = tunnelGame(),
+      a = entrant(g, 0, 0);
+    trenchesAround(g, g.end, 1, DIAGONAL);
+    expect(submitCommand(g.s, a.command).ok).toBe(true);
+    advance(g.s, 200);
+    expect(a.unit.tunnel).toBeUndefined();
+    expect(
+      Math.abs(Math.floor(a.unit.x / 1000) - g.end.tileX) +
+        Math.abs(Math.floor(a.unit.y / 1000) - g.end.tileY),
+    ).toBe(1);
+  });
+
+  it("waits at an exit where the only free tiles hold units, as before", () => {
+    const g = tunnelGame(),
+      a = entrant(g, 0, 0);
+    trenchesAround(g, g.end, 1, [...CARDINAL.slice(1), ...DIAGONAL]);
+    const [dx, dy] = CARDINAL[0];
+    const blocker = spawnEntity(
+      g.s,
+      "harvester",
+      0,
+      tileCenter(g.end.tileX + dx, g.end.tileY + dy),
+    );
+    blocker.order = { type: "idle" };
+    expect(submitCommand(g.s, a.command).ok).toBe(true);
+    advance(g.s, 200);
+    expect(a.unit.tunnel?.progress).toBe(tunnelLength(g.t.route));
+    expect(a.unit.tunnel?.entry).toBe(0);
+  });
+});

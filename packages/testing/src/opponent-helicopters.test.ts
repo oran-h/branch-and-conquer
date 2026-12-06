@@ -83,8 +83,10 @@ describe("what the opponent produces", () => {
     expect(produced(battlefield(FIRST_HELICOPTER_TICK, army))).toEqual([
       "aircraft",
     ]);
+    // Before then it buys an ordinary unit: with the player's three
+    // Sentinels in sight, that is an Attack Dog (#423).
     expect(produced(battlefield(FIRST_HELICOPTER_TICK - 20, army))).toEqual([
-      "soldier",
+      "attack-dog",
     ]);
   });
 

@@ -1,8 +1,18 @@
-import { availableInMode } from "@bac/content";
+import { freezeShotCheck } from "../systems/freeze-shot";
+import { ambushCheck } from "../systems/ambush";
+import { availableInMode, SCATTERED_AIRSTRIKE_COST } from "@bac/content";
+import {
+  validateGarrisonEntry,
+  validateGarrisonExit,
+} from "../garrisons/entry";
+import { validateGarrisonAttack } from "../garrisons/combat";
+import { countGarrisonOccupants } from "../garrisons/state";
+import { validateStim } from "../systems/combat-stim";
 import { orderTargetCheck } from "../target-rules";
 import {
   TILE,
   type CommandResult,
+  isSniperTargetPriority,
   type GameCommand,
   type GameState,
   type Point,
@@ -15,19 +25,31 @@ import {
   isDroneTarget,
   isHarvester,
   isUnitKind,
-  producerKindOf,
+  canMove,
+  producerSupports,
 } from "@bac/content";
-import { validateRally } from "./rally";
+import { validateClearRally, validateRally } from "./rally";
 import { isProducer, queuedUnits } from "./producers";
+import { hasScout, SCOUT_LIMIT_REASON } from "./scout-production";
 import { availableCredits } from "./available-credits";
 import { productionPrice } from "../production-price";
 import { validateMine } from "../systems/mines";
-import { validateTrench } from "../systems/trenches";
-import { airstrikeAvailability, validStrikeTile } from "../systems/airstrikes";
+import { validateTrench, validateFillTrench } from "../systems/trenches";
+import {
+  airstrikeAvailability,
+  validScatteredTargets,
+  validStrikeTile,
+} from "../systems/airstrikes";
 import { baseBlastAvailability } from "../systems/base-blast";
 import { droneAvailability, droneTargetExplored } from "../systems/drones";
 import { reconAvailability, validRoute } from "../systems/recon";
-import { escortTarget } from "../entities";
+import { canHoldPosition, escortTarget } from "../entities";
+import { LABORATORY_COMMANDS } from "../laboratory";
+import { sandboxBlocksRedCommand, validateSandboxSettings } from "../sandbox";
+import { validateCapture } from "../systems/engineering";
+import { validateInfiltrate } from "../systems/infiltration";
+import { validateSmokeScreen } from "../systems/smoke";
+import { validateIronCurtain } from "../systems/iron-curtain";
 import { placementCheck } from "../buildings/placement";
 import { validateCancelBuild } from "../buildings/construction";
 import { isUnit } from "../buildings/occupancy";
@@ -44,6 +66,12 @@ import { sameBattlefield } from "../layers";
 import { protectedTunnel } from "../tunnels/protection";
 import { validatePatrol } from "./patrol";
 import { validateReturnCargo } from "./return-cargo";
+import { validateStorm } from "../systems/storms";
+import { validateRearm } from "./rearm";
+import { validateBoard, validateUnload } from "./transport";
+import { validateEnterRepairDepot } from "./repair-depot";
+import { countTransportPassengers } from "../systems/passengers";
+import { countRepairDepotOccupants } from "../systems/repair-depot";
 import { validateCamouflage } from "../systems/camouflage";
 import { depositKnownOpenTo } from "../systems/territory";
 import {
@@ -51,6 +79,7 @@ import {
   validateCableCarBoarding,
 } from "../systems/cable-car";
 import { validateClearObstacle } from "../systems/clearing";
+import { validateBuildPontoon } from "../systems/pontoons";
 
 export function validateCommand(
   state: GameState,
@@ -64,33 +93,62 @@ export function validateCommand(
   const fields: Record<string, string[]> = {
     "build-tunnel": ["start", "end"],
     "enter-tunnel": ["entityIds", "entranceId"],
+    "set-ambush": ["entityIds", "center"],
+    "cancel-ambush": ["entityIds"],
     produce: ["headquartersId", "kind"],
     "place-mine": ["sentinelId"],
+    "combat-stim": ["entityIds"],
     "dig-trench": ["sentinelId", "tileX", "tileY"],
+    "fill-trench": ["sentinelId", "tileX", "tileY"],
+    "scattered-airstrike": ["headquartersId", "targets"],
     airstrike: ["headquartersId", "tileX", "tileY"],
+    "smoke-screen": ["headquartersId", "tileX", "tileY"],
+    "iron-curtain": ["headquartersId", "tileX", "tileY"],
+    "storm-strike": ["beaconId", "tileX", "tileY"],
     "launch-drone": ["headquartersId", "tileX", "tileY"],
     "launch-recon": ["headquartersId", "route"],
     research: ["headquartersId", "upgrade"],
     scan: ["headquartersId"],
     "base-blast": ["headquartersId"],
     cancel: ["headquartersId", "productionId"],
+    "reorder-production": [
+      "headquartersId",
+      "productionId",
+      "adjacentId",
+      "direction",
+    ],
     build: ["buildingKind", "tileX", "tileY"],
     "cancel-build": ["buildingId"],
+    "sniper-priority": ["buildingId", "priority"],
     repair: ["buildingId"],
-    "set-rally": ["headquartersId", "destination"],
-    move: ["entityIds", "destination", "queued"],
-    "attack-move": ["entityIds", "destination", "queued"],
+    "set-rally": ["headquartersId", "destination", "category"],
+    "clear-rally": ["headquartersId", "category"],
+    move: ["entityIds", "destination", "lineEnd", "queued"],
+    "attack-move": ["entityIds", "destination", "lineEnd", "queued"],
     patrol: ["entityIds", "destination"],
     attack: ["entityIds", "targetId"],
+    "freeze-shot": ["trooperId", "targetId"],
     escort: ["entityIds", "targetId"],
     harvest: ["entityIds", "depositId"],
     "clear-obstacle": ["entityIds", "tileX", "tileY"],
+    "build-pontoon": ["entityIds", "tileX", "tileY"],
     "return-cargo": ["harvesterId"],
+    board: ["entityIds", "transportId"],
+    "enter-repair-depot": ["entityIds", "depotId"],
+    "enter-garrison": ["entityIds", "garrisonId"],
+    capture: ["entityIds", "buildingId"],
+    infiltrate: ["entityIds", "refineryId"],
+    "attack-garrison": ["entityIds", "garrisonId"],
+    "exit-garrison": ["garrisonId"],
+    unload: ["entityIds"],
+    rearm: ["entityIds"],
     stop: ["entityIds"],
+    "hold-position": ["entityIds"],
     sell: ["entityIds"],
     "upgrade-unit": ["upgrade", "entityIds"],
     camouflage: ["entityIds"],
     "board-cable-car": ["entityIds", "station"],
+    "sandbox-settings": ["opponent", "unlimitedCredits", "revealMap"],
   };
   const requiredFields: Record<string, string[]> = {
     move: ["entityIds", "destination"],
@@ -118,15 +176,81 @@ export function validateCommand(
     return { ok: false, reason: "Invalid player or command tick." };
   if (state.commands.length >= 512)
     return { ok: false, reason: "Command queue is full." };
+  if (sandboxBlocksRedCommand(state, c))
+    return {
+      ok: false,
+      reason: "Red plans nothing while the Sandbox opponent is Off or Passive.",
+    };
+  if (
+    state.mode === "laboratory" &&
+    !LABORATORY_COMMANDS.has(c.type as GameCommand["type"])
+  )
+    return {
+      ok: false,
+      reason: "The combat laboratory only takes movement and attack orders.",
+    };
+  if (c.type === "sandbox-settings") return validateSandboxSettings(state, c);
+  if (c.type === "freeze-shot")
+    return freezeShotCheck(state, c.playerId, c.trooperId, c.targetId);
+  if (c.type === "capture")
+    return validateCapture(state, c.playerId, c.entityIds, c.buildingId);
+  if (c.type === "infiltrate")
+    return validateInfiltrate(state, c.playerId, c.entityIds, c.refineryId);
+  if (c.type === "enter-garrison")
+    return validateGarrisonEntry(state, c.playerId, c.entityIds, c.garrisonId);
+  if (c.type === "attack-garrison")
+    return validateGarrisonAttack(state, c.playerId, c.entityIds, c.garrisonId);
+  if (c.type === "exit-garrison")
+    return validateGarrisonExit(state, c.playerId, c.garrisonId);
+  if (c.type === "set-ambush" || c.type === "cancel-ambush")
+    return ambushCheck(
+      state,
+      c.playerId,
+      c.entityIds,
+      c.type === "set-ambush" ? c.center : undefined,
+      c.type === "cancel-ambush",
+    );
   if (c.type === "build-tunnel")
     return tunnelQuote(state, c.playerId, c.start, c.end);
   if (c.type === "enter-tunnel")
     return validateTunnelEntry(state, c.playerId, c.entityIds, c.entranceId);
+  if (c.type === "scattered-airstrike") {
+    if (!validScatteredTargets(state, c.targets))
+      return {
+        ok: false,
+        reason: "Choose three distinct tiles within a 7×7 area.",
+      };
+    return airstrikeAvailability(
+      state,
+      c.playerId,
+      c.headquartersId,
+      true,
+      SCATTERED_AIRSTRIKE_COST,
+    );
+  }
+  if (c.type === "smoke-screen")
+    return validateSmokeScreen(
+      state,
+      c.playerId,
+      c.headquartersId,
+      c.tileX,
+      c.tileY,
+    );
+  if (c.type === "iron-curtain")
+    return validateIronCurtain(
+      state,
+      c.playerId,
+      c.headquartersId,
+      c.tileX,
+      c.tileY,
+    );
   if (c.type === "airstrike") {
     if (!validStrikeTile(state, c.tileX, c.tileY))
       return { ok: false, reason: "Choose a tile inside the battlefield." };
     return airstrikeAvailability(state, c.playerId, c.headquartersId);
   }
+  if (c.type === "storm-strike")
+    return validateStorm(state, c.playerId, c.beaconId, c.tileX, c.tileY);
   if (c.type === "launch-recon") {
     if (!validRoute(state, c.route))
       return {
@@ -156,6 +280,7 @@ export function validateCommand(
   if (c.type === "base-blast")
     return baseBlastAvailability(state, c.playerId, c.headquartersId);
   if (c.type === "set-rally") return validateRally(state, c);
+  if (c.type === "clear-rally") return validateClearRally(state, c);
   if (c.type === "build")
     return placementCheck(state, c.playerId, c.buildingKind, c.tileX, c.tileY);
   if (c.type === "cancel-build")
@@ -163,8 +288,33 @@ export function validateCommand(
   if (c.type === "repair") return repairCheck(state, c.playerId, c.buildingId);
   if (c.type === "place-mine")
     return validateMine(state, c.playerId, c.sentinelId);
+  if (c.type === "sniper-priority") {
+    const tower = state.entities.find((e) => e.id === c.buildingId);
+    if (
+      !tower ||
+      tower.kind !== "sniper-tower" ||
+      tower.owner !== c.playerId ||
+      tower.health <= 0
+    )
+      return { ok: false, reason: "Select your Sniper Tower." };
+    return isSniperTargetPriority(c.priority)
+      ? { ok: true }
+      : { ok: false, reason: "Invalid Sniper Tower target priority." };
+  }
+  if (c.type === "place-mine")
+    return validateMine(state, c.playerId, c.sentinelId);
+  if (c.type === "combat-stim")
+    return validateStim(state, c.playerId, c.entityIds);
   if (c.type === "dig-trench")
     return validateTrench(state, c.playerId, c.sentinelId, c.tileX, c.tileY);
+  if (c.type === "fill-trench")
+    return validateFillTrench(
+      state,
+      c.playerId,
+      c.sentinelId,
+      c.tileX,
+      c.tileY,
+    );
   if (c.type === "sell") return validateSell(state, c.playerId, c.entityIds);
   if (c.type === "upgrade-unit")
     return validateUnitUpgrade(state, c.playerId, c.upgrade, c.entityIds);
@@ -172,6 +322,16 @@ export function validateCommand(
     return validateCamouflage(state, c.playerId, c.entityIds);
   if (c.type === "board-cable-car")
     return validateCableCarBoarding(state, c.playerId, c.station, c.entityIds);
+  if (c.type === "unload")
+    return validateUnload(state, c.playerId, c.entityIds);
+  if (c.type === "board")
+    return validateBoard(state, c.playerId, c.entityIds, c.transportId);
+  if (c.type === "enter-repair-depot")
+    return validateEnterRepairDepot(state, c.playerId, c.entityIds, c.depotId);
+  if (c.type === "rearm") {
+    const result = validateRearm(state, c.playerId, c.entityIds);
+    return result.ok ? { ok: true } : { ok: false, reason: result.reason };
+  }
   if (c.type === "return-cargo") {
     const result = validateReturnCargo(state, c.playerId, c.harvesterId);
     return result.ok ? { ok: true } : result;
@@ -184,13 +344,49 @@ export function validateCommand(
       c.tileX,
       c.tileY,
     );
-  if (c.type === "produce" || c.type === "cancel") {
+  if (c.type === "build-pontoon")
+    return validateBuildPontoon(
+      state,
+      c.playerId,
+      c.entityIds,
+      c.tileX,
+      c.tileY,
+    );
+  if (
+    c.type === "produce" ||
+    c.type === "cancel" ||
+    c.type === "reorder-production"
+  ) {
     // The command field is `headquartersId`, but a port trains units too.
     const hq = state.entities.find((e) => e.id === c.headquartersId);
     if (!hq || hq.owner !== c.playerId || !isProducer(hq))
       return { ok: false, reason: "Select your headquarters." };
     if (hq.construction > 0)
       return { ok: false, reason: "It is still being built." };
+
+    if (c.type === "reorder-production") {
+      if (hq.kind !== "headquarters")
+        return {
+          ok: false,
+          reason: "Only headquarters queues can be reordered.",
+        };
+
+      if (
+        !Number.isSafeInteger(c.productionId) ||
+        !Number.isSafeInteger(c.adjacentId)
+      )
+        return { ok: false, reason: "Invalid production item." };
+
+      const index = hq.queue.findIndex((item) => item.id === c.productionId);
+      const otherIndex = hq.queue.findIndex((item) => item.id === c.adjacentId);
+
+      return index >= 1 &&
+        otherIndex >= 1 &&
+        ((c.direction === "up" && otherIndex === index - 1) ||
+          (c.direction === "down" && otherIndex === index + 1))
+        ? { ok: true }
+        : { ok: false, reason: "Queued units are no longer adjacent." };
+    }
     if (c.type === "cancel") {
       if (Object.hasOwn(c, "productionId"))
         return Number.isSafeInteger(c.productionId) &&
@@ -210,7 +406,7 @@ export function validateCommand(
         ok: false,
         reason: "This unit is unavailable in Naval Warfare.",
       };
-    if (producerKindOf(c.kind) !== hq.kind)
+    if (!producerSupports(c.kind, hq.kind, state.mode))
       return {
         ok: false,
         reason:
@@ -221,6 +417,12 @@ export function validateCommand(
     const pending = state.commands.filter(
       (cmd) => cmd.type === "produce" && cmd.playerId === c.playerId,
     );
+    if (
+      c.kind === "scout" &&
+      (hasScout(state, c.playerId) ||
+        pending.some((cmd) => cmd.type === "produce" && cmd.kind === "scout"))
+    )
+      return { ok: false, reason: SCOUT_LIMIT_REASON };
     const pendingHere = pending.filter(
       (cmd) => cmd.type === "produce" && cmd.headquartersId === hq.id,
     );
@@ -238,6 +440,9 @@ export function validateCommand(
     if (
       state.entities.filter((e) => e.owner === c.playerId && isUnit(e)).length +
         countCableCarPassengers(state, c.playerId) +
+        countTransportPassengers(state, c.playerId) +
+        countRepairDepotOccupants(state, c.playerId) +
+        countGarrisonOccupants(state, c.playerId) +
         queuedUnits(state, c.playerId) +
         pending.length >=
       POPULATION_LIMIT
@@ -253,6 +458,7 @@ export function validateCommand(
       "escort",
       "harvest",
       "stop",
+      "hold-position",
       "patrol",
     ].includes(c.type as string)
   )
@@ -267,12 +473,17 @@ export function validateCommand(
   const units = c.entityIds.map((id) =>
     state.entities.find((e) => e.id === id),
   );
-  if (units.some((e) => !e || e.owner !== c.playerId || !isUnit(e)))
+  if (units.some((e) => !e || e.owner !== c.playerId || !canMove(e.kind)))
     return { ok: false, reason: "Orders require your own units." };
   if (units.some((e) => e?.tunnel))
     return {
       ok: false,
       reason: "Underground units automatically continue to the opposite exit.",
+    };
+  if (c.type === "hold-position" && !units.some((e) => e && canHoldPosition(e)))
+    return {
+      ok: false,
+      reason: "Select combat units (excluding UAVs) to hold position.",
     };
   if (
     c.type === "escort" &&
@@ -306,6 +517,22 @@ export function validateCommand(
       p.y >= state.map.height * TILE
     )
       return { ok: false, reason: "Destination is outside the battlefield." };
+    if (c.type !== "patrol" && c.lineEnd !== undefined) {
+      const end = c.lineEnd as Point | undefined;
+      if (
+        !end ||
+        !Number.isSafeInteger(end.x) ||
+        !Number.isSafeInteger(end.y) ||
+        end.x < 0 ||
+        end.y < 0 ||
+        end.x >= state.map.width * TILE ||
+        end.y >= state.map.height * TILE
+      )
+        return {
+          ok: false,
+          reason: "Line deployment endpoint is outside the battlefield.",
+        };
+    }
     if (c.type === "patrol") return validatePatrol(state, units, p);
   }
   if (c.type === "attack") {
@@ -363,8 +590,13 @@ export function validateCommand(
           d.id === c.depositId &&
           d.amount > 0 &&
           // A salvage pile exists only where the player has explored, so an
-          // order on a hidden pile is refused like a missing deposit.
-          (!d.salvage || pointExplored(state, player, d)),
+          // order on a hidden pile is refused like a missing deposit. With
+          // live sight a pile is known once seen (#358): it appears where a
+          // Harvester was destroyed, so an unseen one would give that away.
+          (!d.salvage ||
+            (state.liveSight
+              ? state.rememberedDeposits[player].some((m) => m.id === d.id)
+              : pointExplored(state, player, d))),
       )
     )
       return {

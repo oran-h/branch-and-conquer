@@ -1,0 +1,75 @@
+/* "Next step" cue (#607): upper-left, between the objective and the
+   event feed, styled like the feed. Only the panel itself takes input. */
+.next-steps {
+  pointer-events: auto;
+  width: 230px;
+  max-width: 100%;
+  padding: 6px 4px 5px;
+  border: 1px solid #d0dec52a;
+  border-left: 3px solid #d4a62a;
+  background: #14251dde;
+  border-radius: 3px;
+}
+.next-steps[hidden] {
+  display: none;
+}
+.next-steps-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 3px 4px;
+}
+.next-steps-heading h2 {
+  font-size: 9px;
+  letter-spacing: 2px;
+  font-weight: 600;
+  color: #e6bc47;
+  margin: 0;
+}
+.next-steps-hide {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #bac7b0;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+.next-steps-hide:hover,
+.next-steps-hide:focus-visible {
+  color: #f0f4e8;
+  background: #ffffff18;
+}
+.next-steps-heading h2 {
+  flex: 1;
+}
+.next-steps-progress {
+  margin-right: 4px;
+  font-size: 9px;
+  color: #8ea081;
+  font-variant-numeric: tabular-nums;
+}
+.next-steps-cue {
+  margin: 0;
+  padding: 0 4px;
+  font-size: 11px;
+  line-height: 1.3;
+  color: #bac7b0;
+}
+.next-steps-cue strong {
+  display: block;
+  font-weight: 600;
+  color: #f0f4e8;
+}
+/* Screen-reader announcement of a new cue. It sits outside the panel, so it
+   exists before the panel appears and the first announcement is not lost. */
+.next-steps-announce {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

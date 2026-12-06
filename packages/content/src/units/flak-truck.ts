@@ -15,11 +15,8 @@ export const flakTruckDefinition: UnitDefinition = {
   health: 160,
   cost: 160,
   buildTicks: 140,
-  speed: 105,
+  movement: { speed: 105 },
   radius: 240,
-  damage: 25,
-  range: 5000,
-  cooldown: 10,
   // Sight covers full weapon reach plus target radii and tile diagonal
   // (range + 1500, matching Turret, Tank, Medic, and Sniper Tower).
   vision: 6500,
@@ -27,6 +24,6 @@ export const flakTruckDefinition: UnitDefinition = {
   armor: "light",
   // Rapid autocannon/flak burst: full damage vs. light flyers and participates
   // in Strike Drone interception alongside Turrets.
-  weapon: "rifle",
+  weapon: { class: "rifle", damage: 25, range: 5000, cooldown: 10 },
   targets: ["air"],
 };

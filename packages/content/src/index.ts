@@ -7,6 +7,7 @@ import {
 import { TARGET_RULES } from "./targets";
 import { SPLASH } from "./splash";
 import { TERRITORY, validateTerritory } from "./territory";
+import { REPAIR_STATIONS, validateRepairStations } from "./repair-stations";
 import { createBattlefield } from "./maps/verdant-divide";
 import { BATTLEFIELDS } from "./maps";
 import {
@@ -18,6 +19,7 @@ validateDefinitions(DEFINITIONS);
 validateTargetRules(DEFINITIONS, TARGET_RULES);
 validateSplash(DEFINITIONS, SPLASH);
 validateTerritory(TERRITORY);
+validateRepairStations(DEFINITIONS, REPAIR_STATIONS);
 for (const [id, sites] of Object.entries(SUPPLY_SITES)) {
   const map = BATTLEFIELDS[id as keyof typeof BATTLEFIELDS].create();
   validateSupplySites(map, sites.region, sites.headquarters);
@@ -34,12 +36,15 @@ export {
 export {
   UNIT_KINDS,
   canAttack,
+  canMove,
   cargoCapacity,
   domainOf,
+  hasWeapon,
   isHarvester,
   isUnitKind,
   producerKindOf,
 } from "./units";
+export { THIEF_STEAL_CAP, THIEF_STEAL_PERCENT, thiefTake } from "./units/thief";
 export { validateDefinitions, validateSplash, validateTargetRules };
 export { tileCenter } from "./coordinates";
 export { createBattlefield };
@@ -68,18 +73,47 @@ export {
 export * from "./rules";
 export { harvestPrice } from "./harvester-price";
 export * from "./airstrikes";
+export * from "./storm";
+export * from "./smoke";
+export * from "./iron-curtain";
+export * from "./weather";
+export * from "./crippled";
 export * from "./scan";
 export * from "./base-blast";
 export * from "./drones";
 export * from "./recon";
 export * from "./buildings";
 export * from "./healing";
+export * from "./pontoons";
+export * from "./repair-stations";
 export * from "./tunnels";
 export * from "./targets";
+export * from "./rally-categories";
 export * from "./splash";
 export * from "./upgrades";
+export * from "./combat-stim";
 export * from "./unit-upgrades";
 export * from "./damage";
 export * from "./survival";
+export * from "./laboratory";
 export * from "./supply-drops";
+export * from "./ambush";
+export * from "./openings";
 export * from "./territory";
+export * from "./garrisons";
+
+export {
+  FREEZE_TICKS,
+  FREEZE_IMMUNITY_TICKS,
+  FREEZE_COOLDOWN_TICKS,
+  FREEZE_FLIGHT_TICKS,
+  FREEZE_RANGE,
+} from "./units/cryo-trooper";
+
+export {
+  FLAME_HALF_ANGLE,
+  FLAME_BURN_TICKS,
+  FLAME_BURN_INTERVAL,
+  FLAME_BURN_DAMAGE,
+} from "./units/flame-trooper";
+export { REPAIR_DEPOT } from "./units/repair-depot";

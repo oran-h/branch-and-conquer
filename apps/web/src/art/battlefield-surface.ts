@@ -322,43 +322,72 @@ function waterAndBridges(
   c.lineJoin = "round";
   c.lineCap = "round";
 
-  // Pass 1: Organic wet-mud & gravel riverbanks (feathered earth -> dark damp mud)
-  if (scene.textures.exists(PBR_DIRT_MUD)) {
-    const img = scene.textures
-      .get(PBR_DIRT_MUD)
-      .getSourceImage() as HTMLImageElement;
-    const pat = c.createPattern(img, "repeat");
-    if (pat) {
-      pat.setTransform(new DOMMatrix().scale(190 / img.width));
-      c.save();
-      c.strokeStyle = pat;
-      c.lineWidth = 30;
-      c.globalAlpha = 0.72;
-      c.stroke(waterPath);
-      c.restore();
-    }
-  }
-  c.strokeStyle = "rgba(54, 48, 34, 0.78)";
-  c.lineWidth = 14;
-  c.stroke(waterPath);
+  const isCoastal = map.id === "tidal-reach";
 
-  // Pass 2: Deep natural river water fill clipped cleanly inside the smoothed contour
+  // Pass 1: Organic wet-mud riverbanks or warm coastal sand/shingle beach collar
+  if (isCoastal) {
+    c.strokeStyle = "rgba(188, 170, 128, 0.72)";
+    c.lineWidth = 34;
+    c.stroke(waterPath);
+    c.strokeStyle = "rgba(118, 108, 82, 0.78)";
+    c.lineWidth = 14;
+    c.stroke(waterPath);
+  } else {
+    if (scene.textures.exists(PBR_DIRT_MUD)) {
+      const img = scene.textures
+        .get(PBR_DIRT_MUD)
+        .getSourceImage() as HTMLImageElement;
+      const pat = c.createPattern(img, "repeat");
+      if (pat) {
+        pat.setTransform(new DOMMatrix().scale(190 / img.width));
+        c.save();
+        c.strokeStyle = pat;
+        c.lineWidth = 30;
+        c.globalAlpha = 0.72;
+        c.stroke(waterPath);
+        c.restore();
+      }
+    }
+    c.strokeStyle = "rgba(54, 48, 34, 0.78)";
+    c.lineWidth = 14;
+    c.stroke(waterPath);
+  }
+
+  // Pass 2: Deep natural river or coastal ocean water fill clipped cleanly inside the smoothed contour
   const waterGrad = c.createLinearGradient(0, 0, width, height);
-  waterGrad.addColorStop(0, "#174659");
-  waterGrad.addColorStop(0.5, "#1b556b");
-  waterGrad.addColorStop(1, "#123a4c");
+  if (isCoastal) {
+    waterGrad.addColorStop(0, "#0b3145");
+    waterGrad.addColorStop(0.5, "#124c66");
+    waterGrad.addColorStop(1, "#08283a");
+  } else {
+    waterGrad.addColorStop(0, "#174659");
+    waterGrad.addColorStop(0.5, "#1b556b");
+    waterGrad.addColorStop(1, "#123a4c");
+  }
   c.fillStyle = waterGrad;
   c.fill(waterPath);
 
   // Pass 3: Coastal turquoise shallows, shoreline foam & subtle sunlight ripples
   c.save();
   c.clip(waterPath);
-  c.strokeStyle = "rgba(56, 134, 146, 0.62)";
-  c.lineWidth = 18;
-  c.stroke(waterPath);
-  c.strokeStyle = "rgba(156, 198, 192, 0.42)";
-  c.lineWidth = 3;
-  c.stroke(waterPath);
+  if (isCoastal) {
+    c.strokeStyle = "rgba(38, 128, 148, 0.52)";
+    c.lineWidth = 42;
+    c.stroke(waterPath);
+    c.strokeStyle = "rgba(76, 170, 178, 0.62)";
+    c.lineWidth = 20;
+    c.stroke(waterPath);
+    c.strokeStyle = "rgba(210, 238, 236, 0.56)";
+    c.lineWidth = 4;
+    c.stroke(waterPath);
+  } else {
+    c.strokeStyle = "rgba(56, 134, 146, 0.62)";
+    c.lineWidth = 18;
+    c.stroke(waterPath);
+    c.strokeStyle = "rgba(156, 198, 192, 0.42)";
+    c.lineWidth = 3;
+    c.stroke(waterPath);
+  }
 
   for (let y = 0; y < map.height; y++) {
     for (let x = 0; x < map.width; x++) {
@@ -771,7 +800,7 @@ export function drawSurface(
       const hx = (x + 0.5) * TILE_PIXELS;
       const hy = (y + 0.5) * TILE_PIXELS;
       armyYard(c, hx, hy, team);
-      drawHeadquartersApron(scene, c, hx, hy, team);
+      drawHeadquartersApron(scene, c, hx, hy, team, "copper");
     }
     return;
   }
@@ -849,6 +878,7 @@ export function drawSurface(
         (x + 0.5) * TILE_PIXELS,
         (y + 0.5) * TILE_PIXELS,
         team,
+        "tidal",
       );
     }
     // Paint water last so coastal yards stop at the shoreline.
@@ -1074,7 +1104,7 @@ export function topographyRelief(
   // 1. Elevated Hill Plateaus & Ridges (+1):
   //    Wide 3D sloped granite cliff skirt all around (sunlit silver-gray on NW/W,
   //    steep dark charcoal cliff wall on S/SE + deep ground shadow) surrounding a
-  //    spacious flat golden-olive grassy summit dome ("יש מקום בכיפה").
+  //    spacious flat golden-olive grassy summit dome with room on top.
   for (const h of findClusters(1)) {
     const pad = 64;
     const x0 = Math.max(0, Math.floor(h.cx - h.rx - pad));

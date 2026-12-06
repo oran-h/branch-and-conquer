@@ -1,0 +1,47 @@
+/* Crash screen (#793). Inherits the shared dialog frame from dialogs.css. */
+.crash-dialog {
+  width: min(520px, calc(100vw - 32px));
+  border-color: var(--danger-border);
+}
+.crash-dialog h2 {
+  color: var(--danger-accent);
+}
+.crash-checkpoint {
+  color: var(--accent);
+}
+.crash-error {
+  margin: 12px 0;
+  padding: 8px 10px;
+  max-height: 96px;
+  overflow: auto;
+  background: var(--surface-recessed);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  overflow-wrap: anywhere;
+}
+.crash-error code {
+  font-size: 12px;
+  color: var(--muted);
+}
+.crash-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+.crash-support {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  margin-top: 12px;
+}
+.crash-support .text-button,
+.crash-support a {
+  font-size: 12px;
+  color: #9bac8e;
+}
+.crash-note {
+  min-height: 1em;
+  margin: 10px 0 0;
+  font-size: 12px;
+}

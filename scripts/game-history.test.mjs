@@ -26,6 +26,15 @@ test("archive refuses mismatched or preview evidence", () => {
   );
 });
 
+test("accepts captures from the live Vercel site and the legacy Cloudflare site", () => {
+  const vercel = {
+    ...capture,
+    productionUrl: "https://branch-and-conquer.vercel.app/",
+  };
+  assert.equal(addCapture([], vercel, image).length, 1);
+  assert.equal(addCapture([], capture, image).length, 1);
+});
+
 test("duplicate builds retain original evidence and new builds are ordered", () => {
   const first = addCapture([], capture, image);
   assert.equal(
@@ -52,11 +61,14 @@ test("all versions have reachable gallery pages and source/evidence links", () =
     ...capture,
     revision: i.toString(16).padStart(40, "0"),
   }));
-  const files = galleryFiles(entries, "dk8827/branch-and-conquer");
+  const files = galleryFiles(entries, "oran-h/branch-and-conquer");
   assert.match(files.get("README.md"), /gallery-2.md/);
   assert.match(files.get("gallery-3.md"), /README.md/);
   const pages = [...files.entries()].filter(([path]) => path.endsWith(".md"));
   assert.equal(pages.length, 3);
+  assert.deepEqual(JSON.parse(files.get("vercel.json")), {
+    git: { deploymentEnabled: { "game-history": false } },
+  });
   for (const entry of entries) {
     const matches = pages.filter(([, text]) =>
       text.includes(`images/${entry.revision}.jpg`),
@@ -68,7 +80,7 @@ test("all versions have reachable gallery pages and source/evidence links", () =
   assert.throws(() => galleryFiles(entries, "another/repository"));
 });
 
-const repository = "dk8827/branch-and-conquer";
+const repository = "oran-h/branch-and-conquer";
 const newer = {
   ...capture,
   revision: "b".repeat(40),
@@ -172,7 +184,7 @@ test("corrupt archived alias sources and other repositories are refused", async 
   );
   await assert.rejects(
     historyPublication({ ...options, repository: "another/repository" }),
-    /personal course repository/,
+    /project repository/,
   );
 });
 

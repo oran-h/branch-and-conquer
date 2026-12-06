@@ -62,9 +62,217 @@ const SOUNDS = {
   produced: { category: "interface", tones: [tone(620, 0.12, "sine")] },
   "attack-alert": { category: "interface", tones: [tone(880, 0.16, "sine")] },
   "loss-alert": { category: "interface", tones: [tone(330, 0.28, "triangle")] },
+  storm: { category: "combat", tones: [tone(60, 0.5, "sawtooth")] },
   shot: { category: "combat", tones: [tone(180, 0.045, "triangle", 0.025)] },
   "heavy-shot": { category: "combat", tones: [tone(95, 0.12, "triangle")] },
   destroyed: { category: "combat", tones: [tone(75, 0.18, "triangle")] },
+  // Pause-menu restart flash (#714): low burst, then a lingering ear-ring.
+  "restart-blast": {
+    category: "interface",
+    tones: [
+      {
+        frequency: 58,
+        duration: 0.32,
+        waveform: "sawtooth",
+        level: 0.042,
+        endRatio: 0.28,
+      },
+      {
+        frequency: 42,
+        duration: 0.48,
+        waveform: "triangle",
+        level: 0.032,
+        delay: 0.04,
+        endRatio: 0.35,
+      },
+      {
+        frequency: 3100,
+        duration: 2.4,
+        waveform: "sine",
+        level: 0.011,
+        delay: 0.1,
+        endRatio: 0.94,
+      },
+      {
+        frequency: 2680,
+        duration: 2.85,
+        waveform: "sine",
+        level: 0.008,
+        delay: 0.12,
+        endRatio: 0.96,
+      },
+      {
+        frequency: 2350,
+        duration: 3.25,
+        waveform: "sine",
+        level: 0.005,
+        delay: 0.18,
+        endRatio: 0.97,
+      },
+    ],
+  },
+  // Pause-menu lava spread (#824): low rumble, hiss, and staggered pops.
+  "restart-lava": {
+    category: "interface",
+    tones: [
+      {
+        frequency: 52,
+        duration: 5.8,
+        waveform: "sawtooth",
+        level: 0.03,
+        endRatio: 0.72,
+      },
+      {
+        frequency: 42,
+        duration: 5.6,
+        waveform: "triangle",
+        level: 0.022,
+        delay: 0.05,
+        endRatio: 0.8,
+      },
+      {
+        frequency: 980,
+        duration: 4.2,
+        waveform: "sawtooth",
+        level: 0.009,
+        delay: 0.08,
+        endRatio: 0.55,
+      },
+      {
+        frequency: 720,
+        duration: 3.8,
+        waveform: "triangle",
+        level: 0.007,
+        delay: 0.2,
+        endRatio: 1.12,
+      },
+      { frequency: 165, duration: 0.07, waveform: "sine", level: 0.028 },
+      {
+        frequency: 130,
+        duration: 0.09,
+        waveform: "triangle",
+        level: 0.024,
+        delay: 0.55,
+        endRatio: 0.4,
+      },
+      {
+        frequency: 190,
+        duration: 0.06,
+        waveform: "sine",
+        level: 0.026,
+        delay: 1.05,
+        endRatio: 0.35,
+      },
+      {
+        frequency: 145,
+        duration: 0.08,
+        waveform: "triangle",
+        level: 0.022,
+        delay: 1.65,
+        endRatio: 0.42,
+      },
+      {
+        frequency: 175,
+        duration: 0.07,
+        waveform: "sine",
+        level: 0.025,
+        delay: 2.35,
+        endRatio: 0.38,
+      },
+      {
+        frequency: 155,
+        duration: 0.09,
+        waveform: "triangle",
+        level: 0.023,
+        delay: 3.05,
+        endRatio: 0.4,
+      },
+      {
+        frequency: 168,
+        duration: 0.07,
+        waveform: "sine",
+        level: 0.024,
+        delay: 3.85,
+        endRatio: 0.36,
+      },
+      {
+        frequency: 142,
+        duration: 0.1,
+        waveform: "triangle",
+        level: 0.021,
+        delay: 4.55,
+        endRatio: 0.4,
+      },
+      {
+        frequency: 158,
+        duration: 0.08,
+        waveform: "sine",
+        level: 0.022,
+        delay: 5.25,
+        endRatio: 0.35,
+      },
+    ],
+  },
+  // Pause-menu tsunami sweep (#restart-tsunami): surf rumble and foam bursts.
+  "restart-tsunami": {
+    category: "interface",
+    tones: [
+      {
+        frequency: 88,
+        duration: 5,
+        waveform: "triangle",
+        level: 0.028,
+        endRatio: 0.65,
+      },
+      {
+        frequency: 55,
+        duration: 4.8,
+        waveform: "sine",
+        level: 0.02,
+        delay: 0.06,
+        endRatio: 0.75,
+      },
+      {
+        frequency: 420,
+        duration: 3.5,
+        waveform: "sawtooth",
+        level: 0.008,
+        delay: 0.12,
+        endRatio: 0.5,
+      },
+      {
+        frequency: 210,
+        duration: 0.12,
+        waveform: "sine",
+        level: 0.03,
+        delay: 0.2,
+      },
+      {
+        frequency: 175,
+        duration: 0.1,
+        waveform: "triangle",
+        level: 0.026,
+        delay: 1.3,
+        endRatio: 0.4,
+      },
+      {
+        frequency: 195,
+        duration: 0.11,
+        waveform: "sine",
+        level: 0.025,
+        delay: 2.55,
+        endRatio: 0.38,
+      },
+      {
+        frequency: 165,
+        duration: 0.1,
+        waveform: "triangle",
+        level: 0.024,
+        delay: 3.8,
+        endRatio: 0.42,
+      },
+    ],
+  },
 } as const satisfies Record<
   string,
   { category: SoundCategory; tones: readonly Tone[] }
@@ -77,9 +285,9 @@ export function soundCategory(kind: SoundKind): SoundCategory {
 
 let enabled = true;
 /** Master volume from 0 (silent) to 1. */
-let volume = 0.8;
+let volume = 1;
 const categoryVolume: Record<SoundCategory, number> = {
-  music: 0.6,
+  music: 1,
   combat: 1,
   interface: 1,
 };
@@ -172,9 +380,20 @@ export function channel(
   return { context: graph.context, input: graph.channels[category] };
 }
 
+/** Optional CC0 sample override registered by the soundscape (avoids import cycles). */
+type SoundSamplePlayer = (kind: SoundKind) => boolean;
+let soundSamplePlayer: SoundSamplePlayer | undefined;
+
+export function registerSoundSamplePlayer(player: SoundSamplePlayer): void {
+  soundSamplePlayer = player;
+}
+
 export function sound(kind: SoundKind): void {
   const { category, tones } = SOUNDS[kind];
   if (!audible(category)) return;
+  // Prefer CC0 samples for ordinary cues; keep synth for long restart FX
+  // and as a load-time fallback.
+  if (soundSamplePlayer?.(kind)) return;
   const output = channel(category);
   if (!output) return;
   const { context, input } = output;

@@ -48,12 +48,12 @@ test("a muted player can find a raided Harvester via the minimap and order a ret
         victim.x = tx * 1000 + 500;
         victim.y = ty * 1000 + 500;
         victim.order = { type: "idle" };
-        victim.path = [];
+        victim.movement!.path = [];
         shooter.x = victim.x + 1500;
         shooter.y = victim.y;
         shooter.order = { type: "attack", targetId: victim.id };
-        shooter.path = [];
-        shooter.nextAttack = state.tick;
+        shooter.movement!.path = [];
+        shooter.weapon!.nextAttack = state.tick;
         const hq = window.__BAC__!.screenPoint(1)!;
         const before = window.__BAC__!.screenPoint(victim.id)!;
         window.__BAC__!.advance(1);
@@ -77,9 +77,7 @@ test("a muted player can find a raided Harvester via the minimap and order a ret
       raid.before.y >= field!.y + field!.height,
   ).toBe(true);
   const status = page.locator("#attack-alert");
-  await expect(status).toHaveText(
-    `Harvester under attack · ${raid.tx + 1}, ${raid.ty + 1}`,
-  );
+  await expect(status).toHaveText("Harvester under attack · north-east of HQ");
   expect(await page.evaluate(() => window.__BAC__!.screenPoint(1))).toEqual(
     raid.hq,
   );

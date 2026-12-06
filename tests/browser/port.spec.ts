@@ -93,11 +93,14 @@ test("build a Port on a river bank, train a Gunboat there, and it sails on the w
   );
 
   // The nearest bank, found from the map alone.
-  const { width, terrain, entities } = await snapshot(page).then((s) => ({
-    width: s.map.width,
-    terrain: s.map.terrain as number[],
-    entities: s.entities as unknown as Entity[],
-  }));
+  const { width, height, terrain, entities } = await snapshot(page).then(
+    (s) => ({
+      width: s.map.width,
+      height: s.map.height,
+      terrain: s.map.terrain as number[],
+      entities: s.entities as unknown as Entity[],
+    }),
+  );
   const hq = entities.find((e) => e.owner === 0 && e.kind === "headquarters")!;
   const home = { x: Math.floor(hq.x / 1000), y: Math.floor(hq.y / 1000) };
   const banks: { x: number; y: number; reach: number }[] = [];
@@ -110,7 +113,17 @@ test("build a Port on a river bank, train a Gunboat there, and it sails on the w
       [-1, 0],
       [0, 1],
       [0, -1],
-    ].some(([dx, dy]) => terrain[(y + dy!) * width + x + dx!] === 2);
+    ].some(([dx, dy]) => {
+      const neighborX = x + dx!;
+      const neighborY = y + dy!;
+      return (
+        neighborX >= 0 &&
+        neighborX < width &&
+        neighborY >= 0 &&
+        neighborY < height &&
+        terrain[neighborY * width + neighborX] === 2
+      );
+    });
     if (wet) banks.push({ x, y, reach: Math.hypot(x - home.x, y - home.y) });
   }
   const site = banks
@@ -125,14 +138,18 @@ test("build a Port on a river bank, train a Gunboat there, and it sails on the w
   // Zoom out so the headquarters and the bank are both on screen.
   const center = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
   await page.mouse.move(center.x, center.y);
-  for (let step = 0; step < 6; step++) await page.mouse.wheel(0, 200);
+  const zoomLevel = page.getByLabel("Zoom level");
+  await expect(zoomLevel).toHaveText("100%");
+  for (let step = 0; step < 7; step++) await page.mouse.wheel(0, 200);
+  await expect(zoomLevel).toHaveText("51%");
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());
   await frames(page);
 
-  // Select the headquarters, press Build Port, and the status line says where.
+  // Open the Buildings tab, press Build Port, and the status line says where.
   const hqAt = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
   await page.mouse.click(hqAt.x, hqAt.y);
   await expect(page.locator("#selection-title")).toHaveText("Headquarters");
+  await page.locator("#production-group-toggle-buildings").click();
   const buildPort = page.getByRole("button", { name: /Build Port/ });
   await expect(buildPort).toBeVisible();
   await expect(buildPort).toBeEnabled();
@@ -210,6 +227,7 @@ test("build a Port on a river bank, train a Gunboat there, and it sails on the w
   // The other way: hover Sentinel at the headquarters (the sidebar scrolls
   // to it), then recall the Port. At 1366x768 the pointer then rests inside
   // the Port's grid without a pointer move, and main kept saying Sentinel.
+  await page.locator("#production-group-toggle-infantry").click();
   await page.locator("#produce-soldier").hover();
   await expect(detail).toContainText(DEFINITIONS.soldier.name);
   await page.keyboard.press("Digit2");
@@ -228,39 +246,45 @@ test("build a Port on a river bank, train a Gunboat there, and it sails on the w
     .toBeLessThan(credits);
   await expect(page.locator("#queue-count")).toHaveText(/^1 \//);
 
-  // The Port has its own queue, with cumulative times like the headquarters:
-  // three ships wait one behind the other, and cancelling the middle one
-  // keeps the others.
+  // Repeated ship orders share a row local to this Port.
   await gunboat.click();
   await gunboat.click();
   const rows = page.locator("#queue .queue-item");
-  await expect(rows).toHaveCount(3);
-  await page.getByRole("button", { name: /^Pause/ }).click();
-  const expected = await page.evaluate(
-    ({ ticks, id }) => {
-      const queue = window
-        .__BAC__!.snapshot()
-        .state.entities.find((entity) => entity.id === id)!.queue;
-      let running = 0;
-      return queue.map((item, index) => {
-        running += index === 0 ? item.remaining : item.total;
-        return `${Math.ceil(running / ticks)}s`;
-      });
-    },
-    { ticks: TICKS_PER_SECOND, id: port.id },
+  await expect(rows.locator("strong")).toHaveText(
+    `${DEFINITIONS.gunboat.name} X3`,
   );
-  await expect(rows.locator("small")).toHaveText(expected);
-  await expect(rows.locator("small").last()).not.toHaveText(
-    expected[0]!, // later ships add their full build time
+  await expect(page.locator("#queue-count")).toHaveText("3 / 5");
+  await expect(rows.locator(".queue-order-actions")).toBeHidden();
+  await expect(page.locator("#queue-individual")).toBeHidden();
+  await page.keyboard.press("Digit1");
+  await expect(rows).toHaveCount(0);
+  await page.keyboard.press("Digit2");
+  await expect(rows.locator("strong")).toHaveText(
+    `${DEFINITIONS.gunboat.name} X3`,
+  );
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  const shipOrders = await page.evaluate(
+    (id) =>
+      window
+        .__BAC__!.snapshot()
+        .state.entities.find((entity) => entity.id === id)!.queue,
+    port.id,
+  );
+  await expect(rows.locator("small")).toHaveText(
+    `${Math.ceil(shipOrders[0]!.remaining / TICKS_PER_SECOND)}s`,
   );
   await page.getByRole("button", { name: /^Resume/ }).click();
   await expect(page.locator("#paused-banner")).toBeHidden();
-  await rows.nth(1).locator(".queue-cancel").click();
-  await expect(rows).toHaveCount(2);
-  await expect(rows.locator("strong")).toHaveText([
-    DEFINITIONS.gunboat.name,
-    DEFINITIONS.gunboat.name,
-  ]);
+  await rows.locator(".queue-cancel").click();
+  await expect(rows.locator("strong")).toHaveText(
+    `${DEFINITIONS.gunboat.name} X2`,
+  );
+  const remainingShipOrders = (await snapshot(page)).entities.find(
+    (entity) => entity.id === port.id,
+  )!.queue;
+  expect(remainingShipOrders.map((item) => item.id)).toEqual(
+    shipOrders.slice(0, 2).map((item) => item.id),
+  );
 
   // The Gunboat is built and appears on the water beside the Port.
   await page.getByRole("button", { name: /^Pause/ }).click();

@@ -24,7 +24,7 @@ export function pieceStats(kind: EntityKind) {
   if (def.behavior !== "intercept")
     stats.push({
       label: "Base damage per shot",
-      value: def.damage > 0 ? String(def.damage) : "No attack",
+      value: def.weapon ? String(def.weapon.damage) : "No attack",
     });
   const ability = pieceAbilityStat(kind);
   if (ability) stats.push(ability);

@@ -58,11 +58,11 @@ test("produces an RPG soldier, refuses infantry targets, splits a mixed selectio
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
 
-  // Rockets are a cannon weapon, so the RPG soldier is listed under
-  // Vehicles & Siege, which starts collapsed. The button shows its cost and
-  // build time.
-  await page.locator("#production-group-toggle-vehicles").click();
-  const button = page.locator("#produce-rpg-soldier");
+  // The RPG soldier is infantry, so it is listed under Infantry, which starts
+  // expanded (#556). The button shows its cost and build time.
+  const button = page.locator(
+    "#production-group-body-infantry #produce-rpg-soldier",
+  );
   await expect(button).toContainText("RPG Soldier");
   await expect(button).toContainText("6 sec");
   await expect(button).toContainText("◆ 150");
@@ -198,8 +198,8 @@ test("produces an RPG soldier, refuses infantry targets, splits a mixed selectio
           health: 450,
           maxHealth: 450,
           order: { type: "idle" },
-          path: [],
-          nextAttack: 0,
+          movement: { path: [], pathGoal: "", blockedTicks: 0 },
+          weapon: { nextAttack: 0 },
         };
         s.entities.push(tank);
         return tank.id as number;

@@ -83,10 +83,54 @@ test("a finished match can be watched again, paused, sped up and sought", async 
   await expect(page.locator("#replay-time")).toHaveText(
     `00:00 / ${clock(end)}`,
   );
+  await expect(seek).toHaveAttribute(
+    "aria-valuetext",
+    `00:00 of ${clock(end)}`,
+  );
+  // Skip using a mouse, then the native keyboard activation. The paused
+  // replay remains paused, and the start boundary never goes negative.
+  const back = page.getByRole("button", {
+    name: "Back 10 seconds",
+    exact: true,
+  });
+  const forward = page.getByRole("button", {
+    name: "Forward 10 seconds",
+    exact: true,
+  });
+  await forward.click();
+  await expect.poll(() => replayTick(page), SEEK).toBe(200);
+  await expect(toggle).toContainText("Play");
+  await page.keyboard.press("Shift+Tab");
+  await expect(back).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => replayTick(page), SEEK).toBe(0);
+  await back.press("Enter");
+  await expect.poll(() => replayTick(page), SEEK).toBe(0);
+  await expect(back).toBeFocused();
+  await page.screenshot({ path: info.outputPath("replay-skip-controls.png") });
+  const bar = await page.locator("#replay-bar").boundingBox();
+  expect(bar).not.toBeNull();
+  for (const control of [
+    back,
+    forward,
+    seek,
+    toggle,
+    page.locator("#replay-close"),
+  ]) {
+    const box = (await control.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(bar!.x);
+    expect(box.x + box.width).toBeLessThanOrEqual(bar!.x + bar!.width + 1);
+    expect(box.y + box.height).toBeLessThanOrEqual(bar!.y + bar!.height + 1);
+  }
   await page.evaluate(() => window.__BAC__!.advance(600));
   expect(await replayTick(page)).toBe(600);
   await expect(page.locator("#replay-time")).toHaveText(
     `${clock(600)} / ${clock(end)}`,
+  );
+
+  await expect(seek).toHaveAttribute(
+    "aria-valuetext",
+    `00:30 of ${clock(end)}`,
   );
 
   // A dialog that pauses the match holds the replay while it is open, and
@@ -132,18 +176,95 @@ test("a finished match can be watched again, paused, sped up and sought", async 
   // browser-side sample reads both at the same moment. A slider stuck at 300
   // never gets past the baseline.
   await expect
-    .poll(() =>
-      page.evaluate((from) => {
+    .poll(async () => {
+      const position = await seek.evaluate((slider: HTMLInputElement) => ({
+        tick: Number(slider.value),
+        text: slider.getAttribute("aria-valuetext"),
+      }));
+      if (position.text !== `${clock(position.tick)} of ${clock(end)}`)
+        return false;
+      return page.evaluate((from) => {
         const value = Number(
           (document.getElementById("replay-seek") as HTMLInputElement).value,
         );
         const tick = window.__BAC__!.snapshot().state.tick;
         return value > from && tick > from && Math.abs(tick - value) < 100;
-      }, before),
-    )
+      }, before);
+    })
     .toBe(true);
   await toggle.click();
   await expect(toggle).toContainText("Play");
+
+  // Native keyboard seeking keeps the spoken time in sync with the slider.
+  await seek.fill("300");
+  await expect.poll(() => replayTick(page), SEEK).toBe(300);
+  await seek.press("ArrowLeft");
+  await expect.poll(() => replayTick(page), SEEK).toBe(299);
+  await expect(seek).toHaveAttribute(
+    "aria-valuetext",
+    `00:14 of ${clock(end)}`,
+  );
+
+  // A cancelled pointer gesture discards its preview without committing
+  // a seek or moving keyboard focus. Inject the cancellation so Chromium
+  // does not depend on a host touch gesture.
+  const touch = { pointerId: 1, pointerType: "touch" };
+  await seek.dispatchEvent("pointerdown", touch);
+  await seek.evaluate((input: HTMLInputElement) => {
+    input.value = "600";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await expect(seek).toHaveValue("600");
+  await expect(page.locator("#replay-time")).toHaveText(
+    `00:30 / ${clock(end)}`,
+  );
+  await seek.dispatchEvent("pointercancel", touch);
+  await expect(seek).toHaveValue("299");
+  await expect(seek).toBeFocused();
+  await expect(seek).toHaveAttribute(
+    "aria-valuetext",
+    `00:14 of ${clock(end)}`,
+  );
+  await expect(page.locator("#replay-time")).toHaveText(
+    `00:14 / ${clock(end)}`,
+  );
+  expect(await replayTick(page)).toBe(299);
+
+  // While a pointer drag is held, announce its preview rather than the
+  // replay's old position. Ordinary UI updates must not overwrite it.
+  const bounds = (await seek.boundingBox())!;
+  await page.mouse.move(
+    bounds.x + bounds.width / 4,
+    bounds.y + bounds.height / 2,
+  );
+  await page.mouse.down();
+  await page.mouse.move(
+    bounds.x + bounds.width / 3,
+    bounds.y + bounds.height / 2,
+  );
+  const preview = Number(await seek.inputValue());
+  expect(preview).toBeGreaterThan(300);
+  await expect(seek).toHaveAttribute(
+    "aria-valuetext",
+    `${clock(preview)} of ${clock(end)}`,
+  );
+  await expect(page.locator("#replay-time")).toHaveText(
+    `${clock(preview)} / ${clock(end)}`,
+  );
+  // Advance the paused replay explicitly to exercise a refresh during drag.
+  await page.evaluate(() => window.__BAC__!.advance(20));
+  await expect(seek).toHaveValue(String(preview));
+  await expect(seek).toHaveAttribute(
+    "aria-valuetext",
+    `${clock(preview)} of ${clock(end)}`,
+  );
+  await page.screenshot({ path: info.outputPath("replay-seek-preview.png") });
+  await page.mouse.up();
+  await expect.poll(() => replayTick(page), SEEK).toBe(preview);
+  await expect(seek).toHaveAttribute(
+    "aria-valuetext",
+    `${clock(preview)} of ${clock(end)}`,
+  );
 
   // Change the speed.
   await page.locator('[data-replay-speed="4"]').click();
@@ -170,15 +291,41 @@ test("a finished match can be watched again, paused, sped up and sought", async 
     `${clock(300)} / ${clock(end)}`,
   );
 
+  await expect(seek).toHaveAttribute(
+    "aria-valuetext",
+    `00:15 of ${clock(end)}`,
+  );
+
   // Seeking to the end ends in exactly the state the match ended in.
+  await seek.fill(String(end - 100));
+  await expect.poll(() => replayTick(page), SEEK).toBe(end - 100);
+  await forward.click();
+  await expect(toggle).toContainText("Play");
+  await expect(page.locator('[data-replay-speed="4"]')).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.locator("#replay-status")).toContainText(
+    "matches the recorded match",
+    SEEK,
+  );
+  await expect(seek).toHaveAttribute(
+    "aria-valuetext",
+    `${clock(end)} of ${clock(end)}`,
+  );
+  expect(await replayTick(page)).toBe(end);
+  expect(await liveState(page)).toBe(finalState);
+  await expect(page.locator("#result-screen")).toBeHidden();
+
+  // Retain the slider-to-end path as well as reaching the end with a skip.
+  await back.click();
+  await expect.poll(() => replayTick(page), SEEK).toBe(end - 200);
   await seek.fill(String(end));
   await expect(page.locator("#replay-status")).toContainText(
     "matches the recorded match",
     SEEK,
   );
-  expect(await replayTick(page)).toBe(end);
   expect(await liveState(page)).toBe(finalState);
-  await expect(page.locator("#result-screen")).toBeHidden();
 
   // Back to results shows the finished match again, unchanged, with focus on
   // the button that opened the replay.

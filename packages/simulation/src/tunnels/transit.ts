@@ -6,6 +6,7 @@ import {
   type PlayerId,
   type TunnelConnection,
 } from "@bac/shared";
+import { releasePin } from "../systems/pin";
 import {
   DEFINITIONS,
   TUNNEL_SPEED_PERCENT,
@@ -26,6 +27,7 @@ import { tunnelForEntrance } from "./construction";
 import { isGroundUnit } from "../buildings/occupancy";
 import { canTraverseElevation } from "../topography";
 import { canObserve } from "../observation";
+import { weaponCooldown } from "../systems/combat-stim";
 import { reveal } from "../systems/camouflage";
 
 export function tunnelOpen(
@@ -108,43 +110,66 @@ export function orderTunnelEntry(
     if (ids.includes(e.id)) setOrder(e, { type: "enter-tunnel", entranceId });
 }
 
+const SIDE_EXITS = [
+  [1, 0],
+  [0, 1],
+  [-1, 0],
+  [0, -1],
+] as const;
+const CORNER_EXITS = [
+  [1, 1],
+  [-1, 1],
+  [-1, -1],
+  [1, -1],
+] as const;
+
+/**
+ * "exited" moves the unit to the surface. "occupied" means a standable exit
+ * tile exists but a unit is on it, so the traveler waits. "sealed" means no
+ * tile around this end can be stood on at all (trenches, structures, terrain),
+ * so waiting would never end (#826).
+ */
+type ExitResult = "exited" | "occupied" | "sealed";
+
 function exitAt(
   state: GameState,
   e: Entity,
   t: TunnelConnection,
   end: 0 | 1,
-): boolean {
+): ExitResult {
   const origin = end === 0 ? t.route[0]! : t.route.at(-1)!;
   const tx = Math.floor(origin.x / TILE),
     ty = Math.floor(origin.y / TILE);
-  for (const [dx, dy] of [
-    [1, 0],
-    [0, 1],
-    [-1, 0],
-    [0, -1],
-  ] as const) {
-    if (!walkable(state, tx + dx, ty + dy)) continue;
-    if (!canTraverseElevation(state, tx, ty, tx + dx, ty + dy)) continue;
-    const point = tileCenter(tx + dx, ty + dy);
-    if (
-      state.entities.some(
-        (other) =>
-          other.id !== e.id &&
-          other.health > 0 &&
-          isGroundUnit(other) &&
-          DEFINITIONS[other.kind].domain !== "water" &&
-          distance(point, other) <
-            DEFINITIONS[e.kind].radius + DEFINITIONS[other.kind].radius,
+  let standable = false;
+  // Corner tiles are only a fallback, so the usual exit stays on a side tile.
+  for (const offsets of [SIDE_EXITS, CORNER_EXITS]) {
+    for (const [dx, dy] of offsets) {
+      // Passing the traveler lets it step into its own team's trench.
+      if (!walkable(state, tx + dx, ty + dy, e)) continue;
+      if (!canTraverseElevation(state, tx, ty, tx + dx, ty + dy)) continue;
+      standable = true;
+      const point = tileCenter(tx + dx, ty + dy);
+      if (
+        state.entities.some(
+          (other) =>
+            other.id !== e.id &&
+            other.health > 0 &&
+            isGroundUnit(other) &&
+            DEFINITIONS[other.kind].domain !== "water" &&
+            distance(point, other) <
+              DEFINITIONS[e.kind].radius + DEFINITIONS[other.kind].radius,
+        )
       )
-    )
-      continue;
-    delete e.tunnel;
-    e.x = point.x;
-    e.y = point.y;
-    setOrder(e, { type: "idle" });
-    return true;
+        continue;
+      delete e.tunnel;
+      e.x = point.x;
+      e.y = point.y;
+      setOrder(e, { type: "idle" });
+      return "exited";
+    }
+    if (standable) return "occupied";
   }
-  return false;
+  return "sealed";
 }
 
 /** Construction and collapse run before and after units, so lost entrances close immediately. */
@@ -209,7 +234,11 @@ export function updateTunnelUnit(
     )
       return;
     e.tunnel = { id: t.id, entry, progress };
-    e.path = [];
+    // Going underground leaves the field and ends a dog's pin (#423) and an
+    // Iron Curtain (#810).
+    releasePin(state, e);
+    delete e.ironCurtain;
+    e.movement!.path = [];
     Object.assign(e, tunnelPoint(t.route, progress));
     return;
   }
@@ -218,11 +247,16 @@ export function updateTunnelUnit(
   if (!t || !tunnelOpen(state, t)) return; // Collapse recovery owns these units.
   const length = tunnelLength(t.route);
   const destination = transit.entry === 0 ? length : 0;
-  if (
-    transit.progress === destination &&
-    exitAt(state, e, t, transit.entry === 0 ? 1 : 0)
-  )
-    return;
+  if (transit.progress === destination) {
+    const result = exitAt(state, e, t, transit.entry === 0 ? 1 : 0);
+    if (result === "exited") return;
+    if (result === "sealed") {
+      // The far end can never be left, so head back to the other end
+      // instead of waiting underground forever (#826).
+      transit.entry = transit.entry === 0 ? 1 : 0;
+      return;
+    }
+  }
   const def = DEFINITIONS[e.kind];
   const target = state.entities
     .filter(
@@ -230,17 +264,18 @@ export function updateTunnelUnit(
         other.owner !== e.owner &&
         other.health > 0 &&
         other.tunnel?.id === t.id &&
-        battleDistance(e, other) <= def.range + DEFINITIONS[other.kind].radius,
+        battleDistance(e, other) <=
+          def.weapon!.range + DEFINITIONS[other.kind].radius,
     )
     .sort(
       (a, b) => battleDistance(e, a) - battleDistance(e, b) || a.id - b.id,
     )[0];
   if (target) {
-    if (e.nextAttack <= state.tick) {
+    if (e.weapon!.nextAttack <= state.tick) {
       // Firing gives a camouflaged unit away, inside a tunnel too (#321).
       reveal(e);
-      applyDamage(target, shotDamage(state, e, target), observer);
-      e.nextAttack = state.tick + def.cooldown;
+      applyDamage(target, shotDamage(state, e, target, true), observer);
+      e.weapon!.nextAttack = state.tick + weaponCooldown(state, e);
       event(state, "shot", e, target);
       releaseHealPulse(state, e);
     }
@@ -249,7 +284,7 @@ export function updateTunnelUnit(
   treatWounded(state, e);
   const direction = transit.entry === 0 ? 1 : -1;
   let step = Math.min(
-    Math.floor((def.speed * TUNNEL_SPEED_PERCENT) / 100),
+    Math.floor((def.movement!.speed * TUNNEL_SPEED_PERCENT) / 100),
     Math.abs(destination - transit.progress),
   );
   for (const other of state.entities) {
@@ -265,5 +300,9 @@ export function updateTunnelUnit(
   const before = { x: e.x, y: e.y };
   transit.progress += step * direction;
   Object.assign(e, tunnelPoint(t.route, transit.progress));
-  if (step > 0) e.facing = Math.atan2(e.y - before.y, e.x - before.x);
+  if (step > 0) {
+    e.facing = Math.atan2(e.y - before.y, e.x - before.x);
+    // Underground too, the chassis follows its steps (#633).
+    if (e.hullFacing !== undefined) e.hullFacing = e.facing;
+  }
 }

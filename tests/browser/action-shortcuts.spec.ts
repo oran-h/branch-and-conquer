@@ -6,6 +6,7 @@ import {
   focusBody,
   openGame,
   ui,
+  viewFlags,
 } from "./keyboard-match";
 
 const SENTINEL_COST = DEFINITIONS.soldier.cost;
@@ -148,5 +149,88 @@ test("H selects the headquarters like its button, so R then queues a Sentinel", 
   expect((await acceptedCommands(page)).slice(before.length)).toEqual([
     "produce",
   ]);
+  expect(errors).toEqual([]);
+});
+
+test("N and Shift+N cycle single combat units, keep guards, and appear in the Field manual (#468)", async ({
+  page,
+}) => {
+  test.setTimeout(KEYBOARD_TEST_BUDGET);
+  const errors = await openGame(page);
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
+  await focusBody(page);
+
+  // Press N twice to switch through two distinct single combat units.
+  await page.keyboard.press("Escape");
+  await expect.poll(() => selected(page)).toEqual([]);
+
+  await page.keyboard.press("KeyN");
+  await expect.poll(async () => (await selected(page)).length).toBe(1);
+  const [first] = await selected(page);
+
+  await page.keyboard.press("KeyN");
+  await expect.poll(async () => (await selected(page))[0]).not.toBe(first);
+  const [second] = await selected(page);
+  expect(second).toBeDefined();
+  expect(second).not.toBe(first);
+
+  // Shift+N steps back to the previous unit (undoes overshoot).
+  await page.keyboard.press("Shift+KeyN");
+  await expect.poll(() => selected(page)).toEqual([first]);
+
+  // While Attack move is armed (E), N and Shift+N leave selection and mode unchanged;
+  // cancelling Attack move with Escape preserves the selection and lets cycling resume.
+  await page.keyboard.press("KeyE");
+  await expect.poll(async () => (await viewFlags(page)).attackMode).toBe(true);
+  await page.keyboard.press("KeyN");
+  await page.keyboard.press("Shift+KeyN");
+  await page.waitForTimeout(80);
+  expect(await selected(page)).toEqual([first]);
+  expect((await viewFlags(page)).attackMode).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect.poll(async () => (await viewFlags(page)).attackMode).toBe(false);
+  expect(await selected(page)).toEqual([first]);
+  await page.keyboard.press("KeyN");
+  await expect.poll(() => selected(page)).toEqual([second]);
+
+  // While Patrol is armed, N and Shift+N also leave selection and mode unchanged.
+  const patrolButton = page.locator("#patrol");
+  await patrolButton.click();
+  await expect(patrolButton).toHaveAttribute("aria-pressed", "true");
+  await focusBody(page);
+  await page.keyboard.press("KeyN");
+  await page.keyboard.press("Shift+KeyN");
+  await page.waitForTimeout(80);
+  expect(await selected(page)).toEqual([second]);
+  await expect(patrolButton).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
+  await expect(patrolButton).toHaveAttribute("aria-pressed", "false");
+  await page.keyboard.press("Shift+KeyN");
+  await expect.poll(() => selected(page)).toEqual([first]);
+
+  // Escape clears selection and resets the cycle.
+  await page.keyboard.press("Escape");
+  await expect.poll(() => selected(page)).toEqual([]);
+
+  // Ctrl+N belongs to the browser and must not select a unit.
+  await page.evaluate(() =>
+    window.dispatchEvent(
+      new KeyboardEvent("keydown", { code: "KeyN", key: "n", ctrlKey: true }),
+    ),
+  );
+  await page.waitForTimeout(100);
+  expect(await selected(page)).toEqual([]);
+
+  // Field manual documents N / Shift + N and typing N in its search does not switch units.
+  await page.locator("#help").click();
+  const search = page.locator("#manual-query");
+  await search.fill("Shift + N");
+  await expect(
+    page.locator("#manual-controls dt", { hasText: "N / Shift + N" }),
+  ).toBeVisible();
+  await page.keyboard.press("KeyN");
+  expect(await selected(page)).toEqual([]);
+
   expect(errors).toEqual([]);
 });

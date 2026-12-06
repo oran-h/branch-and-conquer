@@ -192,6 +192,7 @@ test("the last chosen targeting mode wins between markers, attack move and recon
   await page.mouse.click(hq.x, hq.y);
   await expect(page.locator("#selection-title")).toHaveText("Headquarters");
 
+  await page.locator("#production-group-toggle-abilities").click();
   await expect(recon).toBeEnabled();
   await recon.click();
   await expect(recon).toHaveAttribute("aria-pressed", "true");
@@ -224,4 +225,78 @@ test("the last chosen targeting mode wins between markers, attack move and recon
   await expect(recon).toHaveAttribute("aria-pressed", "false");
 
   expect(errors).toEqual([]);
+});
+
+test("flag buttons jump to the marker by mouse and keyboard", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.waitForFunction(() => window.__BAC__?.viewDrawn());
+  const hqX = () => page.evaluate(() => window.__BAC__!.screenPoint(1)!.x);
+  const selection = () =>
+    page.evaluate(() => window.__BAC__!.snapshot().selected);
+  const field = (await page.locator("#game canvas").boundingBox())!;
+  const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
+  await page.mouse.click(hq.x, hq.y);
+  const selected = await selection();
+  const place = page.getByRole("button", { name: "Place marker" });
+  await place.click();
+  await page.mouse.click(
+    field.x + field.width * 0.8,
+    field.y + field.height * 0.48,
+  );
+  await place.click();
+  await page.mouse.click(
+    field.x + field.width * 0.65,
+    field.y + field.height * 0.48,
+  );
+  const flag = page.getByRole("button", { name: "Flag 1", exact: true });
+  const secondFlag = page.getByRole("button", { name: "Flag 2", exact: true });
+  await expect(secondFlag).toBeVisible();
+  const zoom = await page.getByLabel("Zoom level").innerText();
+  const before = await hqX();
+  await flag.click();
+  await expect.poll(hqX).toBeLessThan(before - 50);
+  const jumped = await hqX();
+  expect(await selection()).toEqual(selected);
+
+  await page.keyboard.press("b");
+  await expect.poll(hqX).toBeCloseTo(before, 0);
+  await secondFlag.focus();
+  await page.keyboard.press("Enter");
+  await expect.poll(hqX).toBeLessThan(before - 50);
+  const secondView = await hqX();
+  expect(secondView).toBeGreaterThan(jumped + 50);
+  await expect(page.getByLabel("Zoom level")).toHaveText(zoom);
+  expect(await selection()).toEqual(selected);
+  await page.screenshot({ path: test.info().outputPath("flag-jump.png") });
+
+  await page.getByRole("button", { name: "Remove tactical marker 1" }).click();
+  await expect(flag).toHaveCount(0);
+  await expect(secondFlag).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Remove tactical marker 2" }),
+  ).toBeVisible();
+  await expect(page.locator("#tactical-marker-count")).toHaveText("1 / 5");
+  await expect.poll(hqX).toBeCloseTo(secondView, 0);
+  await page.keyboard.press("b");
+  await expect.poll(hqX).toBeCloseTo(before, 0);
+  await secondFlag.click();
+  await expect.poll(hqX).toBeCloseTo(secondView, 0);
+
+  // Placing a new flag reuses the lowest free slot (1) without renaming Flag 2.
+  await page.keyboard.press("b");
+  await expect.poll(hqX).toBeCloseTo(before, 0);
+  await place.click();
+  await page.mouse.click(
+    field.x + field.width * 0.8,
+    field.y + field.height * 0.48,
+  );
+  await expect(flag).toBeVisible();
+  await expect(secondFlag).toBeVisible();
+  await expect(page.locator("#tactical-marker-count")).toHaveText("2 / 5");
+  await secondFlag.click();
+  await expect.poll(hqX).toBeCloseTo(secondView, 0);
 });
