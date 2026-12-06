@@ -1,11 +1,11 @@
 import { refreshFreezeShotButton } from "../input/freeze-shot";
+import { hasPatrolUnit } from "../input/patrol";
 import { updateAmbushPanel } from "./ambush-panel";
 import { targetingAmbush } from "../input/ambush";
 import { pieceAbilityStat } from "./piece-stats";
 import type Phaser from "phaser";
 import { TICKS_PER_SECOND, TILE, type Entity } from "@bac/shared";
 import {
-  DEFINITIONS,
   IRON_CURTAIN_RADIUS,
   IRON_CURTAIN_TICKS,
   SCATTERED_AIRSTRIKE_COST,
@@ -410,10 +410,7 @@ export class SelectionPanel {
     if (onlyHqSelected || selected.length === 0) closeMoreOrders();
     $("portrait").hidden = !first;
     $("portrait-placeholder").hidden = !!first;
-    const hasCombatUnit = selected.some(
-      (e) =>
-        !e.tunnel && isUnit(e) && DEFINITIONS[e.kind].behavior === "combat",
-    );
+    const hasCombatUnit = hasPatrolUnit(selected);
     // The units that armed attack move are gone (#450): disarm as Esc would,
     // so the next click selects instead of issuing an order to nobody.
     if (!hasCombatUnit) view.attackMode = false;
