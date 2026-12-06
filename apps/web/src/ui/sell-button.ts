@@ -3,6 +3,7 @@ import { SELL_REFUND_RATIO } from "@bac/content";
 import { sellSummary } from "@bac/simulation";
 import { issue, view } from "../game/session";
 import { $ } from "./dom";
+import { orderSymbol, SELL_ART } from "./order-art";
 import { SellConfirmation } from "./sell-confirmation";
 import { sellButtonText, sellMessage, sellNoun } from "./sell-text";
 
@@ -12,7 +13,7 @@ import { sellButtonText, sellMessage, sellNoun } from "./sell-text";
  * cargo, or explains why nothing can be sold.
  */
 export function sellButton(): string {
-  return `<button id="sell" hidden><span id="sell-label"></span><span id="sell-refund" hidden></span><span id="sell-cargo" hidden></span><span id="sell-reason" hidden></span></button>`;
+  return `<button id="sell" class="production-button order-tile" type="button" hidden>${orderSymbol(SELL_ART)}<strong id="sell-label"></strong><span class="unit-meta"><span id="sell-refund" class="unit-cost" hidden></span><span id="sell-cargo" class="unit-time" hidden></span></span><small id="sell-reason" class="production-reason" hidden></small></button>`;
 }
 
 /** Costly sales take a second click (#776); see `sell-confirmation.ts`. */

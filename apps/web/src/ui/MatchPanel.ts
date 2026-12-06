@@ -15,6 +15,7 @@ import { crystalIncome } from "../game/crystal-income";
 import { observed, view } from "../game/session";
 import { EnemyHqMemory, updateEnemyHqStatus } from "./enemy-hq-status";
 import { updateNextStepsPanel } from "./next-steps-panel";
+import { settings } from "../settings";
 import { $ } from "./dom";
 import { formatMatchTime } from "./match-summary";
 import {
@@ -58,7 +59,8 @@ export class MatchPanel {
               : sandbox
                 ? "Practice freely."
                 : "Break their command.";
-      $("objective-detail").textContent =
+      const objectiveDetail = $("objective-detail");
+      objectiveDetail.textContent =
         state.mode === "naval"
           ? "Build Ports · Train Gunboats · Destroy red HQ."
           : state.mode === "survival"
@@ -68,6 +70,7 @@ export class MatchPanel {
               : sandbox
                 ? "Sandbox · not saved or recorded · settings below."
                 : "Destroy red HQ · Protect harvesters.";
+      objectiveDetail.hidden = !settings().showDetailedObjectives;
       $("operation-map").textContent = name;
       $("map-name").textContent = name;
       $("map-details").textContent =

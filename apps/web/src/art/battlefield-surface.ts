@@ -1104,7 +1104,7 @@ export function topographyRelief(
   // 1. Elevated Hill Plateaus & Ridges (+1):
   //    Wide 3D sloped granite cliff skirt all around (sunlit silver-gray on NW/W,
   //    steep dark charcoal cliff wall on S/SE + deep ground shadow) surrounding a
-  //    spacious flat golden-olive grassy summit dome ("יש מקום בכיפה").
+  //    spacious flat golden-olive grassy summit dome with room on top.
   for (const h of findClusters(1)) {
     const pad = 64;
     const x0 = Math.max(0, Math.floor(h.cx - h.rx - pad));

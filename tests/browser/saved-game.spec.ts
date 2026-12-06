@@ -47,7 +47,10 @@ test("Save and leave, then Continue, returns to the same paused match", async ({
   const window_ = page.viewportSize()!;
   expect(banner.x).toBeGreaterThanOrEqual(0);
   expect(banner.x + banner.width).toBeLessThanOrEqual(window_.width);
-  for (const action of await page.locator(".pause-actions button").all()) {
+  // Only rendered actions: Restart Nuke stays hidden until a restart is armed.
+  for (const action of await page
+    .locator(".pause-actions button:visible")
+    .all()) {
     const box = (await action.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(banner.x);
     expect(box.x + box.width).toBeLessThanOrEqual(banner.x + banner.width);
@@ -171,6 +174,86 @@ test("incompatible rules and behavior revisions are refused without deleting the
   await expect(page.locator("#paused-banner")).toBeVisible();
   expect(await page.evaluate(() => window.__BAC__!.snapshot().state)).toEqual(
     JSON.parse(envelope.snapshot),
+  );
+  expect(errors).toEqual([]);
+});
+
+test("two incompatible notices keep each refusal readable in the compact stack (#909)", async ({
+  page,
+}, info) => {
+  test.setTimeout(TWO_RESTART_BUDGET);
+  test.skip(
+    info.project.name !== "desktop",
+    "Compact notice geometry is checked at both desktop sizes.",
+  );
+  const errors = await openGame(page);
+  await startBusyMatchPaused(page);
+  await page.getByRole("button", { name: "Save and leave" }).click();
+  await expect(page.locator("#start-screen")).toBeVisible();
+
+  // Stage the same foreign-rules envelope as both the manual slot and the
+  // recovery checkpoint, so both loaders refuse it and both notices appear.
+  await page.evaluate(
+    ({ slotKey, recoveryKey }) => {
+      const envelope = JSON.parse(localStorage.getItem(slotKey)!);
+      envelope.rules = "00000000";
+      const text = JSON.stringify(envelope);
+      localStorage.setItem(slotKey, text);
+      localStorage.setItem(
+        recoveryKey,
+        JSON.stringify({ match: "Verdant Divide", save: text }),
+      );
+    },
+    { slotKey: SLOT, recoveryKey: "bac-recovery" },
+  );
+  const staged = await slot(page);
+  await page.reload();
+  await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
+
+  const overlay = page.locator("#start-screen");
+  const recover = page.getByRole("button", { name: "Recover previous match" });
+  const continueButton = page.getByRole("button", {
+    name: /Continue saved match/,
+  });
+  const originalViewport = page.viewportSize()!;
+  for (const viewport of [
+    { width: 1366, height: 768 },
+    { width: 1920, height: 1080 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await expect(recover).toBeEnabled();
+    await continueButton.click();
+    const continueNote = page.locator("#continue-note");
+    await expect(continueNote).toContainText("different game rules");
+    await recover.click();
+    const recoveryNote = page.locator("#recovery-note");
+    await expect(recoveryNote).toContainText("different game rules");
+
+    // The refusal text has real height, and reading it is reachable through
+    // the stack's own scrolling. The outer Start Screen stays scroll-free.
+    for (const note of [continueNote, recoveryNote]) {
+      await note.scrollIntoViewIfNeeded();
+      await expect(note).toBeInViewport();
+      const box = (await note.boundingBox())!;
+      expect(
+        box.height,
+        `${viewport.width}px refusal text height`,
+      ).toBeGreaterThan(12);
+    }
+    expect(
+      await overlay.evaluate((el) => el.scrollHeight <= el.clientHeight),
+    ).toBe(true);
+    await expect(recover).toBeVisible();
+    await page.screenshot({
+      path: info.outputPath(`notices-${viewport.width}x${viewport.height}.png`),
+    });
+  }
+  await page.setViewportSize(originalViewport);
+
+  // Refusals keep both stored checkpoints byte-for-byte.
+  expect(await slot(page)).toBe(staged);
+  expect(await page.evaluate(() => localStorage.getItem("bac-recovery"))).toBe(
+    JSON.stringify({ match: "Verdant Divide", save: staged }),
   );
   expect(errors).toEqual([]);
 });

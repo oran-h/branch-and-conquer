@@ -12,9 +12,10 @@ import {
   togglePontoonPlacement,
 } from "../input/pontoon";
 import { $ } from "./dom";
+import { orderSymbol } from "./order-art";
 
 export function pontoonButton(): string {
-  return `<button id="build-pontoon" aria-pressed="false" hidden><span>Build Pontoon Bridge</span><span>◆ ${PONTOON_COST}</span></button>`;
+  return `<button id="build-pontoon" class="production-button order-tile" type="button" aria-pressed="false" hidden>${orderSymbol(`<canvas id="order-portrait-pontoon"></canvas>`)}<strong id="build-pontoon-label">Build Pontoon</strong><span class="unit-meta"><span class="unit-cost">◆ ${PONTOON_COST}</span><span class="unit-time">Bridge</span></span></button>`;
 }
 
 export function bindPontoonButton(): void {
@@ -51,7 +52,7 @@ export function updatePontoonButton(selected: Entity[]): void {
   const label = building
     ? `Deploying (${Math.round((building.progress / building.buildTicks) * 100)}%)`
     : `Build Pontoon (${activeCount}/${MAX_ACTIVE_PONTOONS_PER_PLAYER})`;
-  button.firstElementChild!.textContent = label;
+  $("build-pontoon-label").textContent = label;
   button.title = view.paused
     ? "Resume the match to build a pontoon bridge."
     : !capOk

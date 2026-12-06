@@ -8,9 +8,10 @@ import {
 } from "../input/clearing";
 import { $ } from "./dom";
 import { keyShortcuts } from "./key-hint";
+import { CLEAR_OBSTACLE_ART, orderHotkey, orderSymbol } from "./order-art";
 
 export function clearObstacleButton(): string {
-  return `<button id="clear-obstacle" aria-pressed="false"${keyShortcuts("C")} hidden><span>Clear obstacle</span><kbd>C</kbd></button>`;
+  return `<button id="clear-obstacle" class="production-button order-tile" type="button" aria-pressed="false"${keyShortcuts("C")} hidden>${orderHotkey("C")}${orderSymbol(CLEAR_OBSTACLE_ART)}<strong>Clear obstacle</strong><span class="unit-meta"><span class="unit-time">Bulldoze</span></span></button>`;
 }
 
 export function bindClearObstacleButton(): void {

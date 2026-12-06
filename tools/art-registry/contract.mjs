@@ -141,13 +141,8 @@ export const ART_CONTRACT = Object.freeze({
   "flame-trooper": {
     bake: "render-studio",
     battlefieldRequired: true,
-    heroRequired: false,
+    heroRequired: true,
     compliance: "required-pbr",
-    exception: {
-      issue: 902,
-      reason:
-        "42° battlefield sheet is PBR; dedicated 24° hero still pending (portrait-coverage fallback).",
-    },
   },
   port: {
     bake: "render-studio",
@@ -320,12 +315,12 @@ export const ART_CONTRACT = Object.freeze({
   "cryo-trooper": {
     bake: "canvas-pending",
     battlefieldRequired: false,
-    heroRequired: false,
+    heroRequired: true,
     compliance: "canvas-pending",
     exception: {
       issue: 902,
       reason:
-        "No battlefield sheet or dedicated 24° hero yet; canvas / portrait fallback.",
+        "Battlefield sheet still canvas-pending; 24° hero portrait ships in portraits atlas (#939).",
     },
   },
   thief: {

@@ -125,6 +125,7 @@ test("Save keeps the paused match, and reloading it restores that moment (#722)"
 
 test("Combat laboratory does not offer Save (#722)", async ({ page }, info) => {
   const errors = await openGame(page);
+  await page.locator("#menu-tools-toggle").click();
   await page.locator("#start-laboratory").click();
   await page.locator("#laboratory-fight").click();
   await expect(page.locator("#operation-mode")).toHaveText("COMBAT LABORATORY");

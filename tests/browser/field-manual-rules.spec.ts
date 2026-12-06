@@ -21,6 +21,7 @@ const descriptionOf = (page: Page, term: string) =>
 
 async function openFromMenu(page: Page) {
   await page.goto("/");
+  await page.locator("#menu-help-toggle").click();
   await page.locator("#menu-help").click();
 }
 

@@ -37,7 +37,7 @@
   .order-actions {
     margin: 4px 0 0;
   }
-  .order-actions button {
+  .order-actions > button:not(.production-button) {
     padding: 4px 8px;
   }
   .production-panel {
@@ -75,7 +75,7 @@
     margin-top: 6px;
   }
   .minimap {
-    max-height: 170px;
+    --minimap-max-height: 170px;
   }
 }
 /* Survival adds its wave clock to the telemetry, which squeezed the control
@@ -215,11 +215,15 @@
   .order-actions {
     margin: 1px 0 0;
     gap: 3px;
-    max-height: 74px;
+    max-height: none;
   }
-  .order-actions button {
+  .order-actions > button:not(.production-button) {
     padding: 2px 6px;
     font-size: 10px;
+  }
+  .primary-unit-orders .order-tile,
+  .more-orders-grid .order-tile {
+    height: 52px;
   }
   .production-panel {
     margin-top: 4px;
@@ -308,7 +312,7 @@
     gap: 2px;
   }
   .minimap {
-    max-height: 112px;
+    --minimap-max-height: 112px;
   }
   .camera-guide {
     display: none;
@@ -337,5 +341,31 @@
   #start-screen .start-columns {
     margin-top: 14px;
     gap: 20px;
+  }
+}
+/* While More orders is open the production tabs collapse to one row; a tighter
+   tray keeps that row and the minimap in reach on short windows. */
+@media (max-height: 999px) {
+  .more-orders-panel {
+    margin-top: 4px;
+    padding: 5px 6px 6px;
+  }
+  .more-orders-heading {
+    margin-bottom: 4px;
+  }
+  .more-orders-grid {
+    gap: 4px;
+    padding: 4px;
+  }
+  .more-orders-grid .order-tile {
+    height: 44px;
+  }
+}
+@media (max-height: 760px) {
+  .more-orders-grid .order-tile {
+    height: 40px;
+  }
+  .production-groups[data-collapsed] .production-group-toggle {
+    height: 34px;
   }
 }

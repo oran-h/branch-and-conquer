@@ -615,6 +615,7 @@ export const DRONE_SHEET = {
 /**
  * Dedicated 128x128 24° 3/4 hero-angle PBR portraits for all units and
  * buildings (exact PR #444 PORTRAIT_KINDS order + tunnel-entrance).
+ * Rebaked atlases: portraits-0/1.png (Render Studio bake-portraits).
  */
 export const PORTRAIT_KINDS: readonly EntityKind[] = [
   "headquarters",
@@ -632,6 +633,8 @@ export const PORTRAIT_KINDS: readonly EntityKind[] = [
   "bulldozer",
   "rpg-soldier",
   "grenadier",
+  "flame-trooper",
+  "cryo-trooper",
   "port",
   "gunboat",
   "tunnel-entrance",

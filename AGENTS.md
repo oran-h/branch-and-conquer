@@ -1,19 +1,19 @@
 # Instructions for coding agents
 
-You are working with a student contributor on Branch & Conquer, the shared RTS project for **Advanced Systems Development Using AI**. Read the issue, `CONTRIBUTING.md`, and relevant architecture before making changes. The game is expected to grow substantially; the current feature set is a starting point.
+You are working with a contributor on Branch & Conquer, an open-source real-time strategy game. Read the issue, `CONTRIBUTING.md`, and relevant architecture before making changes. The game is expected to grow substantially; the current feature set is a starting point.
 
-Help students build an amazing game with as few bugs as possible. They can add files, classes, interfaces, packages, and entire systems, or redesign existing code. Follow `CONTRIBUTING.md` as the authoritative collaboration workflow; there is no active coordinator bot or fixed review schedule.
+Help contributors build an amazing game with as few bugs as possible. They can add files, classes, interfaces, packages, and entire systems, or redesign existing code. Follow `CONTRIBUTING.md` as the authoritative collaboration workflow; there is no active coordinator bot or fixed review schedule.
 
 ## Working agreement
 
-- Follow the issue-reporting and claim process in `CONTRIBUTING.md` before implementing: check existing ownership, assign the student to available work, and post a short scope, completion, and validation comment. Refresh to detect simultaneous claims. Use the documented comment fallback if assignment is unavailable; do not wait for bot confirmation.
-- Keep one active implementation per student, including draft PRs. Another claim can begin once the current PR is tested and ready for review; retain responsibility for earlier PR feedback. Respect one primary owner per issue, coordinate shared work explicitly, and never replace an owner or expire a claim solely because it looks inactive. Help the student meet contribution minimums through useful work, not artificial PR or issue splitting.
+- Follow the issue-reporting and claim process in `CONTRIBUTING.md` before implementing: check existing ownership, assign the contributor to available work, and post a short scope, completion, and validation comment. Refresh to detect simultaneous claims. Use the documented comment fallback if assignment is unavailable; do not wait for bot confirmation.
+- Keep one active implementation per contributor, including draft PRs. Another claim can begin once the current PR is tested and ready for review; retain responsibility for earlier PR feedback. Respect one primary owner per issue, coordinate shared work explicitly, and never replace an owner or expire a claim solely because it looks inactive. Prefer useful work over artificial PR or issue splitting.
 - Implement the agreed issue and acceptance criteria. Identify dependencies and overlapping work before changing shared contracts.
 - Architecture, interfaces, and existing implementations can change. Update affected packages, consumers, tests, and documentation together, and explain the tradeoff in the PR.
 - Use ordinary TypeScript modules, interfaces, composition, and focused inheritance as appropriate. Add abstractions to support actual behavior.
-- About 70 students share the codebase. Keep responsibilities in focused system, class, feature, and scenario files. Follow `docs/collaboration.md`; avoid collecting unrelated additions in entrypoints or central controllers.
+- Many contributors share the codebase. Keep responsibilities in focused system, class, feature, and scenario files. Follow `docs/collaboration.md`; avoid collecting unrelated additions in entrypoints or central controllers.
 - Follow the existing code style. Use Node 24 and the pnpm version pinned in `package.json`.
-- Never commit credentials, personal data, or local environment files. Changes to CI, publishing, or repository permissions need maintainer agreement.
+- Never commit credentials, personal data, local environment files, personal filesystem paths, build caches (`*.tsbuildinfo`), or ad-hoc PR screenshot dumps. Changes to CI, publishing, or repository permissions need maintainer agreement.
 
 ## Simulation contracts
 
@@ -43,4 +43,4 @@ Help students build an amazing game with as few bugs as possible. They can add f
 - Add meaningful scenarios for new behavior and regression tests for repaired defects. Exercise interactions with existing systems.
 - For performance changes, measure before and after under comparable conditions using `pnpm benchmark` or a documented workload.
 - Report what changed, why it changed, checks performed, and remaining limitations. Do not claim checks that were not run.
-- Explain important decisions and generated-code validation so the student can review, understand, and defend the contribution.
+- Explain important decisions and generated-code validation so the contributor can review, understand, and defend the contribution.

@@ -438,7 +438,7 @@
 }
 
 #settings-dialog {
-  width: min(760px, calc(100vw - 32px));
+  width: min(1080px, calc(100vw - 32px));
 }
 .settings-note {
   margin: 4px 0 18px;
@@ -597,11 +597,19 @@
   outline-offset: 1px;
 }
 
-/* Keep audio and gameplay preferences visible together at desktop sizes. */
+/* Three columns on desktop so HUD prefs sit beside Audio/Controls (#939). */
 .settings-columns {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
+}
+@media (max-width: 900px) {
+  .settings-columns {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .settings-columns > .settings-group:nth-child(3) {
+    grid-column: 1 / -1;
+  }
 }
 .settings-group {
   min-width: 0;
@@ -633,6 +641,10 @@
 .settings-group .setting-choices {
   flex-wrap: wrap;
 }
+.settings-group #restore-hud-defaults {
+  margin-top: 8px;
+  width: 100%;
+}
 .settings-group .settings-note {
   margin: 0;
   font-size: 11px;
@@ -649,6 +661,9 @@
 @media (max-width: 620px) {
   .settings-columns {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .settings-columns > .settings-group:nth-child(3) {
+    grid-column: auto;
   }
 }
 /* Short laptop screens (#404): compact the main menu so every control fits
@@ -876,6 +891,14 @@
   gap: 12px;
   min-width: 0;
 }
+/* Map preview fills the left column height so Change map sits at the bottom
+   beside Start, instead of leaving a dead gap under a short 16:9 frame. */
+.start-battlefield-col > .selected-map-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
 
 .setup-section[hidden] {
   display: none;
@@ -939,6 +962,10 @@
 
 .selected-map-card {
   position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
   border: 1px solid var(--border-panel);
   border-radius: var(--radius-md);
   background: var(--surface-recessed);
@@ -957,8 +984,9 @@
 
 .selected-map-visual {
   position: relative;
-  aspect-ratio: 16 / 9;
+  flex: 1 1 auto;
   width: 100%;
+  min-height: 180px;
   background: #121a14;
 }
 
@@ -967,6 +995,12 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+.selected-map-panel > .selected-map-footer,
+.selected-map-panel > .setup-label-row,
+.selected-map-panel > .battlefield-seed-row {
+  flex: none;
 }
 
 .selected-map-scrim {
@@ -1173,36 +1207,171 @@
   line-height: 1;
 }
 
-/* Secondary Utility Footer */
 .start-menu-body {
   display: contents;
 }
 
-.menu-utility-bar {
+/* Compact save/recovery stack — keeps dual notices from growing the card (#909). */
+.start-notices {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 7.75rem;
+  overflow: auto;
+  min-height: 0;
+}
+
+/* Notices keep their content height; overflow scrolls inside the stack rather
+ * than collapsing a refusal to 0px (#909). */
+#start-screen .start-notices > * {
+  flex: 0 0 auto;
+}
+
+#start-screen .continue-note:empty,
+#start-screen #recovery-note:empty {
+  display: none;
+}
+
+#start-screen .continue-note:not(:empty),
+#start-screen #recovery-note:not(:empty) {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+#start-screen .open-advanced-setup {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border-subtle);
+  width: 100%;
+  text-align: left;
+  padding: 8px 12px;
 }
 
-.menu-utility-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-#start-screen .menu-utility-bar .secondary-button {
-  padding: 7px 12px;
-  font-size: 12px;
+#start-screen .open-advanced-hint {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.2px;
+  text-transform: none;
+  color: var(--muted);
 }
 
 #start-screen .learn-button {
   border-color: #7ea36888;
   color: #e4f2d3;
+}
+
+.start-header-actions {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.start-header-action {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 52px;
+}
+
+.start-header-action-label {
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+  color: var(--muted);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+#start-screen .start-header-icon {
+  width: 36px;
+  height: 36px;
+  font-size: 16px;
+}
+
+.start-menu-popover {
+  position: relative;
+}
+
+.start-menu-popover-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 188px;
+  padding: 6px;
+  border: 1px solid var(--border-panel);
+  border-radius: var(--radius-md);
+  background: linear-gradient(180deg, #1d231c 0%, #131712 100%);
+  box-shadow: 0 12px 36px #000000aa;
+}
+
+.start-menu-popover-panel[hidden] {
+  display: none;
+}
+
+#start-screen .start-menu-item {
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: #dce3d5;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+#start-screen .start-menu-item:hover:not(:disabled),
+#start-screen .start-menu-item:focus-visible {
+  border-color: var(--accent-active);
+  background: #1a2618;
+}
+
+.advanced-setup-dialog {
+  width: min(520px, 92vw);
+  max-height: min(84vh, 560px);
+  padding: 18px 20px 16px;
+  background: linear-gradient(180deg, #1d231c 0%, #131712 58%, #0e110d 100%);
+  border: 1px solid var(--border-panel);
+  border-radius: 5px;
+  color: #dce3d5;
+  box-shadow:
+    inset 0 1px 0 #ffffff18,
+    0 24px 90px #000000cc;
+  overflow: hidden;
+}
+
+.advanced-setup-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.advanced-setup-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  overflow: auto;
+}
+
+.advanced-setup-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 4px;
+  border-top: 1px solid var(--border-subtle);
 }
 
 /* Dedicated Map Selection Modal (<dialog>) */
@@ -1407,10 +1576,6 @@
   #start-screen .selected-map-text strong {
     font-size: 22px;
   }
-  #start-screen .menu-utility-bar {
-    margin-top: 10px;
-    padding-top: 9px;
-  }
   .map-select-dialog {
     max-height: min(88vh, 580px);
     padding: 16px 20px 14px;
@@ -1442,8 +1607,7 @@
     gap: 6px;
   }
   #start-screen .selected-map-visual {
-    aspect-ratio: 24 / 9;
-    max-height: 144px;
+    min-height: 120px;
   }
   #start-screen .selected-map-panel {
     gap: 5px;
@@ -1464,7 +1628,8 @@
     padding: 6px 9px;
     gap: 4px;
   }
-  #start-screen .skirmish-openings {
+  #start-screen .skirmish-openings,
+  .advanced-setup-dialog .skirmish-openings {
     padding: 6px 9px;
     gap: 4px;
   }
@@ -1474,19 +1639,25 @@
   #start-screen .primary-button {
     padding: 9px 14px;
   }
-  #start-screen .menu-utility-bar {
-    margin-top: 7px;
-    padding-top: 6px;
-  }
 }
 
 @media (max-height: 740px) {
   #start-screen .selected-map-visual {
-    max-height: 106px;
+    min-height: 96px;
   }
   .opening-summary {
     margin-block-start: 5px;
     padding-block: 5px;
+  }
+  #start-screen .start-notices {
+    max-height: 6.5rem;
+  }
+  #start-screen .start-header-action-label {
+    font-size: 9px;
+  }
+  #start-screen .start-header-icon {
+    width: 32px;
+    height: 32px;
   }
 }
 
@@ -1494,13 +1665,6 @@
   #start-screen .start-columns {
     grid-template-columns: 1fr;
     gap: 14px;
-  }
-  .menu-utility-bar {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .menu-utility-actions {
-    justify-content: space-between;
   }
 }
 
@@ -1521,19 +1685,12 @@
   }
 }
 
-/* Phone mode in the card header, beside the brand: above the fold on short
-   screens, where the setup controls below it are not. */
 .start-brand-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px 16px;
   flex-wrap: wrap;
-}
-.phone-mode-control {
-  display: flex;
-  align-items: center;
-  gap: 10px;
 }
 
 /* Short screens (a phone on its side): the card scrolls inside the overlay, so
@@ -1557,7 +1714,8 @@
     overflow: clip;
   }
   #start-screen .start-card .start-columns,
-  #start-screen .start-setup-col {
+  #start-screen .start-setup-col,
+  #start-screen .start-battlefield-col {
     display: contents;
   }
   #start-screen .start-header {
@@ -1565,6 +1723,9 @@
   }
   #start-screen .start-setup-col > * {
     order: -1;
+  }
+  #start-screen .start-battlefield-col > .selected-map-panel {
+    order: 0;
   }
   #start-screen .start-setup-col > .start-cta-block {
     order: 1;

@@ -137,7 +137,7 @@ test("U centres on the latest loss, B goes back, and a focused control keeps the
     .toBeLessThan(1);
 
   // Typing into a page control is not a shortcut.
-  await page.locator("#event-history summary").click();
+  await page.locator("#event-history-toggle").click();
   const filter = page.locator("#event-history-filter");
   await filter.focus();
   await page.keyboard.press("u");

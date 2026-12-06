@@ -257,7 +257,10 @@ export function bindFieldManual(): void {
     $(trigger).addEventListener("click", () => {
       composingEscape = false;
       reset();
-      openPausingDialog("help-dialog");
+      openPausingDialog(
+        "help-dialog",
+        trigger === "menu-help" ? $("menu-help-toggle") : undefined,
+      );
     });
   }
 }

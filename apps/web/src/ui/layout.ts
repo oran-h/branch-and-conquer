@@ -3,20 +3,9 @@ import {
   replaceSaveDialog,
   saveSlotsDialog,
 } from "./saved-game-ui";
-import { ambushButtons } from "./ambush-panel";
 import { helpDialog } from "./help-dialog";
-import { MINE_COST, TRENCH_COST } from "@bac/content";
 import { controlGroupBar } from "./ControlGroupPanel";
-import { buildingSelectionButtons } from "./build-buttons";
-import { sellButton } from "./sell-button";
 import { keyShortcuts } from "./key-hint";
-import { unitUpgradeButtons } from "./unit-upgrade-button";
-import { camouflageButton } from "./camouflage-button";
-import { returnCargoButton } from "./return-cargo-button";
-import { rearmButton } from "./rearm-button";
-import { unloadButton } from "./unload-button";
-import { clearObstacleButton } from "./clear-obstacle-button";
-import { pontoonButton } from "./pontoon-button";
 import { leaveMatchConfirmationDialog, mainMenu } from "./main-menu";
 import { resultScreen } from "./result-screen";
 import { replayBar } from "./replay-bar";
@@ -27,7 +16,6 @@ import { laboratoryDialog } from "./laboratory";
 import { sandboxPanelMarkup } from "./sandbox-panel";
 import { gameSpeedBadge } from "./game-speed";
 import { enemyHqStatusMarkup } from "./enemy-hq-status";
-import { stormButton } from "./storm-status";
 import { damageStat } from "./selection-damage";
 import { classesStat } from "./selection-classes";
 import { SELECT_ARMY_SHORTCUT } from "../input/action-shortcuts";
@@ -35,12 +23,13 @@ import { cameraControlsMarkup } from "./camera-controls";
 import { tacticalMarkerMarkup } from "./tactical-marker-controls";
 import { idleHarvestersButton } from "./idle-harvesters-button";
 import { tunnelMarkup } from "./tunnel-panel";
-import { eventFeedSection } from "./event-feed-panel";
+import { eventFeedSection, eventHistorySection } from "./event-feed-panel";
 import { survivalHud } from "./survival";
 import { tutorialCard } from "./tutorial-card";
 import { nextStepsPanel } from "./next-steps-panel";
 import { topbarBrand } from "./brand-logo";
 import { productionButtons } from "./production-buttons";
+import { moreOrdersMarkup, primaryOrdersMarkup } from "./more-orders";
 import { sidebarDivider } from "./sidebar-resize";
 export function mountLayout(root: HTMLElement): void {
   root.innerHTML = `
@@ -56,7 +45,8 @@ export function mountLayout(root: HTMLElement): void {
       <span id="weather-announcement" class="weather-announcement" role="status" aria-atomic="true"></span>
       <div id="storm-status" class="storm-status" role="status" aria-label="Storm Beacons" hidden></div>
     </div>
-    <div class="top-actions">${idleHarvestersButton()}<button id="help" class="icon-button" title="How to play" aria-label="How to play">?</button><button id="audio" class="icon-button" aria-pressed="true" aria-label="Toggle sound" title="Toggle sound">♪</button><button id="pause" class="small-button"${keyShortcuts("Space")}>Pause <kbd>SPACE</kbd></button></div>
+    <div class="top-actions">${idleHarvestersButton()}<button id="event-history-toggle" class="small-button" type="button" aria-expanded="false" aria-controls="event-history-popover" hidden>History</button><button id="help" class="icon-button" title="How to play" aria-label="How to play">?</button><button id="audio" class="icon-button" aria-pressed="true" aria-label="Toggle sound" title="Toggle sound">♪</button><button id="pause" class="small-button"${keyShortcuts("Space")}>Pause <kbd>SPACE</kbd></button></div>
+    ${eventHistorySection()}
   </header>
   <main class="command-layout">
     <section class="battlefield" aria-label="Battlefield">
@@ -153,8 +143,9 @@ export function mountLayout(root: HTMLElement): void {
         ${damageStat()}
         ${classesStat()}
         <p id="selection-ability" class="selection-ability" hidden></p>
-        <div class="order-actions"><div class="primary-unit-orders"><button id="attack-move"${keyShortcuts("E")}>Attack move <kbd>E</kbd></button><button id="patrol" aria-pressed="false">Patrol</button><button id="fall-back" type="button" disabled>Fall back</button></div><button id="stop"${keyShortcuts("X")}>Stop <kbd>X</kbd></button><button id="hold-position" aria-pressed="false"${keyShortcuts("Shift+X")} title="Hold position (Shift+X): stay anchored and fire only at enemies in range."><span>⚓ Hold</span> <kbd>⇧X</kbd></button><button id="deploy-line" aria-pressed="false"${keyShortcuts("L")} title="Deploy Line (L) or Right-Drag: spread selected units along a line."><span>⋯ Deploy Line</span> <kbd>L</kbd></button><button id="place-mine" hidden><span>Place mine</span><span>◆ ${MINE_COST}</span></button>${camouflageButton()}<button id="dig-trench" aria-pressed="false" hidden><span>Dig trench</span><span>◆ ${TRENCH_COST}</span></button><button id="fill-trench" aria-pressed="false" hidden>Fill trench</button>${buildingSelectionButtons()}${stormButton()}${returnCargoButton()}${rearmButton()}${unloadButton()}${clearObstacleButton()}${pontoonButton()}${unitUpgradeButtons()}${sellButton()}${ambushButtons()}<button id="freeze-shot" aria-pressed="false" hidden>Freeze Shot</button></div><p id="ambush-status" class="ambush-status" role="status" hidden></p>
+        <div class="order-actions">${primaryOrdersMarkup()}<button id="more-orders-toggle" class="more-orders-toggle" type="button" aria-expanded="false" aria-controls="more-orders-panel">More orders</button></div><p id="ambush-status" class="ambush-status" role="status" hidden></p>
       </section>
+      ${moreOrdersMarkup()}
       <section class="production-panel">
         <div class="section-heading"><h2 id="production-title">Base production</h2><span id="production-active-tab" class="production-active-tab">Infantry</span><div class="production-heading-actions">${tunnelMarkup()}<div class="batch-toggle" role="group" aria-label="Production batch size"><button id="batch-1" type="button" class="batch-choice active" aria-pressed="true" title="Queue 1 unit per click">×1</button><button id="batch-5" type="button" class="batch-choice" aria-pressed="false" title="Queue up to 5 units per click (or Shift+click anytime)">×5</button></div></div></div>
         ${productionButtons()}

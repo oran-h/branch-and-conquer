@@ -56,12 +56,11 @@
   html.phone-mode #start-screen .start-header,
   html.phone-mode #start-screen .start-setup-col > .setup-section,
   html.phone-mode #start-screen .start-battlefield-col,
-  html.phone-mode #start-screen .menu-utility-bar {
+  html.phone-mode #start-screen .open-advanced-setup {
     scroll-snap-align: start;
   }
-  /* The big title and its intro line only decorate the header here; without
-     them the first screen shows the brand, the Phone mode toggle and the game
-     mode tiles above the footer. */
+  /* The big title only decorates the header here; brand utilities stay so
+     Settings, Help, Tools and Fullscreen remain reachable. */
   html.phone-mode #start-screen .start-heading-row {
     display: none;
   }

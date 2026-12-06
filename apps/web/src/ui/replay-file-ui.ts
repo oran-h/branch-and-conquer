@@ -9,8 +9,9 @@ import { $ } from "./dom";
 import { enterReplayView } from "./replay-bar";
 
 /** "Open replay file" on the main menu (#740). */
-export function replayFileButton(): string {
-  return `<button id="open-replay" type="button" class="secondary-button" disabled title="Watch a match saved with Download replay.">Open replay file</button>
+export function replayFileButton(className = "secondary-button"): string {
+  const role = className.includes("start-menu-item") ? ' role="menuitem"' : "";
+  return `<button id="open-replay" type="button" class="${className}"${role} disabled title="Watch a match saved with Download replay.">Open replay file</button>
     <input id="replay-file-input" type="file" accept="${REPLAY_FILE_EXTENSION},application/json" hidden />`;
 }
 

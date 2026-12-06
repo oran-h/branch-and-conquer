@@ -30,6 +30,12 @@ test("a skirmish suggests scouting, and hiding it is remembered", async ({
   await expect(panel(page)).toBeHidden();
   await startMode(page, "skirmish");
 
+  // Defaults leave next steps off (#939); turn them on for this cue path.
+  await openSettings(page);
+  await page.locator("#setting-next-steps").check();
+  await page.locator("#settings-dialog button[value='done']").click();
+  await page.locator("#pause-resume").click();
+
   // The red HQ starts in the fog, so the first open step is to scout. It
   // waits one second (20 ticks) before showing, so it never flashes. The
   // exact before/at-delay boundary is covered in tests/unit/next-steps.test.ts:

@@ -14,8 +14,6 @@ describe("PBR portrait coverage", () => {
     // dedicated 24° hero assets are baked in a separate graphics change.
     const spriteFallbacks = new Set<string>([
       "pontoon-bridgelayer",
-      "flame-trooper",
-      "cryo-trooper",
       "repair-depot",
     ]);
     for (const kind of expected) {

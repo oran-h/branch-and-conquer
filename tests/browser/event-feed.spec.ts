@@ -271,8 +271,7 @@ test("event history retains expired events and filters them", async ({
   await start(page);
   await page.getByRole("button", { name: /^Pause/ }).click();
   await advance(page, 500);
-  await page.locator("#event-history summary").focus();
-  await page.keyboard.press("Enter");
+  await page.locator("#event-history-toggle").click();
   const history = page.locator("#event-history-list");
   await expect(history.locator('[data-kind="delivery"]').first()).toBeVisible();
   await page.locator("#event-history-filter").selectOption("combat");
@@ -285,7 +284,7 @@ test("event history retains expired events and filters them", async ({
   await expect(page.locator("#message")).toContainText("previous view");
   await page.getByRole("button", { name: "Save and leave" }).click();
   await page.getByRole("button", { name: /Continue saved match/ }).click();
-  await page.locator("#event-history summary").click();
+  await page.locator("#event-history-toggle").click();
   await expect(history.locator("button")).toHaveCount(0);
   await page.locator("#restart-match").click();
   await page.locator("#restart-match").press("Enter");
@@ -330,7 +329,7 @@ test("a low crystal warning links to the patch and appears once in Economy histo
 
   await advance(page, HARVEST_TICKS);
   await expect(warning).toHaveCount(1);
-  await page.locator("#event-history summary").click();
+  await page.locator("#event-history-toggle").click();
   await page.locator("#event-history-filter").selectOption("economy");
   const historyWarning = page.locator(
     '#event-history-list [data-kind="crystal-low"]',

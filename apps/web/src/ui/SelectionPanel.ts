@@ -38,6 +38,8 @@ import { updateRearmButton } from "./rearm-button";
 import { updateUnloadButton } from "./unload-button";
 import { updateCategoryRallyButtons } from "./category-rally-buttons";
 import { updateCamouflageButton } from "./camouflage-button";
+import { settings } from "../settings";
+import { closeMoreOrders } from "./more-orders";
 import { updateClearObstacleButton } from "./clear-obstacle-button";
 import { updatePontoonButton } from "./pontoon-button";
 import { targetingPontoon } from "../input/pontoon";
@@ -282,6 +284,13 @@ export class SelectionPanel {
     updateResearchButton();
     updateDamageStat(selected);
     updateClassesStat(selected);
+    const extended = settings().showExtendedUnitDetails;
+    $("selection-description").hidden = !extended;
+    if (!extended) {
+      $("selection-ability").hidden = true;
+      $("selection-damage").hidden = true;
+      $("selection-classes").hidden = true;
+    }
     const scattered = targetingScatteredAirstrike();
     const standard = targeting && !scattered;
     const scatteredButton = $<HTMLButtonElement>("scattered-airstrike");
@@ -395,6 +404,10 @@ export class SelectionPanel {
       selected.length === 1 && first?.kind === "headquarters";
     document.querySelector<HTMLElement>(".order-actions")!.hidden =
       onlyHqSelected;
+    const moreToggle = $<HTMLButtonElement>("more-orders-toggle");
+    moreToggle.hidden = onlyHqSelected || selected.length === 0;
+    // Tray lives outside the selection card, so clear it whenever orders hide.
+    if (onlyHqSelected || selected.length === 0) closeMoreOrders();
     $("portrait").hidden = !first;
     $("portrait-placeholder").hidden = !!first;
     const hasCombatUnit = selected.some(

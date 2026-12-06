@@ -2,6 +2,7 @@ import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
 import { eventFeed, feedLabel, type FeedLine } from "../game/event-feed";
 import { view } from "../game/session";
 import { jumpToPoint } from "../input/view-return";
+import { settings } from "../settings";
 import { formatMatchTime } from "./match-summary";
 import { $ } from "./dom";
 
@@ -11,7 +12,31 @@ export function eventFeedSection(): string {
       <summary id="event-feed-heading">Events</summary>
       <ol id="event-feed-list" class="event-feed-list"></ol>
     </details>
-  </section><section id="event-history" class="event-history" aria-label="Event history" hidden><details id="event-history-details"><summary>Event history</summary><label for="event-history-filter">Show</label> <select id="event-history-filter"><option value="all">All</option><option value="combat">Combat</option><option value="economy">Economy</option><option value="production">Production</option></select><p id="event-history-empty" hidden>No events in this category.</p><ol id="event-history-list" class="event-feed-list"></ol></details></section>`;
+  </section>`;
+}
+
+/** Top-bar History popup for the full match log (#939). */
+export function eventHistorySection(): string {
+  return `<div id="event-history-popover" class="event-history-popover" hidden>
+    <section id="event-history" class="event-history" aria-label="Event history">
+      <div class="event-history-heading">
+        <h2 id="event-history-title">Event history</h2>
+        <button id="event-history-close" type="button" class="icon-button" aria-label="Close event history">×</button>
+      </div>
+      <div class="event-history-body">
+        <label class="event-history-filter" for="event-history-filter">Show
+          <select id="event-history-filter">
+            <option value="all">All</option>
+            <option value="combat">Combat</option>
+            <option value="economy">Economy</option>
+            <option value="production">Production</option>
+          </select>
+        </label>
+        <p id="event-history-empty" hidden>No events in this category.</p>
+        <ol id="event-history-list" class="event-feed-list"></ol>
+      </div>
+    </section>
+  </div>`;
 }
 
 export function resetEventFeedDisclosure(): void {
@@ -23,6 +48,7 @@ let historyShown = "";
 
 export function resetEventHistoryFilter(): void {
   $<HTMLSelectElement>("event-history-filter").value = "all";
+  closeEventHistory();
 }
 
 function category(kind: FeedLine["kind"]): string {
@@ -36,16 +62,40 @@ function category(kind: FeedLine["kind"]): string {
   return "combat";
 }
 
+function historyOpen(): boolean {
+  return !$("event-history-popover").hidden;
+}
+
+export function closeEventHistory(): void {
+  const popover = $("event-history-popover");
+  const toggle = $<HTMLButtonElement>("event-history-toggle");
+  if (popover.hidden) return;
+  const active = document.activeElement;
+  const restore =
+    active instanceof Node && (popover.contains(active) || active === toggle);
+  popover.hidden = true;
+  toggle.setAttribute("aria-expanded", "false");
+  if (restore && !toggle.hidden) toggle.focus();
+}
+
+function openEventHistory(): void {
+  const popover = $("event-history-popover");
+  const toggle = $<HTMLButtonElement>("event-history-toggle");
+  popover.hidden = false;
+  toggle.setAttribute("aria-expanded", "true");
+  historyShown = "";
+  updateHistory();
+}
+
 function updateHistory(): void {
-  const section = $("event-history");
-  section.hidden = !view.started;
-  const details = $<HTMLDetailsElement>("event-history-details");
+  const toggle = $<HTMLButtonElement>("event-history-toggle");
+  toggle.hidden = !view.started;
   if (!view.started) {
-    details.open = false;
+    closeEventHistory();
     historyShown = "";
     return;
   }
-  if (!details.open) return;
+  if (!historyOpen()) return;
   const filter = $<HTMLSelectElement>("event-history-filter").value;
   const lines = eventFeed
     .history()
@@ -83,8 +133,10 @@ function updateHistory(): void {
 /** Redraws the list only when a line appears, merges or fades. */
 export function updateEventFeed(): void {
   updateHistory();
-  const lines = view.started ? eventFeed.visible(view.state.tick) : [];
-  const key = lines.map((l) => `${l.id}:${feedLabel(l)}`).join("|");
+  const showLive = settings().showLiveEvents;
+  const lines =
+    view.started && showLive ? eventFeed.visible(view.state.tick) : [];
+  const key = `${showLive}:${lines.map((l) => `${l.id}:${feedLabel(l)}`).join("|")}`;
   if (key === shown) return;
   shown = key;
   const list = $("event-feed-list");
@@ -109,8 +161,30 @@ function lineItem(line: FeedLine): HTMLLIElement {
 }
 
 export function bindEventFeed(camera: () => BattlefieldCamera): void {
-  $("event-history-details").addEventListener("toggle", updateHistory);
-  $("event-history-filter").addEventListener("change", updateHistory);
+  const toggle = $<HTMLButtonElement>("event-history-toggle");
+  const popover = $("event-history-popover");
+  toggle.addEventListener("click", () => {
+    if (historyOpen()) closeEventHistory();
+    else openEventHistory();
+  });
+  $("event-history-close").addEventListener("click", closeEventHistory);
+  $("event-history-filter").addEventListener("change", () => {
+    historyShown = "";
+    updateHistory();
+  });
+  document.addEventListener("pointerdown", (event) => {
+    if (!historyOpen()) return;
+    const target = event.target as Node | null;
+    if (target && (popover.contains(target) || toggle.contains(target as Node)))
+      return;
+    closeEventHistory();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && historyOpen()) {
+      closeEventHistory();
+      event.stopPropagation();
+    }
+  });
   const jump = (event: Event) => {
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>(
       "button[data-line]",

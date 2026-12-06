@@ -52,11 +52,12 @@ Prefer existing CSS custom properties from `:root` in `apps/web/src/styles/base.
 ### Start Screen (`#start-screen`, `apps/web/src/ui/main-menu.ts`)
 
 - Two-column desktop card (`.start-card-wide`, `width: min(820px, 92vw)`):
-  - Full brand lockup (`startScreenBrand()`) + `Take the field.` header.
+  - Full brand lockup (`startScreenBrand()`) + header utility icons (`Settings`, `Help`, `Tools`, `Full screen`) + `Take the field.` title.
   - **Left column (Selected Battlefield):** Single real in-game map preview (or live procedural `<canvas>` for Random Map), feature tag, concise summary, and prominent `Change map` button opening the dedicated `<dialog id="map-select-dialog">` modal (or fixed-map notice in Naval Warfare). Random Map seed controls appear directly below the preview when selected.
-  - **Right column (Match Setup):** Conditional `Continue saved match` banner with a compact `Manage saves` button beside it, shown whenever a slot holds any data, even unreadable data (#721). It opens the save-slot picker, where each stored slot has a `Delete` action. Deleting asks in the shared confirmation dialog, `Delete saved match?`: the dialog names the slot and its summary (only the slot for unreadable data), Cancel has initial focus, and closing returns focus to the Delete button, or to the picker's Cancel once that slot is gone. Below the banner: 3 compact Game Mode radio cards (`Skirmish`, `Survival`, `Naval Warfare`), Difficulty segmented control with real AI behavior descriptions (locked with explanation in `Survival`), live configuration summary, and a single dynamic primary CTA (`Start skirmish ↗` / `Start survival ↗` / `Start naval warfare ↗`).
-  - **Secondary utility footer:** `Combat laboratory` and `Learn to play` (Tutorial) alongside `Settings`, `How to play`, `Almanac`, and `Full screen`.
-- Fits without scrolling at `1366×768` and `1920×1080`; very small viewports may scroll rather than clipping controls.
+  - **Right column (Match Setup):** Compact `.start-notices` stack for recovery and `Continue saved match` (with `Manage saves`), clamped so dual notices do not overflow `#909`. Game Mode cards (`Skirmish`, `Survival`, `Naval`, `Sandbox`), Difficulty (or Sandbox opponent) segmented control, `Advanced setup` entry, and a single dynamic primary CTA (`Start skirmish ↗` / …).
+  - **Advanced setup** opens `<dialog id="advanced-setup-dialog">` (Skirmish openings + Fog of war). It must not grow the main card height or move Start off-screen; Escape closes and focus returns to `#open-advanced-setup`. Phone mode lives in Settings (device preference), not Advanced.
+  - **Help / Tools popovers:** Help keeps `How to play` and `Learn to play` distinct; Tools holds Combat laboratory, Open replay file, and Almanac.
+- Fits without scrolling at `1366×768` and `1920×1080` in both the default and Advanced-open states; very small viewports may scroll rather than clipping controls.
 
 ### Command Panel (`.sidebar`, `apps/web/src/styles/command-panel.css`)
 

@@ -55,7 +55,8 @@ function drawFittedPortrait(
       }
     }
   }
-  const size = 96;
+  // Match the baked 24° hero cell so PBR portraits are not downscaled first.
+  const size = 128;
   target.width = size;
   target.height = size;
   const dstCtx = context(target);

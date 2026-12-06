@@ -34,11 +34,12 @@ test("Pontoon build action stays visible in the compact command row (#684)", asy
     id,
   );
   await page.mouse.click(builder.x, builder.y);
+  await page.locator("#more-orders-toggle").click();
   const build = page.locator("#build-pontoon");
   await expect(build).toBeVisible();
   const bounds = await build.boundingBox();
   const row = await page
-    .locator(".order-actions:has(#build-pontoon)")
+    .locator("#more-orders-panel:has(#build-pontoon)")
     .boundingBox();
   expect(bounds).not.toBeNull();
   expect(row).not.toBeNull();
@@ -90,6 +91,7 @@ test("Pontoon Bridgelayer deploys, carries infantry, and collapses after damage 
     return window.__BAC__!.screenPoint(b.id)!;
   });
   await page.mouse.click(builderPoint.x, builderPoint.y);
+  await page.locator("#more-orders-toggle").click();
 
   const buildBtn = page.locator("#build-pontoon");
   await expect(buildBtn).toBeVisible();

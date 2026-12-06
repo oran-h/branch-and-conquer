@@ -45,16 +45,14 @@
   color: #b7c6ad;
 }
 .selection-panel {
-  /* The card gives up height first, so its order buttons scroll inside it,
-     but never below its top row: portrait, name, health and activity (#861).
-     selection-card-height.ts measures that row. */
-  flex: 0 10000 auto;
+  /* Primary orders stay fully visible; production shrinks first instead of
+     clipping More orders. selection-card-height.ts still publishes the floor
+     for empty/HQ states (#861 / #939). */
+  flex: 0 0 auto;
   min-height: var(--selection-card-min, 0px);
   display: flex;
   flex-direction: column;
-  overflow-y: auto;
-  scroll-padding-top: var(--selection-hero-clear, 0px);
-  scrollbar-width: thin;
+  overflow: visible;
   margin-top: 6px;
   padding: 0 8px 8px;
   border: 1px solid #4a5546;
@@ -65,9 +63,10 @@
     0 2px 6px #00000059;
 }
 .sidebar .selection-panel:not(.is-empty) {
-  /* Keep the measured top-row floor from selection-card-height.ts, and only
-     use 84px as a design minimum when that measurement is still smaller. */
+  /* Never shrink below the measured content height (hero + primary orders). */
+  flex: 0 0 auto;
   min-height: max(var(--selection-card-min, 0px), 84px);
+  height: fit-content;
 }
 .sidebar .selection-panel.is-empty {
   padding: 5px 8px;
@@ -107,18 +106,11 @@
   letter-spacing: 0.7px;
   color: #8ea386;
 }
-.selection-panel:has(#build-pontoon:not([hidden])) {
-  /* Keep the first action reachable when the selection card is at its
-     measured minimum height and the remaining actions scroll inside it. */
-  min-height: calc(var(--selection-card-min, 0px) + 56px);
-}
-.selection-panel > :not(.order-actions) {
+.selection-panel > * {
   flex-shrink: 0;
 }
 .selection-hero {
-  position: sticky;
-  top: 0;
-  z-index: 1;
+  position: relative;
   padding: 8px 0 4px;
   background: linear-gradient(180deg, #232922 0%, #1f251e 100%);
   display: grid;
@@ -161,19 +153,13 @@
   height: 76px;
   position: relative;
   margin-top: 0;
-  border: 2px solid #5a6754;
+  border: 1px solid #586853;
+  border-top: 2px solid #869c7c;
   border-radius: 4px;
-  background:
-    radial-gradient(circle at 50% 55%, #3d523d 0%, #161d16 78%),
-    repeating-linear-gradient(
-      0deg,
-      transparent,
-      transparent 15px,
-      #ffffff05 16px
-    );
+  background: radial-gradient(circle at 50% 38%, #435c40 0%, #161d15 80%);
   box-shadow:
-    inset 0 0 10px #000a,
-    0 1px 0 #ffffff14;
+    inset 0 1px 0 #ffffff1a,
+    0 2px 5px #00000080;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -184,6 +170,7 @@
   width: 70px;
   height: 70px;
   object-fit: contain;
+  filter: drop-shadow(0 3px 5px #000000cc);
 }
 .portrait-team {
   position: absolute;
@@ -289,13 +276,108 @@
 .order-actions {
   flex: 0 1 auto;
   min-height: 24px;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  flex-direction: column;
   gap: 5px;
   margin: 4px 0 0;
-  max-height: 152px;
-  overflow-y: auto;
-  scrollbar-width: thin;
+}
+.more-orders-toggle {
+  width: 100%;
+  margin: 0;
+  padding: 7px 10px;
+  border: 1px solid #52604e;
+  border-top-color: #6f8468;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #2a352c, #1a221c);
+  box-shadow:
+    inset 0 1px 0 #ffffff14,
+    0 1px 3px #00000055;
+  font:
+    700 12px/1.1 "Barlow Condensed",
+    Arial,
+    sans-serif;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: #b7c9aa;
+}
+.more-orders-toggle:hover:not(:disabled),
+.more-orders-toggle:focus-visible:not(:disabled) {
+  border-color: #6cf536;
+  color: #e8f6d8;
+}
+.more-orders-toggle[aria-expanded="true"] {
+  border-color: #6cf53688;
+  color: #e4f7c8;
+  background: linear-gradient(180deg, #314336, #1f2a21);
+}
+.more-orders-panel {
+  flex: 0 0 auto;
+  margin-top: 6px;
+  padding: 8px;
+  border: 1px solid #4a5546;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #1f261f 0%, #121712 100%);
+  box-shadow:
+    inset 0 1px 0 #ffffff12,
+    0 2px 8px #00000066;
+}
+.more-orders-panel[hidden] {
+  display: none;
+}
+.more-orders-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 7px;
+  font-family: "Barlow Condensed", Arial, sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1.1px;
+  text-transform: uppercase;
+  color: #a5b69a;
+}
+.more-orders-heading .icon-button {
+  width: 24px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+  font-size: 14px;
+}
+.more-orders-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid #485444;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #151914 0%, #0f130e 100%);
+  box-shadow: inset 0 2px 6px #00000080;
+}
+.primary-unit-orders .order-tile,
+.more-orders-grid .order-tile {
+  height: 58px;
+}
+.primary-unit-orders .order-tile .unit-symbol,
+.more-orders-grid .order-tile .unit-symbol {
+  inset: 1px 1px 14px 1px;
+}
+.primary-unit-orders .order-tile strong,
+.more-orders-grid .order-tile strong {
+  padding-top: 6px;
+  min-height: 1.55em;
+  font-size: 11.5px;
+}
+.primary-unit-orders .order-tile .unit-meta,
+.more-orders-grid .order-tile .unit-meta {
+  padding-block: 1px 2px;
+}
+.primary-unit-orders .order-tile .unit-time,
+.more-orders-grid .order-tile .unit-time {
+  font-size: 10px;
+}
+.more-orders-grid .order-tile[hidden] {
+  display: none;
 }
 #scattered-airstrike-actions {
   grid-column: 1 / -1;
@@ -314,10 +396,7 @@
 .order-actions:empty {
   margin: 0;
 }
-.order-actions:has(#build-pontoon:not([hidden])) {
-  min-height: 32px;
-}
-.order-actions button,
+.order-actions > button:not(.production-button),
 #scattered-airstrike-actions button {
   display: flex;
   align-items: center;
@@ -362,67 +441,42 @@
 /* Keep the retreat alongside Attack move and Patrol in the first visible
    action row, even when the selection card can only show that row. */
 .primary-unit-orders {
-  grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: repeat(3, minmax(max-content, 1fr));
-  gap: inherit;
-}
-.order-actions .primary-unit-orders button {
-  padding-block: 3px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
 }
 #hold-position.active {
   border-color: #e4b856;
-  background: linear-gradient(#4c3e20, #382c16);
+  background: radial-gradient(circle at 50% 38%, #6a5428 0%, #2a2212 80%);
   color: #ffe8a8;
+  box-shadow:
+    0 0 10px #e4b85659,
+    inset 0 1px 0 #ffe8a859;
 }
 #hold-position.partial {
   border-color: #c29d4c;
-  background: linear-gradient(#3c3b2a, #2b2c22);
+  background: radial-gradient(circle at 50% 38%, #4c4630 0%, #242418 80%);
   color: #f0dfa8;
-}
-#deploy-line {
-  grid-column: 1 / -1;
 }
 #deploy-line.active {
   border-color: #a7cf7a;
-  background: linear-gradient(#2d4834, #203426);
+  background: radial-gradient(circle at 50% 38%, #3d6044 0%, #1a281c 80%);
   color: #e4f7c8;
+  box-shadow:
+    0 0 10px #a7cf7a59,
+    inset 0 1px 0 #e4f7c859;
 }
-.order-actions #call-storm,
-.order-actions #cancel-build,
-.order-actions #repair,
-.order-actions #return-cargo,
-.order-actions #clear-obstacle,
-.order-actions #build-pontoon,
-.order-actions #sell {
-  grid-column: 1 / -1;
-}
-.order-actions #build-pontoon {
+.more-orders-grid #build-pontoon {
   order: -1;
 }
-.order-actions .unit-upgrade {
-  grid-column: 1 / -1;
-  flex-wrap: wrap;
+.more-orders-grid .unit-upgrade {
   border-color: #a8892f;
-  background: linear-gradient(#3f3a22, #2f2c1c);
+  border-top-color: #d4b45a;
+  background: radial-gradient(circle at 50% 38%, #5a4e28 0%, #1f1c12 80%);
 }
-.order-actions .unit-upgrade:disabled {
-  background: #202d2f;
+.more-orders-grid .unit-upgrade:disabled {
+  background: radial-gradient(circle at 50% 38%, #3a3f38 0%, #1a1f1a 80%);
   border-color: #485758;
-}
-.unit-upgrade-cost {
-  margin-left: auto;
-  padding-left: 8px;
-  white-space: nowrap;
-}
-.unit-upgrade-note {
-  flex-basis: 100%;
-  min-width: 0;
-  margin-top: 3px;
-  font-size: 11px;
-  font-weight: 500;
-  text-align: left;
-  color: #b9c8bd;
 }
 #strike-drone .drone-stock {
   width: 100%;
@@ -465,42 +519,26 @@
     transition: none;
   }
 }
-.order-actions #sell {
-  flex-wrap: wrap;
+.more-orders-grid #sell {
   border-color: #8a6a3e;
-  background: linear-gradient(#45392b, #332a20);
-}
-#sell-refund {
-  margin-left: auto;
-  padding-left: 8px;
-  white-space: nowrap;
+  border-top-color: #c49a5a;
+  background: radial-gradient(circle at 50% 38%, #5a4630 0%, #221a14 80%);
 }
 #sell-cargo {
-  flex-basis: 100%;
-  margin-top: 3px;
-  text-align: left;
   color: #f0b46a;
-  font-weight: 500;
 }
 /* Armed for a costly sale (#776): the second click sells. */
-.order-actions #sell.armed {
+.more-orders-grid #sell.armed {
   border-color: #ff9a5c;
-  background: linear-gradient(#9a4a26, #6f321b);
+  background: radial-gradient(circle at 50% 38%, #9a4a26 0%, #4a2214 80%);
   color: #fff4ee;
+  box-shadow:
+    0 0 10px #ff9a5c66,
+    inset 0 1px 0 #ffd2b059;
 }
-.order-actions #sell:disabled {
-  background: #202d2f;
+.more-orders-grid #sell:disabled {
+  background: radial-gradient(circle at 50% 38%, #3a3f38 0%, #1a1f1a 80%);
   border-color: #485758;
-}
-#sell-reason {
-  flex-basis: 100%;
-  min-width: 0;
-  margin-top: 3px;
-  text-align: left;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  color: #adbcb6;
-  font-weight: 500;
 }
 .production-panel {
   /* Unit actions in the selection card shrink first. Once the card is down to
@@ -593,6 +631,20 @@
   grid-template-columns: repeat(6, minmax(0, 1fr));
   grid-template-rows: auto minmax(0, 1fr);
   gap: 4px;
+}
+/* No tab body is showing (More orders is open): only the tab row remains, so
+   drop the floor that reserves a whole row of tiles below it. */
+.production-groups[data-collapsed] {
+  min-height: 0;
+}
+/* The panel is then just its heading and tab row: it keeps that height instead
+   of being squeezed under the tray, and the queue and item details wait. */
+.production-panel:has(.production-groups[data-collapsed]) {
+  flex: 0 0 auto;
+}
+.production-panel:has(.production-groups[data-collapsed])
+  :is(.queue-heading, .queue, .production-detail) {
+  display: none;
 }
 .production-group {
   display: contents;
@@ -1212,10 +1264,35 @@
   outline: 3px solid #a9e7ef;
   outline-offset: 2px;
 }
-.order-actions button.active {
+.order-actions > button:not(.production-button).active {
   border-color: #91d0d7;
   box-shadow: inset 3px 0 #91d0d7;
   color: #c3f5fb;
+}
+.primary-unit-orders .order-tile.active,
+.more-orders-grid .order-tile.active {
+  border-color: #6cf536;
+  background: radial-gradient(circle at 50% 38%, #4f7048 0%, #1c2819 80%);
+  box-shadow:
+    0 0 10px #58e82a59,
+    inset 0 1px 0 #b4ff9959;
+  color: #e8f6d8;
+}
+#attack-move.active {
+  border-color: #ff9a5c;
+  background: radial-gradient(circle at 50% 38%, #6a3a28 0%, #241610 80%);
+  box-shadow:
+    0 0 10px #ff9a5c59,
+    inset 0 1px 0 #ffd2b059;
+  color: #ffe8d8;
+}
+#patrol.active {
+  border-color: #7dffea;
+  background: radial-gradient(circle at 50% 38%, #2a4a58 0%, #121c24 80%);
+  box-shadow:
+    0 0 10px #7dffea59,
+    inset 0 1px 0 #cfe7f259;
+  color: #dff8ff;
 }
 .sidebar button:disabled {
   opacity: 1;
@@ -1320,18 +1397,15 @@
   }
 }
 
-/* Camouflage (#321): full-width Sentinel action with the side's leaf stock. */
-#camouflage {
-  grid-column: 1 / -1;
-}
+/* Camouflage (#321): leaf stock rides in the tile footer beside Hide. */
 #camouflage-stock {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   color: #8fc46a;
   font-variant-numeric: tabular-nums;
 }
 .camouflage-icon {
-  width: 13px;
-  height: 13px;
+  width: 12px;
+  height: 12px;
 }

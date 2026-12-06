@@ -132,11 +132,17 @@ test("checks HUD geometry above the fold and verifies visible native focus on VI
   );
   expect(fitsWithoutScroll).toBe(true);
 
-  // Selecting combat units reveals order actions inside the fold.
+  // Selecting combat units reveals primary orders inside the fold; secondary
+  // orders open in a tray under the selection card (#939).
   await page.locator("#select-army").click();
   expect(await bottomEdge(page.locator("#attack-move"))).toBeLessThanOrEqual(
     foldLimit,
   );
+  expect(
+    await bottomEdge(page.locator("#more-orders-toggle")),
+  ).toBeLessThanOrEqual(foldLimit);
+  await page.locator("#more-orders-toggle").click();
+  await expect(page.locator("#more-orders-panel")).toBeVisible();
   expect(await bottomEdge(page.locator("#stop"))).toBeLessThanOrEqual(
     foldLimit,
   );
@@ -194,6 +200,7 @@ test("checks HUD geometry above the fold and verifies visible native focus on VI
     "MISSION ACCOMPLISHED",
   );
   await expect(page.locator("#result-title")).toHaveText("Victory.");
+  await result.locator("#result-details > summary").click();
   await expect(result.locator(".result-summary")).toBeVisible();
   await page.screenshot({
     path: test.info().outputPath("result-victory.png"),
@@ -271,6 +278,7 @@ test("checks HUD geometry above the fold and verifies visible native focus on VI
   await expect(result).toHaveAttribute("data-outcome", "defeat");
   await expect(page.locator("#result-kicker")).toHaveText("COMMAND LOST");
   await expect(page.locator("#result-title")).toHaveText("Command lost.");
+  await result.locator("#result-details > summary").click();
   await expect(result.locator(".result-summary")).toBeVisible();
   await page.screenshot({
     path: test.info().outputPath("result-defeat.png"),

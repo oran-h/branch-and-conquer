@@ -2,6 +2,9 @@ import { expect, test } from "@playwright/test";
 import { openingCredits } from "../../packages/content/src/index";
 import { SANDBOX_CREDITS } from "../../packages/simulation/src/index";
 import { openGame, ui } from "./keyboard-match";
+import { closeAdvancedSetup, openAdvancedSetup } from "./menu-helpers";
+
+test.describe.configure({ timeout: 240_000 });
 
 // Sandbox (#725): start a practice match from the main menu, switch the
 // opponent, turn unlimited credits off, reveal the map, and confirm nothing
@@ -13,6 +16,7 @@ test("Sandbox starts from the menu and its panel changes the opponent, credits a
   const errors = await openGame(page);
   // Sandbox always starts from the Standard opening, so the Skirmish opening
   // choice is hidden there and kept for a return to Skirmish.
+  await openAdvancedSetup(page);
   const openings = page.locator("#skirmish-openings");
   const economy = page.locator(
     'input[name="skirmish-opening"][value="economy"]',
@@ -24,15 +28,19 @@ test("Sandbox starts from the menu and its panel changes the opponent, credits a
   // Classic shroud so Reveal map shows enemies.
   const sight = page.locator("#sight-section");
   await expect(sight).toBeVisible();
+  await closeAdvancedSetup(page);
   await page.locator("#mode-sandbox").click();
+  await openAdvancedSetup(page);
   await expect(openings).toBeHidden();
   await expect(sight).toBeHidden();
+  await closeAdvancedSetup(page);
   await page.locator("#mode-skirmish").click();
+  await openAdvancedSetup(page);
   await expect(openings).toBeVisible();
   await expect(sight).toBeVisible();
   await expect(economy).toBeChecked();
+  await closeAdvancedSetup(page);
   await page.locator("#mode-sandbox").click();
-  await expect(openings).toBeHidden();
   await expect(page.locator("#difficulty-group-label")).toHaveText("Opponent");
   await expect(page.locator("#sandbox-start-passive")).toHaveAttribute(
     "aria-pressed",

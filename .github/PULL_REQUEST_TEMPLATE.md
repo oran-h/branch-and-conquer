@@ -31,4 +31,4 @@ Explain how you reviewed the generated implementation, checked its assumptions, 
 
 ## Related work
 
-Link earlier PRs or classmates' implementations this change builds on, and explain the repair, improvement, or integration where relevant.
+Link earlier PRs or other contributors' implementations this change builds on, and explain the repair, improvement, or integration where relevant.

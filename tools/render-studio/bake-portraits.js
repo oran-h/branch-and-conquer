@@ -252,6 +252,55 @@ function buildPbrThief(mats) {
   return group;
 }
 
+/** Cryo Trooper portrait: armored infantry with a cryo projector (#939). */
+function buildPbrCryoTrooper(mats) {
+  const group = new THREE.Group();
+  const ice = new THREE.MeshStandardMaterial({
+    color: 0x70e3ff,
+    roughness: 0.28,
+    metalness: 0.55,
+    emissive: 0x1a6a88,
+    emissiveIntensity: 0.35,
+  });
+  const plate = new THREE.MeshStandardMaterial({
+    color: 0x26475d,
+    roughness: 0.55,
+    metalness: 0.4,
+  });
+  const add = (geometry, material, x, y, z) => {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(x, y, z);
+    group.add(mesh);
+    return mesh;
+  };
+  add(new THREE.BoxGeometry(0.78, 0.92, 0.42), mats.blueArmor, 0, 1.02, 0);
+  add(new THREE.BoxGeometry(0.62, 0.58, 0.18), plate, 0, 1.08, 0.28);
+  for (const side of [-1, 1]) {
+    const leg = add(
+      new THREE.CylinderGeometry(0.13, 0.14, 0.72, 10),
+      plate,
+      side * 0.2,
+      0.38,
+      0,
+    );
+    leg.rotation.x = side * 0.12;
+    const arm = add(
+      new THREE.CylinderGeometry(0.11, 0.13, 0.7, 10),
+      mats.blueArmor,
+      side * 0.48,
+      1.12,
+      0.04,
+    );
+    arm.rotation.z = side * 0.22;
+  }
+  add(new THREE.SphereGeometry(0.32, 16, 12), mats.blueArmor, 0, 1.72, 0.02);
+  add(new THREE.BoxGeometry(0.5, 0.18, 0.12), ice, 0, 1.64, 0.28);
+  add(new THREE.BoxGeometry(0.22, 0.28, 0.9), plate, 0.42, 1.05, 0.55);
+  add(new THREE.BoxGeometry(0.16, 0.16, 0.55), ice, 0.42, 1.05, 1.05);
+  add(new THREE.BoxGeometry(0.28, 0.2, 0.12), ice, 0.42, 1.05, 1.35);
+  return group;
+}
+
 /** Weather-control Storm Beacon pylon with coils and glowing orb. */
 function buildPbrStormBeacon(mats) {
   const g = new THREE.Group();
@@ -402,6 +451,22 @@ const PORTRAIT_BUILDERS = [
     yaw: -0.32,
     pitch: 20,
     cropBottom: 0.28,
+  },
+  {
+    key: "flame-trooper",
+    infantry: true,
+    yaw: 0.48,
+    pitch: 18,
+    cropBottom: 0.22,
+    cropLeft: 0.04,
+    cropRight: 0.08,
+  },
+  {
+    key: "cryo-trooper",
+    build: (m) => buildPbrCryoTrooper(m),
+    yaw: 0.5,
+    pitch: 20,
+    cropBottom: 0.12,
   },
   {
     key: "port",

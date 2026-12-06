@@ -13,6 +13,7 @@ import {
 } from "@bac/simulation";
 import { issue, view } from "../game/session";
 import { $ } from "./dom";
+import { orderSymbol } from "./order-art";
 
 const buttonId = (upgrade: UnitUpgradeKind): string => `upgrade-${upgrade}`;
 
@@ -105,7 +106,7 @@ export function unitUpgradeButtonView(
 export function unitUpgradeButtons(): string {
   return UNIT_UPGRADE_KINDS.map((upgrade) => {
     const id = buttonId(upgrade);
-    return `<button id="${id}" class="unit-upgrade" hidden><span id="${id}-label"></span><span id="${id}-cost" class="unit-upgrade-cost" hidden></span><span id="${id}-note" class="unit-upgrade-note" hidden></span></button>`;
+    return `<button id="${id}" class="production-button order-tile unit-upgrade" type="button" hidden>${orderSymbol(`<canvas id="order-portrait-upgrade-${upgrade}"></canvas>`)}<strong id="${id}-label"></strong><span class="unit-meta"><span id="${id}-cost" class="unit-cost" hidden></span><span id="${id}-note" class="unit-time" hidden></span></span></button>`;
   }).join("");
 }
 

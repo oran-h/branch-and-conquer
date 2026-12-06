@@ -2,6 +2,7 @@ import { enableAudio, setCategoryVolume, setVolume } from "../audio";
 import { view } from "../game/session";
 import { activatedByPointer } from "../input/focused-control";
 import {
+  HUD_INTERFACE_DEFAULTS,
   PAN_SPEEDS,
   TERRITORY_DISPLAYS,
   onSettingsChange,
@@ -79,8 +80,8 @@ export function settingsDialog(): string {
   const attackRangeRings = `<label class="setting-row"><span>Show attack range rings</span><input id="setting-attack-range-rings" type="checkbox" aria-describedby="attack-range-rings-legend"/></label><p class="settings-note" id="attack-range-rings-legend">For selected units and the observed enemy under the pointer.</p>`;
   const territoryDisplay = `<fieldset class="setting-row setting-pan" aria-describedby="territory-display-legend"><legend>Territory display</legend><div class="setting-choices">${territoryOptions}</div></fieldset><p class="settings-note" id="territory-display-legend">Battlefield overlay only; ownership and the minimap stay the same.</p>`;
   const phoneMode = `<label class="setting-row"><span>Phone mode</span><input id="setting-phone-mode" type="checkbox" aria-describedby="phone-mode-legend"/></label><p class="settings-note" id="phone-mode-legend">Touch controls: tap to select, tap the ground or an enemy to order, pinch to zoom.</p>`;
-  const nextSteps = `<label class="setting-row"><span>Show next steps in skirmish</span><input id="setting-next-steps" type="checkbox" aria-describedby="next-steps-legend"/></label><p class="settings-note" id="next-steps-legend">A short checklist of what to do next in a match.</p>`;
-  return `<dialog id="settings-dialog" aria-labelledby="settings-title"><form method="dialog"><div class="section-heading"><h2 id="settings-title">Settings</h2><button class="icon-button" aria-label="Close settings">×</button></div><p class="settings-note">Changes apply immediately and are remembered on this device.</p><div class="settings-columns"><section class="settings-group" aria-labelledby="settings-audio-title"><h3 id="settings-audio-title">Audio</h3><label class="setting-row"><span>Sound</span><input id="setting-sound" type="checkbox"/></label><label class="setting-row"><span>Voice announcer</span><input id="setting-voice" type="checkbox" aria-describedby="voice-note"/></label><p class="settings-note" id="voice-note">Spoken alerts for your own base, units and funds. Uses the master volume.</p>${sliders}</section><section class="settings-group" aria-labelledby="settings-controls-title"><h3 id="settings-controls-title">Controls &amp; display</h3><fieldset class="setting-row setting-pan"><legend>Camera pan speed</legend><div class="setting-choices">${panOptions}</div></fieldset>${edgeScroll}${gameSpeedSetting()}${teamMarkers}${attackRangeRings}${territoryDisplay}${nextSteps}${phoneMode}</section></div><button class="primary-button" value="done">Done <span>✓</span></button></form></dialog>`;
+  const hudInterface = `<section class="settings-group" aria-labelledby="settings-hud-title"><h3 id="settings-hud-title">HUD &amp; interface</h3><label class="setting-row"><span>Show live events</span><input id="setting-live-events" type="checkbox" aria-describedby="live-events-legend"/></label><p class="settings-note" id="live-events-legend">Brief match events over the battlefield. Event history stays available when a match is running.</p><label class="setting-row"><span>Show next steps in skirmish</span><input id="setting-next-steps" type="checkbox" aria-describedby="next-steps-legend"/></label><p class="settings-note" id="next-steps-legend">A short checklist of what to do next in a match.</p><label class="setting-row"><span>Show control hints</span><input id="setting-control-hints" type="checkbox" aria-describedby="control-hints-legend"/></label><p class="settings-note" id="control-hints-legend">Top-bar guidance for the current selection or targeting mode.</p><label class="setting-row"><span>Show detailed objectives</span><input id="setting-detailed-objectives" type="checkbox" aria-describedby="detailed-objectives-legend"/></label><p class="settings-note" id="detailed-objectives-legend">The second objective line under the match title.</p><label class="setting-row"><span>Show extended unit details</span><input id="setting-extended-unit-details" type="checkbox" aria-describedby="extended-unit-details-legend"/></label><p class="settings-note" id="extended-unit-details-legend">Selection description, ability line, damage, and class rows.</p><button id="restore-hud-defaults" type="button" class="secondary-button">Restore default HUD settings</button></section>`;
+  return `<dialog id="settings-dialog" aria-labelledby="settings-title"><form method="dialog"><div class="section-heading"><h2 id="settings-title">Settings</h2><button class="icon-button" aria-label="Close settings">×</button></div><p class="settings-note">Changes apply immediately and are remembered on this device.</p><div class="settings-columns"><section class="settings-group" aria-labelledby="settings-audio-title"><h3 id="settings-audio-title">Audio</h3><label class="setting-row"><span>Sound</span><input id="setting-sound" type="checkbox"/></label><label class="setting-row"><span>Voice announcer</span><input id="setting-voice" type="checkbox" aria-describedby="voice-note"/></label><p class="settings-note" id="voice-note">Spoken alerts for your own base, units and funds. Uses the master volume.</p>${sliders}</section><section class="settings-group" aria-labelledby="settings-controls-title"><h3 id="settings-controls-title">Controls &amp; display</h3><fieldset class="setting-row setting-pan"><legend>Camera pan speed</legend><div class="setting-choices">${panOptions}</div></fieldset>${edgeScroll}${gameSpeedSetting()}${teamMarkers}${attackRangeRings}${territoryDisplay}${phoneMode}</section>${hudInterface}</div><button class="primary-button" value="done">Done <span>✓</span></button></form></dialog>`;
 }
 
 /** Opens a modal dialog, pausing the match until it closes. */
@@ -149,8 +150,35 @@ export function bindSettings(): void {
   const rangeRingsToggle = $<HTMLInputElement>("setting-attack-range-rings");
   const phoneMode = $<HTMLInputElement>("setting-phone-mode");
   const nextStepsToggle = $<HTMLInputElement>("setting-next-steps");
+  const liveEventsToggle = $<HTMLInputElement>("setting-live-events");
+  const controlHintsToggle = $<HTMLInputElement>("setting-control-hints");
+  const detailedObjectivesToggle = $<HTMLInputElement>(
+    "setting-detailed-objectives",
+  );
+  const extendedUnitDetailsToggle = $<HTMLInputElement>(
+    "setting-extended-unit-details",
+  );
   nextStepsToggle.addEventListener("change", () =>
     updateSettings({ showNextSteps: nextStepsToggle.checked }),
+  );
+  liveEventsToggle.addEventListener("change", () =>
+    updateSettings({ showLiveEvents: liveEventsToggle.checked }),
+  );
+  controlHintsToggle.addEventListener("change", () =>
+    updateSettings({ showControlHints: controlHintsToggle.checked }),
+  );
+  detailedObjectivesToggle.addEventListener("change", () =>
+    updateSettings({
+      showDetailedObjectives: detailedObjectivesToggle.checked,
+    }),
+  );
+  extendedUnitDetailsToggle.addEventListener("change", () =>
+    updateSettings({
+      showExtendedUnitDetails: extendedUnitDetailsToggle.checked,
+    }),
+  );
+  $("restore-hud-defaults").addEventListener("click", () =>
+    updateSettings({ ...HUD_INTERFACE_DEFAULTS }),
   );
   edgeScroll.addEventListener("change", () =>
     updateSettings({ edgeScroll: edgeScroll.checked }),
@@ -203,6 +231,10 @@ export function bindSettings(): void {
     rangeRingsToggle.checked = current.showAttackRangeRings;
     phoneMode.checked = current.phoneMode;
     nextStepsToggle.checked = current.showNextSteps;
+    liveEventsToggle.checked = current.showLiveEvents;
+    controlHintsToggle.checked = current.showControlHints;
+    detailedObjectivesToggle.checked = current.showDetailedObjectives;
+    extendedUnitDetailsToggle.checked = current.showExtendedUnitDetails;
     for (const { setting, id, apply } of VOLUME_SLIDERS) {
       apply(current[setting]);
       const slider = $<HTMLInputElement>(id);

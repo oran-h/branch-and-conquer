@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
+import { closeAdvancedSetup, openAdvancedSetup } from "./menu-helpers";
 
 // A jump re-runs the match from its start a few milliseconds a frame.
 const SEEK = { timeout: 90_000 };
@@ -24,10 +25,12 @@ const storedRecords = (page: Page) =>
 async function finishedMatch(page: Page): Promise<number> {
   await page.goto("/");
   await page.waitForFunction(() => !!window.__BAC__);
+  await openAdvancedSetup(page);
   await page
     .getByRole("group", { name: "Fog of war" })
     .getByRole("button", { name: "Live sight" })
     .click();
+  await closeAdvancedSetup(page);
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.locator("#home").click();
   await page.locator("#produce-soldier").click();

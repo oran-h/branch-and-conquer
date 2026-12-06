@@ -17,6 +17,7 @@ test("the Field manual explains tactical flags and the counter uses the limit (#
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
+  await page.locator("#menu-help-toggle").click();
   await page.locator("#menu-help").click();
 
   for (const query of ["flag", "marker", "place marker"]) {

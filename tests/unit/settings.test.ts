@@ -41,6 +41,9 @@ test("valid preferences survive saving and a fresh load, with legacy sound migra
     gameSpeed: "slow" as const,
     showControlHints: false,
     showNextSteps: false,
+    showLiveEvents: true,
+    showDetailedObjectives: false,
+    showExtendedUnitDetails: true,
     teamMarkers: true,
     showAttackRangeRings: false,
     territoryDisplay: "minimal" as const,
@@ -77,11 +80,24 @@ test("an explicit range-ring choice survives a fresh load", () => {
     parseSettings({ showAttackRangeRings: "yes" }).showAttackRangeRings,
   ).toBe(true);
 });
-test("the next-steps checklist (#607) is on unless the player turned it off", () => {
-  expect(DEFAULT_SETTINGS.showNextSteps).toBe(true);
-  expect(parseSettings({ volume: 35 }).showNextSteps).toBe(true);
-  expect(parseSettings({ showNextSteps: false }).showNextSteps).toBe(false);
-  expect(parseSettings({ showNextSteps: "no" }).showNextSteps).toBe(true);
+test("the next-steps checklist (#607 / #939) stays off unless the player turns it on", () => {
+  expect(DEFAULT_SETTINGS.showNextSteps).toBe(false);
+  expect(parseSettings({ volume: 35 }).showNextSteps).toBe(false);
+  expect(parseSettings({ showNextSteps: true }).showNextSteps).toBe(true);
+  expect(parseSettings({ showNextSteps: "no" }).showNextSteps).toBe(false);
+});
+test("HUD overlay prefs default clean and round-trip (#939)", () => {
+  expect(DEFAULT_SETTINGS.showLiveEvents).toBe(false);
+  expect(DEFAULT_SETTINGS.showDetailedObjectives).toBe(true);
+  expect(DEFAULT_SETTINGS.showExtendedUnitDetails).toBe(false);
+  expect(parseSettings({}).showLiveEvents).toBe(false);
+  expect(parseSettings({ showLiveEvents: true }).showLiveEvents).toBe(true);
+  expect(
+    parseSettings({ showDetailedObjectives: false }).showDetailedObjectives,
+  ).toBe(false);
+  expect(
+    parseSettings({ showExtendedUnitDetails: true }).showExtendedUnitDetails,
+  ).toBe(true);
 });
 test("territory display (#950) defaults to standard and rejects unknown values", () => {
   expect(DEFAULT_SETTINGS.territoryDisplay).toBe("standard");
