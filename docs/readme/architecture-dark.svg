@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="580" viewBox="0 0 1200 580" role="img" aria-label="Branch &amp; Conquer Architecture: Runtime Browser Client, Computer Opponent, Deterministic Simulation Core, Content &amp; Shared Contracts, and Offline Verification &amp; PBR Tooling">
+  <defs>
+    <pattern id="arch-grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#c1d990" stroke-opacity="0.045" stroke-width="1"/>
+    </pattern>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#6cf536"/>
+    </marker>
+    <marker id="arrow-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#7fa37c"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#f0cf65"/>
+    </marker>
+  </defs>
+
+  <!-- Chassis -->
+  <rect width="1200" height="580" rx="12" fill="#0c120e" stroke="#364838" stroke-width="1.5"/>
+  <rect x="1" y="1" width="1198" height="578" rx="11" fill="url(#arch-grid)"/>
+  <rect x="0" y="0" width="760" height="3.5" rx="2" fill="#6cf536"/>
+  <rect x="760" y="0" width="440" height="3.5" rx="2" fill="#2d3d2f"/>
+
+  <!-- Corner Brackets -->
+  <g fill="none" stroke="#6cf536" stroke-opacity="0.7" stroke-width="2">
+    <path d="M 16,38 V 16 H 38"/>
+    <path d="M 1162,16 H 1184 V 38"/>
+    <path d="M 16,542 V 564 H 38"/>
+    <path d="M 1162,564 H 1184 V 542"/>
+  </g>
+
+  <!-- Header -->
+  <g transform="translate(32, 24) scale(0.75)">
+    <polygon points="20,2 36,9 36,24 20,38 4,24 4,9" fill="#1e2a1e" stroke="#758f68" stroke-width="1.6"/>
+    <polygon points="20,5 33,11 33,23 20,34.5 7,23 7,11" fill="none" stroke="#b9d38b" stroke-opacity="0.28" stroke-width="1"/>
+    <path d="M12 27V18.5L20 12.5" fill="none" stroke="#d9e5cc" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M28 27V18.5L20 12.5" fill="none" stroke="#8fb07a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M20 29V11M14.5 16L20 9.5L25.5 16" fill="none" stroke="#6cf536" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="12" cy="27.2" r="2" fill="#e8c66a"/>
+    <circle cx="28" cy="27.2" r="2" fill="#8fb07a"/>
+  </g>
+  <text x="72" y="43" fill="#eef3ea" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif" font-size="16" font-weight="800" letter-spacing="1">SYSTEM ARCHITECTURE</text>
+  <text x="298" y="43" fill="#6cf536" font-family="ui-monospace,Consolas,monospace" font-size="11.5" font-weight="700" letter-spacing="1.6">// PACKAGE BOUNDARIES &amp; DATA FLOW</text>
+  <text x="1164" y="43" text-anchor="end" fill="#8fb07a" font-family="ui-monospace,Consolas,monospace" font-size="11" font-weight="700" letter-spacing="1.4">DETERMINISTIC CORE</text>
+
+  <!-- Zone 1: Runtime -->
+  <rect x="28" y="64" width="1144" height="346" rx="10" fill="#101813" stroke="#2d3e30" stroke-width="1.2"/>
+  <text x="48" y="88" fill="#6cf536" font-family="ui-monospace,Consolas,monospace" font-size="11.5" font-weight="800" letter-spacing="2">RUNTIME APPLICATION  //  BROWSER CLIENT + FAIR AI + PURE SIMULATION</text>
+
+  <!-- apps/web -->
+  <g transform="translate(52, 106)">
+    <rect width="484" height="90" rx="8" fill="#152019" stroke="#58a6ff" stroke-width="1.8"/>
+    <text x="20" y="26" fill="#58a6ff" font-family="ui-monospace,Consolas,monospace" font-size="12" font-weight="800" letter-spacing="1.4">apps/web</text>
+    <text x="20" y="50" fill="#eef3ea" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif" font-size="17" font-weight="800">Phaser + WebGL Client</text>
+    <text x="20" y="72" fill="#a9b8ad" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif" font-size="13">Rendering · Camera &amp; Input · HUD · Audio · Replay &amp; Save IO</text>
+  </g>
+
+  <!-- packages/computer-ai -->
+  <g transform="translate(664, 106)">
+    <rect width="484" height="90" rx="8" fill="#152019" stroke="#ff7a5c" stroke-width="1.8"/>
+    <text x="20" y="26" fill="#ff7a5c" font-family="ui-monospace,Consolas,monospace" font-size="12" font-weight="800" letter-spacing="1.4">packages/computer-ai</text>
+    <text x="20" y="50" fill="#eef3ea" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif" font-size="17" font-weight="800">Computer Opponent</text>
+    <text x="20" y="72" fill="#a9b8ad" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif" font-size="13">Observes fog-limited state · Issues identical validated commands</text>
+  </g>
+
+  <!-- Dependency arrow: apps/web -> computer-ai -->
+  <line x1="536" y1="151" x2="658" y2="151" stroke="#7fa37c" stroke-width="1.8" marker-end="url(#arrow-muted)"/>
+  <text x="598" y="142" text-anchor="middle" fill="#8fb07a" font-family="ui-monospace,Consolas,monospace" font-size="10">drives ticks</text>
+
+  <!-- Dependency arrows to Simulation -->
+  <line x1="294" y1="196" x2="430" y2="232" stroke="#6cf536" stroke-width="2" marker-end="url(#arrow-green)"/>
+  <line x1="906" y1="196" x2="770" y2="232" stroke="#6cf536" stroke-width="2" marker-end="url(#arrow-green)"/>
+
+  <!-- packages/simulation -->
+  <g transform="translate(150, 236)">
+    <rect width="900" height="72" rx="8" fill="#152019" stroke="#6cf536" stroke-width="2.2"/>
+    <text x="22" y="25" fill="#6cf536" font-family="ui-monospace,Consolas,monospace" font-size="12" font-weight="800" letter-spacing="1.4">packages/simulation  //  ZERO PHASER OR BROWSER DEPENDENCIES</text>
+    <text x="22" y="51" fill="#eef3ea" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif" font-size="17" font-weight="800">Fixed-Tick Deterministic Engine</text>
+    <text x="364" y="51" fill="#b7c8b8" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif" font-size="13.5">Command Validation · Pathfinding · Economy · Combat · Snapshots</text>
+  </g>
+
+  <!-- Arrows down to Content & Shared -->
+  <line x1="430" y1="308" x2="360" y2="334" stroke="#7fa37c" stroke-width="1.8" marker-end="url(#arrow-muted)"/>
+  <line x1="770" y1="308" x2="840" y2="334" stroke="#7fa37c" stroke-width="1.8" marker-end="url(#arrow-muted)"/>
+
+  <!-- packages/content -->
+  <g transform="translate(96, 336)">
+    <rect width="468" height="58" rx="7" fill="#152019" stroke="#f0cf65" stroke-width="1.6"/>
+    <text x="18" y="24" fill="#f0cf65" font-family="ui-monospace,Consolas,monospace" font-size="12" font-weight="800">packages/content</text>
+    <text x="18" y="45" fill="#a9b8ad" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif" font-size="13">Unit specs · Balance constants · 4 Maps + Procedural Generator</text>
+  </g>
+
+  <!-- packages/shared -->
+  <g transform="translate(636, 336)">
+    <rect width="468" height="58" rx="7" fill="#152019" stroke="#5a705b" stroke-width="1.6"/>
+    <text x="18" y="24" fill="#eef3ea" font-family="ui-monospace,Consolas,monospace" font-size="12" font-weight="800">packages/shared</text>
+    <text x="18" y="45" fill="#a9b8ad" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif" font-size="13">Serializable state · Entities · Commands · Behavior contracts</text>
+  </g>
+  <line x1="564" y1="365" x2="632" y2="365" stroke="#7fa37c" stroke-width="1.8" marker-end="url(#arrow-muted)"/>
+
+  <!-- Zone 2: Offline Verification & Asset Pipeline -->
+  <rect x="28" y="426" width="1144" height="128" rx="10" fill="#101813" stroke="#364838" stroke-width="1.2" stroke-dasharray="6 5"/>
+  <text x="48" y="450" fill="#f0cf65" font-family="ui-monospace,Consolas,monospace" font-size="11.5" font-weight="800" letter-spacing="2">OFFLINE DEVELOPMENT &amp; VERIFICATION  //  NOT BUNDLED IN BROWSER RUNTIME</text>
+
+  <g transform="translate(52, 466)">
+    <rect width="352" height="72" rx="7" fill="#152019" stroke="#364838" stroke-width="1.4"/>
+    <text x="18" y="23" fill="#6cf536" font-family="ui-monospace,Consolas,monospace" font-size="11.5" font-weight="800">packages/testing</text>
+    <text x="18" y="44" fill="#eef3ea" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif" font-size="14.5" font-weight="700">Headless Verification</text>
+    <text x="18" y="62" fill="#a9b8ad" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif" font-size="12">Vitest suites · Combat Lab CLI · Benchmarks</text>
+  </g>
+
+  <g transform="translate(424, 466)">
+    <rect width="352" height="72" rx="7" fill="#152019" stroke="#364838" stroke-width="1.4"/>
+    <text x="18" y="23" fill="#f0cf65" font-family="ui-monospace,Consolas,monospace" font-size="11.5" font-weight="800">tools/render-studio &amp; sprite-baker</text>
+    <text x="18" y="44" fill="#eef3ea" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif" font-size="14.5" font-weight="700">Offline 3D PBR Pipeline</text>
+    <text x="18" y="62" fill="#a9b8ad" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif" font-size="12">Bakes sprite sheets, 128px portraits &amp; terrain tiles</text>
+  </g>
+
+  <g transform="translate(796, 466)">
+    <rect width="352" height="72" rx="7" fill="#152019" stroke="#364838" stroke-width="1.4"/>
+    <text x="18" y="23" fill="#58a6ff" font-family="ui-monospace,Consolas,monospace" font-size="11.5" font-weight="800">tests/browser</text>
+    <text x="18" y="44" fill="#eef3ea" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif" font-size="14.5" font-weight="700">Playwright E2E &amp; Soak</text>
+    <text x="18" y="62" fill="#a9b8ad" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif" font-size="12">Live WebGL · HUD layout · Production checks</text>
+  </g>
+
+  <!-- Subtle upward feeds from offline tools -->
+  <line x1="600" y1="466" x2="600" y2="412" stroke="#f0cf65" stroke-opacity="0.45" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arrow-amber)"/>
+</svg>

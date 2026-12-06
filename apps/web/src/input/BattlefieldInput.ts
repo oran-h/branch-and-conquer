@@ -310,8 +310,9 @@ export class BattlefieldInput {
     });
     this.scene.input.keyboard!.on("keydown-L", (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
-      if ((event.target as HTMLElement)?.closest?.("dialog,input,textarea"))
-        return;
+      // The same rule as the other letter keys (#620, #959): a focused
+      // dropdown or text field keeps its own keys.
+      if (isTextEntryTarget(event.target)) return;
       if (event.repeat || !this.firstDelivery(event)) return;
       if (view.state.outcome === "playing") toggleLineDeploy();
     });

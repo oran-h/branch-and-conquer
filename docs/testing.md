@@ -167,9 +167,9 @@ The autoplay helper gives each real pointer action up to ten seconds to become v
 
 The Field manual shows the build revision and can download a diagnostic JSON with the current snapshot and up to 200 recent accepted commands. Review it before attaching it to a bug report. The file supports investigation and trusted snapshot continuation; it is not a complete match replay or a validated upload format.
 
-Maintainers run the complete suite in isolated local containers on their own machine. GitHub's required `validate` check verifies a maintainer receipt for the exact current PR head, base, and merge candidate; contributor-reported checks do not replace it. The small routine browser suite preserves both sizes. See [the maintainer workflow](maintainer-workflow.md) for the review loop and evidence format.
+Maintainers run the complete required suite in isolated cloud verification via [`Merge lane`](merge-lane.md). GitHub's required `merge-gate` check verifies the exact current PR head, live `main` base, and synthetic merge candidate; contributor-reported checks do not replace it. The small routine browser suite preserves both desktop sizes.
 
-The local publisher validates the merged `main` build again, publishes that exact artifact, verifies the deployed revision and hosted browser behavior, and takes a real browser screenshot for the [production gallery](production-history.md). Persistent release state preserves freezes and quarantines, while independently healthy main permits integration during release-only recovery and prevents a quarantined revision from being republished. The gallery is protected repository history. Detailed local logs, sources, and artifacts are retained under the maintainer's ignored `output/maintainer` directory; safe retention removes obsolete reinstallable dependencies and successful build copies. GitHub does not rerun the expensive suite or store duplicate game builds on each push.
+`CD production` builds and promotes the merged `main` revision on Vercel, verifies the deployed revision and hosted browser behavior, and captures a real browser screenshot for the [production gallery](production-history.md). Persistent release state on `ops-state` preserves freezes until inspected and cleared through [the release process](release-process.md). GitHub does not store duplicate game builds on each push.
 
 Screenshots, traces, and browser reports are local artifacts under `output/playwright/`, `test-results/`, and `playwright-report/`. Attach useful evidence to your PR; these directories are excluded from version control. Curated documentation images belong in `docs/images/`.
 
@@ -378,9 +378,9 @@ retries and recovery records are unchanged. No gameplay code changes. The local
 before/after report on #561 measures this exact revision on the same pinned
 2CPU/4GiB image; it is separate from browser, integration and publication costs.
 
-## Seven-minute maintainer path (policy 5)
+## Required browser scope
 
-See [the workflow](seven-minute-workflow.md) for the end-to-end target and explicit reductions. Required browser work is built-production native controls plus disabled-WebGL recovery at 1366×768 and 1920×1080, followed by the accelerated complete match when policy selects it. Development smoke is an optional diagnostic. Production screenshots now come from the same verified hosted sessions, not an extra browser tour.
+Required browser work is built-production native controls plus disabled-WebGL recovery at `1366×768` and `1920×1080`, followed by the accelerated complete match when policy selects it. Development smoke is an optional diagnostic. Production screenshots come from the hosted verification session in `CD production`.
 
 Removed workloads: two recon full-AI matches, two territory experiment runs, one general four-seed random-map AI run, and three sniper screenshot-only cases per viewport. Focused functional sniper cases and fast boundary tests remain. This reduces broad integration/visual sampling; it does not provide identical coverage with fewer tests. Actual-main verification records whether tests ran fresh or were inherited from the identical tested candidate after a fresh build/equivalence proof. Historical failures are preserved.
 
