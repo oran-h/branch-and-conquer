@@ -1,20 +1,46 @@
-import type { Point } from "@bac/shared";
+import { DEFINITIONS } from "@bac/content";
+import type { Entity, Point } from "@bac/shared";
+import { isUnit } from "@bac/simulation";
 import { issue, view } from "../game/session";
 import { selectedUnits } from "./selection";
 import { enterTargeting, registerTargeting } from "./targeting";
 
-registerTargeting("patrol", () => {
-  view.patrolMode = false;
-});
+registerTargeting(
+  "patrol",
+  () => {
+    view.patrolMode = false;
+  },
+  () => view.patrolMode,
+);
+
+/** Whether any non-tunnel selected entity is a combat unit able to patrol. */
+export function hasPatrolUnit(selected: readonly Entity[]): boolean {
+  return selected.some(
+    (e) => !e.tunnel && isUnit(e) && DEFINITIONS[e.kind].behavior === "combat",
+  );
+}
+
+/** Whether Patrol can currently be armed from live simulation/session state. */
+export function canPatrol(): boolean {
+  if (!view.started || view.paused || view.state.outcome !== "playing") {
+    return false;
+  }
+  const selected = view.state.entities.filter((e) =>
+    view.selected.includes(e.id),
+  );
+  return hasPatrolUnit(selected);
+}
 
 /**
- * The P key (#603), next to E (Attack move) and X (Stop): does what clicking the Patrol button does, and only while that
- * button is enabled (combat units selected, match started, running and not
- * paused), so the key and the button always follow the same rules.
+ * The P key (#603), next to E (Attack move) and X (Stop): toggles Patrol using
+ * the same live eligibility rule as the Patrol button without waiting for the
+ * command panel's polling interval.
  */
 export function patrolFromShortcut(): void {
-  const button = document.getElementById("patrol");
-  if (!(button instanceof HTMLButtonElement) || button.disabled) return;
+  if (!canPatrol()) {
+    view.patrolMode = false;
+    return;
+  }
   togglePatrol();
 }
 

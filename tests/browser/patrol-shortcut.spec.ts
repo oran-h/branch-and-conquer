@@ -61,19 +61,41 @@ test("P does nothing while the Patrol button is disabled (#603)", async ({
   const errors = await startMatch(page);
   const button = patrolButton(page);
 
-  // No combat unit selected.
+  // No combat unit selected (order controls are hidden and Patrol is disabled).
   await page.keyboard.press("Escape");
   await expect.poll(() => selectedIds(page)).toEqual([]);
+  await expect(button).toBeHidden();
+  await expect(page.locator("#patrol")).toBeDisabled();
+  await page.keyboard.press("KeyP");
+  await expect(page.locator("#patrol")).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+
+  // Immediate G -> P without waiting for the panel's polling interval (#603).
+  await page.keyboard.press("Escape");
+  await expect.poll(() => selectedIds(page)).toEqual([]);
+  await page.keyboard.press("KeyG");
+  await page.keyboard.press("KeyP");
+  await expect(button).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("KeyP");
+  await expect(button).toHaveAttribute("aria-pressed", "false");
+
+  // Paused, with the combat units selected again (immediate Space -> P).
+  await page.keyboard.press("Space");
+  await expect(page.locator("#paused-banner")).toBeVisible();
   await expect(button).toBeDisabled();
   await page.keyboard.press("KeyP");
   await expect(button).toHaveAttribute("aria-pressed", "false");
 
-  // Paused, with the combat units selected again.
-  await page.getByRole("button", { name: "Select combat units" }).click();
-  await expect(button).toBeEnabled();
+  // Focused dropdown keeps its keys while the match runs and Patrol is enabled.
   await page.keyboard.press("Space");
-  await expect(page.locator("#paused-banner")).toBeVisible();
-  await expect(button).toBeDisabled();
+  await expect(page.locator("#paused-banner")).toBeHidden();
+  await expect(button).toBeEnabled();
+  await page.locator("#event-history-toggle").click();
+  const filter = page.locator("#event-history-filter");
+  await expect(filter).toBeVisible();
+  await filter.focus();
   await page.keyboard.press("KeyP");
   await expect(button).toHaveAttribute("aria-pressed", "false");
   expect(errors).toEqual([]);

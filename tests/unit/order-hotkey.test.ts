@@ -33,7 +33,12 @@ describe("order tile key hints (#962)", () => {
 
   it("covers the tiles that show a key", () => {
     expect(tiles.map(idOf)).toEqual(
-      expect.arrayContaining(["attack-move", "stop", "hold-position"]),
+      expect.arrayContaining([
+        "attack-move",
+        "patrol",
+        "stop",
+        "hold-position",
+      ]),
     );
   });
 
