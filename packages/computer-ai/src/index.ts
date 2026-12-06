@@ -51,7 +51,11 @@ export {
   reconCommands,
   reconRoute,
 } from "./recon-route";
-import { supplyDropCommands } from "./supply-drops";
+import {
+  pendingSupplyDropSquad,
+  retainedSupplyDropSquad,
+  supplyDropCommands,
+} from "./supply-drops";
 import { withGarrisonPlan } from "./garrisons";
 import { navyPlan } from "./navy";
 import { frontierPlan } from "./frontier";
@@ -669,13 +673,27 @@ export class SkirmishOpponent implements OpponentStrategy {
       seen.tick >= firstPressure &&
       (seen.tick - firstPressure) % profile.attackIntervalTicks === 0;
 
+    // Preserve existing crate duty across decisions, including idle holders.
+    // Urgent defense may reclaim them; orders already planned still win.
+    const busy = new Set<number>();
+    const pendingCrateIds = pendingSupplyDropSquad(seen, playerId, fighters);
+    for (const command of [...seen.commands, ...result])
+      if ("entityIds" in command)
+        for (const id of command.entityIds) busy.add(id);
+      else if (command.type === "place-mine") busy.add(command.sentinelId);
+    const crateDefense = Boolean(
+      threat || homeAirThreat(hq, harvesters, airThreats),
+    );
+    const crateSquad = crateDefense
+      ? new Set<number>()
+      : retainedSupplyDropSquad(seen, fighters, busy, pendingCrateIds);
     const combatPlan = planHardCombatOrders(
       seen,
       base,
       hq,
       enemy,
       enemyHq,
-      fighters,
+      fighters.filter((e) => !crateSquad.has(e.id)),
       threat,
       attackTick,
       profile,
@@ -693,8 +711,28 @@ export class SkirmishOpponent implements OpponentStrategy {
         );
       else result.push(command);
     }
+    for (const id of crateSquad) busy.add(id);
+    for (const id of combatPlan.orderedIds) busy.add(id);
+    for (const command of result)
+      if ("entityIds" in command)
+        for (const id of command.entityIds) busy.add(id);
+    if (!crateDefense) {
+      const crateCommands = supplyDropCommands(
+        seen,
+        playerId,
+        fighters.filter((e) => !busy.has(e.id) || crateSquad.has(e.id)),
+        pendingCrateIds,
+      );
+      result.push(...crateCommands);
+      for (const command of crateCommands)
+        if ("entityIds" in command)
+          for (const id of command.entityIds) {
+            busy.add(id);
+            crateSquad.add(id);
+          }
+    }
     const scout = fighters.find((e) => e.kind === "soldier");
-    const scoutBusy = Boolean(scout && combatPlan.orderedIds.has(scout.id));
+    const scoutBusy = Boolean(scout && busy.has(scout.id));
 
     // The longest-serving Sentinel scouts while reachable unexplored ground
     // remains, taking a new destination whenever it is idle.
@@ -714,7 +752,6 @@ export class SkirmishOpponent implements OpponentStrategy {
       });
     }
 
-    const busy = new Set(combatPlan.orderedIds);
     if (scout && scoutTarget) busy.add(scout.id);
     const minePlan = planMines(
       seen,
@@ -810,6 +847,7 @@ export class SkirmishOpponent implements OpponentStrategy {
       seen,
       playerId,
       withRepairDepotPlan(seen, playerId, hq, result),
+      crateSquad,
     );
   }
 }

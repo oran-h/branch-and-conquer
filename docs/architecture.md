@@ -199,6 +199,22 @@ Contested supply drops (`simulation/src/systems/supply-drops.ts`, timing in `con
 
 Destroying the opposing headquarters ends the match. If both headquarters are removed in the same tick, the result is a draw.
 
+Hard Skirmish reuses the supply-drop planner after home defense and orders
+already issued in the decision. Existing crate orders and idle holders remain
+reserved across decisions, derived from the observed state rather than stored
+AI memory. Retention uses the same three-unit limit as recruitment, favoring
+existing objective orders, then distance and stable entity ID. Excess nearby
+fighters remain available to ordinary combat plans and their existing force
+thresholds. Accepted pending crate attack-moves and queued movement waypoints
+occupy that same budget, deduplicated by living friendly fighter ID, and those
+fighters keep their scheduled orders. Pending intentions reserve conservatively
+until executed or cleared; cancellation releases the slot once it applies.
+Scout, mine, camouflage-gathering and strongpoint plans cannot take
+the squad; new assaults already issued take priority over recruiting a new
+squad. Threats at headquarters or Harvesters suspend crate duty, and the
+reservation ends when the crate disappears. Production and spending priorities
+are unchanged. Normal and Naval Warfare retain their existing behavior.
+
 ### Adaptive skirmish opponent
 
 The opponent uses the same filtered observation and legal commands as the
