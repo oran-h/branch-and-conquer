@@ -3,6 +3,7 @@ import { drawFreezeEffects } from "./freeze-effects";
 import { drawLingeringFlames } from "./flame-effects";
 import { ownSelection } from "../input/own-selection";
 import { GarrisonRenderer } from "./garrisons";
+import { PontoonRenderer } from "./pontoons";
 import type Phaser from "phaser";
 import type { BattlefieldInput } from "../input/BattlefieldInput";
 import { drawnMap, observed, view } from "../game/session";
@@ -63,6 +64,7 @@ import {
   rangeRings,
   rangeRingsHidden,
 } from "./range-rings";
+import { StimOverlay } from "./stim-overlay";
 export class BattlefieldRenderer {
   private ground: ReturnType<typeof createGround>;
   private readonly overlays: Phaser.GameObjects.Graphics;
@@ -79,6 +81,7 @@ export class BattlefieldRenderer {
   private readonly decals = new DecalRenderer();
   private readonly wakes = new WakeRenderer();
   private readonly deliveries: DeliveryEffects;
+  private readonly stim: StimOverlay;
   private readonly smoke = new SmokeTracker();
   private readonly rally = new RallyRenderer();
   private readonly rain: RainOverlay;
@@ -87,6 +90,7 @@ export class BattlefieldRenderer {
   private readonly scenery: SceneryRenderer;
   readonly remembered: RememberedBuildings;
   private readonly garrisons: GarrisonRenderer;
+  private readonly pontoons = new PontoonRenderer();
   private readonly salvage: SalvageRenderer;
   constructor(private readonly scene: Phaser.Scene) {
     createEntityTextures(scene);
@@ -114,6 +118,7 @@ export class BattlefieldRenderer {
     this.garrisons = new GarrisonRenderer(scene);
     this.entities = new EntityRenderer(scene);
     this.deliveries = new DeliveryEffects(scene);
+    this.stim = new StimOverlay(scene);
     this.health = new HealthOverlay(scene);
     this.pins = new PinOverlay(scene);
     this.rain = new RainOverlay(scene);
@@ -141,6 +146,7 @@ export class BattlefieldRenderer {
     this.wakes.render(state, previousPositions, this.groundMarks, reduced);
     // Scenery is part of the ground, under every mark and unit (#315).
     this.scenery.render(state);
+    this.pontoons.render(this.groundMarks, g, state);
     this.garrisons.render(g, state);
     view.selected = ownSelection(view.selected, state.entities);
     // Smoke goes first, so team, selection and target markers stay on top.
@@ -171,7 +177,7 @@ export class BattlefieldRenderer {
       reduced,
     );
     this.terrain.render(state);
-    this.territory.render(state);
+    this.territory.render(state, !!placingBuilding());
     this.alpine.render(state, interpolation, reduced);
     this.shroud.render(state);
     this.remembered.render(state);
@@ -361,6 +367,7 @@ export class BattlefieldRenderer {
     }
     drawLingeringFlames(state, previousPositions, interpolation, g);
     this.deliveries.render(state, g, interpolation);
+    this.stim.render(state, g);
     drawAirstrikes(g, state, interpolation);
     drawStorms(g, state);
     drawSmokeScreens(g, state, state.tick + interpolation);
@@ -403,6 +410,7 @@ export class BattlefieldRenderer {
     this.decals.reset();
     this.wakes.reset();
     this.deliveries.reset();
+    this.stim.reset();
     this.smoke.reset();
     this.scenery.reset();
     this.garrisons.reset();

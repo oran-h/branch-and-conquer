@@ -3,10 +3,11 @@ import type { Entity } from "@bac/shared";
 import { validateCommand } from "@bac/simulation";
 import { issue, view } from "../game/session";
 import { $ } from "./dom";
+import { orderSymbol, UNLOAD_ART } from "./order-art";
 
 /** Puts the Sentinels aboard the selected Troop Transports back on the field (#392). */
 export function unloadButton(): string {
-  return `<button id="unload" type="button" hidden disabled><span>Unload</span><span id="unload-detail"></span></button>`;
+  return `<button id="unload" class="production-button order-tile" type="button" hidden disabled>${orderSymbol(UNLOAD_ART)}<strong>Unload</strong><span class="unit-meta"><span id="unload-detail" class="unit-time"></span></span></button>`;
 }
 
 const transportIds = () =>

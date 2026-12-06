@@ -169,6 +169,14 @@ export function createMilitaryMaterials(loader, team = 0) {
       roughness: 0.58,
       metalness: 0.28,
     }),
+    oliveHull: new THREE.MeshStandardMaterial({
+      color: 0x626b4a,
+      bumpMap: panelBump,
+      bumpScale: 0.02,
+      roughnessMap: wearRough,
+      roughness: 0.56,
+      metalness: 0.38,
+    }),
     whiteTrim: new THREE.MeshStandardMaterial({
       color: 0xd8dfe6,
       roughness: 0.5,

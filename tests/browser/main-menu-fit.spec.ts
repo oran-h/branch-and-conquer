@@ -19,7 +19,8 @@ interface Layout {
 async function openMenu(page: Page) {
   await page.goto("/");
   await expect(page.locator("#start-screen .start-card")).toBeVisible();
-  await expect(page.locator("#start")).toBeEnabled();
+  // battle.ready can take longer than the default expect budget under load.
+  await expect(page.locator("#start")).toBeEnabled({ timeout: 60_000 });
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
 }
 
@@ -71,11 +72,11 @@ async function expectMenuFits(page: Page, info: TestInfo, name: string) {
     "difficulty-normal",
     "difficulty-hard",
     "change-map",
+    "open-advanced-setup",
     "start",
-    "start-tutorial",
     "menu-settings",
-    "menu-help",
-    "menu-almanac",
+    "menu-help-toggle",
+    "menu-tools-toggle",
   ])
     expect(names, `#${id} visible (${where})`).toContain(`#${id}`);
 
@@ -120,6 +121,36 @@ test("main menu fits the configured viewport without scrolling", async ({
   await openMenu(page);
   const { width, height } = page.viewportSize()!;
   await expectMenuFits(page, info, `main-menu-${width}x${height}.png`);
+  expect(errors).toEqual([]);
+});
+
+test("main menu stays scroll-free while Advanced setup is open", async ({
+  page,
+}, info) => {
+  test.skip(
+    info.project.name !== "desktop",
+    "One Advanced-open fit check covers this case.",
+  );
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await openMenu(page);
+  await page.locator("#open-advanced-setup").click();
+  await expect(page.locator("#advanced-setup-dialog")).toBeVisible();
+  const scroll = await page.locator("#start-screen").evaluate((overlay) => ({
+    delta: overlay.scrollHeight - overlay.clientHeight,
+    startVisible: (() => {
+      const start = document.getElementById("start");
+      if (!start) return false;
+      const rect = start.getBoundingClientRect();
+      return rect.top >= 0 && rect.bottom <= window.innerHeight;
+    })(),
+  }));
+  await page.screenshot({
+    path: info.outputPath("main-menu-1366x768-advanced-open.png"),
+  });
+  expect(scroll.delta).toBeLessThanOrEqual(0);
+  expect(scroll.startVisible).toBe(true);
   expect(errors).toEqual([]);
 });
 

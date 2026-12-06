@@ -11,11 +11,12 @@ import {
   TILE,
   isDifficulty,
   isOpeningKind,
+  isSniperTargetPriority,
   type Entity,
   type GameState,
   type Point,
 } from "@bac/shared";
-import { trenchSiteCheck } from "./systems/trenches";
+import { storedTrenchSiteCheck } from "./systems/trenches";
 import { camouflageStateValid } from "./systems/camouflage";
 import { uavStateValid } from "./systems/uav";
 import { scoutNavigationValid } from "./systems/scout";
@@ -58,11 +59,13 @@ import { restoreExtractorClaims } from "./systems/extraction";
 import { restoreBaseBlasts } from "./systems/base-blast";
 import { restoreDrones } from "./systems/drones";
 import { restoreAmbushes } from "./systems/ambush";
+import { restorePontoons } from "./systems/pontoons-snapshot";
 import { restoreScan } from "./scan";
 import { restoreNaval } from "./naval";
 import { restoreRecons } from "./systems/recon";
 import { restoreSurvival } from "./systems/survival";
 import { restoreLaboratory } from "./laboratory";
+import { restoreSandbox } from "./sandbox";
 import { restoreSupplyDrop } from "./systems/supply-drops";
 import { restoreWrecks } from "./systems/crashes";
 import { inVantageBuildRadius } from "./topography";
@@ -332,6 +335,15 @@ export function restore(snapshot: string): GameState {
     !Array.isArray(state.map.deposits)
   )
     throw new Error("Unsupported or invalid snapshot");
+  // A queued target may have disappeared since submission. Check only the
+  // priority here and let command execution handle the current tower state.
+  for (const command of state.commands) {
+    if (
+      command?.type === "sniper-priority" &&
+      !isSniperTargetPriority(command.priority)
+    )
+      throw new Error("Unsupported or invalid snapshot");
+  }
   if (Object.hasOwn(state.map, "id") && !isBattlefieldId(state.map.id))
     throw new Error("Invalid battlefield in snapshot");
   if (
@@ -678,6 +690,19 @@ export function restore(snapshot: string): GameState {
       entity.nextHealTick < 0
     )
       throw new Error("Unsupported or invalid snapshot");
+    // Missing priority retains the legacy nearest-target behavior.
+    if (
+      Object.hasOwn(entity, "sniperTargetPriority") &&
+      !isSniperTargetPriority(entity.sniperTargetPriority)
+    )
+      throw new Error("Unsupported or invalid snapshot");
+    // Combat Stim (#349): absent on units never boosted and in older
+    // snapshots; a present end tick must be valid.
+    if (
+      Object.hasOwn(entity, "stimUntil") &&
+      (!Number.isSafeInteger(entity.stimUntil) || entity.stimUntil! < 0)
+    )
+      throw new Error("Unsupported or invalid snapshot");
     // Snapshots made before camouflage (#321) have neither field.
     for (const field of ["camouflagedUntil", "camouflageProgress"] as const) {
       if (!Object.hasOwn(entity, field)) entity[field] = 0;
@@ -779,7 +804,7 @@ export function restore(snapshot: string): GameState {
   if (repairBayOccupants(state).some((unit) => unit.movement?.path.length))
     throw new Error("Invalid Repair Depot occupant in snapshot");
   for (const trench of state.trenches) {
-    if (!trenchSiteCheck(state, trench.tileX, trench.tileY).ok)
+    if (!storedTrenchSiteCheck(state, trench.tileX, trench.tileY).ok)
       throw new Error("Invalid trench site");
   }
   for (const entity of state.entities) {
@@ -844,6 +869,7 @@ export function restore(snapshot: string): GameState {
   restoreRecons(state);
   restoreSurvival(state);
   restoreLaboratory(state);
+  restoreSandbox(state);
   if (
     Object.hasOwn(state, "opening") &&
     (!isOpeningKind(state.opening) || state.mode !== undefined)
@@ -858,6 +884,7 @@ export function restore(snapshot: string): GameState {
   // back in createGame order before hashState serializes the state.
   restoreScan(state);
   restoreAmbushes(state);
+  restorePontoons(state);
   // Last, once everything it reads is restored and checked: sight includes
   // drones (#358), and a snapshot from before them has no drone list until
   // `restoreDrones` adds one.

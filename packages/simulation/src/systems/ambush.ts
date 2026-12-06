@@ -17,6 +17,7 @@ import { sameBattlefield } from "../layers";
 import { protectedTunnel } from "../tunnels/protection";
 import { spotted } from "./siege";
 import { event } from "../events";
+import { garrisonOccupants } from "../garrisons/state";
 
 /** Armed mobile combat units on the surface share the same command rules. */
 export function canAmbush(entity: Entity): boolean {
@@ -206,11 +207,18 @@ export function restoreAmbushes(state: GameState): void {
       throw invalid();
     groups.set(key, armed.center);
   }
-  if (
-    state.cableCar?.journey?.passengers.some(
-      (entity) => entity.ambush !== undefined,
-    )
-  )
+  // Only a unit on the field can be armed. Every way into a container is a
+  // new order, which clears the ambush (#915): cable car riders, Troop
+  // Transport passengers, strongpoint occupants and Repair Depot vehicles.
+  const contained = [
+    ...(state.cableCar?.journey?.passengers ?? []),
+    ...state.entities.flatMap((entity) => entity.passengers ?? []),
+    ...garrisonOccupants(state),
+    ...state.entities.flatMap((entity) =>
+      entity.repairBay ? [entity.repairBay] : [],
+    ),
+  ];
+  if (contained.some((entity) => Object.hasOwn(entity, "ambush")))
     throw invalid();
   for (const command of state.commands) {
     if (command.type !== "set-ambush" && command.type !== "cancel-ambush")

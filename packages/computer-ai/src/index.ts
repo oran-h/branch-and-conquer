@@ -61,6 +61,7 @@ import { navyPlan } from "./navy";
 import { frontierPlan } from "./frontier";
 import { planWatchtower } from "./watchtower";
 import { planExtractor } from "./extractor";
+import { planPontoons } from "./pontoons";
 import { planDepotVisits, planRepairDepot } from "./repair-depot";
 import {
   planDefense,
@@ -114,6 +115,7 @@ export {
 } from "./iron-curtain";
 export { WATCHTOWER_FROM_TICK, planWatchtower } from "./watchtower";
 export { EXTRACTOR_FROM_TICK, planExtractor } from "./extractor";
+export { findPontoonSite, planPontoons } from "./pontoons";
 export {
   DEPOT_CALM_TICKS,
   DEPOT_DANGER_RADIUS,
@@ -613,6 +615,15 @@ export class SkirmishOpponent implements OpponentStrategy {
       ? assessEnemyTurtle(seen, playerId, enemy)
       : undefined;
 
+    // The tactics above (an Iron Curtain costs credits) are already in this
+    // decision, so production and every planner after it, which spend from
+    // what production leaves, see only the credits left after them (#914).
+    const creditsAfterTactics =
+      seen.players[playerId].credits -
+      result.reduce(
+        (spent, command) => spent + commandCost(seen, command, playerId),
+        0,
+      );
     const productionPlan = planHeadquartersProduction(
       seen,
       playerId,
@@ -620,7 +631,7 @@ export class SkirmishOpponent implements OpponentStrategy {
       harvesters,
       fighters,
       towers,
-      seen.players[playerId].credits,
+      creditsAfterTactics,
       profile,
       turtle,
       Boolean(threat),
@@ -826,6 +837,12 @@ export class SkirmishOpponent implements OpponentStrategy {
     }
     result.push(...droneCommands(seen, playerId, hq, base));
     result.push(...reconCommands(seen, playerId, hq, enemy, base, result));
+    const idleEscorts = fighters.filter(
+      (f) => f.order.type === "idle" && !busy.has(f.id),
+    );
+    result.push(
+      ...planPontoons(seen, playerId, hq, enemy, surplus, idleEscorts),
+    );
     return withGarrisonPlan(
       seen,
       playerId,

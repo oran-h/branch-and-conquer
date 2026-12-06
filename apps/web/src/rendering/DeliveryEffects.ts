@@ -3,7 +3,8 @@ import { FOOTPRINT, isBuildingKind } from "@bac/content";
 import type { BattleEvent, GameState, Point } from "@bac/shared";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
 
-type Delivery = Extract<BattleEvent, { type: "delivered" }>;
+type Delivery = BattleEvent & { type: "delivered" };
+const isDelivery = (e: BattleEvent): e is Delivery => e.type === "delivered";
 const TRANSFER_TICKS = 10;
 const LABEL_TICKS = 26;
 
@@ -65,7 +66,7 @@ export class DeliveryEffects {
     const visible = new Set<string>();
     const reduced = this.motion?.matches ?? false;
     for (const event of state.events) {
-      if (event.type !== "delivered") continue;
+      if (!isDelivery(event)) continue;
       // Events are recorded on the tick just completed.
       const age = Math.max(0, state.tick - 1 + interpolation - event.tick);
       if (age >= LABEL_TICKS) continue;

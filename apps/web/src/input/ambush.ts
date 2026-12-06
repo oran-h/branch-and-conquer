@@ -16,7 +16,7 @@ export function cancelAmbushTargeting(): void {
   planningFor = undefined;
   hover = undefined;
 }
-registerTargeting("ambush", cancelAmbushTargeting);
+registerTargeting("ambush", cancelAmbushTargeting, targetingAmbush);
 
 export function updateAmbushHover(point: Point | undefined): void {
   hover = targetingAmbush() ? point : undefined;

@@ -10,6 +10,7 @@ import {
   DEFINITIONS,
   HARVESTER_PRICE_STEP,
   MINE_COST,
+  STIM_PRICES,
   TRENCH_COST,
   UNIT_UPGRADES,
   UPGRADES,
@@ -62,6 +63,11 @@ describe("commandCost", () => {
       AIRSTRIKE_COST,
     ],
     ["place-mine", { type: "place-mine", sentinelId: soldier.id }, MINE_COST],
+    [
+      "combat-stim",
+      { type: "combat-stim", entityIds: [soldier.id] },
+      STIM_PRICES.soldier!,
+    ],
     [
       "dig-trench",
       { type: "dig-trench", sentinelId: soldier.id, tileX: 5, tileY: 5 },

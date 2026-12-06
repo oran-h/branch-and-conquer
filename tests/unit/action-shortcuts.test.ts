@@ -7,18 +7,22 @@ import {
   validateCommand,
 } from "../../packages/simulation/src/index";
 import {
+  ALERT_SHORTCUT,
   BUILD_SHORTCUTS,
   CAMOUFLAGE_SHORTCUT,
   CLEAR_OBSTACLE_SHORTCUT,
+  COMBAT_STIM_SHORTCUT,
   KeyPressGuard,
   PRODUCTION_SHORTCUTS,
   battlefieldShortcut,
   SELECT_ARMY_SHORTCUT,
+  SWITCH_UNIT_SHORTCUT,
   buildShortcutDecision,
   isTextEntryTarget,
   productionShortcutDecision,
   selectArmyShortcutAllowed,
   shortcutAction,
+  switchUnitShortcutAllowed,
   type ShortcutKeyEvent,
 } from "../../apps/web/src/input/action-shortcuts";
 
@@ -70,6 +74,55 @@ describe("shortcut keys", () => {
     expect(Object.values(PRODUCTION_SHORTCUTS)).not.toContain("V");
     expect(Object.values(BUILD_SHORTCUTS)).not.toContain("V");
     expect(SELECT_ARMY_SHORTCUT).not.toBe("V");
+    expect(SWITCH_UNIT_SHORTCUT).not.toBe("V");
+  });
+
+  test("U jumps to the latest alert (#641), with the usual key rules", () => {
+    expect(ALERT_SHORTCUT).toBe("U");
+    expect(shortcutAction(key("KeyU"))).toEqual({ type: "jump-to-alert" });
+    expect(shortcutAction(key("KeyU", { shiftKey: true }))).toEqual({
+      type: "jump-to-alert",
+    });
+    for (const modifier of ["ctrlKey", "metaKey", "altKey"] as const)
+      expect(shortcutAction(key("KeyU", { [modifier]: true }))).toBeNull();
+    expect(shortcutAction(key("KeyU", { insideTextEntry: true }))).toBeNull();
+    // U is not taken by any other shortcut.
+    expect(Object.values(PRODUCTION_SHORTCUTS)).not.toContain("U");
+    expect(Object.values(BUILD_SHORTCUTS)).not.toContain("U");
+    expect([
+      SELECT_ARMY_SHORTCUT,
+      CAMOUFLAGE_SHORTCUT,
+      SWITCH_UNIT_SHORTCUT,
+    ]).not.toContain("U");
+  });
+
+  test("N / Shift+N remain exclusive to switch-unit through battlefieldShortcut (#468)", () => {
+    const { state, hq } = running();
+    expect(Object.values(PRODUCTION_SHORTCUTS)).not.toContain("N");
+    expect(Object.values(BUILD_SHORTCUTS)).not.toContain("N");
+    expect([
+      SELECT_ARMY_SHORTCUT,
+      CAMOUFLAGE_SHORTCUT,
+      COMBAT_STIM_SHORTCUT,
+      CLEAR_OBSTACLE_SHORTCUT,
+      ALERT_SHORTCUT,
+    ]).not.toContain("N");
+    for (const selected of [[], [hq.id]]) {
+      expect(
+        battlefieldShortcut(key("KeyN"), {
+          state,
+          selected,
+          clearingObstacle: false,
+        }),
+      ).toEqual({ type: "switch-unit", direction: "next" });
+      expect(
+        battlefieldShortcut(key("KeyN", { shiftKey: true }), {
+          state,
+          selected,
+          clearingObstacle: true,
+        }),
+      ).toEqual({ type: "switch-unit", direction: "previous" });
+    }
   });
 
   test("production keys and G select army by physical key", () => {
@@ -78,6 +131,7 @@ describe("shortcut keys", () => {
     expect(PRODUCTION_SHORTCUTS.harvester).toBe("C");
     expect(DEFINITIONS.soldier.name).toBe("Sentinel");
     expect(SELECT_ARMY_SHORTCUT).toBe("G");
+    expect(SWITCH_UNIT_SHORTCUT).toBe("N");
     expect(shortcutAction(key("KeyR"))).toEqual({
       type: "produce",
       kind: "soldier",
@@ -105,17 +159,29 @@ describe("shortcut keys", () => {
     expect(
       shortcutAction(key("KeyG", { shiftKey: true, ctrlKey: true })),
     ).toBeNull();
+    expect(shortcutAction(key("KeyN"))).toEqual({
+      type: "switch-unit",
+      direction: "next",
+    });
+    expect(shortcutAction(key("KeyN", { shiftKey: true }))).toEqual({
+      type: "switch-unit",
+      direction: "previous",
+    });
     expect(shortcutAction(key("KeyY"))).toBeNull();
     expect(shortcutAction(key("Digit1"))).toBeNull();
   });
 
   test.each(["ctrlKey", "metaKey", "altKey"] as const)(
-    "%s keeps production and army shortcuts with the browser",
+    "%s keeps production, army, and unit-switch shortcuts with the browser",
     (modifier) => {
       expect(shortcutAction(key("KeyR", { [modifier]: true }))).toBeNull();
       expect(shortcutAction(key("KeyG", { [modifier]: true }))).toBeNull();
       expect(shortcutAction(key("KeyT", { [modifier]: true }))).toBeNull();
       expect(shortcutAction(key("KeyC", { [modifier]: true }))).toBeNull();
+      expect(shortcutAction(key("KeyN", { [modifier]: true }))).toBeNull();
+      expect(
+        shortcutAction(key("KeyN", { shiftKey: true, [modifier]: true })),
+      ).toBeNull();
     },
   );
 
@@ -124,6 +190,10 @@ describe("shortcut keys", () => {
     expect(shortcutAction(key("KeyG", { insideTextEntry: true }))).toBeNull();
     expect(shortcutAction(key("KeyT", { insideTextEntry: true }))).toBeNull();
     expect(shortcutAction(key("KeyC", { insideTextEntry: true }))).toBeNull();
+    expect(shortcutAction(key("KeyN", { insideTextEntry: true }))).toBeNull();
+    expect(
+      shortcutAction(key("KeyN", { shiftKey: true, insideTextEntry: true })),
+    ).toBeNull();
     expect(isTextEntryTarget(null)).toBe(false);
     // The page body and battlefield canvas are not text entry.
     expect(isTextEntryTarget(key("KeyR").target)).toBe(false);
@@ -320,7 +390,7 @@ describe("production shortcut eligibility", () => {
     });
   });
 
-  test("Select army follows its button: any time during a running match", () => {
+  test("Select army and single-unit switch follow running-match eligibility", () => {
     const { state } = running();
     const base = { state, started: true, inspectingResult: false };
     expect(selectArmyShortcutAllowed(base)).toBe(true);
@@ -328,8 +398,14 @@ describe("production shortcut eligibility", () => {
     expect(selectArmyShortcutAllowed({ ...base, inspectingResult: true })).toBe(
       false,
     );
+    expect(switchUnitShortcutAllowed(base)).toBe(true);
+    expect(switchUnitShortcutAllowed({ ...base, started: false })).toBe(false);
+    expect(switchUnitShortcutAllowed({ ...base, inspectingResult: true })).toBe(
+      false,
+    );
     state.outcome = "red";
     expect(selectArmyShortcutAllowed(base)).toBe(false);
+    expect(switchUnitShortcutAllowed(base)).toBe(false);
   });
 });
 

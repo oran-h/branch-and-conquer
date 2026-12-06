@@ -17,6 +17,7 @@ test("shows Flak Truck in Vehicles & Siege, labels Almanac Targets accurately, a
   await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
 
   // 1. Almanac: Flak Truck reads "Air only", Sentinel/Tank/Medic read "Ground only", Turret reads "Ground and air".
+  await page.locator("#menu-tools-toggle").click();
   await page.locator("#menu-almanac").click();
   const almanac = page.locator("#almanac-dialog");
   await expect(almanac).toBeVisible();
@@ -31,6 +32,7 @@ test("shows Flak Truck in Vehicles & Siege, labels Almanac Targets accurately, a
   await expect(almanac).toBeHidden();
 
   // 2. Field manual lists Flak Truck.
+  await page.locator("#menu-help-toggle").click();
   await page.locator("#menu-help").click();
   const manual = page.locator("#help-dialog");
   await expect(manual).toBeVisible();

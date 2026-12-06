@@ -1,0 +1,46 @@
+name: Owner approval
+run-name: "Owner approval #${{ inputs.pr_number }} @ ${{ inputs.head_sha }}"
+
+# Trusted: records an owner approval for a specific PR number and exact head SHA.
+# Used when the repository owner approves their own PR (where GitHub disallows
+# self-approval via PR reviews) or explicitly closes a control-file review.
+on:
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: "Pull request number"
+        required: true
+        type: string
+      head_sha:
+        description: "Exact 40-character PR head commit SHA"
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  approve:
+    name: approve
+    if: github.ref == 'refs/heads/main' && github.actor_id == '229341262'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: owner-pr-approval
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+      statuses: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+      - name: Verify live PR head and update guard status
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+          HEAD_SHA: ${{ inputs.head_sha }}
+        run: node scripts/ci/guard.mjs owner-approve

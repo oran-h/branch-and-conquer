@@ -17,6 +17,7 @@ import {
   tunnelRoute,
 } from "@bac/content";
 import { productionPrice } from "../production-price";
+import { stimPrice, stimTargets } from "../systems/combat-stim";
 
 /**
  * The credits a command spends once applied, 0 for one that spends none.
@@ -63,6 +64,13 @@ export function commandCost(
     }
     case "build":
       return DEFINITIONS[c.buildingKind].cost;
+    case "combat-stim": {
+      const buyer =
+        owner ?? state.entities.find((e) => c.entityIds.includes(e.id))?.owner;
+      return buyer === undefined
+        ? 0
+        : stimPrice(stimTargets(state, buyer, c.entityIds));
+    }
     case "repair": {
       const building = state.entities.find((e) => e.id === c.buildingId);
       return building
@@ -79,11 +87,19 @@ export function availableCredits(state: GameState, owner: PlayerId): number {
   // Pending harvest orders are priced in submission order: the k-th one
   // follows k earlier ones, so it reserves the price of the next unit.
   let pendingHarvests = 0;
+  const pendingStimIds: number[] = [];
   for (const command of state.commands) {
     if (command.playerId !== owner) continue;
+    if (command.type === "combat-stim") {
+      pendingStimIds.push(...command.entityIds);
+      continue;
+    }
     credits -= commandCost(state, command, owner, pendingHarvests);
     if (command.type === "produce" && isHarvester(command.kind))
       pendingHarvests++;
   }
+  // Price all queued boosts together so each eligible unit is reserved once.
+  if (pendingStimIds.length)
+    credits -= stimPrice(stimTargets(state, owner, pendingStimIds));
   return credits;
 }

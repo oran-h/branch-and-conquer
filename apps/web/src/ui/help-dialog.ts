@@ -32,19 +32,26 @@ import {
   HARVESTER_PRICE_STEP,
   HEALING_CRATE,
   RAIN_SPEED_PERCENT,
+  FOREST_SPEED_PERCENT,
+  MUD_SPEED_PERCENT,
   RAIN_TICKS,
   RECON_COST,
   RECON_ENDURANCE_TICKS,
   SCAN_COST,
   SCAN_TICKS,
+  STIM_PRICES,
+  STIM_TICKS,
   SUPPLY_DROP,
   UPGRADES,
 } from "@bac/content";
 import { BUILD_LABEL, REPOSITORY_URL } from "../build-info";
+import { COMBAT_STIM_SHORTCUT } from "../input/action-shortcuts";
 import { bugReportUrl } from "../diagnostics";
 import { BUILD_SHORTCUTS } from "../input/action-shortcuts";
 import { $, escapeHtml } from "./dom";
 import { droneCounterNames } from "./drone-counters";
+import { crippledManualEntry, thiefManualEntry } from "./manual-rules";
+import { tacticalFlagsManualEntry } from "./tactical-flags-manual";
 import { countWord } from "./number-words";
 import { openPausingDialog } from "./settings-dialog";
 import { unitRosterHtml } from "./unit-roster";
@@ -94,14 +101,17 @@ export function helpDialog(): string {
       <dt>Garrison a strongpoint</dt><dd>Verdant Divide has two abandoned military bunkers. Select up to ${GARRISON.capacity} Sentinels, click a strongpoint, then choose Garrison selected Sentinels. They fire from its windows and still count toward population. The ${GARRISON.health}-health shell absorbs outside hits, but collapse kills everyone inside. Select your strongpoint and Evacuate Sentinels before it falls; blocked exits keep those troops inside. Select armed troops, click an enemy strongpoint, then Attack strongpoint. Enemy occupant identities remain concealed. Ruins no longer block movement; strongpoints cannot be repaired or rebuilt.</dd>
       <dt>Dig trench</dt><dd>Select one Sentinel to dig a sandbagged trench on its tile or an open tile within 2 tiles for 60 credits (up to 8 per team). Friendly infantry can enter trenches for 35% damage reduction, while enemy units and vehicles are blocked and must route around. Select Fill trench and click an adjacent friendly trench to remove it and recover half its cost. Right click or Escape cancels targeting.</dd>
       <dt>Bulldozer + right click rock / C</dt><dd>Clear a loose rock into open ground over 3 seconds. Copper Spring cliffs are permanent.</dd>
-      <dt>Lakes, forests, and mud</dt><dd>Lakes block ground units and construction, though units can fire across them. Dense forest blocks ground movement. Sparse forests slow ground movement by 30% and mud slows it by 45%. Aircraft fly over these tiles and ships use water and bridges. Buildings require open ground. Ground units can take diagonal steps and may route through slow terrain.</dd>
+      <dt>Pontoon Bridgelayer + Build Pontoon</dt><dd>Deploy a destructible floating bridge across up to 5 water tiles on flat banks (80 credits, max 2 active). Blocks ships while intact.</dd>
+      <dt>Lakes, forests, and mud</dt><dd>Lakes block ground units and construction, though units can fire across them. Dense forest blocks ground movement. Sparse forests slow ground movement by ${100 - FOREST_SPEED_PERCENT}% and mud slows it by ${100 - MUD_SPEED_PERCENT}%. Aircraft fly over these tiles and ships use water and bridges. Buildings require open ground. Ground units can take diagonal steps and may route through slow terrain.</dd>
       <dt>Rain and weather</dt><dd>The weather follows a fixed repeating cycle, the same for both sides: clear for ${duration(CLEAR_TICKS)}, then rain for ${duration(RAIN_TICKS)}. While it rains, every ground unit moves at ${RAIN_SPEED_PERCENT}% of its speed (${100 - RAIN_SPEED_PERCENT}% slower); ships and aircraft are not affected. Rain stacks with terrain slowdowns such as mud and forest. The header badge shows the current weather and the countdown to the next change.</dd>
       <dt>High ground &amp; vantage points</dt><dd>Units and defenses on high ground gain +1 tile range and +15% damage against lower targets, while uphill fire deals 20% less damage. Securing a hilltop Vantage Point grants +1 extra tile of range on that hill and lets you build Turrets and Sniper Towers within 3 tiles of the beacon.</dd>
       <dt>Rich crystal fields</dt><dd>Violet crystal fields marked with a diamond emblem on the battlefield and minimap appear on contested mid-map or distant ground. Each rich crystal pays 50% more credits (150 credits per Harvester load, 450 per Heavy Harvester load) than standard home crystals. Value is locked in when mined — including if a destroyed Harvester drops its load as salvage — so switching fields mid-load never reprices earlier crystals.</dd>
       <dt>Harvester price</dt><dd>Your first ${countWord(BASE_PRICE_HARVESTERS)} harvest units (Harvesters and Heavy Harvesters, alive, queued or inside a Repair Depot) cost their base price; each further one costs ${HARVESTER_PRICE_STEP} credits more than the one before. Losing, selling or cancelling one lowers the price again. The production button shows the next price.</dd>
       <dt>Headquarters: Build shared tunnel</dt><dd>Choose two legal entrances. The dashed route costs 20 credits per underground block, excluding entrance tiles. Construction takes 2 seconds per underground block; the preview shows the total time. Both entrances are protected from enemy weapons and airstrikes until the whole connection finishes. Either side can use it: only ordinary Sentinels and Medics may enter. Right-click an entrance with them to travel at 80% speed, fight underground, and exit automatically at the other end. Ring markers and the Shared tunnels panel show underground troops. Occupied exits wait. Use E then click to attack an enemy entrance. Cancel an unfinished entrance for the unbuilt portion of the whole tunnel; losing either entrance collapses the connection and returns survivors to their original side.</dd>
+      <dt>Combat Stim (${COMBAT_STIM_SHORTCUT})</dt><dd>Select your soldiers, Tanks or Artillery and click the small ⚡ Stim button that appears above them, or press <kbd>${COMBAT_STIM_SHORTCUT}</kbd>. For ${seconds(STIM_TICKS)} seconds they fire 1.3 times as often; damage, range and speed stay the same. Each unit costs a third of its price to boost (a Sentinel ${STIM_PRICES.soldier}, a Tank ${STIM_PRICES.tank}, at most 100), paid once for the whole group; if you cannot pay for all of them, nothing is spent. Units that are already boosted are skipped, and helicopters, Gunboats and buildings cannot be boosted. Boosted units glow amber, and a badge above your selection shows the seconds left. The button hides on your next click and while you aim a battlefield order; <kbd>${COMBAT_STIM_SHORTCUT}</kbd> still works while the squad is selected.</dd>
       <dt>Place mine</dt><dd>Select one Sentinel to place a mine hidden from the enemy on its tile for 50 credits. Keep mines more than three tiles from every vantage point. Each team can have four. The first enemy unit on the tile takes 45 damage and the mine disappears.</dd>
       <dt>Headquarters → Build Turret</dt><dd>Click open ground in your territory connected to your headquarters, or near a controlled Vantage Point (red means the site is blocked). While you place a building, blue dashed rings show where your finished defenses already reach; an Iron Dome's ring is violet and dotted, because it only protects against aircraft. The turret costs 270 credits, takes 12 seconds to build and cannot fire until finished. You can place one building every 20 seconds. Select a site under construction to cancel it for a refund of the unbuilt part. Units walk around buildings.</dd>
+      <dt>Sniper Tower → Target priority</dt><dd>Choose Nearest (default), Light armor, or Heavy armor in the selected tower panel. The tower only fires at visible legal targets in range; if none match the preferred armor, it fires at the nearest eligible enemy.</dd>
       <dt>Headquarters → Build Sniper Tower</dt><dd>Placed the same way. It costs ${SNIPER.cost} credits and takes ${SNIPER.buildTicks / TICKS_PER_SECOND} seconds to build. It fires one heavy shot every ${SNIPER.weapon!.cooldown / TICKS_PER_SECOND} seconds at enemies up to ${SNIPER.weapon!.range / TILE} tiles away; the ring on its platform fills until the next shot, and a group that rushes it while it reloads can destroy it.</dd>
       <dt>Headquarters → Build Refinery</dt><dd>Build on explored ground in your territory connected to your headquarters, within ${REFINERY_RADIUS_TILES} tiles of an explored deposit that still has crystals. It costs ${REFINERY.cost} credits and takes ${REFINERY.buildTicks / TICKS_PER_SECOND} seconds to finish. A completed Refinery accepts Harvester deliveries and can be sold on your territory at any distance from HQ.</dd>
       <dt>Headquarters → Build Observation Tower</dt><dd>An unarmed tower for ${TOWER.cost} credits that takes ${TOWER.buildTicks / TICKS_PER_SECOND} seconds to build in your territory. Once finished it reveals everything within ${TOWER.vision / 1000} tiles, shown by the dotted ring while you place it, so you see raids coming sooner. Ground it has revealed stays revealed like any scouted ground, even after the tower is destroyed; it does not reveal camouflaged units.</dd>
@@ -131,6 +141,8 @@ export function helpDialog(): string {
       <dt>Fog of war</dt><dd>Chosen on the main menu before a match, for both sides. <b>Classic</b> (the default): clouds cover the ground your units have not explored yet, and once explored, ground and every enemy on it stay in view. <b>Live sight</b>: the whole battlefield is always shown, but blurred outside the sight of your units and buildings. Enemy units show only where one of yours sees them now, and vanish again once your units leave. Enemy buildings stay faded where you last saw them, without their health, until you look again, and crystal fields show the amount you last saw.</dd>
       <dt>Supply drops</dt><dd>The first supply crate lands between the two bases, on one of two mirrored tiles that alternate from match to match (on Copper Spring, whose middle is a lake, on the northern or southern shelf), ${seconds(SUPPLY_DROP.firstLandTick)} seconds into the match, then another every ${seconds(SUPPLY_DROP.intervalTicks)} seconds somewhere in the middle of the map. Later crates come in mirrored pairs, so each side gets the nearer crate of a pair once; the sites change from match to match. The status above the minimap and a marker on the battlefield and minimap announce it ${seconds(SUPPLY_DROP.noticeTicks)} seconds before it lands. Keep combat units within ${SUPPLY_DROP.radius / TILE} tiles of the crate, with no enemy combat unit there, for ${seconds(SUPPLY_DROP.captureTicks)} seconds to gain ${SUPPLY_DROP.reward} credits; the count restarts when an enemy combat unit enters the ring or all of yours leave it. The status line and the ring show the crate's state: a solid gold ring when it is open, a dashed white ring when both sides are in it, and the holder's arc with a B or R badge, plus the seconds left, while one side holds it. Who holds a crate shows only while your units see its ground (under Classic fog, once they have explored it): otherwise it reads as open, and a computer capture as claimed. Harvesters and buildings neither capture nor block a crate. An unclaimed crate disappears after ${seconds(SUPPLY_DROP.lifetimeTicks)} seconds. The computer contests crates too.</dd>
       <dt>Healing crates</dt><dd>Every second crate, the first one ${seconds(SUPPLY_DROP.firstLandTick + SUPPLY_DROP.intervalTicks)} seconds into the match, is a healing crate: it carries a white cross, a green ring shows how far it heals, and the status line names it. Capturing it pays no credits. Instead each of your combat units within ${HEALING_CRATE.radius / TILE} tiles of the crate gains ${HEALING_CRATE.amount} health once, up to its maximum. Harvesters and buildings are not healed.</dd>
+      ${thiefManualEntry()}
+      ${crippledManualEntry()}
       <dt>Headquarters + R</dt><dd>Queue a Sentinel (same rules as its production button)</dd>
       <dt>Tank crushing</dt><dd>A moving Tank crushes enemy foot soldiers it touches along its path, even through a shield. Move infantry out of its path or keep them in trenches. Friendly units, Attack Dogs and units inside transports, strongpoints, tunnels or cable cars are protected. A stationary Tank does not crush; ordinary movement cannot cross blocked terrain or vehicles.</dd>
       <dt>Headquarters + T</dt><dd>Queue a Tank (same rules as its production button)</dd>
@@ -139,8 +151,10 @@ export function helpDialog(): string {
       <dt>Headquarters + ${BUILD_SHORTCUTS.turret}</dt><dd>Start placing a Turret; press again to cancel (same rules as its Build button)</dd>
       <dt>Headquarters + ${BUILD_SHORTCUTS["sniper-tower"]}</dt><dd>Start placing a Sniper Tower; press again to cancel (same rules as its Build button)</dd>
       <dt>Headquarters + ${BUILD_SHORTCUTS.port}</dt><dd>Start placing a Port; press again to cancel (same rules as its Build button)</dd>
-      <dt>Production queue → Cancel</dt><dd>Each row groups orders of the same unit type. Cancel removes the newest order in that row and refunds the part of the price that is not built yet. A finished unit that is still waiting for a free exit refunds its full price, since you never received it.</dd>
+      <dt>Headquarters → Queue order</dt><dd>Use Move earlier or Move later to prioritize a waiting order. The active first order stays in place. When unit types are grouped, choose Show individual orders to reorder them. Port queues keep the grouped cancellation controls.</dd>
+      <dt>Production queue → Cancel</dt><dd>Grouped rows combine orders of the same unit type. Cancel removes the newest order in the selected row and refunds the part of the price that is not built yet. A finished unit that is still waiting for a free exit refunds its full price, since you never received it.</dd>
       <dt>G</dt><dd>Select all combat units</dd>
+      <dt>N / Shift + N</dt><dd>Switch control to the next / previous single combat unit (keeps the camera steady when on-screen; centers only if off-screen)</dd>
       <dt>Right click ground</dt><dd>Move selected units</dd>
       <dt>Right drag / L (Deploy Line)</dt><dd>Spread selected units evenly along a line with live terrain-aware preview; combines with E (attack-move) and Shift (queue). Left-click or Escape cancels mid-drag.</dd>
       <dt>Shift + right click ground</dt><dd>Queue additional movement or attack-move waypoints</dd>
@@ -153,19 +167,22 @@ export function helpDialog(): string {
       <dt>E, then click</dt><dd>Attack move: advance and engage enemies en route</dd>
       <dt>Patrol, then click</dt><dd>Combat units repeat a route from their starting tile. In a group, units already on the destination hold position. Combat takes priority, so Artillery can stay put while it has a target. Stop or give a new order to end the patrol. An obstructed endpoint ends a ground unit's patrol; an Attack Helicopter patrols over anything.</dd>
       <dt>X</dt><dd>Stop selected units</dd>
+      <dt>Fall back</dt><dd>Order selected ground combat units to move toward your headquarters. Each gets its own reachable destination up to eight tiles away. Units without an open destination keep their current orders. Units can still queue up in narrow passages.</dd>
       <dt>Shift + X</dt><dd>Hold position: selected combat units stay anchored and fire only at enemies within range without chasing</dd>
       <dt>V / Camouflage</dt><dd>Hide up to ${CAMOUFLAGE_UNITS_PER_USE} selected Sentinels from the enemy for ${CAMOUFLAGE_TICKS / TICKS_PER_SECOND} seconds, spending one camouflage (the leaf count on the button). A Sentinel standing idle beside a forest gathers one every ${CAMOUFLAGE_GATHER_TICKS / TICKS_PER_SECOND} seconds, up to ${CAMOUFLAGE_STOCK_LIMIT} per side. Hidden units cannot be seen or targeted, but firing, taking damage or an enemy unit within a tile reveals them, so give a move order to sneak past.</dd>
       <dt>Shift + 1–9</dt><dd>Save selection as a control group (nothing selected clears it)</dd>
       <dt>1–9</dt><dd>Select a control group</dd>
       <dt>1–9 twice quickly</dt><dd>Select a control group and centre the camera on it (B goes back); double-clicking its button in the group bar does the same</dd>
       <dt>WASD / arrows</dt><dd>Pan the camera</dd>
-      <dt>Middle drag / Alt + drag</dt><dd>Drag the battlefield to pan the camera; on a trackpad, hold Alt (Option on a Mac) and drag. It never selects or orders anything</dd>
+      <dt>Middle drag / Alt + drag / Pan mode</dt><dd>Drag the battlefield to pan the camera; on a trackpad, hold Alt (Option on a Mac) and drag, or toggle the hand button in the camera controls to drag with the left button (Esc exits). It never selects or orders anything</dd>
       <dt>Click / drag minimap</dt><dd>Move the camera across the battlefield. While Attack move or Patrol is armed, a click sets its destination instead</dd>
       <dt>Double-click minimap</dt><dd>Move the camera there and zoom in to a close-up (never zooms out)</dd>
+      ${tacticalFlagsManualEntry()}
       <dt>Right click minimap</dt><dd>Order selected units (or set rally point) without moving the camera</dd>
       <dt>Mouse wheel / trackpad swipe</dt><dd>Scroll up or down to zoom gently around the center of the view. Scroll sideways to pan left or right.</dd>
       <dt>Trackpad pinch</dt><dd>Zoom gradually toward the mouse pointer</dd>
       <dt>H</dt><dd>Select and focus headquarters</dd>
+      <dt>U</dt><dd>Centre the camera on the latest attack or loss from the last 30 seconds, as clicking its event line does (B goes back)</dd>
       <dt>B</dt><dd>Return to the view you left with H or the Headquarters button</dd>
       <dt>Camera controls above the minimap</dt><dd>Use minus and plus to zoom around the center of your view; the percentage shows the current zoom. Fit map shows the whole battlefield and keeps it fitted when you resize, until you move or zoom again. Tab between these buttons and press Enter or Space to use them, including while paused or inspecting the final battlefield.</dd>
       <dt>Space / Escape</dt><dd>Pause / clear selection</dd>
@@ -240,7 +257,10 @@ export function bindFieldManual(): void {
     $(trigger).addEventListener("click", () => {
       composingEscape = false;
       reset();
-      openPausingDialog("help-dialog");
+      openPausingDialog(
+        "help-dialog",
+        trigger === "menu-help" ? $("menu-help-toggle") : undefined,
+      );
     });
   }
 }

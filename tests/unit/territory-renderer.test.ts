@@ -3,6 +3,8 @@ import {
   dirtyTiles,
   paintTerritoryTile,
   stripePhase,
+  territoryContextual,
+  territoryPaintAlphas,
   TERRITORY_BORDER_ALPHA,
   TERRITORY_DASH_PIXELS as DASH,
   TERRITORY_DISCONNECTED_TINT_ALPHA,
@@ -12,9 +14,8 @@ import {
 } from "../../apps/web/src/rendering/TerritoryRenderer";
 
 /**
- * The territory display (#365): a faint team tint on owned tiles and a
- * border strip along every side that touches another owner. Pure painting
- * helpers, tested without Phaser.
+ * The territory display (#365, #950): contour-first team edges, a faint fill,
+ * and dashed cut-off borders. Pure painting helpers, tested without Phaser.
  */
 
 function canvas(width: number, height: number): ImageData {
@@ -148,5 +149,37 @@ describe("territory states without color alone", () => {
       expect(stripePhase(t, false)).toBeGreaterThanOrEqual(0);
       expect(stripePhase(t, false)).toBeLessThan(1);
     }
+  });
+
+  it("minimal mode draws borders without a fill wash", () => {
+    const owner = [0, -1];
+    const image = canvas(2, 1);
+    const alphas = territoryPaintAlphas("minimal", false);
+    paintTerritoryTile(image, owner, 2, 1, 0, 0, undefined, alphas);
+    expect(pixel(image, 0, 0, mid, mid)[3]).toBe(0);
+    expect(pixel(image, 0, 0, N - 1, mid)[3]).toBe(
+      Math.round(alphas.border * 255),
+    );
+  });
+
+  it("standard alphas stay below the old heavy wash", () => {
+    const calm = territoryPaintAlphas("standard", false);
+    expect(calm.tint).toBeLessThan(0.1);
+    expect(calm.border).toBeLessThan(0.75);
+    expect(territoryPaintAlphas("standard", true).border).toBeGreaterThan(
+      calm.border,
+    );
+  });
+
+  it("contextual emphasis follows capture progress or placement", () => {
+    const idle = {
+      territory: { owner: [-1], progress: [0] },
+    } as Parameters<typeof territoryContextual>[0];
+    const capturing = {
+      territory: { owner: [-1], progress: [12] },
+    } as Parameters<typeof territoryContextual>[0];
+    expect(territoryContextual(idle)).toBe(false);
+    expect(territoryContextual(idle, true)).toBe(true);
+    expect(territoryContextual(capturing)).toBe(true);
   });
 });

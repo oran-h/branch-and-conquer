@@ -213,6 +213,66 @@ const SOUNDS = {
       },
     ],
   },
+  // Pause-menu tsunami sweep (#restart-tsunami): surf rumble and foam bursts.
+  "restart-tsunami": {
+    category: "interface",
+    tones: [
+      {
+        frequency: 88,
+        duration: 5,
+        waveform: "triangle",
+        level: 0.028,
+        endRatio: 0.65,
+      },
+      {
+        frequency: 55,
+        duration: 4.8,
+        waveform: "sine",
+        level: 0.02,
+        delay: 0.06,
+        endRatio: 0.75,
+      },
+      {
+        frequency: 420,
+        duration: 3.5,
+        waveform: "sawtooth",
+        level: 0.008,
+        delay: 0.12,
+        endRatio: 0.5,
+      },
+      {
+        frequency: 210,
+        duration: 0.12,
+        waveform: "sine",
+        level: 0.03,
+        delay: 0.2,
+      },
+      {
+        frequency: 175,
+        duration: 0.1,
+        waveform: "triangle",
+        level: 0.026,
+        delay: 1.3,
+        endRatio: 0.4,
+      },
+      {
+        frequency: 195,
+        duration: 0.11,
+        waveform: "sine",
+        level: 0.025,
+        delay: 2.55,
+        endRatio: 0.38,
+      },
+      {
+        frequency: 165,
+        duration: 0.1,
+        waveform: "triangle",
+        level: 0.024,
+        delay: 3.8,
+        endRatio: 0.42,
+      },
+    ],
+  },
 } as const satisfies Record<
   string,
   { category: SoundCategory; tones: readonly Tone[] }
@@ -320,9 +380,20 @@ export function channel(
   return { context: graph.context, input: graph.channels[category] };
 }
 
+/** Optional CC0 sample override registered by the soundscape (avoids import cycles). */
+type SoundSamplePlayer = (kind: SoundKind) => boolean;
+let soundSamplePlayer: SoundSamplePlayer | undefined;
+
+export function registerSoundSamplePlayer(player: SoundSamplePlayer): void {
+  soundSamplePlayer = player;
+}
+
 export function sound(kind: SoundKind): void {
   const { category, tones } = SOUNDS[kind];
   if (!audible(category)) return;
+  // Prefer CC0 samples for ordinary cues; keep synth for long restart FX
+  // and as a load-time fallback.
+  if (soundSamplePlayer?.(kind)) return;
   const output = channel(category);
   if (!output) return;
   const { context, input } = output;

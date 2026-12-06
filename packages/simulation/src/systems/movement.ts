@@ -321,20 +321,25 @@ function navigate(
   // A pinned unit (#423) holds its ground but keeps its order and its path.
   if (isFrozen(state, entity) || isPinned(state, entity)) return "moving";
   const domain = domainOf(entity.kind);
+  const pontoonTag = state.pontoonVersion ? `@p${state.pontoonVersion}` : "";
   const key =
-    goal.kind === "area"
+    (goal.kind === "area"
       ? goal.key
       : `${Math.floor(goal.destination.x / TILE)},${Math.floor(goal.destination.y / TILE)}` +
-        (goal.passing === undefined ? "" : passingTag(goal.passing));
+        (goal.passing === undefined ? "" : passingTag(goal.passing))) +
+    pontoonTag;
   const last = route.path.at(-1);
   // Keep pursuing moving goals, but stagger retries for disconnected areas.
+  // Return "moving", not "unreachable": combat cancels an Attack on
+  // unreachable (#473 / #467), and this soft wait is only "try again on the
+  // replan tick", not a proven no-route (#905).
   if (
     goal.kind === "area" &&
     !last &&
     route.pathGoal === key &&
     (state.tick + entity.id) % REPLAN_TICKS !== 0
   )
-    return "unreachable";
+    return "moving";
 
   if (
     route.pathGoal !== key ||

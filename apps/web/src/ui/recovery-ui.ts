@@ -2,6 +2,7 @@ import { BATTLEFIELDS } from "@bac/content";
 import type { GameState } from "@bac/shared";
 import type { BattleScene } from "../game/BattleScene";
 import { view } from "../game/session";
+import { exportControlGroups } from "../input/control-groups";
 import { browserSaveStore, canSave, peekSavedGame } from "../saved-game";
 import {
   RECOVERY_KEY,
@@ -76,9 +77,10 @@ export function bindRecovery(battle: BattleScene): RecoveryControls {
   const retry = document.createElement("button");
   retry.id = "enable-recovery";
   retry.type = "button";
+  retry.className = "pause-card";
   retry.textContent = "Enable recovery";
   retry.hidden = true;
-  $("pause-save").after(retry);
+  $("pause-menu").after(retry);
   closeDialogsOnEscape([dialog.id]);
   let current: GameState | null = null;
   let pending = false;
@@ -89,6 +91,7 @@ export function bindRecovery(battle: BattleScene): RecoveryControls {
   const checkpoint = new RecoveryCheckpoint({
     store: browserSaveStore(),
     acquire: acquireRecovery,
+    controlGroups: exportControlGroups,
     notify(message) {
       note.textContent = message;
       view.message = message;
@@ -177,7 +180,7 @@ export function bindRecovery(battle: BattleScene): RecoveryControls {
     }
     current = result.state;
     $("start-screen").hidden = true;
-    battle.loadSaved(result.state);
+    battle.loadSaved(result.state, result.saved.controlGroups);
     // This was not loaded from a manual slot: do not settle a stale manual
     // slot identity left by a previously continued match.
     view.resumedFromSave = false;

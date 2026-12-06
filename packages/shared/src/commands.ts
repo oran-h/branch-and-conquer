@@ -2,11 +2,16 @@ import type { PlayerId, Point } from "./world";
 import type {
   ConstructibleKind,
   RallyCategory,
+  SniperTargetPriority,
   UnitKind,
   UnitUpgradeKind,
 } from "./entities";
 import type { TunnelTile } from "./tunnels";
-import type { CableCarStation, UpgradeKind } from "./state";
+import type {
+  CableCarStation,
+  SandboxOpponentSetting,
+  UpgradeKind,
+} from "./state";
 
 export interface CommandBase {
   playerId: PlayerId;
@@ -14,6 +19,13 @@ export interface CommandBase {
 }
 
 export type GameCommand =
+  | (CommandBase & {
+      /** Sandbox-only practice settings (#725); each field is optional. */
+      type: "sandbox-settings";
+      opponent?: SandboxOpponentSetting;
+      unlimitedCredits?: boolean;
+      revealMap?: true;
+    })
   | (CommandBase & {
       type: "smoke-screen";
       headquartersId: number;
@@ -53,6 +65,7 @@ export type GameCommand =
       entranceId: number;
     })
   | (CommandBase & { type: "place-mine"; sentinelId: number })
+  | (CommandBase & { type: "combat-stim"; entityIds: number[] })
   | (CommandBase & { type: "base-blast"; headquartersId: number })
   | (CommandBase & {
       type: "dig-trench";
@@ -112,6 +125,12 @@ export type GameCommand =
       tileX: number;
       tileY: number;
     })
+  | (CommandBase & {
+      type: "build-pontoon";
+      entityIds: number[];
+      tileX: number;
+      tileY: number;
+    })
   | (CommandBase & { type: "return-cargo"; harvesterId: number })
   /** Sends Sentinels to board a Troop Transport (#392). */
   | (CommandBase & {
@@ -145,6 +164,13 @@ export type GameCommand =
     })
   | (CommandBase & { type: "produce"; headquartersId: number; kind: UnitKind })
   | (CommandBase & {
+      type: "reorder-production";
+      headquartersId: number;
+      productionId: number;
+      adjacentId: number;
+      direction: "up" | "down";
+    })
+  | (CommandBase & {
       type: "cancel";
       headquartersId: number;
       productionId?: number;
@@ -156,6 +182,11 @@ export type GameCommand =
       tileY: number;
     })
   | (CommandBase & { type: "cancel-build"; buildingId: number })
+  | (CommandBase & {
+      type: "sniper-priority";
+      buildingId: number;
+      priority: SniperTargetPriority;
+    })
   | (CommandBase & { type: "repair"; buildingId: number })
   | (CommandBase & {
       type: "research";

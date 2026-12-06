@@ -7,6 +7,7 @@ import {
   saveGame,
   type LoadResult,
   type SaveStore,
+  type SavedControlGroups,
 } from "../saved-game";
 
 export const RECOVERY_KEY = "bac-recovery";
@@ -60,6 +61,7 @@ interface Dependencies {
   notify: (message: string) => void;
   id?: () => string;
   clock?: () => number;
+  controlGroups?: () => SavedControlGroups | undefined;
 }
 
 /** Browser persistence only. Never adds fields to or mutates simulation state.
@@ -187,7 +189,10 @@ export class RecoveryCheckpoint {
           }
         },
       };
-      if (saveGame(state, store)) return true;
+      if (
+        saveGame(state, store, Date.now(), this.dependencies.controlGroups?.())
+      )
+        return true;
       this.warn(
         failure instanceof Error && failure.name === "QuotaExceededError"
           ? "Automatic recovery could not save: browser storage is full. The last successful checkpoint and manual saves are kept."

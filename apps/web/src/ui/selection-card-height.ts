@@ -1,30 +1,55 @@
 /**
- * Keeps the selection card at least as tall as its top row (#861): the
- * portrait, name, health and activity line. The card is the first part of
- * the Command panel to give up height, and its lower rows and order buttons
- * scroll inside it, but the top row always stays in view. A shield, an
- * upgrade badge or a longer activity line makes that row taller, so the
- * minimum follows its measured size rather than a fixed number.
+ * Floors the selection card at its full content height (#861 / #939): portrait
+ * row plus primary orders. The card itself does not shrink or scroll; production
+ * yields height instead so More orders is never clipped.
  */
 export function bindSelectionCardHeight(): void {
   const card = document.querySelector<HTMLElement>(".selection-panel")!;
   const hero = card.querySelector<HTMLElement>(".selection-hero")!;
   const tunnels = card.querySelector<HTMLElement>("#tunnel-panel")!;
+  const orders = card.querySelector<HTMLElement>(".order-actions")!;
+  let frame = 0;
   const update = () => {
-    const style = getComputedStyle(card);
-    // From the card's top edge to the bottom of the row, wherever the card
-    // is scrolled, plus the padding and border below it.
-    const top = card.getBoundingClientRect().top - card.scrollTop;
-    const bottom =
-      hero.getBoundingClientRect().bottom -
-      top +
-      parseFloat(style.paddingBottom) +
-      parseFloat(style.borderBottomWidth);
-    card.style.setProperty("--selection-card-min", `${Math.ceil(bottom)}px`);
+    if (frame) cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      const style = getComputedStyle(card);
+      const chrome =
+        parseFloat(style.paddingTop) +
+        parseFloat(style.paddingBottom) +
+        parseFloat(style.borderTopWidth) +
+        parseFloat(style.borderBottomWidth);
+      let content = 0;
+      for (const child of card.children) {
+        if (!(child instanceof HTMLElement)) continue;
+        if (getComputedStyle(child).display === "none") continue;
+        content += child.offsetHeight;
+      }
+      const needed = Math.ceil(content + chrome);
+      card.style.setProperty("--selection-card-min", `${needed}px`);
+      card.style.setProperty("--selection-hero-clear", "0px");
+    });
   };
-  // The row's size changes with its contents and the window's size tier; the
-  // tunnel routes shown above it move it down.
+  const tray = document.getElementById("more-orders-panel");
   const observer = new ResizeObserver(update);
   observer.observe(hero);
   observer.observe(tunnels);
+  observer.observe(orders);
+  if (tray) observer.observe(tray);
+  new MutationObserver(update).observe(orders, {
+    attributes: true,
+    attributeFilter: ["hidden", "style", "class"],
+  });
+  if (tray)
+    new MutationObserver(update).observe(tray, {
+      attributes: true,
+      attributeFilter: ["hidden", "class", "style"],
+    });
+  new MutationObserver(update).observe(card, {
+    attributes: true,
+    attributeFilter: ["class", "hidden"],
+    childList: true,
+    subtree: true,
+  });
+  update();
 }
