@@ -676,10 +676,18 @@ export async function landCandidate(
       reasonCode: `merge-rejected-${mergeResult.status}`,
     });
     const link = runUrl ? ` See [workflow run](${runUrl}).` : "";
+    const isFork =
+      Boolean(pr.head?.repo?.fork) ||
+      (Boolean(pr.head?.repo?.full_name) &&
+        pr.head.repo.full_name !== repository);
+    const detail =
+      mergeResult.status === 403 && isFork
+        ? " Cross-repo fork PRs may require manual maintainer merge or GitHub App permissions."
+        : "";
     await postDeduplicatedComment(client, repository, {
       prNumber,
       marker,
-      body: `Merge-lane could not merge \`${headSha.slice(0, 7)}\` onto \`main\` \`${baseSha.slice(0, 7)}\` (HTTP ${mergeResult.status}).${link}`,
+      body: `Merge-lane could not merge \`${headSha.slice(0, 7)}\` onto \`main\` \`${baseSha.slice(0, 7)}\` (HTTP ${mergeResult.status}).${detail}${link}`,
     });
     await dispatchNextRoundIfNeeded(client, repository, {
       hasMoreApproved,

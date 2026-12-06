@@ -342,3 +342,20 @@ test("resolvePullMergeState polls lazy merge_commit_sha until parents align with
   assert.equal(pullCalls, 3);
   assert.equal(resolved.mergeCommit.sha, NEW_MERGE);
 });
+
+test("mergePull returns HTTP 403 rejection without throwing", async () => {
+  const client = createGitHubClient({
+    token: "test-token",
+    fetchImpl: async () =>
+      new Response(
+        JSON.stringify({ message: "Resource not accessible by integration" }),
+        { status: 403 },
+      ),
+  });
+  const result = await client.mergePull("oran-h/branch-and-conquer", 987, {
+    sha: HEAD,
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.status, 403);
+  assert.equal(result.data.message, "Resource not accessible by integration");
+});
