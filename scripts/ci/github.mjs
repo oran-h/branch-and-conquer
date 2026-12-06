@@ -498,7 +498,7 @@ export function createGitHubClient({
       assertSha(sha, "head SHA");
       return request(`/repos/${repository}/pulls/${num}/merge`, {
         method: "PUT",
-        allowStatuses: [405, 409, 422],
+        allowStatuses: [403, 405, 409, 422],
         body: {
           sha,
           merge_method: mergeMethod,

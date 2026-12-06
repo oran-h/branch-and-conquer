@@ -119,6 +119,7 @@ jobs:
           permission-statuses: write
           permission-checks: read
           permission-actions: write
+          permission-workflows: write
       - name: Record merge-gate result and land verified candidate
         env:
           GH_TOKEN: ${{ vars.MERGE_LANE_MODE == 'active' && steps.bot-token.outputs.token || github.token }}

@@ -299,23 +299,17 @@ test("landCandidate records failure with deduplicated comment on failed verify",
   assert.equal(comments.length, 1);
 });
 
-test("landCandidate merges, verifies post-merge commit parent and tree, and dispatches follow-up when more PRs wait", async () => {
+/** Shared stub GitHub client for `landCandidate` merge tests. */
+function createLandStubClient({
+  prObj,
+  mergeResult = { ok: true, status: 200, data: { sha: LANDED } },
+} = {}) {
   const statuses = [];
+  const comments = [];
   let dispatched = 0;
   let mergedOptions = null;
 
-  const prObj = {
-    number: 10,
-    title: "Add turret upgrade",
-    state: "open",
-    draft: false,
-    mergeable: true,
-    base: { ref: "main", sha: MAIN },
-    head: { sha: HEAD },
-    merge_commit_sha: MERGE,
-  };
-
-  const stubClient = {
+  const client = {
     async getRef() {
       return { object: { sha: MAIN } };
     },
@@ -380,6 +374,12 @@ test("landCandidate merges, verifies post-merge commit parent and tree, and disp
     async getUnresolvedReviewThreads() {
       return { unresolvedCount: 0, truncated: false, eligible: true };
     },
+    async listIssueComments() {
+      return comments.map((body, idx) => ({ id: idx + 1, body }));
+    },
+    async createIssueComment(_repo, _num, body) {
+      comments.push(body);
+    },
     async getCommit(_repo, sha) {
       if (sha === LANDED) {
         return {
@@ -392,14 +392,38 @@ test("landCandidate merges, verifies post-merge commit parent and tree, and disp
     },
     async mergePull(_repo, _num, options) {
       mergedOptions = options;
-      return { ok: true, status: 200, data: { sha: LANDED } };
+      return mergeResult;
     },
     async dispatchWorkflow() {
       dispatched += 1;
     },
   };
 
-  const result = await landCandidate(stubClient, {
+  return {
+    client,
+    statuses,
+    comments,
+    getDispatched: () => dispatched,
+    getMergedOptions: () => mergedOptions,
+  };
+}
+
+test("landCandidate merges, verifies post-merge commit parent and tree, and dispatches follow-up when more PRs wait", async () => {
+  const prObj = {
+    number: 10,
+    title: "Add turret upgrade",
+    state: "open",
+    draft: false,
+    mergeable: true,
+    base: { ref: "main", sha: MAIN },
+    head: { sha: HEAD },
+    merge_commit_sha: MERGE,
+  };
+
+  const { client, statuses, getDispatched, getMergedOptions } =
+    createLandStubClient({ prObj });
+
+  const result = await landCandidate(client, {
     repository: "oran-h/branch-and-conquer",
     ownerId: OWNER_ID,
     hasMoreApproved: true,
@@ -420,8 +444,8 @@ test("landCandidate merges, verifies post-merge commit parent and tree, and disp
     sha: LANDED,
     dispatchedNext: true,
   });
-  assert.equal(dispatched, 1);
-  assert.equal(mergedOptions.commitTitle, "Add turret upgrade (#10)");
+  assert.equal(getDispatched(), 1);
+  assert.equal(getMergedOptions().commitTitle, "Add turret upgrade (#10)");
   assert.equal(statuses.length, 1);
   assert.equal(statuses[0].context, MERGE_GATE_CONTEXT);
   assert.equal(statuses[0].state, "success");
@@ -515,4 +539,50 @@ test("landCandidate rejects malformed candidate identifiers", async () => {
       ),
     /Invalid candidate headSha/,
   );
+});
+
+test("landCandidate handles HTTP 403 merge rejection on fork PRs without throwing", async () => {
+  const { client, statuses, comments, getDispatched } = createLandStubClient({
+    prObj: {
+      number: 987,
+      title: "Refuse contained status",
+      state: "open",
+      draft: false,
+      mergeable: true,
+      base: { ref: "main", sha: MAIN },
+      head: {
+        sha: HEAD,
+        repo: { fork: true, full_name: "contributor/branch-and-conquer" },
+      },
+      merge_commit_sha: MERGE,
+    },
+    mergeResult: {
+      ok: false,
+      status: 403,
+      data: { message: "Resource not accessible by integration" },
+    },
+  });
+
+  const result = await landCandidate(client, {
+    repository: "oran-h/branch-and-conquer",
+    ownerId: OWNER_ID,
+    hasMoreApproved: true,
+    candidate: {
+      prNumber: 987,
+      headSha: HEAD,
+      baseSha: MAIN,
+      mergeSha: MERGE,
+      treeSha: TREE,
+    },
+    verifyOutcome: "success",
+    nowMs: NOW_MS,
+  });
+
+  assert.deepEqual(result, { action: "merge-rejected", status: 403 });
+  assert.equal(getDispatched(), 1);
+  assert.equal(statuses.at(-1).context, MERGE_GATE_CONTEXT);
+  assert.equal(statuses.at(-1).state, "failure");
+  assert.match(statuses.at(-1).description, /^Merge rejected \(403\)/);
+  assert.equal(comments.length, 1);
+  assert.match(comments[0], /Cross-repo fork PRs/);
 });
