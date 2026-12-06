@@ -173,26 +173,46 @@ function slotIsWalkable(state: GameState, point: Point): boolean {
   return walkable(state, tileX, tileY);
 }
 
+/** Whether `unit` has a route to `slot`, or already stands on it. */
+function canReach(state: GameState, unit: Entity, slot: Point): boolean {
+  return (
+    distance(unit, slot) < ARRIVAL_DISTANCE ||
+    findPath(state, unit, slot).length > 0
+  );
+}
+
+/**
+ * Walks a boarding unit to its platform slot. A slot that was built over or
+ * has no route any more is replaced by another free, reachable one. When
+ * none is free the unit keeps waiting while the platform is only occupied
+ * (other units stand on it), but its order ends once no platform slot can
+ * be reached at all, so a failed journey stops instead of tying the unit up
+ * forever (#911). Planning uses the player's own view, as for the command.
+ */
 export function approachCableCar(state: GameState, unit: Entity): void {
   const order = unit.order;
   const stations = state.map.cableCar?.stations;
   if (order.type !== "board-cable-car" || !stations) return;
-  if (slotIsWalkable(state, order.destination)) {
-    move(state, unit, order.destination);
-    return;
-  }
+  const open = slotIsWalkable(state, order.destination);
+  // Only "unreachable" is a proven no-route; a crowd or a soft wait in front
+  // of the slot reports "moving" or "blocked" and the unit keeps walking.
+  if (open && move(state, unit, order.destination) !== "unreachable") return;
   const known = boardingState(state, unit.owner);
-  const destination = slotIsWalkable(known, order.destination)
-    ? order.destination
-    : reserveBoardingSlot(
-        known,
-        unit,
-        order.station,
-        platformSlots(known, stations[order.station]),
-        reservedBoardingSlots(known, order.station, new Set([unit.id])),
-      );
+  const slots = platformSlots(known, stations[order.station]);
+  const destination =
+    !open && slotIsWalkable(known, order.destination)
+      ? order.destination
+      : reserveBoardingSlot(
+          known,
+          unit,
+          order.station,
+          slots,
+          reservedBoardingSlots(known, order.station, new Set([unit.id])),
+        );
   // Movement and unloading still use the full state for physical collisions.
   if (destination) move(state, unit, destination);
+  else if (!slots.some((slot) => canReach(known, unit, slot)))
+    setOrder(unit, { type: "idle" });
 }
 
 function readyToBoard(state: GameState, station: CableCarStation): Entity[] {

@@ -1,0 +1,72 @@
+name: CI
+
+# Runs on pull requests with read-only permissions and no secrets.
+# Fork code is executed here, so this workflow must never gain write access.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: node --test scripts/*.test.mjs
+      - run: node --test scripts/maintainer/*.test.mjs
+      - run: node --test scripts/ci/*.test.mjs
+
+  ui-screenshots:
+    name: ui-screenshots
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+      - id: filter
+        name: Check whether UI or game files changed
+        run: node scripts/ci/ui-changes.mjs HEAD^1 HEAD
+      - if: steps.filter.outputs.run_ui == 'true'
+        run: corepack enable
+      - if: steps.filter.outputs.run_ui == 'true'
+        run: pnpm install --frozen-lockfile
+      - if: steps.filter.outputs.run_ui == 'true'
+        run: pnpm exec playwright install --with-deps chromium
+      - if: steps.filter.outputs.run_ui == 'true'
+        run: pnpm build
+      - name: Capture production HUD and Start Screen / dialog screenshots
+        if: steps.filter.outputs.run_ui == 'true'
+        run: |
+          pnpm test:production
+          pnpm test:browser:feature tests/browser/main-menu-fit.spec.ts tests/browser/dialog-layout.spec.ts
+      - name: Upload Playwright UI screenshots
+        if: always() && steps.filter.outputs.run_ui == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-screenshots-pr-${{ github.event.pull_request.number }}
+          path: test-results/**/*.png
+          if-no-files-found: warn
+          retention-days: 3

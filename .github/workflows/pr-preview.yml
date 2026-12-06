@@ -1,0 +1,117 @@
+name: PR preview
+run-name: "PR preview #${{ inputs.pr_number }} @ ${{ inputs.head_sha }}"
+
+# Trusted: builds an exact pull-request head commit inside an unprivileged user
+# environment with zero secrets, validates the static bundle, and deploys a
+# Vercel Preview (never production) only after owner environment approval.
+on:
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: "Pull request number"
+        required: true
+        type: string
+      head_sha:
+        description: "Exact 40-character PR head commit SHA"
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: pr-preview-${{ inputs.pr_number }}
+  cancel-in-progress: true
+
+jobs:
+  build-preview:
+    name: build-preview
+    if: github.ref == 'refs/heads/main' && github.actor_id == '229341262'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      artifact_id: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+      - run: corepack enable
+      - name: Confirm pull request is open at expected head
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+          HEAD_SHA: ${{ inputs.head_sha }}
+        run: node scripts/ci/pr-preview.mjs verify-pr-head
+      - name: Build and validate static preview bundle as unprivileged user
+        env:
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+          HEAD_SHA: ${{ inputs.head_sha }}
+          OUTPUT_DIR: ${{ runner.temp }}/preview-prebuilt
+        run: node scripts/ci/pr-preview.mjs build-isolated
+      - id: upload
+        name: Upload verified prebuilt preview bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pr-preview-${{ inputs.pr_number }}-${{ inputs.head_sha }}
+          path: ${{ runner.temp }}/preview-prebuilt
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy-preview:
+    name: deploy-preview
+    needs: build-preview
+    if: github.ref == 'refs/heads/main' && github.actor_id == '229341262'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: pr-preview
+    permissions:
+      contents: read
+      pull-requests: read
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+      - name: Re-confirm pull request is still open at expected head
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+          HEAD_SHA: ${{ inputs.head_sha }}
+        run: node scripts/ci/pr-preview.mjs verify-pr-head
+      - name: Download verified prebuilt preview bundle
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build-preview.outputs.artifact_id }}
+          path: .vercel/output
+      - name: Re-verify prebuilt static output before upload
+        env:
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+          HEAD_SHA: ${{ inputs.head_sha }}
+        run: node scripts/ci/pr-preview.mjs verify-prebuilt .vercel/output
+      - name: Link Vercel preview settings and upload preview deployment
+        env:
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+          HEAD_SHA: ${{ inputs.head_sha }}
+        run: |
+          npx --yes vercel@68.4.0 pull --yes --environment=preview
+          node scripts/vercel-cd.mjs verify-link
+          npx --yes vercel@68.4.0 deploy --prebuilt --yes --format=json > "$RUNNER_TEMP/vercel-preview.json"
+          node scripts/ci/pr-preview.mjs verify-preview-deploy "$RUNNER_TEMP/vercel-preview.json"

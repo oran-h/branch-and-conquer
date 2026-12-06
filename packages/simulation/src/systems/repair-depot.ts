@@ -265,6 +265,10 @@ export function restoreRepairBays(state: GameState): void {
       (Array.isArray(unit.waypoints) && unit.waypoints.length > 0) ||
       unit.repairBay !== undefined ||
       unit.passengers !== undefined ||
+      // Entering clears a burn (approachRepairDepot), so a vehicle inside
+      // never carries one (#915). An Iron Curtain is refused for every
+      // contained unit by the general entity checks in serialization.ts.
+      Object.hasOwn(unit, "burn") ||
       !Number.isSafeInteger(unit.id) ||
       unit.id < 1 ||
       unit.id >= state.nextId ||
