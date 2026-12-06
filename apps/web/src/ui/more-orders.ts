@@ -53,6 +53,8 @@ export function setMoreOrdersOpen(open: boolean): void {
   } else if (!open && wasOpen) {
     const id = collapsedTabId;
     collapsedTabId = null;
+    // Always leave the collapsed state, even when no tab was remembered.
+    delete grid.dataset.collapsed;
     // A tab the player picked meanwhile wins over the remembered one.
     if (!id || activeProductionToggle(grid)) return;
     const previous = document.getElementById(id) as HTMLButtonElement | null;
@@ -114,15 +116,12 @@ export function bindMoreOrders(): void {
     setMoreOrdersOpen(panel.hidden);
   });
   $("more-orders-close").addEventListener("click", closeMoreOrders);
-  // Any tab opening while the tray is out (a click, arrow keys, a shortcut)
-  // means the player wants production back, so the tray steps aside.
-  new MutationObserver(() => {
-    if (!panel.hidden && activeProductionToggle($("production-grid")))
+  // Picking a production tab while the tray is out means the player wants
+  // production back, so the tray steps aside. Runs only on a tab click.
+  $("production-grid").addEventListener("click", (event) => {
+    if (panel.hidden) return;
+    if ((event.target as Element).closest(".production-group-toggle"))
       closeMoreOrders();
-  }).observe($("production-grid"), {
-    attributes: true,
-    attributeFilter: ["aria-expanded"],
-    subtree: true,
   });
   // Capture phase mirrors sell/restart: claim Escape before it bubbles away.
   document.addEventListener(
