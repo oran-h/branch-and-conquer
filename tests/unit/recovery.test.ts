@@ -216,6 +216,7 @@ test("bad/incompatible recovery is refused intact, and cancelled asynchronous ac
   delete unversionedSave.behaviorVersion;
   for (const outdatedSave of [
     unversionedSave,
+    { ...validSave, behaviorVersion: 1 },
     { ...validSave, behaviorVersion: SAVE_BEHAVIOR_VERSION + 1 },
   ]) {
     const outdated = JSON.stringify({

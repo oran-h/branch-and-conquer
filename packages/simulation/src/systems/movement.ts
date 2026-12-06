@@ -193,6 +193,8 @@ export interface MoveOptions {
    * always stands on their destination.
    */
   settleInCrowd?: boolean;
+  /** Reach the exact point through normal movement instead of its arrival radius. */
+  exact?: boolean;
   /** Plan using the mover's observation, while still colliding with the world. */
   observedPath?: boolean;
   speedLimit?: number;
@@ -209,6 +211,7 @@ type MovementGoal =
       kind: "point";
       destination: Point;
       settleInCrowd: boolean;
+      exact?: boolean;
       observedPath?: boolean;
       passing?: number;
     }
@@ -248,7 +251,8 @@ export function move(
     {
       kind: "point",
       destination,
-      settleInCrowd: options.settleInCrowd ?? false,
+      settleInCrowd: !options.exact && (options.settleInCrowd ?? false),
+      exact: options.exact,
       observedPath: options.observedPath,
       passing: options.passing,
     },
@@ -299,14 +303,21 @@ function navigate(
   const accepts =
     goal.kind === "area"
       ? goal.accepts
-      : (point: Point) => distance(point, goal.destination) < ARRIVAL_DISTANCE;
+      : (point: Point) =>
+          goal.exact
+            ? point.x === goal.destination.x && point.y === goal.destination.y
+            : distance(point, goal.destination) < ARRIVAL_DISTANCE;
   // A flyer keeps no path: it goes straight to the goal over anything, to the
   // exact point or, for an area goal, toward its approach point until it is
   // inside the area.
   if (isAirborne(entity)) {
     const destination =
       goal.kind === "point" ? goal.destination : goal.preferredApproach;
-    if (accepts(entity) || (destination && fly(state, entity, destination))) {
+    if (
+      accepts(entity) ||
+      (destination &&
+        fly(state, entity, destination, goal.kind === "point" && goal.exact))
+    ) {
       route.path = [];
       route.pathGoal = "";
       return "arrived";
@@ -321,11 +332,24 @@ function navigate(
   // A pinned unit (#423) holds its ground but keeps its order and its path.
   if (isFrozen(state, entity) || isPinned(state, entity)) return "moving";
   const domain = domainOf(entity.kind);
+  if (
+    goal.kind === "point" &&
+    goal.exact &&
+    !canStand(
+      state,
+      domain,
+      Math.floor(goal.destination.x / TILE),
+      Math.floor(goal.destination.y / TILE),
+      entity,
+    )
+  )
+    return "unreachable";
   const pontoonTag = state.pontoonVersion ? `@p${state.pontoonVersion}` : "";
   const key =
     (goal.kind === "area"
       ? goal.key
       : `${Math.floor(goal.destination.x / TILE)},${Math.floor(goal.destination.y / TILE)}` +
+        (goal.exact ? "|exact" : "") +
         (goal.passing === undefined ? "" : passingTag(goal.passing))) +
     pontoonTag;
   const last = route.path.at(-1);
@@ -647,14 +671,14 @@ function navigate(
     route.pathGoal = "";
     return "arrived";
   }
-  // An area route must enter the actual action range at its final waypoint.
+  // An area or exact route keeps its final waypoint until it reaches the goal.
   // Within ARRIVAL_DISTANCE of a waypoint, a unit turns toward the next one,
   // but only if that shortcut is clear of blocked tiles too (#288): turning
   // early cuts the inside of a bend, and the route was checked from the
   // waypoint, not from here. Otherwise it walks on until it stands on the
   // waypoint (its last step is capped to land exactly there).
   if (
-    (goal.kind === "point" || route.path.length > 1) &&
+    ((goal.kind === "point" && !goal.exact) || route.path.length > 1) &&
     distance(entity, target) < ARRIVAL_DISTANCE &&
     (route.path.length <= 1 ||
       (entity.x === target.x && entity.y === target.y) ||

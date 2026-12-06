@@ -190,6 +190,49 @@ test("automatic recovery survives reload, resumes paused, retains manual slots, 
   expect(errors).toEqual([]);
 });
 
+test("a revision-1 recovery checkpoint is refused intact and revision 2 still recovers", async ({
+  page,
+}, info) => {
+  test.setTimeout(TWO_RESTART_BUDGET);
+  const errors = await openGame(page);
+  await startPaused(page);
+  await checkpoint(page);
+  const current = (await stored(page))!;
+  const entry = JSON.parse(current);
+  const envelope = JSON.parse(entry.save);
+  expect(envelope.behaviorVersion).toBe(2);
+  const previous = JSON.stringify({
+    ...entry,
+    save: JSON.stringify({ ...envelope, behaviorVersion: 1 }),
+  });
+  const put = (value: string) =>
+    page.evaluate(({ key, value }) => localStorage.setItem(key, value), {
+      key: KEY,
+      value,
+    });
+  await put(previous);
+  await page.reload();
+  await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
+  const recover = page.getByRole("button", { name: "Recover previous match" });
+  await recover.click();
+  await expect(page.locator("#recovery-note")).toContainText(
+    "different version of the game engine",
+  );
+  await expect(page.locator("#start-screen")).toBeVisible();
+  expect(await stored(page)).toBe(previous);
+  await page.screenshot({
+    path: info.outputPath("recovery-version-refused.png"),
+  });
+
+  await put(current);
+  await recover.click();
+  await expect(page.locator("#paused-banner")).toBeVisible();
+  expect(await page.evaluate(() => window.__BAC__!.snapshot().state)).toEqual(
+    JSON.parse(envelope.snapshot),
+  );
+  expect(errors).toEqual([]);
+});
+
 test("another tab cannot overwrite a live owner and can take over after it closes", async ({
   page,
   context,
