@@ -617,7 +617,8 @@ describe("opponent difficulty and snapshot persistence", () => {
 
   describe("hard research decision controls", () => {
     const SENTINEL = UPGRADES["sentinel-weapons"].cost;
-    const EFFICIENCY = UPGRADES["production-efficiency"].cost;
+    const NEXT_UPGRADE = UPGRADE_KINDS[1]!;
+    const NEXT_COST = UPGRADES[NEXT_UPGRADE].cost;
 
     it("skips research just below the surplus threshold and buys exactly at it, for both owners", () => {
       for (const owner of [0, 1] as const) {
@@ -642,18 +643,18 @@ describe("opponent difficulty and snapshot persistence", () => {
       // One credit short of the combined reservation still buys nothing.
       expect(
         hardResearchUpgrades({
-          credits: SENTINEL + EFFICIENCY - 1,
+          credits: SENTINEL + NEXT_COST - 1,
           queuedResearch: ["sentinel-weapons"],
         }),
       ).toEqual([]);
       // Enough to cover the reserved Sentinel Weapons and the next upgrade: it
-      // buys Production Efficiency and never re-buys Sentinel Weapons.
+      // buys the next catalogue upgrade and never re-buys Sentinel Weapons.
       expect(
         hardResearchUpgrades({
-          credits: SENTINEL + EFFICIENCY,
+          credits: SENTINEL + NEXT_COST,
           queuedResearch: ["sentinel-weapons"],
         }),
-      ).toEqual(["production-efficiency"]);
+      ).toEqual([NEXT_UPGRADE]);
     });
 
     it("fits a new unit and a queued research into one reservation, for both owners", () => {
@@ -663,7 +664,7 @@ describe("opponent difficulty and snapshot persistence", () => {
       // combined cost overflows the bank and the later command is silently
       // dropped at submission. UNIT is the Medic this economy/army builds next.
       const UNIT = DEFINITIONS.medic.cost;
-      const COMBINED = SENTINEL + UNIT + EFFICIENCY;
+      const COMBINED = SENTINEL + UNIT + NEXT_COST;
 
       const planAt = (credits: number, owner: PlayerId) => {
         const state = createWithDifficulty(2026, "hard");
@@ -713,8 +714,7 @@ describe("opponent difficulty and snapshot persistence", () => {
         ).toBe(true);
         expect(
           atBoundary.commands.some(
-            (c) =>
-              c.type === "research" && c.upgrade === "production-efficiency",
+            (c) => c.type === "research" && c.upgrade === NEXT_UPGRADE,
           ),
         ).toBe(true);
         let reserved = SENTINEL; // the pre-existing pending research
@@ -762,7 +762,7 @@ describe("opponent difficulty and snapshot persistence", () => {
       const owner: PlayerId = 1;
       const state = createWithDifficulty(2026, "hard");
       const hq = headquarters(state, owner)!;
-      // Sentinel Weapons already researched, so Production Efficiency is next.
+      // Sentinel Weapons already researched, so the next catalogue upgrade follows.
       state.players[owner].upgrades["sentinel-weapons"] = 0;
       const harvesters: Entity[] = [];
       for (let i = 0; i < DIFFICULTY_PROFILES.hard.antiTurtleHarvesters; i++)
@@ -783,7 +783,7 @@ describe("opponent difficulty and snapshot persistence", () => {
       };
       // In the Artillery saving band: too little for the 2,500 unit, so no unit
       // is produced and hqBusy is false; research runs only via the Artillery branch.
-      const credits = UPGRADES["production-efficiency"].cost;
+      const credits = NEXT_COST;
       state.players[owner].credits = credits;
       expect(
         chooseNextUnit(
@@ -813,7 +813,7 @@ describe("opponent difficulty and snapshot persistence", () => {
         plan.commands
           .filter((c) => c.type === "research")
           .map((c) => c.upgrade),
-      ).toEqual(["production-efficiency"]);
+      ).toEqual([NEXT_UPGRADE]);
     });
   });
 });
