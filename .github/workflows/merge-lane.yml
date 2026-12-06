@@ -1,0 +1,132 @@
+name: Merge lane
+
+# Trusted: selects the oldest eligible owner-approved PR, verifies its synthetic
+# merge commit under an unprivileged runner user with zero tokens or secrets, and
+# lands it via bac-merge-bot when MERGE_LANE_MODE is 'active'.
+on:
+  workflow_run:
+    workflows: [CI, PR guard, Owner approval]
+    types: [completed]
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: merge-lane
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  plan:
+    name: plan
+    if: >-
+      (vars.MERGE_LANE_MODE == 'dry-run' || vars.MERGE_LANE_MODE == 'active') &&
+      (github.event_name != 'workflow_dispatch' ||
+       github.actor_id == '229341262' ||
+       github.actor == 'bac-merge-bot[bot]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+      actions: read
+      checks: read
+      statuses: write
+    outputs:
+      has_candidate: ${{ steps.plan.outputs.has_candidate }}
+      has_more_approved: ${{ steps.plan.outputs.has_more_approved }}
+      candidate_json: ${{ steps.plan.outputs.candidate_json }}
+      pr_number: ${{ steps.plan.outputs.pr_number }}
+      merge_sha: ${{ steps.plan.outputs.merge_sha }}
+      tree_sha: ${{ steps.plan.outputs.tree_sha }}
+      full_match: ${{ steps.plan.outputs.full_match }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+      - id: plan
+        name: Select oldest eligible candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          MERGE_LANE_MODE: ${{ vars.MERGE_LANE_MODE }}
+        run: node scripts/ci/merge-lane.mjs plan
+
+  verify:
+    name: verify
+    needs: plan
+    if: needs.plan.outputs.has_candidate == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions: {}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+      - run: corepack enable
+      - name: Verify candidate merge commit as unprivileged user
+        env:
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ needs.plan.outputs.pr_number }}
+          EXPECTED_MERGE_SHA: ${{ needs.plan.outputs.merge_sha }}
+          EXPECTED_TREE_SHA: ${{ needs.plan.outputs.tree_sha }}
+          FULL_MATCH: ${{ needs.plan.outputs.full_match }}
+        run: node scripts/ci/verify-candidate.mjs
+
+  land:
+    name: land
+    needs: [plan, verify]
+    if: always() && needs.plan.outputs.has_candidate == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: merge-lane
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+      actions: read
+      checks: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+      - id: bot-token
+        name: Mint bac-merge-bot token (active mode only)
+        if: vars.MERGE_LANE_MODE == 'active'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ vars.MERGE_BOT_APP_ID }}
+          private-key: ${{ secrets.MERGE_BOT_PRIVATE_KEY }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-issues: read
+          permission-pull-requests: write
+          permission-statuses: write
+          permission-checks: read
+          permission-actions: write
+          permission-workflows: write
+      - name: Record merge-gate result and land verified candidate
+        env:
+          GH_TOKEN: ${{ vars.MERGE_LANE_MODE == 'active' && steps.bot-token.outputs.token || github.token }}
+          REPOSITORY: ${{ github.repository }}
+          MERGE_LANE_MODE: ${{ vars.MERGE_LANE_MODE }}
+          CANDIDATE_JSON: ${{ needs.plan.outputs.candidate_json }}
+          HAS_MORE_APPROVED: ${{ needs.plan.outputs.has_more_approved }}
+          VERIFY_OUTCOME: ${{ needs.verify.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/ci/merge-lane.mjs land

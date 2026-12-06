@@ -1,17 +1,19 @@
 import { createHash } from "node:crypto";
 import { suspiciousFindings } from "./suspicious.mjs";
 
-export const POLICY_VERSION = 6;
+export const POLICY_VERSION = 7;
+export const REPOSITORY = "oran-h/branch-and-conquer";
+export const MAINTAINER_ID = 229341262;
 export const REQUIRED = [
   "pnpm check",
-  "node --test scripts/game-history.test.mjs",
+  "node --test scripts/*.test.mjs",
   "node --test scripts/maintainer/*.test.mjs",
+  "node --test scripts/ci/*.test.mjs",
   "pnpm test:production",
 ];
 const controlFiles = new Set([
   "AGENTS.md",
   "CONTRIBUTING.md",
-  "docs/maintainer-workflow.md",
   // Platform startup/support only. Gameplay remains contributor-owned.
   "apps/web/src/main.ts",
   "apps/web/src/game/create-renderer.ts",
@@ -28,7 +30,10 @@ const controlFiles = new Set([
   "scripts/capture-production.mjs",
   "scripts/publish-game-history.mjs",
   "scripts/game-history.mjs",
-  "scripts/verify-deployment.mjs",
+  "scripts/vercel-cd.mjs",
+  "scripts/vercel-output.mjs",
+  "scripts/vercel-previous.mjs",
+  "scripts/verify-live.mjs",
   "scripts/test-match.mjs",
   "tests/browser/smoke.spec.ts",
   "tests/browser/complete-match.spec.ts",
@@ -49,6 +54,7 @@ export function isControl(path) {
     controlFiles.has(path) ||
     path.startsWith(".github/") ||
     path.startsWith("scripts/maintainer/") ||
+    path.startsWith("scripts/ci/") ||
     /(^|\/)(package\.json|wrangler\.(jsonc?|toml)|vercel\.json|(?:vite|vitest|playwright|eslint)\.config\.[^/]+|playwright\.[^/]+\.config\.[^/]+|tsconfig(?:\.[^/]+)?\.json|\.npmrc|\.nvmrc)$/.test(
       path,
     )
