@@ -1,0 +1,105 @@
+#!/usr/bin/env node
+// Checks the live site after a promotion: it must serve the commit that was
+// deployed, and its hashed script must keep the immutable cache policy from
+// vercel.json. Retries cover the short window before the alias switches over.
+import { readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+
+const LIVE_ORIGIN = "https://branch-and-conquer.vercel.app";
+const INDEX_SCRIPT = /\/assets\/index-[\w-]+\.js/;
+
+/**
+ * Returns problems with the live site; an empty list means it is correct.
+ * @param {{ buildInfoText: string, indexHtml: string, assetCacheControl: string | null,
+ *   expectedRevision: string, expectedCacheControl: string }} input
+ */
+export function liveProblems({
+  buildInfoText,
+  indexHtml,
+  assetCacheControl,
+  expectedRevision,
+  expectedCacheControl,
+}) {
+  const problems = [];
+  let buildInfo;
+  try {
+    buildInfo = JSON.parse(buildInfoText);
+  } catch {
+    return ["build-info.json is not valid JSON"];
+  }
+  if (buildInfo?.revision !== expectedRevision) {
+    problems.push(
+      `live revision ${buildInfo?.revision} does not match deployed commit ${expectedRevision}`,
+    );
+  }
+  const asset = INDEX_SCRIPT.exec(indexHtml ?? "")?.[0];
+  if (!asset) {
+    problems.push("index.html does not reference a hashed index script");
+  } else if (assetCacheControl !== expectedCacheControl) {
+    problems.push(
+      `${asset} has Cache-Control ${assetCacheControl ?? "(none)"}, expected ${expectedCacheControl}`,
+    );
+  }
+  return problems;
+}
+
+async function readLive(origin, expectedRevision, expectedCacheControl) {
+  const buildInfoText = await (
+    await fetch(`${origin}/build-info.json`, { cache: "no-store" })
+  ).text();
+  const indexHtml = await (
+    await fetch(`${origin}/`, { cache: "no-store" })
+  ).text();
+  const asset = INDEX_SCRIPT.exec(indexHtml)?.[0];
+  const assetCacheControl = asset
+    ? (
+        await fetch(origin + asset, { method: "HEAD", cache: "no-store" })
+      ).headers.get("cache-control")
+    : null;
+  return liveProblems({
+    buildInfoText,
+    indexHtml,
+    assetCacheControl,
+    expectedRevision,
+    expectedCacheControl,
+  });
+}
+
+async function main() {
+  const expectedRevision = process.env.EXPECTED_REVISION;
+  if (!/^[a-f0-9]{40}$/.test(expectedRevision ?? "")) {
+    console.error("EXPECTED_REVISION must be the deployed commit SHA");
+    return 1;
+  }
+  const vercelJson = JSON.parse(readFileSync("vercel.json", "utf8"));
+  const expectedCacheControl = vercelJson.headers[0].headers[0].value;
+  let problems = ["not checked yet"];
+  for (let attempt = 1; attempt <= 12 && problems.length > 0; attempt++) {
+    try {
+      problems = await readLive(
+        LIVE_ORIGIN,
+        expectedRevision,
+        expectedCacheControl,
+      );
+    } catch (error) {
+      problems = [`live request failed: ${error.message}`];
+    }
+    if (problems.length > 0) {
+      console.log(`verify-live attempt ${attempt}: ${problems.join("; ")}`);
+      await new Promise((resolve) => setTimeout(resolve, 10_000));
+    }
+  }
+  if (problems.length > 0) {
+    console.error(`verify-live failed: ${problems.join("; ")}`);
+    return 1;
+  }
+  console.log(`verify-live: ${LIVE_ORIGIN} serves ${expectedRevision}`);
+  return 0;
+}
+
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(process.argv[1]).href
+) {
+  process.exitCode = await main();
+}
