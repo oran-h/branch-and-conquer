@@ -26,6 +26,7 @@ import {
   serialize,
   spawnEntity,
   step,
+  supplyDropKind,
   supplyDropPhase,
   supplyDropSite,
 } from "@bac/simulation";
@@ -139,7 +140,7 @@ function passive(
     x: at.x + dx,
     y: at.y + dy,
   });
-  entity.nextAttack = Number.MAX_SAFE_INTEGER;
+  if (entity.weapon) entity.weapon.nextAttack = Number.MAX_SAFE_INTEGER;
   if (kind === "harvester") entity.order = { type: "idle" };
   return entity;
 }
@@ -147,11 +148,14 @@ function passive(
 const other = (owner: PlayerId): PlayerId => (owner === 0 ? 1 : 0);
 
 /**
- * Asserts that `owner` is paid exactly when its `CAPTURE`-th consecutive
- * holding tick is resolved, and not a tick earlier.
+ * Asserts that `owner` captures the crate exactly when its `CAPTURE`-th
+ * consecutive holding tick is resolved, and not a tick earlier: it is paid
+ * then, or for a healing crate (#421, every second one) paid nothing, while
+ * the crate clears on the same tick.
  */
 function expectCaptureAfterFullHold(state: GameState, owner: PlayerId): void {
   const before = credits(state);
+  const pays = supplyDropKind(state.supplyDrop!) === "credits";
   stepTimes(state, CAPTURE - 1);
   expect(credits(state)).toEqual(before);
   expect(state.supplyDrop).toMatchObject({
@@ -160,7 +164,7 @@ function expectCaptureAfterFullHold(state: GameState, owner: PlayerId): void {
   });
   step(state);
   const paid = [...before] as [number, number];
-  paid[owner] += SUPPLY_DROP.reward;
+  if (pays) paid[owner] += SUPPLY_DROP.reward;
   expect(credits(state)).toEqual(paid);
   expect(state.supplyDrop).toBeNull();
 }

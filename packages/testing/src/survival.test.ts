@@ -152,10 +152,12 @@ describe("Survival outcome", () => {
   it("does not win while a wave unit waits at a blocked exit, through the next scheduled wave", () => {
     const state = createGame(2026, undefined, "survival");
     const hq = headquarters(state, 1)!;
-    // Block every exit tile with a finished red Turret (a building, so it
-    // takes no unit capacity and the opponent never orders it).
+    // Block every exit tile with a finished red Wall: a building, so it takes
+    // no unit capacity and the opponent never orders it. A passive Wall adds
+    // little work per tick; 72 Turrets scanning for targets made this case
+    // exceed the ten-second limit under a parallel full-suite run.
     const blockers = [...productionExitTiles(hq)].map(({ tileX, tileY }) => {
-      const blocker = spawnEntity(state, "turret", 1, tileCenter(tileX, tileY));
+      const blocker = spawnEntity(state, "wall", 1, tileCenter(tileX, tileY));
       blocker.construction = 0;
       return blocker;
     });
@@ -165,7 +167,7 @@ describe("Survival outcome", () => {
     expect(state.players[1].produced).toBe(0);
     expect(hq.queue.length).toBeGreaterThan(0);
     expect(hq.queue[0]!.remaining).toBe(0);
-    expect(redUnits(state).filter((e) => e.kind !== "turret")).toEqual([]);
+    expect(redUnits(state).filter((e) => !blockers.includes(e))).toEqual([]);
     expect(state.outcome).toBe("playing");
     // Unblock: the waiting units leave through the normal exit.
     for (const blocker of blockers) blocker.health = 0;

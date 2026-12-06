@@ -194,7 +194,7 @@ function crowdedExit(turrets: readonly (readonly [number, number])[]) {
       x: hq.x + dx * TILE + TILE / 2,
       y: hq.y + dy * TILE + TILE / 2,
     });
-    turret.nextAttack = Number.MAX_SAFE_INTEGER;
+    turret.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
   }
   revealVision(state);
   const start = crowd.map((unit) => ({ x: unit.x, y: unit.y }));

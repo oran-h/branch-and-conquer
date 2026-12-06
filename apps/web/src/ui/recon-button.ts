@@ -1,20 +1,22 @@
-import type { Entity } from "@bac/shared";
 import { RECON_COST } from "@bac/content";
-import { reconAvailability } from "@bac/simulation";
+import { headquarters, reconAvailability } from "@bac/simulation";
 import { planningRecon } from "../input/recon";
 import { view } from "../game/session";
 import { $ } from "./dom";
 
-/** Shows the Recon drone button for the headquarters, with why it is off. */
-export function updateReconButton(selected: Entity[]): void {
+/**
+ * Shows the Recon drone button while the player's own headquarters is alive,
+ * with or without a selection (#943, as Airstrike #444), with why it is off.
+ */
+export function updateReconButton(): void {
   const button = $<HTMLButtonElement>("recon-drone");
-  const first = selected[0];
-  button.hidden = selected.length !== 1 || first?.kind !== "headquarters";
+  const hq = headquarters(view.state, 0);
+  button.hidden = !hq;
   const planning = planningRecon();
   button.setAttribute("aria-pressed", String(planning));
   button.classList.toggle("active", planning);
-  if (button.hidden || !first) return;
-  const result = reconAvailability(view.state, 0, first.id);
+  if (!hq) return;
+  const result = reconAvailability(view.state, 0, hq.id);
   button.disabled =
     !planning &&
     (!view.started ||

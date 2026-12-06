@@ -1,0 +1,11 @@
+/* The result's screen-reader announcement: read aloud, never drawn. Same
+   technique as the production reason in command-panel.css. */
+.result-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

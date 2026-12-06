@@ -1,6 +1,8 @@
 import type { UnitKind } from "@bac/shared";
 import { DEFINITIONS, isUnitKind } from "@bac/content";
 import { $, escapeHtml } from "./dom";
+import { phoneTouchPointer } from "./phone-mode-ui";
+import { settings } from "../settings";
 
 /**
  * The detail line under the production grid: the name and description of
@@ -25,6 +27,8 @@ let pointerAt: { x: number; y: number } | null = null;
 let drawn = "";
 /** The latest reasons, one per tile the current producer shows. */
 let latest: Readonly<Record<string, string>> = {};
+/** For tiles blocked by their price: how far the player is from it (#604). */
+let latestShortfalls: Readonly<Record<string, string>> = {};
 
 function kindOf(target: Element | null): UnitKind | null {
   const kind = target
@@ -98,21 +102,37 @@ export function idleMarkup(reasons: Readonly<Record<string, string>>): string {
   );
 }
 
-/** What the detail line says for `kind` with its current blocking `reason`. */
-export function detailMarkup(kind: UnitKind | null, reason: string): string {
+/**
+ * What the detail line says for `kind` with its current blocking `reason`,
+ * and, when the price blocks it, the `shortfall` (missing credits and wait).
+ */
+export function detailMarkup(
+  kind: UnitKind | null,
+  reason: string,
+  shortfall = "",
+): string {
   if (!kind) return IDLE;
   const definition = DEFINITIONS[kind];
-  return `<strong>${escapeHtml(definition.name)}</strong> ${escapeHtml(definition.description)}${reason ? `<em>${escapeHtml(reason)}</em>` : ""}`;
+  const extra =
+    reason && shortfall
+      ? `<small class="credit-shortfall">${escapeHtml(shortfall)}</small>`
+      : "";
+  return `<strong>${escapeHtml(definition.name)}</strong> ${escapeHtml(definition.description)}${reason ? `<em>${escapeHtml(reason)}</em>` : ""}${extra}`;
 }
 
-/** Redraws the line; called with each tile's current reason ("" when free). */
+/**
+ * Redraws the line; called with each tile's current reason ("" when free)
+ * and, for tiles blocked by their price, the shortfall text.
+ */
 export function updateProductionDetail(
   reasons: Readonly<Record<string, string>> = latest,
+  shortfalls: Readonly<Record<string, string>> = latestShortfalls,
 ): void {
   latest = reasons;
+  latestShortfalls = shortfalls;
   const kind = detailedKind();
   const markup = kind
-    ? detailMarkup(kind, reasons[kind] ?? "")
+    ? detailMarkup(kind, reasons[kind] ?? "", shortfalls[kind] ?? "")
     : idleMarkup(reasons);
   if (markup === drawn) return;
   drawn = markup;
@@ -124,18 +144,42 @@ export function bindProductionDetail(): void {
   // A disabled button receives no pointer events of its own, so the grid
   // watches the pointer and asks which tile lies under it.
   grid.addEventListener("pointermove", (event) => {
+    // Phone mode: a finger is not hovering, and iOS never reports it leaving,
+    // so a tapped tile would stay described. A press shows it, below.
+    if (phoneTouchPointer(event)) return;
     pointed = kindOf(document.elementFromPoint(event.clientX, event.clientY));
     if (movedPointer(pointerAt, event.clientX, event.clientY))
       lastInput = "pointer";
     pointerAt = { x: event.clientX, y: event.clientY };
     updateProductionDetail();
   });
+  grid.addEventListener("pointerdown", (event) => {
+    if (!phoneTouchPointer(event)) return;
+    pointed = kindOf(document.elementFromPoint(event.clientX, event.clientY));
+    lastInput = "pointer";
+    updateProductionDetail();
+  });
+  const releaseTouch = (event: PointerEvent) => {
+    if (!phoneTouchPointer(event)) return;
+    pointed = null;
+    pointerAt = null;
+    updateProductionDetail();
+  };
+  grid.addEventListener("pointerup", releaseTouch);
+  grid.addEventListener("pointercancel", releaseTouch);
   grid.addEventListener("pointerleave", () => {
     pointed = null;
     pointerAt = null;
     updateProductionDetail();
   });
   grid.addEventListener("focusin", (event) => {
+    // Phone mode: a tap focuses the button on some browsers; only keyboard
+    // focus describes a tile.
+    if (
+      settings().phoneMode &&
+      !(event.target as Element).matches(":focus-visible")
+    )
+      return;
     focused = kindOf(event.target as Element);
     lastInput = "focus";
     updateProductionDetail();

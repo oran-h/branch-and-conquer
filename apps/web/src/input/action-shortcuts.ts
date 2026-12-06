@@ -30,11 +30,31 @@ export const SELECT_ARMY_SHORTCUT = "G";
 /** Letter for the Camouflage button: V for "vanish" (#321). */
 export const CAMOUFLAGE_SHORTCUT = "V";
 
+export const COMBAT_STIM_SHORTCUT = "K";
+
+/**
+ * Letter for the Bulldozer's Clear obstacle toggle (#267). It is the same key
+ * as the Harvester production shortcut; `battlefieldShortcut` decides which
+ * one a press performs.
+ */
+export const CLEAR_OBSTACLE_SHORTCUT = "C";
+
+/** Letter that centres the camera on the latest battlefield alert (#641). */
+export const ALERT_SHORTCUT = "U";
+
+/** Letter for switching control to the next/previous single combat unit (#468). */
+export const SWITCH_UNIT_SHORTCUT = "N";
+
 export type ShortcutAction =
   | { type: "produce"; kind: UnitKind }
   | { type: "build"; kind: ConstructibleKind }
   | { type: "select-army" }
-  | { type: "camouflage" };
+  | { type: "select-idle-combat" }
+  | { type: "camouflage" }
+  | { type: "combat-stim" }
+  | { type: "clear-obstacle" }
+  | { type: "jump-to-alert" }
+  | { type: "switch-unit"; direction: "next" | "previous" };
 
 const ACTIONS = new Map<string, ShortcutAction>([
   ...Object.entries(PRODUCTION_SHORTCUTS).map(
@@ -51,6 +71,8 @@ const ACTIONS = new Map<string, ShortcutAction>([
   ),
   [`Key${SELECT_ARMY_SHORTCUT}`, { type: "select-army" }],
   [`Key${CAMOUFLAGE_SHORTCUT}`, { type: "camouflage" }],
+  [`Key${COMBAT_STIM_SHORTCUT}`, { type: "combat-stim" }],
+  [`Key${ALERT_SHORTCUT}`, { type: "jump-to-alert" }],
 ]);
 
 /** Where typing belongs to the page rather than to battlefield shortcuts. */
@@ -65,7 +87,7 @@ export function isTextEntryTarget(target: EventTarget | null): boolean {
 export type ShortcutKeyEvent = Pick<
   KeyboardEvent,
   "code" | "ctrlKey" | "metaKey" | "altKey" | "target"
->;
+> & { shiftKey?: boolean };
 
 /**
  * The action a key press asks for, by physical key (independent of keyboard
@@ -73,10 +95,60 @@ export type ShortcutKeyEvent = Pick<
  * typed into a dialog or text field are not shortcuts.
  */
 export function shortcutAction(event: ShortcutKeyEvent): ShortcutAction | null {
-  const action = ACTIONS.get(event.code);
-  if (!action || event.ctrlKey || event.metaKey || event.altKey) return null;
+  if (event.ctrlKey || event.metaKey || event.altKey) return null;
   if (isTextEntryTarget(event.target)) return null;
+  if (event.code === `Key${SWITCH_UNIT_SHORTCUT}`) {
+    return {
+      type: "switch-unit",
+      direction: event.shiftKey ? "previous" : "next",
+    };
+  }
+  const action = ACTIONS.get(event.code);
+  if (!action) return null;
+  if (action.type === "select-army" && event.shiftKey)
+    return { type: "select-idle-combat" };
   return action;
+}
+
+/** What the battlefield knows about the player's selection when a key is pressed. */
+export interface ShortcutSelection {
+  state: GameState;
+  selected: readonly number[];
+  /** Clear obstacle targeting is waiting for its click. */
+  clearingObstacle: boolean;
+}
+
+/** True when the player's own headquarters is the whole selection. */
+export function headquartersIsSelection(
+  selection: Pick<ShortcutSelection, "state" | "selected">,
+): boolean {
+  const hq = headquarters(selection.state, 0);
+  return (
+    !!hq && selection.selected.length === 1 && selection.selected[0] === hq.id
+  );
+}
+
+/**
+ * The action a battlefield key press performs, resolved by the selection
+ * before the press is consumed (#453). Clear obstacle and Harvester production
+ * share one key, so a single decision has to choose between them: with the
+ * headquarters as the whole selection the key queues a Harvester, as its
+ * button does; with any other selection, or while Clear obstacle is already
+ * targeting, it toggles Clear obstacle. Every other key resolves exactly as
+ * `shortcutAction`.
+ */
+export function battlefieldShortcut(
+  event: ShortcutKeyEvent,
+  selection: ShortcutSelection,
+): ShortcutAction | null {
+  const action = shortcutAction(event);
+  // A press that is not a shortcut (modifier, text entry, ...) is never C.
+  if (event.code !== `Key${CLEAR_OBSTACLE_SHORTCUT}` || !action) return action;
+  const produces =
+    action.type === "produce" &&
+    !selection.clearingObstacle &&
+    headquartersIsSelection(selection);
+  return produces ? action : { type: "clear-obstacle" };
 }
 
 export interface ShortcutContext {
@@ -119,14 +191,6 @@ export function productionShortcutDecision(
     : { ok: false, reason: validation.reason };
 }
 
-/** True when the player's own headquarters is the whole selection. */
-function headquartersIsSelection(
-  context: Pick<ShortcutContext, "state" | "selected">,
-): boolean {
-  const hq = headquarters(context.state, 0);
-  return !!hq && context.selected.length === 1 && context.selected[0] === hq.id;
-}
-
 /**
  * Whether a build shortcut may run: only while the headquarters is the whole
  * selection, which is when the Build buttons are shown. Credits, cooldown and
@@ -159,6 +223,18 @@ export function selectArmyShortcutAllowed(
     context.state.outcome === "playing" &&
     !context.inspectingResult
   );
+}
+
+/**
+ * Whether single-unit switching (N / Shift+N) may run from the keyboard:
+ * active during a running match, matching Select combat units.
+ */
+export function switchUnitShortcutAllowed(
+  context: Pick<ShortcutContext, "state" | "started"> & {
+    inspectingResult: boolean;
+  },
+): boolean {
+  return selectArmyShortcutAllowed(context);
 }
 
 /**

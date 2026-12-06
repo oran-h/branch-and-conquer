@@ -1,0 +1,114 @@
+/* The top bar's content is about 830px wide, which made the whole page that
+   wide on a phone: Chrome then shrinks the page to fit and the layout is not
+   the device's width. Only on phones (narrow or short screens); desktop sizes
+   match nothing here and keep the bar exactly as it was. */
+
+/* Short or narrow: the same bar, compacted to one row of about 680px. */
+@media (max-width: 719px), (max-height: 480px) {
+  .topbar {
+    padding: 0 6px;
+    gap: 6px;
+  }
+  .topbar-telemetry {
+    gap: 6px;
+    padding: 3px 6px;
+    min-width: 0;
+  }
+  .resources {
+    gap: 4px;
+  }
+  /* Hidden visually only, so the credits keep their name for screen readers. */
+  .credit-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .population-status,
+  .match-clock,
+  .survival-hud {
+    gap: 4px;
+    padding-left: 6px;
+  }
+  .weather {
+    padding: 3px 5px;
+    font-size: 10px;
+  }
+  .top-actions {
+    gap: 4px;
+  }
+  .small-button {
+    padding: 0 6px;
+  }
+  .small-button kbd {
+    margin-left: 5px;
+  }
+}
+
+/* Too narrow for one row (a phone upright): the bar wraps. Row one holds the
+   mark and the buttons, the telemetry follows and wraps in turn. The bar's
+   height is no longer fixed; topbar-height.ts keeps --topbar-height in step so
+   the overlays still start below it. */
+@media (max-width: 699px) {
+  .topbar {
+    height: auto;
+    min-height: 48px;
+    flex-wrap: wrap;
+    row-gap: 4px;
+    padding-block: 4px;
+  }
+  .top-actions {
+    margin-left: auto;
+  }
+  .topbar-telemetry {
+    order: 1;
+    flex: 1 1 100%;
+    margin-left: 0;
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  .screen-overlay {
+    inset: var(--topbar-height) 0 35px;
+  }
+}
+
+/* Short screens (a phone on its side), viewport only, so also with Phone mode
+   off. The app is as tall as the screen, not at least 560px (which cut the
+   bottom of the page off), and the production block keeps its natural height
+   instead of being squeezed to the leftover pixels: the sidebar, which
+   already scrolls, scrolls through it. All four parts are needed: without
+   the production rules the first collapses the panel to a few pixels, and a
+   tile grid left as its own scroller stays a few pixels tall and clips the
+   tiles. */
+@media (max-height: 480px) {
+  #app {
+    min-height: 0;
+  }
+  /* Upstream lets the selection panel shrink and scroll inside a fixed-height
+     sidebar; here the whole sidebar scrolls, so it keeps its natural height. */
+  .selection-panel {
+    flex: 0 0 auto;
+    overflow: visible;
+  }
+  .selection-hero {
+    position: static;
+  }
+  .order-actions {
+    flex: 0 0 auto;
+  }
+  .production-panel {
+    flex: 0 0 auto;
+    overflow: visible;
+  }
+  .production-groups {
+    flex-shrink: 0;
+  }
+  .production-group-grid {
+    /* Upstream sizes the grid with a fixed height; released here too. */
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+}

@@ -121,13 +121,15 @@ function drawCliffs(
       ]);
       faces.addPath(edge);
       c.save();
-      c.shadowColor = "#49211c74";
-      c.shadowOffsetX = 5;
-      c.shadowOffsetY = 10;
-      c.shadowBlur = 14;
+      // Unified NW->SE cast shadow matching 42° PBR sunlight
+      c.shadowColor = "#3a191494";
+      c.shadowOffsetX = 8;
+      c.shadowOffsetY = 12;
+      c.shadowBlur = 16;
       const faceShade = c.createLinearGradient(left, top, right, top + TILE);
-      faceShade.addColorStop(0, random() > 0.5 ? "#c47752" : "#b56746");
-      faceShade.addColorStop(1, "#63342a");
+      faceShade.addColorStop(0, random() > 0.5 ? "#d1845c" : "#c0734f");
+      faceShade.addColorStop(0.55, "#8d4b37");
+      faceShade.addColorStop(1, "#572b23");
       c.fillStyle = faceShade;
       c.fill(edge);
       c.restore();
@@ -156,8 +158,16 @@ function drawCliffs(
         [right, upperRight],
         [left + TILE * 0.6, top + 11],
       ]);
-      c.fillStyle = random() > 0.4 ? "#dc9a69" : "#cb865c";
+      c.fillStyle = random() > 0.4 ? "#e6a774" : "#d49163";
       c.fill(cap);
+      // Sunlit NW rim highlight along the sandstone mesa cap
+      c.strokeStyle = "#f7cf9c88";
+      c.lineWidth = 1.6;
+      c.beginPath();
+      c.moveTo(left, upperLeft - 6);
+      c.lineTo(left + TILE * 0.53, top + 1 + 6 * random());
+      c.lineTo(right, upperRight - 6);
+      c.stroke();
     }
   }
   if (rock) {

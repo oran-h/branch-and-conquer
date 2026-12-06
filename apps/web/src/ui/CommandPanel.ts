@@ -10,10 +10,11 @@ import { updateTunnelPanel } from "./tunnel-panel";
 import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
 import { CameraControls } from "./camera-controls";
 import { updateEventFeed } from "./event-feed-panel";
+import { updateGarrisonPanel } from "./garrison-panel";
 export class CommandPanel {
   private readonly match = new MatchPanel();
   private readonly selection: SelectionPanel;
-  private readonly production = new ProductionPanel();
+  private readonly production: ProductionPanel;
   private readonly controlGroups: ControlGroupPanel;
   private readonly cameraControls: CameraControls;
   constructor(
@@ -21,6 +22,7 @@ export class CommandPanel {
     camera: () => BattlefieldCamera | undefined,
   ) {
     this.selection = new SelectionPanel(scene);
+    this.production = new ProductionPanel(scene);
     this.controlGroups = new ControlGroupPanel(camera);
     this.cameraControls = new CameraControls(camera);
   }
@@ -33,6 +35,7 @@ export class CommandPanel {
       state.entities.filter((e) => view.selected.includes(e.id)),
     );
     this.production.update(state, producer);
+    updateGarrisonPanel();
     this.controlGroups.update();
     updateTunnelPanel();
     this.cameraControls.update();

@@ -192,6 +192,8 @@ test("overview follows resize until manual zoom and resets with the match", asyn
   await expect(zoomIn).toBeEnabled();
   await page.getByRole("button", { name: /^Pause/ }).click();
   await page.getByRole("button", { name: "Main menu", exact: true }).click();
+  await expect(page.locator("#leave-match-dialog")).toBeVisible();
+  await page.locator("#leave-match-confirm").click();
   await expect(page.locator("#camera-controls")).toBeHidden();
   expect(errors).toEqual([]);
 });

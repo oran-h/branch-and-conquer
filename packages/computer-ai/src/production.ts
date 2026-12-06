@@ -11,6 +11,7 @@ import {
   productionPrice,
   researchCheck,
 } from "@bac/simulation";
+import { desiredFlakCount } from "./anti-air";
 import { MAX_AI_ARTILLERY, type DifficultyProfile } from "./profiles";
 import type { TurtleAssessment } from "./siege";
 
@@ -36,6 +37,7 @@ export function chooseNextUnit(
   turtle?: TurtleAssessment,
   underSiege = false,
   creditsLeft = 0,
+  observedAirCount = 0,
 ): UnitKind {
   const queued = (kind: UnitKind) =>
     hq.queue.filter((p) => p.kind === kind).length;
@@ -43,14 +45,29 @@ export function chooseNextUnit(
     fighters.filter((e) => e.kind === kind).length + queued(kind);
 
   const harvesterCount = harvesters.length + queued("harvester");
+  const mobileFighters = fighters.filter((e) => e.kind !== "artillery");
+  const flakCount = totalOf("flak-truck");
+  const wantFlak =
+    observedAirCount > 0 &&
+    flakCount < desiredFlakCount(mobileFighters.length, observedAirCount);
+
+  // Under an active air raid, build at least one Flak Truck before queueing
+  // extra Harvesters so base economy is not wiped out undefended.
+  if (wantFlak && underSiege && harvesterCount >= 1) {
+    return "flak-truck";
+  }
+
   if (harvesterCount < profile.openingHarvesters) {
     return "harvester";
+  }
+
+  if (wantFlak) {
+    return "flak-truck";
   }
 
   const antiTurtle = Boolean(
     profile.useAntiTurtleSiege && turtle?.enemyTurtling,
   );
-  const mobileFighters = fighters.filter((e) => e.kind !== "artillery");
 
   // Against a turtling opponent, out-expand to 4 Harvesters once the opening
   // army is out so Red can comfortably fund both Tanks/Medics and Artillery.
@@ -117,6 +134,7 @@ export function planHeadquartersProduction(
   profile: DifficultyProfile,
   turtle?: TurtleAssessment,
   underSiege = false,
+  observedAirCount = 0,
 ): ProductionPlan {
   const commands: GameCommand[] = [];
   const base = { playerId, tick: state.tick };
@@ -136,6 +154,7 @@ export function planHeadquartersProduction(
     turtle,
     underSiege,
     remaining,
+    observedAirCount,
   );
   // A harvest unit beyond the base count costs more (#278).
   const needCost = productionPrice(state, playerId, kind);

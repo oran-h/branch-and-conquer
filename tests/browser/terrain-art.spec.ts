@@ -3,7 +3,7 @@ import type Phaser from "phaser";
 import type { BattleScene } from "../../apps/web/src/game/BattleScene";
 import { restartFromPause } from "./match-controls";
 
-test("high-detail ground and rock art keep their map positions through restart", async ({
+test("unified PBR battlefield ground, fractured granite rocks, and 3D pines load by default and survive restart", async ({
   page,
 }) => {
   const errors: string[] = [];
@@ -11,12 +11,8 @@ test("high-detail ground and rock art keep their map positions through restart",
   await page.goto("/");
   await page.getByRole("button", { name: "Start skirmish" }).click();
 
-  const toggle = page.locator("#terrain-style");
-  await expect(toggle).toHaveText("Terrain: Classic");
-  await expect(toggle).toHaveAttribute("aria-pressed", "false");
-  await toggle.click();
-  await expect(toggle).toHaveText("Terrain: Realistic");
-  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  // No Classic/Realistic style toggle in the top bar.
+  await expect(page.locator("#terrain-style")).toHaveCount(0);
 
   const inspect = () =>
     page.evaluate(async () => {
@@ -27,25 +23,37 @@ test("high-detail ground and rock art keep their map positions through restart",
       const images = battle.children.list.filter(
         (child): child is Phaser.GameObjects.Image => child.type === "Image",
       );
+      const skirts = battle.children.list
+        .filter(
+          (child): child is Phaser.GameObjects.TileSprite =>
+            child.type === "TileSprite",
+        )
+        .filter((sprite) => sprite.texture.key === "pbr-grass-lush");
       const ground = images.find(
         (image) => image.texture.key === "battlefield",
       )!;
-      const rocks = images
-        .filter((image) => image.texture.key === "moss-rocks")
-        .map(({ x, y, frame }) => ({ x, y, pixels: frame.width }));
-      const { map } = window.__BAC__!.snapshot().state;
-      const expectedPositions = map.terrain.flatMap((tile, index) =>
-        tile === 1
-          ? [
-              {
-                x: ((index % map.width) + 0.5) * 40,
-                y: (Math.floor(index / map.width) + 0.6) * 40,
-                pixels: 256,
-              },
-            ]
-          : [],
+      const rocks = images.filter(
+        (image) => image.texture.key === "granite-rocks",
       );
+      const pines = images.filter(
+        (image) => image.texture.key === "verdant-pines",
+      );
+      const crystals = images.filter(
+        (image) => image.texture.key === "pbr-crystals",
+      );
+      const { map } = window.__BAC__!.snapshot().state;
+      const rockTiles = map.terrain.filter((tile) => tile === 1).length;
+      const depositCount = map.deposits.filter((d) => !d.salvage).length;
       const logical = [map.width * 40, map.height * 40];
+      const rocksInBounds = rocks.filter(
+        (image) =>
+          image.visible &&
+          image.x >= 0 &&
+          image.x <= logical[0]! &&
+          image.y >= 0 &&
+          image.y <= logical[1]!,
+      ).length;
+      const visibleCrystals = crystals.filter((image) => image.visible).length;
       const renderer = battle.game.renderer;
       const density =
         "getMaxTextureSize" in renderer &&
@@ -61,12 +69,20 @@ test("high-detail ground and rock art keep their map positions through restart",
           ground.displayWidth,
           ground.displayHeight,
         ],
-        rocks,
-        expectedPositions,
-        meadow: battle.textures.exists("verdant-meadow"),
-        meadowDetail: battle.textures.exists("meadow-detail"),
-        crystals: images.filter((image) => image.texture.key === "terrain-3d")
-          .length,
+        skirtCount: skirts.length,
+        rockCount: rocks.length,
+        rocksInBounds,
+        rockTiles,
+        pineCount: pines.length,
+        pbrGrassLush: battle.textures.exists("pbr-grass-lush"),
+        pbrGrassSparse: battle.textures.exists("pbr-grass-sparse"),
+        pbrDirtMud: battle.textures.exists("pbr-dirt-mud"),
+        pbrGraniteRock: battle.textures.exists("pbr-granite-rock"),
+        pbrConcreteWorn: battle.textures.exists("pbr-concrete-worn"),
+        pbrCrystals: battle.textures.exists("pbr-crystals"),
+        depositCount,
+        crystalCount: crystals.length,
+        visibleCrystals,
       };
     });
 
@@ -81,133 +97,32 @@ test("high-detail ground and rock art keep their map positions through restart",
       ...art.logical.map((n) => n * art.density),
       ...art.logical,
     ]);
-    expect(art.rocks).toHaveLength(art.expectedPositions.length);
-    for (const [i, rock] of art.rocks.entries()) {
-      const expected = art.expectedPositions[i]!;
-      expect(Math.abs(rock.x - expected.x)).toBeLessThanOrEqual(
-        0.04 * 40 + 1e-8,
-      );
-      expect(rock.y).toBeCloseTo(expected.y, 6);
-      expect(rock.pixels).toBe(expected.pixels);
-    }
-    expect(art.rocks.length).toBeGreaterThan(0);
-    expect(art.meadow).toBe(true);
-    expect(art.meadowDetail).toBe(true);
-    expect(art.crystals).toBeGreaterThan(0);
+    // Wilderness skirt is owned and disposed on terrain rebuild (no leak across resets).
+    expect(art.skirtCount).toBe(1);
+    // Grouped granite outcrops deduplicate overlapping tiles (at most one sprite per rock tile).
+    expect(art.rockCount).toBeGreaterThan(0);
+    expect(art.rockCount).toBeLessThanOrEqual(art.rockTiles);
+    expect(art.rocksInBounds).toBe(art.rockCount);
+    expect(art.pineCount).toBeGreaterThan(0);
+    expect(art.pbrGrassLush).toBe(true);
+    expect(art.pbrGrassSparse).toBe(true);
+    expect(art.pbrDirtMud).toBe(true);
+    expect(art.pbrGraniteRock).toBe(true);
+    expect(art.pbrConcreteWorn).toBe(true);
+    expect(art.pbrCrystals).toBe(true);
+    // Every deposit builds 4 PBR crystal sprites; explored deposits are visible while shrouded ones stay hidden.
+    expect(art.crystalCount).toBe(art.depositCount * 4);
+    expect(art.visibleCrystals).toBeGreaterThanOrEqual(4);
+    expect(art.visibleCrystals).toBeLessThanOrEqual(art.crystalCount);
   };
 
   await checkArt();
   await page.getByRole("button", { name: /^Pause/ }).click();
   await restartFromPause(page);
   await checkArt();
-  expect(errors).toEqual([]);
-});
-
-test("terrain style defaults to Classic, switches whole map atomically, and persists", async ({
-  page,
-}) => {
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto("/");
-  await page.getByRole("button", { name: "Start skirmish" }).click();
-
-  const toggle = page.locator("#terrain-style");
-  const inspectTerrain = () =>
-    page.evaluate(async () => {
-      const scenePath = "/src/game/create-renderer.ts";
-      const { battle }: { battle: BattleScene } = await import(
-        /* @vite-ignore */ scenePath
-      );
-      const images = battle.children.list.filter(
-        (child): child is Phaser.GameObjects.Image => child.type === "Image",
-      );
-      const canvas = battle.textures
-        .get("battlefield")
-        .getSourceImage() as HTMLCanvasElement;
-      const ctx = canvas.getContext("2d")!;
-      const samples: number[] = [];
-      for (let row = 1; row <= 4; row++) {
-        for (let col = 1; col <= 4; col++) {
-          const x = Math.floor((canvas.width * col) / 5);
-          const y = Math.floor((canvas.height * row) / 5);
-          const [r, g, b] = ctx.getImageData(x, y, 1, 1).data;
-          samples.push(r!, g!, b!);
-        }
-      }
-      return {
-        mossRocks: images.filter((i) => i.texture.key === "moss-rocks").length,
-        classicAndCrystals: images.filter((i) => i.texture.key === "terrain-3d")
-          .length,
-        crystals: images
-          .filter(
-            (i) => i.texture.key === "terrain-3d" && Number(i.frame.name) >= 4,
-          )
-          .map((i) => ({
-            x: i.x,
-            y: i.y,
-            w: i.displayWidth,
-            h: i.displayHeight,
-            frame: String(i.frame.name),
-            visible: i.visible,
-          })),
-        trees: images
-          .filter((i) => i.texture.key.startsWith("terrain-tree-"))
-          .map((i) => ({
-            x: i.x,
-            y: i.y,
-            w: i.displayWidth,
-            h: i.displayHeight,
-            key: i.texture.key,
-            visible: i.visible,
-          })),
-        groundFingerprint: samples.join(","),
-      };
-    });
-
-  await expect(toggle).toHaveText("Terrain: Classic");
-  const classicState = await inspectTerrain();
-  expect(classicState.mossRocks).toBe(0);
-  expect(classicState.classicAndCrystals).toBeGreaterThan(0);
-  expect(classicState.crystals.length).toBeGreaterThan(0);
-  expect(classicState.trees.length).toBeGreaterThan(0);
-
-  await toggle.click();
-  await expect(toggle).toHaveText("Terrain: Realistic");
-  const realisticState = await inspectTerrain();
-  expect(realisticState.mossRocks).toBeGreaterThan(0);
-  expect(realisticState.classicAndCrystals).toBeLessThan(
-    classicState.classicAndCrystals,
-  );
-  expect(realisticState.crystals).toEqual(classicState.crystals);
-  expect(realisticState.trees).toEqual(classicState.trees);
-  expect(realisticState.groundFingerprint).not.toBe(
-    classicState.groundFingerprint,
-  );
-
-  // Verify persistence in localStorage and sync with Settings dialog.
-  const stored = await page.evaluate(() =>
-    localStorage.getItem("bac-settings"),
-  );
-  expect(JSON.parse(stored!).terrainStyle).toBe("realistic");
-
+  // Repeat reset to confirm owned wilderness skirt and terrain sprites stay bounded.
   await page.getByRole("button", { name: /^Pause/ }).click();
-  await page.getByRole("button", { name: "Settings" }).click();
-  await expect(
-    page.locator('input[name="terrain-style"][value="realistic"]'),
-  ).toBeChecked();
-  await page.locator('input[name="terrain-style"][value="classic"]').click();
-  await expect(toggle).toHaveText("Terrain: Classic");
-  const backToClassic = await inspectTerrain();
-  expect(backToClassic.mossRocks).toBe(0);
-  expect(backToClassic.classicAndCrystals).toBe(
-    classicState.classicAndCrystals,
-  );
-  expect(backToClassic.crystals).toEqual(classicState.crystals);
-  expect(backToClassic.trees).toEqual(classicState.trees);
-  expect(backToClassic.groundFingerprint).toBe(classicState.groundFingerprint);
-  const storedAfter = await page.evaluate(() =>
-    localStorage.getItem("bac-settings"),
-  );
-  expect(JSON.parse(storedAfter!).terrainStyle).toBe("classic");
+  await restartFromPause(page);
+  await checkArt();
   expect(errors).toEqual([]);
 });

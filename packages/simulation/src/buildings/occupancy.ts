@@ -1,7 +1,14 @@
-import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
+import {
+  TILE,
+  type Entity,
+  type GameState,
+  type Point,
+  type ResourceDeposit,
+} from "@bac/shared";
 import { FOOTPRINT, isBuildingKind } from "@bac/content";
 import type { BuildingKind } from "@bac/shared";
 import { isAirborne } from "../targeting";
+import { garrisonAt } from "../garrisons/state";
 
 /** True for stationary entities that occupy tiles (headquarters, turrets, …). */
 export function isBuilding(
@@ -68,7 +75,26 @@ export function blockedByStructure(
 ): boolean {
   return (
     structureAt(state, x, y) !== undefined ||
+    garrisonAt(state, x, y) !== undefined ||
     state.trenches.some((t) => t.tileX === x && t.tileY === y)
+  );
+}
+
+/**
+ * The crystal deposit with crystals left on a tile, if any. Such a tile is
+ * solid (#288): units walk around it and mine from beside it, and nothing is
+ * built on it. An exhausted deposit can be walked over and built on.
+ */
+export function depositAt(
+  state: Readonly<GameState>,
+  x: number,
+  y: number,
+): ResourceDeposit | undefined {
+  return state.map.deposits.find(
+    (d) =>
+      d.amount > 0 &&
+      Math.floor(d.x / TILE) === x &&
+      Math.floor(d.y / TILE) === y,
   );
 }
 

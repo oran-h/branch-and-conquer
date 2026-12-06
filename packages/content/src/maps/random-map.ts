@@ -185,7 +185,8 @@ export function verifyRandomBattlefield(map: Battlefield): {
     if (
       bx !== width - 1 - ax ||
       by !== height - 1 - ay ||
-      a.amount !== b.amount
+      a.amount !== b.amount ||
+      (a.tier ?? "standard") !== (b.tier ?? "standard")
     )
       return { ok: false, reason: "Deposits are not mirrored pairs" };
     for (const [dx, dy] of [
@@ -727,13 +728,19 @@ function generateAttempt(seed: number, attempt: number): Battlefield {
   const deposits: ResourceDeposit[] = [];
   let nextDepId = 1;
 
-  const addDepositPair = (tx: number, ty: number, amount: number) => {
+  const addDepositPair = (
+    tx: number,
+    ty: number,
+    amount: number,
+    tier?: "standard" | "rich",
+  ) => {
     const mx = width - 1 - tx;
     const my = height - 1 - ty;
     placedTiles.push({ x: tx, y: ty }, { x: mx, y: my });
+    const tierField = tier ? { tier } : {};
     deposits.push(
-      { id: nextDepId++, ...tileCenter(tx, ty), amount },
-      { id: nextDepId++, ...tileCenter(mx, my), amount },
+      { id: nextDepId++, ...tileCenter(tx, ty), amount, ...tierField },
+      { id: nextDepId++, ...tileCenter(mx, my), amount, ...tierField },
     );
     // Keep 1-tile apron around each deposit clear of rock/forest (preserve water/bridges)
     for (const [cx, cy] of [
@@ -782,9 +789,9 @@ function generateAttempt(seed: number, attempt: number): Battlefield {
   const homeChoice = rng.pick(HOME_DEPOSIT_CANDIDATES);
   addDepositPair(homeChoice[0], homeChoice[1], 9000);
 
-  // Pair 2: Contested Mid-Map deposits (10,000)
+  // Pair 2: Contested Mid-Map deposits (10,000, rich tier)
   const midSite = pickSiteInBox(26, 35, 16, 31, [32, 24], 7);
-  addDepositPair(midSite[0], midSite[1], 10000);
+  addDepositPair(midSite[0], midSite[1], 10000, "rich");
 
   // Pair 3: Natural Expansion deposits (8,500) in NW / SE quadrant
   const expSite = pickSiteInBox(6, 16, 6, 14, [8, 10], 8);

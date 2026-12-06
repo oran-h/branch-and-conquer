@@ -6,6 +6,8 @@ import { shotDamage } from "../damage";
 import { canTarget } from "../targeting";
 import { effectiveAttackDamage } from "../topography";
 import { protectedTunnel } from "../tunnels/protection";
+import { damageGarrison, garrisonShotDamage } from "../garrisons/damage";
+import { garrisonDistance } from "../garrisons/state";
 
 /**
  * Whether a blast of `radius` around `center` reaches an entity: a unit when
@@ -51,6 +53,21 @@ export function explode(
   radius: number,
   observer?: DamageObserver,
 ): void {
+  if (
+    !shooter.tunnel &&
+    (DEFINITIONS[shooter.kind].targets ?? ["ground", "air"]).includes("ground")
+  )
+    for (const building of state.garrisons ?? [])
+      if (
+        building.owner !== shooter.owner &&
+        building.health > 0 &&
+        garrisonDistance(building, center) <= radius
+      )
+        damageGarrison(
+          state,
+          building,
+          garrisonShotDamage(state, shooter, building),
+        );
   for (const entity of state.entities)
     if (
       entity.owner !== shooter.owner &&

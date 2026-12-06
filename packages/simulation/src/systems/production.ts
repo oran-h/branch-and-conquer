@@ -38,8 +38,22 @@ export function productionHasStarted(item: Production): boolean {
   return item.started ?? item.remaining < item.total;
 }
 
-/** The unbuilt share of what `item` was charged when it was ordered. */
+/**
+ * Credits returned for cancelling a queued unit (#89), from the price the
+ * order was actually charged (harvest units can cost more, #278).
+ *
+ * - Still being built: the unbuilt share of that price, as before.
+ * - Finished but waiting at a blocked exit: the full price. The unit is paid
+ *   for and was never delivered, so the player has received nothing for it;
+ *   a proportional refund would make it worth 0, less than any unit still in
+ *   production.
+ *
+ * The full refund only returns what was paid, so building, blocking the exit
+ * and cancelling can never gain credits. It is the shared simulation rule, so
+ * the player and the computer opponent are refunded alike.
+ */
 export function productionRefund(item: Production): number {
+  if (item.remaining <= 0) return item.price;
   return Math.floor((item.price * item.remaining) / item.total);
 }
 
@@ -93,6 +107,7 @@ export function production(state: GameState, hq: Entity): void {
     }
   if (!position) return; // Ready units wait for a free exit; payment is never lost.
   const unit = spawnEntity(state, item.kind, hq.owner, position);
+  if (unit.kind === "scout") unit.scoutNavigation = {};
   // Ships have no rally point yet: they stay where they are built.
   if (
     hq.kind === "headquarters" &&
@@ -102,7 +117,16 @@ export function production(state: GameState, hq: Entity): void {
       type: "attack-move",
       destination: rallyPosition(state, hq, unit),
     });
-  if (DEFINITIONS[unit.kind].behavior === "intercept")
+  // Unarmed units walk to their rally point: an interceptor, and an
+  // Engineer (#142) and a Thief (#830) to their category's point like the
+  // foot soldiers. A move, not an attack-move, and never an automatic
+  // capture or theft.
+  if (
+    DEFINITIONS[unit.kind].behavior === "intercept" ||
+    (hq.kind === "headquarters" &&
+      (DEFINITIONS[unit.kind].behavior === "capture" ||
+        DEFINITIONS[unit.kind].behavior === "infiltrate"))
+  )
     setOrder(unit, {
       type: "move",
       destination: rallyPosition(state, hq, unit),

@@ -91,7 +91,7 @@ for (const motion of ["no-preference", "reduce"] as const) {
             tileCenter(13, 11 + i * 2),
           );
           shooter.order = { type: "attack", targetId: target.id };
-          target.nextAttack = 1000;
+          target.weapon!.nextAttack = 1000;
           return target;
         },
       );

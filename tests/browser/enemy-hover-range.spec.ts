@@ -36,7 +36,7 @@ test("hovering an observed enemy shows its attack range and leaving hides it", a
     unit.x = hq.x + 4500;
     unit.y = hq.y + 4000;
     unit.order = { type: "idle" };
-    unit.path = [];
+    unit.movement!.path = [];
     return { id: unit.id, x: unit.x, y: unit.y };
   });
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());
@@ -56,7 +56,7 @@ test("hovering an observed enemy shows its attack range and leaving hides it", a
   await expect
     .poll(() => enemyRing(page))
     .toEqual({
-      range: DEFINITIONS.soldier.range,
+      range: DEFINITIONS.soldier.weapon!.range,
       x: enemy.x,
       y: enemy.y,
     });
@@ -100,7 +100,7 @@ test("enemy Tank upper hull is hoverable beyond its ground hit radius", async ({
       y: hq.y + 4000,
       facing: Math.PI,
       order: { type: "idle" as const },
-      path: [],
+      movement: { path: [], pathGoal: "", blockedTicks: 0 },
       health: 450,
       maxHealth: 450,
     };
@@ -176,7 +176,7 @@ test("enemy Tank upper hull is hoverable beyond its ground hit radius", async ({
   await expect
     .poll(() => enemyRing(page))
     .toEqual({
-      range: DEFINITIONS.tank.range,
+      range: DEFINITIONS.tank.weapon!.range,
       x: tank.x,
       y: tank.y,
     });
@@ -184,7 +184,7 @@ test("enemy Tank upper hull is hoverable beyond its ground hit radius", async ({
   await expect
     .poll(() => enemyRing(page))
     .toEqual({
-      range: DEFINITIONS.tank.range,
+      range: DEFINITIONS.tank.weapon!.range,
       x: tank.x,
       y: tank.y,
     });

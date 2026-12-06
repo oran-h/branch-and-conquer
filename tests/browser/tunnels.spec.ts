@@ -169,7 +169,7 @@ test("a longer tunnel shows its build time and stays protected until the whole p
       enemy.order = { type: "attack", targetId: site.id };
       enemy.x = site.x - 2000;
       enemy.y = site.y - 1000;
-      enemy.nextAttack = view.state.tick;
+      enemy.weapon!.nextAttack = view.state.tick;
       window.__BAC__!.advance(1);
     },
     { enemyId: result.enemyId, entranceId: t.entrances[0] },
@@ -419,7 +419,7 @@ test("native Base Blast spares a controlled underground encounter while hitting 
       [blue, 0],
       [red, 1],
     ] as const) {
-      unit.nextAttack = Number.MAX_SAFE_INTEGER;
+      unit.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
       const result = sim.submitCommand(s, {
         type: "enter-tunnel",
         playerId: unit.owner,
@@ -442,7 +442,8 @@ test("native Base Blast spares a controlled underground encounter while hitting 
       x: blue.x + 2000,
       y: blue.y + 1000,
     });
-    tank.nextAttack = flyer.nextAttack = Number.MAX_SAFE_INTEGER;
+    tank.weapon!.nextAttack = flyer.weapon!.nextAttack =
+      Number.MAX_SAFE_INTEGER;
     view.selected = [];
     return {
       blue: blue.id,
@@ -456,7 +457,9 @@ test("native Base Blast spares a controlled underground encounter while hitting 
   await expect(page.locator("#paused-banner")).toBeHidden();
   await clickEntity(page, 1);
   await expect(page.locator("#selection-title")).toHaveText("Headquarters");
+  await page.locator("#production-group-toggle-abilities").click();
   const button = page.locator("#base-blast");
+  await expect(button).toBeVisible();
   await expect(button).toBeEnabled();
   await expect(button).toHaveAttribute(
     "aria-description",

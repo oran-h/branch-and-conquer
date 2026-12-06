@@ -1,3 +1,4 @@
+import { isFrozen } from "./pin";
 import {
   TILE,
   type CommandResult,
@@ -84,6 +85,7 @@ function eligible(
         e.owner === owner &&
         e.health > 0 &&
         isSentinel(e) &&
+        !isFrozen(state, e) &&
         !isCamouflaged(state, e),
     )
     .sort((a, b) => a.id - b.id)

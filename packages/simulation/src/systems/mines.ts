@@ -1,3 +1,4 @@
+import { isFrozen } from "./pin";
 import type { DamageObserver } from "../entities";
 import {
   TILE,
@@ -6,12 +7,13 @@ import {
   type PlayerId,
   type Point,
 } from "@bac/shared";
-import { MINE_COST, MINE_DAMAGE, MINE_LIMIT } from "@bac/content";
+import { MINE_COST, MINE_DAMAGE, MINE_LIMIT, domainOf } from "@bac/content";
 import { availableCredits } from "../commands/available-credits";
 import { isGroundUnit } from "../buildings/occupancy";
 import { inBuildArea } from "../buildings/placement";
 import { applyDamage } from "../entities";
 import { inVantageBuildRadius } from "../topography";
+import { trenchAt } from "./trenches";
 
 function sameTile(position: Point, tileX: number, tileY: number): boolean {
   return (
@@ -29,6 +31,7 @@ function placement(
   const sentinel = state.entities.find(
     (e) =>
       e.id === sentinelId &&
+      !isFrozen(state, e) &&
       e.owner === owner &&
       !e.tunnel &&
       (e.kind === "soldier" || e.kind === "shielded-sentinel") &&
@@ -52,6 +55,25 @@ function placement(
     )
   )
     return { ok: false, reason: "This tile already has a mine." } as const;
+  // Enemy ground units cannot enter this player's own trench, so a mine there
+  // could never trigger and would hold a mine slot forever. Digging a trench
+  // on a friendly mine is refused for the same reason (systems/trenches.ts).
+  if (trenchAt(state, tileX, tileY)?.owner === owner)
+    return {
+      ok: false,
+      reason: "Mines cannot go in your own trench.",
+    } as const;
+  if (
+    queued &&
+    state.commands.some(
+      (c) =>
+        c.playerId === owner &&
+        c.type === "dig-trench" &&
+        c.tileX === tileX &&
+        c.tileY === tileY,
+    )
+  )
+    return { ok: false, reason: "A trench is queued on this tile." } as const;
   const pending = queued
     ? state.commands.filter(
         (c) => c.playerId === owner && c.type === "place-mine",
@@ -104,6 +126,9 @@ export function resolveMines(
       (e) =>
         e.owner !== mine.owner &&
         isGroundUnit(e) &&
+        // Ships sail under bridge tiles, so a mine on a bridge must only
+        // trigger for land units crossing it, not for ships passing below.
+        domainOf(e.kind) === "ground" &&
         e.health > 0 &&
         sameTile(e, mine.tileX, mine.tileY),
     );

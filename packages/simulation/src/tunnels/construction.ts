@@ -19,6 +19,8 @@ import { spawnEntity, headquarters } from "../entities";
 import { availableCredits } from "../commands/available-credits";
 import { keepsMapConnected, siteCheck } from "../buildings/placement";
 import { redirectBlockedDestinations } from "../buildings/blocked-destinations";
+import { clearEnemyMinesUnder } from "../buildings/enemy-mines";
+import { evictFromFootprint } from "../buildings/footprint-eviction";
 
 export function validTunnelTile(
   state: Readonly<GameState>,
@@ -168,11 +170,14 @@ export function buildTunnel(
   state.players[owner].credits -= quote.cost;
   state.players[owner].nextBuildTick = state.tick + BUILD_COOLDOWN_TICKS;
   const tiles = [start, end];
+  clearEnemyMinesUnder(state, owner, tiles);
+  // An entrance may have been placed over a unit the builder couldn't see.
+  evictFromFootprint(state, tiles);
   redirectBlockedDestinations(state, tiles);
   for (const e of state.entities)
     if (
       !e.tunnel &&
-      e.path.some((p) =>
+      e.movement?.path.some((p) =>
         tiles.some(
           (t) =>
             t.tileX === Math.floor(p.x / TILE) &&
@@ -180,7 +185,7 @@ export function buildTunnel(
         ),
       )
     )
-      e.path = [];
+      e.movement.path = [];
 }
 
 export function tunnelRefund(

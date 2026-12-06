@@ -55,7 +55,17 @@ function banks(state: GameState): { x: number; y: number; reach: number }[] {
         [-1, 0],
         [0, 1],
         [0, -1],
-      ].some(([dx, dy]) => terrain[(y + dy!) * width + x + dx!] === WATER);
+      ].some(([dx, dy]) => {
+        const nx = x + dx!,
+          ny = y + dy!;
+        return (
+          nx >= 0 &&
+          ny >= 0 &&
+          nx < width &&
+          ny < height &&
+          terrain[ny * width + nx] === WATER
+        );
+      });
       if (wet) found.push({ x, y, reach: Math.hypot(x - home.x, y - home.y) });
     }
   return found.sort((a, b) => a.reach - b.reach);

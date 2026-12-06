@@ -1,12 +1,13 @@
 import { TILE, type Entity, type Point, type RouteTile } from "@bac/shared";
 import { RECON_MAX_WAYPOINTS, RECON_MIN_WAYPOINTS } from "@bac/content";
-import { reconAvailability } from "@bac/simulation";
-import { issue, view } from "../game/session";
+import { headquarters, reconAvailability } from "@bac/simulation";
+import { issue, refuse, view } from "../game/session";
 import { enterTargeting, registerTargeting } from "./targeting";
 
 /**
- * Planning a recon drone's route (#370): with the headquarters selected, the
- * Recon drone button enters route planning. Each left click on the
+ * Planning a recon drone's route (#370): while the player's own headquarters
+ * is alive, with or without a selection (#943), the Recon drone button enters
+ * route planning from it. Each left click on the
  * battlefield adds a waypoint (two to four); Enter launches, Backspace removes
  * the last waypoint, and right click or Escape cancels without spending
  * anything. The fourth waypoint launches at once. Mutually exclusive with the
@@ -16,18 +17,14 @@ import { enterTargeting, registerTargeting } from "./targeting";
 let planningHQ: number | undefined;
 let waypoints: RouteTile[] = [];
 
-function selectedHQ(): Entity | undefined {
-  if (view.selected.length !== 1) return undefined;
-  return view.state.entities.find(
-    (e) =>
-      e.id === view.selected[0] && e.owner === 0 && e.kind === "headquarters",
-  );
+function ownHQ() {
+  return headquarters(view.state, 0);
 }
 
 export function planningRecon(): boolean {
   if (
     planningHQ !== undefined &&
-    (selectedHQ()?.id !== planningHQ || view.state.outcome !== "playing")
+    (ownHQ()?.id !== planningHQ || view.state.outcome !== "playing")
   )
     cancelRecon();
   return planningHQ !== undefined;
@@ -37,7 +34,7 @@ export function cancelRecon(): void {
   planningHQ = undefined;
   waypoints = [];
 }
-registerTargeting("recon", cancelRecon);
+registerTargeting("recon", cancelRecon, planningRecon);
 
 /** The waypoints placed so far, for the route preview. */
 export function reconWaypoints(): readonly RouteTile[] {
@@ -64,12 +61,12 @@ export function toggleRecon(): void {
     view.message = "Recon drone cancelled.";
     return;
   }
-  const hq = selectedHQ();
+  const hq = ownHQ();
   if (!hq || !view.started || view.paused || view.state.outcome !== "playing")
     return;
   const result = reconAvailability(view.state, 0, hq.id);
   if (!result.ok) {
-    view.message = result.reason;
+    refuse(result.reason);
     return;
   }
   enterTargeting("recon");

@@ -77,23 +77,24 @@ test("a confirmed Base Blast charges a visible zone, the opponent retreats and u
     `const s = session.view.state;
      arg.red.forEach((id, i) => Object.assign(s.entities.find((e) => e.id === id),
        i === 2
-         ? { x: arg.x + 5200, y: arg.y, path: [], order: { type: "idle" } }
-         : { x: arg.x + 3500 + i * 150, y: arg.y - 1200 + i * 700, path: [],
+         ? { x: arg.x + 5200, y: arg.y, movement: { path: [], pathGoal: "", blockedTicks: 0 }, order: { type: "idle" } }
+         : { x: arg.x + 3500 + i * 150, y: arg.y - 1200 + i * 700, movement: { path: [], pathGoal: "", blockedTicks: 0 },
              order: { type: "attack", targetId: arg.hq } }));
      Object.assign(s.entities.find((e) => e.id === arg.blue),
-       { x: arg.x + 1500, y: arg.y + 1800, path: [], order: { type: "idle" },
-         nextAttack: 1e9 });`,
+       { x: arg.x + 1500, y: arg.y + 1800, movement: { path: [], pathGoal: "", blockedTicks: 0 }, order: { type: "idle" },
+         weapon: { nextAttack: 1e9 } });`,
     { red: red.map((e) => e.id), blue: blue.id, hq: hq.id, x: hq.x, y: hq.y },
   );
   await frames(page);
 
-  // Select the headquarters with a native click; the button needs two clicks.
+  // Open the Abilities tab; Base Blast needs two clicks.
   const at = await page.evaluate(
     (id) => window.__BAC__!.screenPoint(id)!,
     hq.id,
   );
   await page.mouse.click(at.x, at.y);
   await expect(page.locator("#selection-title")).toHaveText("Headquarters");
+  await page.locator("#production-group-toggle-abilities").click();
   const button = page.locator("#base-blast");
   await expect(button).toBeVisible();
   await expect(button).toBeEnabled();

@@ -1,7 +1,7 @@
 import type Phaser from "phaser";
 import type { GameState, Trench } from "@bac/shared";
 import { TRENCH_RANGE_TILES } from "@bac/content";
-import { validateTrench } from "@bac/simulation";
+import { validateTrench, validateFillTrench } from "@bac/simulation";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
 
 function drawSandbag(
@@ -134,6 +134,7 @@ export function drawTrenchPreview(
   state: Readonly<GameState>,
   sentinelId: number | undefined,
   hovered: { tileX: number; tileY: number } | undefined,
+  mode: "dig" | "fill" = "dig",
 ): void {
   if (sentinelId === undefined) return;
   const sentinel = state.entities.find((e) => e.id === sentinelId);
@@ -141,15 +142,14 @@ export function drawTrenchPreview(
   const sx = sentinel.x * scale;
   const sy = sentinel.y * scale;
   g.lineStyle(1.5, 0xcde79b, 0.55);
-  g.strokeCircle(sx, sy, (TRENCH_RANGE_TILES + 0.5) * TILE_PIXELS);
+  g.strokeCircle(
+    sx,
+    sy,
+    (mode === "fill" ? 1.5 : TRENCH_RANGE_TILES + 0.5) * TILE_PIXELS,
+  );
   if (!hovered) return;
-  const ok = validateTrench(
-    state,
-    0,
-    sentinelId,
-    hovered.tileX,
-    hovered.tileY,
-  ).ok;
+  const validate = mode === "fill" ? validateFillTrench : validateTrench;
+  const ok = validate(state, 0, sentinelId, hovered.tileX, hovered.tileY).ok;
   const color = ok ? 0x8de07a : 0xee6a5c;
   const x = hovered.tileX * TILE_PIXELS;
   const y = hovered.tileY * TILE_PIXELS;

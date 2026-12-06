@@ -154,7 +154,7 @@ describe("replanning out of a row of idle units (#409)", () => {
     // Blocked against the row, just before its first replan around units.
     advance(state, 40);
     expect(mover.order.type).toBe("move");
-    expect(mover.blockedTicks).toBeGreaterThan(0);
+    expect(mover.movement!.blockedTicks).toBeGreaterThan(0);
     const copy = restore(serialize(state));
     advance(state, ENOUGH_TICKS);
     advance(copy, ENOUGH_TICKS);

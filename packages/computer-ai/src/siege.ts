@@ -99,7 +99,7 @@ export function planArtilleryOrders(
   );
   if (enemies.length === 0) return [];
 
-  const range = DEFINITIONS.artillery.range;
+  const range = DEFINITIONS.artillery.weapon!.range;
   const grouped = new Map<number, number[]>();
 
   for (const gun of artilleryUnits) {

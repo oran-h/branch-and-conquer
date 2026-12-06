@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { selectBattlefield, startMode } from "./menu-helpers";
 import {
   DEFINITIONS,
   SURVIVAL_WAVES,
@@ -31,18 +32,16 @@ async function screenPoint(page: Page, world: Point): Promise<Point> {
   }, world);
 }
 
-test("explores, builds and delivers 100 credits to a central Refinery", async ({
+test("explores, builds and delivers mixed standard+rich credits (145) to a central Refinery", async ({
   page,
 }, testInfo) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/?seed=2026");
-  await page
-    .getByRole("combobox", { name: "Battlefield", exact: true })
-    .selectOption("verdant-divide");
+  await selectBattlefield(page, "verdant-divide");
   // Survival provides a scheduled opening before the first raid. It uses
   // normal placement, movement, harvesting and combat rules.
-  await page.getByRole("button", { name: /^Survival/ }).click();
+  await startMode(page, "survival");
   await expect(page.locator("#survival-hud")).toBeVisible();
   const workerId = await page.evaluate(
     () =>
@@ -234,12 +233,13 @@ test("explores, builds and delivers 100 credits to a central Refinery", async ({
       waveTick: SURVIVAL_WAVES[0]!.tick,
     },
   );
+  // Worker mined 10 standard crystals (10 cr) before redirecting to the rich central deposit (90 * 1.5 = 135 cr).
   expect(delivery).toMatchObject({
     assignedOrder: { type: "harvest", depositId: CENTRAL_DEPOSIT_ID },
-    event: { amount: 100, to: SITE },
+    event: { amount: 145, to: SITE },
     cargo: 0,
-    creditGain: 100,
-    gatheredGain: 100,
+    creditGain: 145,
+    gatheredGain: 145,
   });
   expect(delivery.workerHealth).toBeGreaterThan(0);
   await page.mouse.click(site.x, site.y);
