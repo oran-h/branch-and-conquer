@@ -28,6 +28,7 @@ test("the combat laboratory builds two squads, plays the fight and reruns it ide
   page,
 }, info) => {
   const errors = await openGame(page);
+  await page.locator("#menu-tools-toggle").click();
   const open = page.locator("#start-laboratory");
   await ui(open).toBeEnabled();
   await open.click();

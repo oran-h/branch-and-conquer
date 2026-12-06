@@ -2,13 +2,16 @@ import { BATTLEFIELDS } from "@bac/content";
 import type { GameState } from "@bac/shared";
 import type { BattleScene } from "../game/BattleScene";
 import { view } from "../game/session";
+import { exportControlGroups } from "../input/control-groups";
 import { browserSaveStore, canSave, peekSavedGame } from "../saved-game";
 import {
   RECOVERY_KEY,
   RecoveryCheckpoint,
   acquireRecovery,
+  recoverableCheckpoint,
   recoverySaveStore,
 } from "../recovery/checkpoint";
+import { crashGuard } from "../crash/crash-guard";
 import { $ } from "./dom";
 import { formatMatchTime } from "./match-summary";
 import { closeDialogsOnEscape, openPausingDialog } from "./settings-dialog";
@@ -35,6 +38,17 @@ export function recoveryDialog(): string {
   </dialog>`;
 }
 
+let saveNowHandler: (() => boolean) | null = null;
+
+/**
+ * Saves the live match as the recovery checkpoint right now (#799). Returns
+ * false when recovery is not active for it (practice, replay, another tab
+ * owns it) or the write failed; the previous checkpoint is then unchanged.
+ */
+export function saveRecoveryNow(): boolean {
+  return saveNowHandler?.() ?? false;
+}
+
 function summary(text: string | null): string {
   const saved = peekSavedGame(recoverySaveStore(text));
   return saved
@@ -42,9 +56,20 @@ function summary(text: string | null): string {
     : "Checkpoint could not be read. Try recovery for details, or dismiss it.";
 }
 
+/** What other screens (the crash dialog, #793) may do with recovery. */
+export interface RecoveryControls {
+  /** Loads the checkpoint; resolves to null on success, else the reason. */
+  recover(): Promise<string | null>;
+  /**
+   * A short description of the stored checkpoint when it would load, or
+   * null when there is none or it is damaged.
+   */
+  summary(): string | null;
+}
+
 /** Thin browser adapter; scheduling, atomic storage and ownership are tested
  * together in RecoveryCheckpoint. No dependency from simulation into UI. */
-export function bindRecovery(battle: BattleScene): void {
+export function bindRecovery(battle: BattleScene): RecoveryControls {
   const recover = $<HTMLButtonElement>("recover-match");
   const dismiss = $<HTMLButtonElement>("dismiss-recovery");
   const dialog = $<HTMLDialogElement>("replace-recovery-dialog");
@@ -52,9 +77,10 @@ export function bindRecovery(battle: BattleScene): void {
   const retry = document.createElement("button");
   retry.id = "enable-recovery";
   retry.type = "button";
+  retry.className = "pause-card";
   retry.textContent = "Enable recovery";
   retry.hidden = true;
-  $("pause-save").after(retry);
+  $("pause-menu").after(retry);
   closeDialogsOnEscape([dialog.id]);
   let current: GameState | null = null;
   let pending = false;
@@ -65,6 +91,7 @@ export function bindRecovery(battle: BattleScene): void {
   const checkpoint = new RecoveryCheckpoint({
     store: browserSaveStore(),
     acquire: acquireRecovery,
+    controlGroups: exportControlGroups,
     notify(message) {
       note.textContent = message;
       view.message = message;
@@ -83,6 +110,8 @@ export function bindRecovery(battle: BattleScene): void {
       });
     },
   });
+
+  saveNowHandler = () => checkpoint.saveNow(view.state);
 
   const refresh = () => {
     try {
@@ -107,6 +136,9 @@ export function bindRecovery(battle: BattleScene): void {
   // UI already updates on a timer. Keep snapshot work outside the fixed-tick
   // loop and batch multiple elapsed intervals into one latest-state save.
   const poll = () => {
+    // After a crash the live state may be half-updated: neither save it nor
+    // settle the session until the player recovers or leaves (#793).
+    if (crashGuard.crashed) return;
     const eligible =
       view.started && !view.replay && canSave(view.state, view.practice);
     if (!eligible) {
@@ -133,8 +165,9 @@ export function bindRecovery(battle: BattleScene): void {
       void begin();
     }
   });
-  recover.addEventListener("click", async () => {
-    if (pending || !ready) return;
+  /** Loads the checkpoint; resolves to null on success, else the reason. */
+  const recoverMatch = async (): Promise<string | null> => {
+    if (pending || !ready) return "Recovery is not ready yet.";
     current = null;
     pending = true;
     refresh();
@@ -143,16 +176,22 @@ export function bindRecovery(battle: BattleScene): void {
     if (!result.ok) {
       note.textContent = result.reason;
       refresh();
-      return;
+      return result.reason;
     }
     current = result.state;
     $("start-screen").hidden = true;
-    battle.loadSaved(result.state);
+    battle.loadSaved(result.state, result.saved.controlGroups);
     // This was not loaded from a manual slot: do not settle a stale manual
     // slot identity left by a previously continued match.
     view.resumedFromSave = false;
     view.message = "Recovered checkpoint loaded. Press Space to resume.";
     note.textContent = "";
+    return null;
+  };
+  recover.addEventListener("click", () => void recoverMatch());
+  crashGuard.onCrash(() => {
+    checkpoint.halt();
+    if (dialog.open) dialog.close("keep");
   });
   dismiss.addEventListener("click", async () => {
     if (pending || lastText === null) return;
@@ -185,4 +224,17 @@ export function bindRecovery(battle: BattleScene): void {
     refresh();
   });
   refresh();
+  return {
+    recover: recoverMatch,
+    summary: () => {
+      try {
+        const text = checkpoint.read();
+        // Only a checkpoint that would load; a damaged one has no summary
+        // here, so the crash dialog never offers it (#798 review).
+        return recoverableCheckpoint(text) ? summary(text) : null;
+      } catch {
+        return null;
+      }
+    },
+  };
 }

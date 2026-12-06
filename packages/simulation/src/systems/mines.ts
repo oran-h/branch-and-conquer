@@ -1,3 +1,4 @@
+import { isFrozen } from "./pin";
 import type { DamageObserver } from "../entities";
 import {
   TILE,
@@ -6,7 +7,7 @@ import {
   type PlayerId,
   type Point,
 } from "@bac/shared";
-import { MINE_COST, MINE_DAMAGE, MINE_LIMIT } from "@bac/content";
+import { MINE_COST, MINE_DAMAGE, MINE_LIMIT, domainOf } from "@bac/content";
 import { availableCredits } from "../commands/available-credits";
 import { isGroundUnit } from "../buildings/occupancy";
 import { inBuildArea } from "../buildings/placement";
@@ -30,6 +31,7 @@ function placement(
   const sentinel = state.entities.find(
     (e) =>
       e.id === sentinelId &&
+      !isFrozen(state, e) &&
       e.owner === owner &&
       !e.tunnel &&
       (e.kind === "soldier" || e.kind === "shielded-sentinel") &&
@@ -124,6 +126,9 @@ export function resolveMines(
       (e) =>
         e.owner !== mine.owner &&
         isGroundUnit(e) &&
+        // Ships sail under bridge tiles, so a mine on a bridge must only
+        // trigger for land units crossing it, not for ships passing below.
+        domainOf(e.kind) === "ground" &&
         e.health > 0 &&
         sameTile(e, mine.tileX, mine.tileY),
     );

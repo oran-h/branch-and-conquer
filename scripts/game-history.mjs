@@ -2,13 +2,19 @@ import { createHash } from "node:crypto";
 
 export const HISTORY_BRANCH = "game-history";
 
+// Production captures come from the live site. The legacy Cloudflare URL stays
+// accepted so existing history entries remain valid.
+const ACCEPTED_PRODUCTION_URLS = new Set([
+  "https://branch-and-conquer.vercel.app/",
+  "https://branch-and-conquer.david-kalmanson.workers.dev/",
+]);
+
 export function addCapture(entries, capture, image) {
   if (
     !Array.isArray(entries) ||
     !/^[a-f0-9]{40}$/.test(capture.revision ?? "") ||
     !Number.isFinite(Date.parse(capture.capturedAt)) ||
-    capture.productionUrl !==
-      "https://branch-and-conquer.david-kalmanson.workers.dev/" ||
+    !ACCEPTED_PRODUCTION_URLS.has(capture.productionUrl) ||
     !image.length ||
     image.length > 5_000_000 ||
     image[0] !== 0xff ||
@@ -26,8 +32,8 @@ export function addCapture(entries, capture, image) {
 }
 
 export function galleryFiles(entries, repository) {
-  if (!/^dk8827\/branch-and-conquer$/.test(repository)) {
-    throw new Error("History belongs to the personal course repository");
+  if (!/^oran-h\/branch-and-conquer$/.test(repository)) {
+    throw new Error("History belongs to the project repository");
   }
   const perPage = 20;
   const count = Math.max(1, Math.ceil(entries.length / perPage));
@@ -59,7 +65,7 @@ export function galleryFiles(entries, repository) {
 
 Real screenshots of the deployed game, newest first. Each distinct production commit is captured automatically after publishing and revision verification. PR previews are excluded. History starts with the baseline capture; earlier releases are not reconstructed.
 
-[Play production](https://branch-and-conquer.david-kalmanson.workers.dev/) · [Course repository](https://github.com/${repository})
+[Play production](https://branch-and-conquer.vercel.app/) · [Repository](https://github.com/${repository})
 
 ${entries.length} captured versions · Pages: ${links}
 
@@ -69,6 +75,20 @@ Pages: ${links}
     );
   }
   files.set("releases.json", JSON.stringify(entries, null, 2) + "\n");
+  files.set(
+    "vercel.json",
+    JSON.stringify(
+      {
+        git: {
+          deploymentEnabled: {
+            [HISTORY_BRANCH]: false,
+          },
+        },
+      },
+      null,
+      2,
+    ) + "\n",
+  );
   return files;
 }
 
@@ -80,8 +100,8 @@ export async function historyPublication({
   repository,
   readRecordedImage,
 }) {
-  if (repository !== "dk8827/branch-and-conquer")
-    throw new Error("History belongs to the personal course repository");
+  if (repository !== "oran-h/branch-and-conquer")
+    throw new Error("History belongs to the project repository");
   const updated = addCapture(entries, capture, image);
   const added = updated !== entries;
   const latest = [...updated].sort((a, b) =>

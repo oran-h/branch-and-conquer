@@ -1,4 +1,6 @@
+import { launchFreezeShot } from "../systems/freeze-shot";
 import { applyAmbush } from "../systems/ambush";
+import { applySandboxSettings, sandboxBlocksRedCommand } from "../sandbox";
 import { availableInMode } from "@bac/content";
 import { applyGarrisonEntry, exitGarrison } from "../garrisons/entry";
 import { applyGarrisonAttack } from "../garrisons/combat";
@@ -22,6 +24,7 @@ import { applyPatrol } from "./patrol";
 import { applyClearRally, applyRally } from "./rally";
 import { productionRefund } from "../systems/production";
 import { placeMine } from "../systems/mines";
+import { applyStim } from "../systems/combat-stim";
 import { digTrench, fillTrench } from "../systems/trenches";
 
 import { scheduleAirstrike } from "../systems/airstrikes";
@@ -44,7 +47,9 @@ import { protectedTunnel } from "../tunnels/protection";
 import { applyReturnCargo } from "./return-cargo";
 import { applyRearm } from "./rearm";
 import { applyBoard, applyUnload } from "./transport";
+import { applyEnterRepairDepot } from "./repair-depot";
 import { countTransportPassengers } from "../systems/passengers";
+import { countRepairDepotOccupants } from "../systems/repair-depot";
 import { applyCamouflage } from "../systems/camouflage";
 import { productionPrice } from "../production-price";
 import {
@@ -53,13 +58,22 @@ import {
 } from "../systems/cable-car";
 
 import { applyCapture } from "../systems/engineering";
+import { applyInfiltrate } from "../systems/infiltration";
 import { laySmokeScreen } from "../systems/smoke";
+import { castIronCurtain } from "../systems/iron-curtain";
 
 export function applyCommand(state: GameState, command: GameCommand): void {
+  // A red order due on the tick blue stopped the Sandbox opponent (#725).
+  if (sandboxBlocksRedCommand(state, command)) return;
+  if (command.type === "sandbox-settings")
+    return applySandboxSettings(state, command);
   if (command.type === "set-ambush" || command.type === "cancel-ambush")
     return applyAmbush(state, command);
+  if (command.type === "freeze-shot") return launchFreezeShot(state, command);
   if (command.type === "capture") return applyCapture(state, command);
+  if (command.type === "infiltrate") return applyInfiltrate(state, command);
   if (command.type === "smoke-screen") return laySmokeScreen(state, command);
+  if (command.type === "iron-curtain") return castIronCurtain(state, command);
   if (command.type === "enter-garrison")
     return applyGarrisonEntry(state, command);
   if (command.type === "attack-garrison")
@@ -77,6 +91,8 @@ export function applyCommand(state: GameState, command: GameCommand): void {
     );
   if (command.type === "place-mine")
     return placeMine(state, command.playerId, command.sentinelId);
+  if (command.type === "combat-stim")
+    return applyStim(state, command.playerId, command.entityIds);
   if (command.type === "dig-trench") return digTrench(state, command);
   if (command.type === "fill-trench") return fillTrench(state, command);
   if (command.type === "airstrike" || command.type === "scattered-airstrike")
@@ -92,6 +108,17 @@ export function applyCommand(state: GameState, command: GameCommand): void {
   if (command.type === "build") return placeBuilding(state, command);
   if (command.type === "cancel-build") return cancelBuilding(state, command);
   if (command.type === "repair") return startRepair(state, command);
+  if (command.type === "sniper-priority") {
+    const tower = state.entities.find(
+      (e) =>
+        e.id === command.buildingId &&
+        e.owner === command.playerId &&
+        e.kind === "sniper-tower" &&
+        e.health > 0,
+    );
+    if (tower) tower.sniperTargetPriority = command.priority;
+    return;
+  }
   if (command.type === "sell") return sellEntities(state, command);
   if (command.type === "upgrade-unit") return startUnitUpgrades(state, command);
   if (command.type === "camouflage")
@@ -99,15 +126,50 @@ export function applyCommand(state: GameState, command: GameCommand): void {
   if (command.type === "board-cable-car")
     return applyCableCarBoarding(state, command);
   if (command.type === "board") return applyBoard(state, command);
+  if (command.type === "enter-repair-depot")
+    return applyEnterRepairDepot(state, command);
   if (command.type === "unload") return applyUnload(state, command);
   if (command.type === "rearm")
     return applyRearm(state, command.playerId, command.entityIds);
   if (command.type === "return-cargo")
     return applyReturnCargo(state, command.playerId, command.harvesterId);
-  if (command.type === "produce" || command.type === "cancel") {
-    // A headquarters or a port (the field keeps its old name for saved games).
+  if (
+    command.type === "produce" ||
+    command.type === "cancel" ||
+    command.type === "reorder-production"
+  ) {
+    // Production belongs to a headquarters or a port.
     const hq = producerOf(state, command.playerId, command.headquartersId);
     if (!hq) return;
+
+    if (command.type === "reorder-production") {
+      // Reordering currently applies only to headquarters production.
+      if (hq.kind !== "headquarters") return;
+
+      const index = hq.queue.findIndex(
+        (item) => item.id === command.productionId,
+      );
+      const adjacent = hq.queue.findIndex(
+        (item) => item.id === command.adjacentId,
+      );
+
+      // Recheck adjacency at execution time to reject stale commands.
+      if (
+        index < 1 ||
+        adjacent < 1 ||
+        !(
+          (command.direction === "up" && adjacent === index - 1) ||
+          (command.direction === "down" && adjacent === index + 1)
+        )
+      )
+        return;
+
+      [hq.queue[index], hq.queue[adjacent]] = [
+        hq.queue[adjacent]!,
+        hq.queue[index]!,
+      ];
+      return;
+    }
     if (command.type === "cancel") {
       const index =
         command.productionId === undefined
@@ -133,6 +195,7 @@ export function applyCommand(state: GameState, command: GameCommand): void {
       population +
         countCableCarPassengers(state, command.playerId) +
         countTransportPassengers(state, command.playerId) +
+        countRepairDepotOccupants(state, command.playerId) +
         countGarrisonOccupants(state, command.playerId) +
         queuedUnits(state, command.playerId) >=
         POPULATION_LIMIT
@@ -218,6 +281,14 @@ export function applyCommand(state: GameState, command: GameCommand): void {
         if (DEFINITIONS[entity.kind].behavior === "clear")
           setOrder(entity, {
             type: "clear",
+            tileX: command.tileX,
+            tileY: command.tileY,
+          });
+        break;
+      case "build-pontoon":
+        if (DEFINITIONS[entity.kind].behavior === "bridge")
+          setOrder(entity, {
+            type: "build-pontoon",
             tileX: command.tileX,
             tileY: command.tileY,
           });

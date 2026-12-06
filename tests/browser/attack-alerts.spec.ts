@@ -77,9 +77,7 @@ test("a muted player can find a raided Harvester via the minimap and order a ret
       raid.before.y >= field!.y + field!.height,
   ).toBe(true);
   const status = page.locator("#attack-alert");
-  await expect(status).toHaveText(
-    `Harvester under attack · ${raid.tx + 1}, ${raid.ty + 1}`,
-  );
+  await expect(status).toHaveText("Harvester under attack · north-east of HQ");
   expect(await page.evaluate(() => window.__BAC__!.screenPoint(1))).toEqual(
     raid.hq,
   );

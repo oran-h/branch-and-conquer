@@ -13,7 +13,9 @@ export function withGarrisonPlan(
   owner: PlayerId,
   commands: GameCommand[],
 ): GameCommand[] {
-  if (state.mode || !state.garrisons?.length) return commands;
+  // Strongpoints exist only on the Skirmish battlefield, Sandbox included.
+  if ((state.mode && state.mode !== "sandbox") || !state.garrisons?.length)
+    return commands;
   const plan: GameCommand[] = [];
   const reserved = new Set(
     state.entities

@@ -17,6 +17,7 @@ export function updateDamageStat(selected: Entity[]): void {
   stat.hidden =
     selected.length !== 1 ||
     unit?.owner !== 0 ||
+    unit.kind === "cryo-trooper" ||
     DEFINITIONS[unit.kind].behavior === "intercept";
   if (stat.hidden || !unit) return;
   const damage = weaponDamage(view.state, unit);

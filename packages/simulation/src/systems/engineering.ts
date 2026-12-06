@@ -135,6 +135,9 @@ export function approachCapture(state: GameState, engineer: Entity): void {
     return;
   }
   if (building.health * 2 >= building.maxHealth) return;
-  transferBuilding(state, building, engineer.owner);
+  // A Repair Depot whose vehicle cannot get out yet (#747), or a building
+  // under an Iron Curtain (#810), is not taken: the Engineer waits beside
+  // it, keeping its order, and tries again.
+  if (!transferBuilding(state, building, engineer.owner)) return;
   state.entities = state.entities.filter((e) => e !== engineer);
 }

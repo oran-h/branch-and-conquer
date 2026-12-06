@@ -71,10 +71,12 @@ export function validateDefinitions(
         "defense",
         "beacon",
         "clear",
+        "bridge",
         "intercept",
         "transport",
         "extract",
         "capture",
+        "infiltrate",
       ].includes(definition.behavior)
     )
       throw new Error(`Invalid ${kind} definition`);
@@ -201,9 +203,11 @@ export function validateDefinitions(
         !positiveInteger(definition.directionalArmor.rear))
     )
       throw new Error(`Invalid ${kind}.directionalArmor`);
-    // The Engineer (#142): only an unarmed unit captures buildings.
+    // The Engineer (#142) and the Thief (#830): only an unarmed ground
+    // unit captures buildings or infiltrates them.
     if (
-      definition.behavior === "capture" &&
+      (definition.behavior === "capture" ||
+        definition.behavior === "infiltrate") &&
       (definition.category !== "unit" ||
         weapon ||
         definition.layer === "air" ||

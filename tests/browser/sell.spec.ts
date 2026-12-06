@@ -170,6 +170,16 @@ test("A: selling a stopped, loaded Harvester shows the lost cargo and refunds ex
   expect(await sellBackground(page)).toBe(enabledBackground);
 
   const before = await state(page);
+  // Losing cargo takes a second click (#776): the first only arms the sale.
+  await sell.click();
+  await expect(sell).toHaveClass(/armed/);
+  await expect(page.locator("#sell-label")).toHaveText(
+    "Confirm sell Harvester",
+  );
+  await expect(page.locator("#message")).toHaveText(
+    `Sell Harvester, losing ${cargo} crystals? Click Sell again to confirm at the refund on the button; Escape keeps them.`,
+  );
+  expect((await state(page)).entities.some((e) => e.id === 2)).toBe(true);
   await sell.click();
   await expect
     .poll(async () => (await state(page)).entities.some((e) => e.id === 2))
@@ -276,6 +286,9 @@ test("B: only the Sentinels near the base are sold; a far one alone explains why
     path: `output/playwright/sell-partial-${testInfo.project.name}.png`,
   });
   const before = await state(page);
+  // Two units take a second click (#776).
+  await sell.click();
+  await expect(page.locator("#sell-label")).toHaveText("Confirm sell 2 units");
   await sell.click();
   await expect
     .poll(async () =>
@@ -318,4 +331,214 @@ test("C: the headquarters alone and an empty selection offer no Sell button", as
   const s = await state(page);
   expect(s.entities.filter((e) => e.owner === 0)).toHaveLength(5);
   expect(errors).toEqual([]);
+});
+
+test("D: a group sale asks first, and a changed selection or Escape never sells (#776)", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const sell = page.locator("#sell");
+  const label = page.locator("#sell-label");
+  const alive = async (ids: number[]) =>
+    (await state(page)).entities
+      .filter((e) => ids.includes(e.id))
+      .map((e) => e.id);
+
+  // Two of the three home Sentinels.
+  const first = await point(page, 3);
+  await page.mouse.click(first.x, first.y);
+  const second = await point(page, 4);
+  await page.keyboard.down("Shift");
+  await page.mouse.click(second.x, second.y);
+  await page.keyboard.up("Shift");
+  await expect.poll(() => selected(page)).toEqual([3, 4]);
+  await expect(label).toHaveText("Sell 2 units");
+
+  // Escape cancels the armed sale and keeps the selection.
+  await sell.click();
+  await expect(sell).toHaveClass(/armed/);
+  await expect(label).toHaveText("Confirm sell 2 units");
+  await page.keyboard.press("Escape");
+  await expect(sell).not.toHaveClass(/armed/);
+  await expect(label).toHaveText("Sell 2 units");
+  await expect(page.locator("#message")).toHaveText("Sale cancelled.");
+  await expect.poll(() => selected(page)).toEqual([3, 4]);
+
+  // The second click of a double-click is part of the first gesture.
+  await sell.dblclick();
+  await expect(label).toHaveText("Confirm sell 2 units");
+  expect(await alive([3, 4, 5])).toEqual([3, 4, 5]);
+
+  // The selection grows before the confirming click: it shows the new sale
+  // and asks again instead of selling the third Sentinel unseen.
+  await page.getByRole("button", { name: /Select combat units/ }).click();
+  await expect.poll(() => selected(page)).toEqual([3, 4, 5]);
+  await expect(label).toHaveText("Sell 3 units");
+  await sell.click();
+  await expect(label).toHaveText("Confirm sell 3 units");
+  expect(await alive([3, 4, 5])).toEqual([3, 4, 5]);
+  await sell.click();
+  await expect.poll(() => alive([3, 4, 5])).toEqual([]);
+  await expect(page.locator("#message")).toHaveText(
+    "Sold 3 units for 135 credits.",
+  );
+  expect(errors).toEqual([]);
+});
+
+test("E: selling one entity without cargo is still a single click (#776)", async ({
+  page,
+}) => {
+  const sell = page.locator("#sell");
+  const sentinel = await point(page, 4);
+  await page.mouse.click(sentinel.x, sentinel.y);
+  await expect(page.locator("#sell-label")).toHaveText("Sell Sentinel");
+  await sell.click();
+  await expect
+    .poll(async () => (await state(page)).entities.some((e) => e.id === 4))
+    .toBe(false);
+  await expect(page.locator("#message")).toHaveText(
+    "Sold Sentinel for 45 credits.",
+  );
+});
+
+for (const repeat of [false, true])
+  test(`F: a unit lost between the clicks asks again${repeat ? ", in one double-click" : ""} (#796 review)`, async ({
+    page,
+  }) => {
+    test.setTimeout(120000);
+    const sell = page.locator("#sell");
+    const label = page.locator("#sell-label");
+    const alive = async () =>
+      (await state(page)).entities.some((e) => e.id === 4);
+    const first = await point(page, 3);
+    await page.mouse.click(first.x, first.y);
+    const second = await point(page, 4);
+    await page.keyboard.down("Shift");
+    await page.mouse.click(second.x, second.y);
+    await page.keyboard.up("Shift");
+    await expect(label).toHaveText("Sell 2 units");
+    await sell.click();
+    await expect(label).toHaveText("Confirm sell 2 units");
+
+    // Sentinel 3 dies; the game drops it from the selection by itself.
+    await page.evaluate(async () => {
+      const path = "/src/game/session.ts";
+      const { view } = await import(/* @vite-ignore */ path);
+      view.state.entities.find((e: { id: number }) => e.id === 3).health = 0;
+      window.__BAC__!.advance(1);
+    });
+    await expect.poll(() => selected(page)).toEqual([4]);
+    await expect(label).toHaveText("Sell Sentinel");
+    await expect(sell).not.toHaveClass(/armed/);
+
+    await sell.hover();
+    await page.mouse.down({ clickCount: repeat ? 2 : 1 });
+    await page.mouse.up({ clickCount: repeat ? 2 : 1 });
+    if (repeat) {
+      await expect(label).toHaveText("Sell Sentinel");
+    } else {
+      await expect(label).toHaveText("Confirm sell Sentinel");
+    }
+    await page.waitForTimeout(300);
+    expect(await alive()).toBe(true);
+  });
+
+test("G: one held Enter arms a group sale but never confirms it (#796 review)", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: /Select combat units/ }).click();
+  await expect(page.locator("#sell-label")).toHaveText("Sell 3 units");
+  await page.locator("#sell").focus();
+  for (let i = 0; i < 5; i++) await page.keyboard.down("Enter");
+  await expect(page.locator("#sell-label")).toHaveText("Confirm sell 3 units");
+  await page.waitForTimeout(300);
+  await page.keyboard.up("Enter");
+  expect(
+    (await state(page)).entities.filter((e) => [3, 4, 5].includes(e.id)),
+  ).toHaveLength(3);
+});
+
+test("H: a group sale under fire stays ready and sells at the live refund (#796 review)", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  const sell = page.locator("#sell");
+  const label = page.locator("#sell-label");
+  await page.getByRole("button", { name: /Select combat units/ }).click();
+  await expect(label).toHaveText("Sell 3 units");
+  await expect(page.locator("#sell-refund")).toHaveText("◆ 135");
+  await sell.click();
+  await expect(label).toHaveText("Confirm sell 3 units");
+  const status = (await page.locator("#message").textContent())!;
+
+  // Light, steady fire: the button keeps asking for the confirm, with the
+  // current refund, on every frame, and nothing is announced again.
+  const frames = await page.evaluate(async () => {
+    const path = "/src/game/session.ts";
+    const { view } = await import(/* @vite-ignore */ path);
+    const seen: { label: string; refund: number; armed: boolean }[] = [];
+    for (let i = 0; i < 6; i++) {
+      view.state.entities.find((e: { id: number }) => e.id === 3).health -= 8;
+      window.__BAC__!.advance(1);
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      );
+      const button = document.querySelector("#sell")!;
+      seen.push({
+        label: document.querySelector("#sell-label")!.textContent!,
+        refund: Number(
+          document.querySelector("#sell-refund")!.textContent!.slice(2),
+        ),
+        armed: button.classList.contains("armed"),
+      });
+    }
+    return seen;
+  });
+  expect(new Set(frames.map((f) => f.label))).toEqual(
+    new Set(["Confirm sell 3 units"]),
+  );
+  expect(frames.every((f) => f.armed)).toBe(true);
+  expect(frames.at(-1)!.refund).toBeLessThan(frames[0]!.refund);
+  expect(frames[0]!.refund).toBeLessThan(135);
+  await expect(page.locator("#message")).toHaveText(status);
+
+  const before = await state(page);
+  await sell.click();
+  await expect
+    .poll(async () =>
+      (await state(page)).entities.some((e) => [3, 4, 5].includes(e.id)),
+    )
+    .toBe(false);
+  const after = await state(page);
+  const net = (s: typeof after) => s.players[0].credits - s.players[0].gathered;
+  expect(net(after) - net(before)).toBe(frames.at(-1)!.refund);
+  await expect(page.locator("#message")).toHaveText(
+    `Sold 3 units for ${frames.at(-1)!.refund} credits.`,
+  );
+});
+
+test("I: an armed sale drops after five seconds and when paused (#796 review)", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  const sell = page.locator("#sell");
+  const label = page.locator("#sell-label");
+  await page.getByRole("button", { name: /Select combat units/ }).click();
+  await sell.click();
+  await expect(label).toHaveText("Confirm sell 3 units");
+  await page.evaluate(() => window.__BAC__!.advance(101));
+  await expect(label).toHaveText("Sell 3 units");
+  await sell.click();
+  await expect(label).toHaveText("Confirm sell 3 units");
+  await page.keyboard.press("Space");
+  await expect(page.locator("#paused-banner")).toBeVisible();
+  await expect(label).toHaveText("Sell 3 units");
+  await page.keyboard.press("Space");
+  await expect(page.locator("#paused-banner")).toBeHidden();
+  await expect(label).toHaveText("Sell 3 units");
+  expect(
+    (await state(page)).entities.filter((e) => [3, 4, 5].includes(e.id)),
+  ).toHaveLength(3);
 });

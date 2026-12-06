@@ -71,6 +71,8 @@ export function approachTransport(state: GameState, unit: Entity): void {
     setOrder(unit, { type: "idle" });
     releasePin(state, unit);
     delete unit.burn;
+    // Boarding leaves the field, and its Iron Curtain with it (#810).
+    delete unit.ironCurtain;
     (transport.passengers ??= []).push(unit);
     state.entities = state.entities.filter((e) => e !== unit);
     return;
@@ -87,7 +89,15 @@ const UNLOAD_STEPS = [
   [0, 1],
 ] as const;
 
-function pointFree(state: GameState, point: Point, unit: Entity): boolean {
+/**
+ * Whether `unit` could stand at `point` without overlapping a ground unit of
+ * its domain. A Repair Depot checks its exits with it too (#747).
+ */
+export function pointFree(
+  state: GameState,
+  point: Point,
+  unit: Entity,
+): boolean {
   return !state.entities.some(
     (other) =>
       other.id !== unit.id &&

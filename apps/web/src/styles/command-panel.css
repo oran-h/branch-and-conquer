@@ -45,14 +45,16 @@
   color: #b7c6ad;
 }
 .selection-panel {
-  flex: 0 1 auto;
-  min-height: 0;
+  /* Primary orders stay fully visible; production shrinks first instead of
+     clipping More orders. selection-card-height.ts still publishes the floor
+     for empty/HQ states (#861 / #939). */
+  flex: 0 0 auto;
+  min-height: var(--selection-card-min, 0px);
   display: flex;
   flex-direction: column;
-  overflow-y: auto;
-  scrollbar-width: thin;
+  overflow: visible;
   margin-top: 6px;
-  padding: 8px;
+  padding: 0 8px 8px;
   border: 1px solid #4a5546;
   border-radius: 4px;
   background: linear-gradient(180deg, #232922 0%, #171b16 100%);
@@ -60,10 +62,57 @@
     inset 0 1px 0 #ffffff14,
     0 2px 6px #00000059;
 }
-.selection-panel > :not(.order-actions) {
+.sidebar .selection-panel:not(.is-empty) {
+  /* Never shrink below the measured content height (hero + primary orders). */
+  flex: 0 0 auto;
+  min-height: max(var(--selection-card-min, 0px), 84px);
+  height: fit-content;
+}
+.sidebar .selection-panel.is-empty {
+  padding: 5px 8px;
+}
+.sidebar .selection-panel.is-empty .selection-hero {
+  position: static;
+  padding: 0;
+  background: none;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+.sidebar .selection-panel.is-empty .portrait-wrap,
+.sidebar .selection-panel.is-empty .health-track,
+.sidebar .selection-panel.is-empty #health-value,
+.sidebar .selection-panel.is-empty #selection-description,
+.sidebar .selection-panel.is-empty .order-actions {
+  display: none;
+}
+.sidebar .selection-panel.is-empty .selection-info {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sidebar .selection-panel.is-empty .selection-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: flex-start;
+  gap: 6px;
+}
+.sidebar .selection-panel.is-empty .selection-title h1 {
+  font-size: 14px;
+  line-height: 1.1;
+}
+.sidebar .selection-panel.is-empty .selection-health {
+  flex-shrink: 0;
+  letter-spacing: 0.7px;
+  color: #8ea386;
+}
+.selection-panel > * {
   flex-shrink: 0;
 }
 .selection-hero {
+  position: relative;
+  padding: 8px 0 4px;
+  background: linear-gradient(180deg, #232922 0%, #1f251e 100%);
   display: grid;
   grid-template-columns: 76px minmax(0, 1fr);
   gap: 10px;
@@ -104,19 +153,13 @@
   height: 76px;
   position: relative;
   margin-top: 0;
-  border: 2px solid #5a6754;
+  border: 1px solid #586853;
+  border-top: 2px solid #869c7c;
   border-radius: 4px;
-  background:
-    radial-gradient(circle at 50% 55%, #3d523d 0%, #161d16 78%),
-    repeating-linear-gradient(
-      0deg,
-      transparent,
-      transparent 15px,
-      #ffffff05 16px
-    );
+  background: radial-gradient(circle at 50% 38%, #435c40 0%, #161d15 80%);
   box-shadow:
-    inset 0 0 10px #000a,
-    0 1px 0 #ffffff14;
+    inset 0 1px 0 #ffffff1a,
+    0 2px 5px #00000080;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -127,6 +170,7 @@
   width: 70px;
   height: 70px;
   object-fit: contain;
+  filter: drop-shadow(0 3px 5px #000000cc);
 }
 .portrait-team {
   position: absolute;
@@ -224,7 +268,7 @@
   background: #5bc0eb;
 }
 .selection-damage {
-  margin-top: 4px;
+  margin-top: 1px;
 }
 .selection-classes {
   margin-top: 3px;
@@ -232,13 +276,108 @@
 .order-actions {
   flex: 0 1 auto;
   min-height: 24px;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  flex-direction: column;
   gap: 5px;
-  margin: 7px 0 0;
-  max-height: 152px;
-  overflow-y: auto;
-  scrollbar-width: thin;
+  margin: 4px 0 0;
+}
+.more-orders-toggle {
+  width: 100%;
+  margin: 0;
+  padding: 7px 10px;
+  border: 1px solid #52604e;
+  border-top-color: #6f8468;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #2a352c, #1a221c);
+  box-shadow:
+    inset 0 1px 0 #ffffff14,
+    0 1px 3px #00000055;
+  font:
+    700 12px/1.1 "Barlow Condensed",
+    Arial,
+    sans-serif;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: #b7c9aa;
+}
+.more-orders-toggle:hover:not(:disabled),
+.more-orders-toggle:focus-visible:not(:disabled) {
+  border-color: #6cf536;
+  color: #e8f6d8;
+}
+.more-orders-toggle[aria-expanded="true"] {
+  border-color: #6cf53688;
+  color: #e4f7c8;
+  background: linear-gradient(180deg, #314336, #1f2a21);
+}
+.more-orders-panel {
+  flex: 0 0 auto;
+  margin-top: 6px;
+  padding: 8px;
+  border: 1px solid #4a5546;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #1f261f 0%, #121712 100%);
+  box-shadow:
+    inset 0 1px 0 #ffffff12,
+    0 2px 8px #00000066;
+}
+.more-orders-panel[hidden] {
+  display: none;
+}
+.more-orders-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 7px;
+  font-family: "Barlow Condensed", Arial, sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1.1px;
+  text-transform: uppercase;
+  color: #a5b69a;
+}
+.more-orders-heading .icon-button {
+  width: 24px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+  font-size: 14px;
+}
+.more-orders-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid #485444;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #151914 0%, #0f130e 100%);
+  box-shadow: inset 0 2px 6px #00000080;
+}
+.primary-unit-orders .order-tile,
+.more-orders-grid .order-tile {
+  height: 58px;
+}
+.primary-unit-orders .order-tile .unit-symbol,
+.more-orders-grid .order-tile .unit-symbol {
+  inset: 1px 1px 14px 1px;
+}
+.primary-unit-orders .order-tile strong,
+.more-orders-grid .order-tile strong {
+  padding-top: 6px;
+  min-height: 1.55em;
+  font-size: 11.5px;
+}
+.primary-unit-orders .order-tile .unit-meta,
+.more-orders-grid .order-tile .unit-meta {
+  padding-block: 1px 2px;
+}
+.primary-unit-orders .order-tile .unit-time,
+.more-orders-grid .order-tile .unit-time {
+  font-size: 10px;
+}
+.more-orders-grid .order-tile[hidden] {
+  display: none;
 }
 #scattered-airstrike-actions {
   grid-column: 1 / -1;
@@ -257,7 +396,7 @@
 .order-actions:empty {
   margin: 0;
 }
-.order-actions button,
+.order-actions > button:not(.production-button),
 #scattered-airstrike-actions button {
   display: flex;
   align-items: center;
@@ -270,55 +409,74 @@
   font-size: 11.5px;
   font-weight: 600;
 }
+#sniper-priority-control:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 2px 4px;
+  background: var(--surface-card);
+  border: 1px solid var(--border-panel);
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  font-weight: 600;
+}
+#sniper-priority {
+  color-scheme: dark;
+  color: inherit;
+  background: var(--surface-recessed);
+  border: 1px solid var(--border-panel);
+  border-radius: var(--radius-sm);
+  padding: 4px 6px;
+  font: inherit;
+}
+#sniper-priority:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+#sniper-priority:disabled {
+  opacity: 0.55;
+}
+/* Keep the retreat alongside Attack move and Patrol in the first visible
+   action row, even when the selection card can only show that row. */
+.primary-unit-orders {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
 #hold-position.active {
   border-color: #e4b856;
-  background: linear-gradient(#4c3e20, #382c16);
+  background: radial-gradient(circle at 50% 38%, #6a5428 0%, #2a2212 80%);
   color: #ffe8a8;
+  box-shadow:
+    0 0 10px #e4b85659,
+    inset 0 1px 0 #ffe8a859;
 }
 #hold-position.partial {
   border-color: #c29d4c;
-  background: linear-gradient(#3c3b2a, #2b2c22);
+  background: radial-gradient(circle at 50% 38%, #4c4630 0%, #242418 80%);
   color: #f0dfa8;
-}
-#deploy-line {
-  grid-column: 1 / -1;
 }
 #deploy-line.active {
   border-color: #a7cf7a;
-  background: linear-gradient(#2d4834, #203426);
+  background: radial-gradient(circle at 50% 38%, #3d6044 0%, #1a281c 80%);
   color: #e4f7c8;
+  box-shadow:
+    0 0 10px #a7cf7a59,
+    inset 0 1px 0 #e4f7c859;
 }
-.order-actions #call-storm,
-.order-actions #cancel-build,
-.order-actions #repair,
-.order-actions #return-cargo,
-.order-actions #clear-obstacle,
-.order-actions #sell {
-  grid-column: 1 / -1;
+.more-orders-grid #build-pontoon {
+  order: -1;
 }
-.order-actions .unit-upgrade {
-  grid-column: 1 / -1;
-  flex-wrap: wrap;
+.more-orders-grid .unit-upgrade {
   border-color: #a8892f;
-  background: linear-gradient(#3f3a22, #2f2c1c);
+  border-top-color: #d4b45a;
+  background: radial-gradient(circle at 50% 38%, #5a4e28 0%, #1f1c12 80%);
 }
-.order-actions .unit-upgrade:disabled {
-  background: #202d2f;
+.more-orders-grid .unit-upgrade:disabled {
+  background: radial-gradient(circle at 50% 38%, #3a3f38 0%, #1a1f1a 80%);
   border-color: #485758;
-}
-.unit-upgrade-cost {
-  margin-left: auto;
-  padding-left: 8px;
-  white-space: nowrap;
-}
-.unit-upgrade-note {
-  flex-basis: 100%;
-  min-width: 0;
-  margin-top: 3px;
-  font-size: 11px;
-  font-weight: 500;
-  text-align: left;
-  color: #b9c8bd;
 }
 #strike-drone .drone-stock {
   width: 100%;
@@ -361,40 +519,32 @@
     transition: none;
   }
 }
-.order-actions #sell {
-  flex-wrap: wrap;
+.more-orders-grid #sell {
   border-color: #8a6a3e;
-  background: linear-gradient(#45392b, #332a20);
-}
-#sell-refund {
-  margin-left: auto;
-  padding-left: 8px;
-  white-space: nowrap;
+  border-top-color: #c49a5a;
+  background: radial-gradient(circle at 50% 38%, #5a4630 0%, #221a14 80%);
 }
 #sell-cargo {
-  flex-basis: 100%;
-  margin-top: 3px;
-  text-align: left;
   color: #f0b46a;
-  font-weight: 500;
 }
-.order-actions #sell:disabled {
-  background: #202d2f;
+/* Armed for a costly sale (#776): the second click sells. */
+.more-orders-grid #sell.armed {
+  border-color: #ff9a5c;
+  background: radial-gradient(circle at 50% 38%, #9a4a26 0%, #4a2214 80%);
+  color: #fff4ee;
+  box-shadow:
+    0 0 10px #ff9a5c66,
+    inset 0 1px 0 #ffd2b059;
+}
+.more-orders-grid #sell:disabled {
+  background: radial-gradient(circle at 50% 38%, #3a3f38 0%, #1a1f1a 80%);
   border-color: #485758;
 }
-#sell-reason {
-  flex-basis: 100%;
-  min-width: 0;
-  margin-top: 3px;
-  text-align: left;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  color: #adbcb6;
-  font-weight: 500;
-}
 .production-panel {
-  /* Reserve the fixed roster and the queue before shrinking unit actions. */
-  flex: 1 0 auto;
+  /* Unit actions in the selection card shrink first. Once the card is down to
+     its top row, this panel gives way: the queue's spare room, then the grid
+     down to one row of tiles, then the item details (#861). */
+  flex: 1 1 auto;
   min-height: 0;
   overflow: hidden;
   display: flex;
@@ -460,13 +610,41 @@
   font-size: 9.5px;
   color: #9cb092;
 }
+.section-heading .production-active-tab {
+  margin-right: auto;
+  padding: 1px 6px;
+  border-radius: 3px;
+  border: 1px solid #49663c;
+  background: #1a2916;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+  color: #98ff6e;
+}
 .production-groups {
-  flex: 0 0 auto;
-  min-height: 0;
+  flex: 0 1 auto;
+  /* The tab row and one whole row of tiles always stay (#861): a 34px tab,
+     the 4px gap, a 92px tile and the grid's 6px padding and 1px border. */
+  min-height: 144px;
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   grid-template-rows: auto minmax(0, 1fr);
   gap: 4px;
+}
+/* No tab body is showing (More orders is open): only the tab row remains, so
+   drop the floor that reserves a whole row of tiles below it. */
+.production-groups[data-collapsed] {
+  min-height: 0;
+}
+/* The panel is then just its heading and tab row: it keeps that height instead
+   of being squeezed under the tray, and the queue and item details wait. */
+.production-panel:has(.production-groups[data-collapsed]) {
+  flex: 0 0 auto;
+}
+.production-panel:has(.production-groups[data-collapsed])
+  :is(.queue-heading, .queue, .production-detail) {
+  display: none;
 }
 .production-group {
   display: contents;
@@ -477,19 +655,19 @@
 .production-group-toggle {
   grid-row: 1;
   min-width: 0;
-  height: 34px;
+  height: 40px;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 0;
   padding: 4px 2px;
-  border: 1px solid #4d5949;
+  border: 1px solid #596954;
   border-radius: 4px;
-  background: linear-gradient(180deg, #2b3329 0%, #1a1f19 100%);
-  color: #c7d4be;
+  background: linear-gradient(180deg, #2d362b 0%, #1b211a 100%);
+  color: #d6e4ce;
   cursor: pointer;
   box-shadow:
-    inset 0 1px 0 #ffffff14,
+    inset 0 1px 0 #ffffff18,
     0 1px 3px #00000066;
 }
 .production-group-label {
@@ -558,14 +736,14 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 15px;
-  height: 15px;
-  color: #a9c49b;
+  width: 19px;
+  height: 19px;
+  color: #c7dbb9;
   flex-shrink: 0;
 }
 .production-group-icon svg {
-  width: 15px;
-  height: 15px;
+  width: 19px;
+  height: 19px;
   display: block;
 }
 .production-group-toggle[aria-expanded="true"] .production-group-icon {
@@ -600,6 +778,8 @@
   grid-row: 2;
   min-height: 0;
   height: 204px;
+  /* Fewer rows show, and the rest scroll, when the panel is short (#861). */
+  max-height: 100%;
   overflow-y: auto;
   scrollbar-width: thin;
   align-content: start;
@@ -708,18 +888,20 @@
   clip-path: inset(50%);
 }
 .production-detail {
-  flex-shrink: 0;
+  /* Gives up its third and later lines last of all, keeping two (#861). */
+  flex-shrink: 1;
+  min-height: calc(2.6em + 10px);
   margin: 5px 0 0;
   padding: 4px 7px;
   border: 1px solid #3c4639;
   border-radius: 3px;
   background: #121612cc;
-  /* Long descriptions and credit hints scroll without moving the queue. */
+  /* Keep the queue stable while longer descriptions scroll internally. */
   height: 4.8em;
   overflow-y: auto;
   scrollbar-width: thin;
   font-size: 10.5px;
-  line-height: 1.3;
+  line-height: 1.25;
   color: #adbca6;
 }
 .production-detail strong {
@@ -789,13 +971,15 @@
   color: #a6b89b;
 }
 .queue {
-  /* The queue's spare reservation gives way before the production grid, so
-     the grid keeps whole rows (cost and time visible); 48px always stays (#663). */
-  flex: 1 100 60px;
+  flex: 0 1 auto;
   min-height: 48px;
+  max-height: 92px;
   margin-top: 4px;
   overflow-y: auto;
   scrollbar-width: thin;
+}
+.sidebar .queue.is-empty {
+  display: none;
 }
 .empty-queue {
   font-size: 10px;
@@ -807,7 +991,9 @@
 .queue-item {
   position: relative;
   display: grid;
-  grid-template-columns: auto 20px minmax(0, 1fr) 56px auto 20px;
+  grid-template-columns:
+    auto 20px minmax(0, 1fr) var(--queue-actions-width, 56px)
+    auto 20px;
   gap: 5px;
   align-items: center;
   padding: 3px 6px;
@@ -839,12 +1025,73 @@
 .queue-item strong {
   grid-column: 3;
   grid-row: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
   font-weight: 600;
   color: #eef5e8;
+  z-index: 1;
+}
+.queue-item strong > span:first-child {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  z-index: 1;
+}
+.queue-quantity {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.queue-item .queue-order-actions:not([hidden]) {
+  display: flex;
+  gap: 3px;
+  grid-column: 4;
+  grid-row: 1;
+}
+.queue-item:has(.queue-order-actions:not([hidden])) {
+  --queue-actions-width: 62px;
+}
+.queue-item:has(.queue-order-actions:not([hidden])) > div {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  grid-column: 1 / -1;
+}
+.queue-view-toggle {
+  margin-inline: auto 6px;
+  padding: 2px 5px;
+  border: 1px solid var(--border-panel);
+  border-radius: var(--radius-sm);
+  background: var(--surface-card);
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+.queue-view-toggle[aria-pressed="true"],
+.queue-view-toggle:hover {
+  border-color: var(--accent);
+}
+.queue-view-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.queue-order-actions button {
+  min-width: 26px;
+  min-height: 24px;
+  padding: 0;
+  border: 1px solid #648488;
+  background: #17291b;
+  color: #c3d78e;
+  cursor: pointer;
+}
+.queue-order-actions button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.queue-order-actions button:focus-visible {
+  outline: 2px solid #d3e7b6;
+  outline-offset: 1px;
 }
 .queue-item > div {
   grid-column: 4;
@@ -903,6 +1150,13 @@
   color: #6f7f68;
   font-style: italic;
 }
+/* A remembered value (#765) is muted so it does not read as live health. */
+.enemy-hq[data-status="last-seen"] .enemy-hq-row span:last-child {
+  color: #8ea081;
+}
+.enemy-hq[data-status="last-seen"] .enemy-hq-track > span {
+  opacity: 0.55;
+}
 .enemy-hq-track {
   margin-top: 4px;
   height: 3px;
@@ -923,22 +1177,61 @@
     transition: none;
   }
 }
+.army-actions-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) 28px;
+  gap: 5px;
+  flex-shrink: 0;
+  margin: 4px 0 6px;
+  position: relative;
+}
 .army-button {
   width: 100%;
+  min-width: 0;
   flex-shrink: 0;
-  margin-top: 4px;
-  margin-bottom: 6px;
+  margin: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 6px 10px;
+  gap: 4px;
+  padding: 5px 7px;
   border: 1px solid #576852;
   background: linear-gradient(180deg, #2b3529 0%, #1b221a 100%);
   box-shadow: inset 0 1px 0 #ffffff14;
   border-radius: 3px;
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 600;
   color: #d4e0c8;
+  white-space: nowrap;
+}
+#quick-select-options > summary {
+  list-style: none;
+  justify-content: center;
+  cursor: pointer;
+}
+#quick-select-options > summary::-webkit-details-marker {
+  display: none;
+}
+#quick-select-options > summary::before {
+  content: "";
+  width: 0;
+  height: 0;
+  flex: 0 0 auto;
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  border-left: 5px solid currentColor;
+}
+#quick-select-options[open] > summary::before {
+  transform: rotate(90deg);
+}
+#quick-select-options > button {
+  position: absolute;
+  z-index: 5;
+  right: 0;
+  bottom: calc(100% + 4px);
+  width: max-content;
+  max-width: 100%;
+  box-shadow: 0 4px 12px #000a;
 }
 .army-button > span {
   color: var(--accent);
@@ -966,14 +1259,40 @@
   object-fit: contain;
   filter: drop-shadow(0 3px 5px #000000cc);
 }
-.sidebar button:focus-visible {
+.sidebar button:focus-visible,
+.sidebar #quick-select-options > summary:focus-visible {
   outline: 3px solid #a9e7ef;
   outline-offset: 2px;
 }
-.order-actions button.active {
+.order-actions > button:not(.production-button).active {
   border-color: #91d0d7;
   box-shadow: inset 3px 0 #91d0d7;
   color: #c3f5fb;
+}
+.primary-unit-orders .order-tile.active,
+.more-orders-grid .order-tile.active {
+  border-color: #6cf536;
+  background: radial-gradient(circle at 50% 38%, #4f7048 0%, #1c2819 80%);
+  box-shadow:
+    0 0 10px #58e82a59,
+    inset 0 1px 0 #b4ff9959;
+  color: #e8f6d8;
+}
+#attack-move.active {
+  border-color: #ff9a5c;
+  background: radial-gradient(circle at 50% 38%, #6a3a28 0%, #241610 80%);
+  box-shadow:
+    0 0 10px #ff9a5c59,
+    inset 0 1px 0 #ffd2b059;
+  color: #ffe8d8;
+}
+#patrol.active {
+  border-color: #7dffea;
+  background: radial-gradient(circle at 50% 38%, #2a4a58 0%, #121c24 80%);
+  box-shadow:
+    0 0 10px #7dffea59,
+    inset 0 1px 0 #cfe7f259;
+  color: #dff8ff;
 }
 .sidebar button:disabled {
   opacity: 1;
@@ -1078,18 +1397,15 @@
   }
 }
 
-/* Camouflage (#321): full-width Sentinel action with the side's leaf stock. */
-#camouflage {
-  grid-column: 1 / -1;
-}
+/* Camouflage (#321): leaf stock rides in the tile footer beside Hide. */
 #camouflage-stock {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   color: #8fc46a;
   font-variant-numeric: tabular-nums;
 }
 .camouflage-icon {
-  width: 13px;
-  height: 13px;
+  width: 12px;
+  height: 12px;
 }

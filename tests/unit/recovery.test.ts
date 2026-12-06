@@ -9,9 +9,14 @@ import {
   RECOVERY_INTERVAL,
   RECOVERY_KEY,
   RecoveryCheckpoint,
+  recoverableCheckpoint,
   recoveryEntry,
 } from "../../apps/web/src/recovery/checkpoint";
-import { SAVE_KEY, type SaveStore } from "../../apps/web/src/saved-game";
+import {
+  SAVE_BEHAVIOR_VERSION,
+  SAVE_KEY,
+  type SaveStore,
+} from "../../apps/web/src/saved-game";
 
 function fixture() {
   const slots = new Map<string, string>([
@@ -191,8 +196,10 @@ test("bad/incompatible recovery is refused intact, and cancelled asynchronous ac
   manager.update(state, true);
   manager.leave();
   const entry = recoveryEntry(f.slots.get(RECOVERY_KEY)!)!;
+  const validSave = JSON.parse(entry.save) as Record<string, unknown>;
+  expect(validSave.behaviorVersion).toBe(SAVE_BEHAVIOR_VERSION);
   entry.save = JSON.stringify({
-    ...JSON.parse(entry.save),
+    ...validSave,
     rules: "different",
   });
   const incompatible = JSON.stringify(entry);
@@ -202,6 +209,29 @@ test("bad/incompatible recovery is refused intact, and cancelled asynchronous ac
     reason: expect.stringContaining("different game rules"),
   });
   expect(f.slots.get(RECOVERY_KEY)).toBe(incompatible);
+
+  // Behavior-only prior/mismatched envelopes keep the stored checkpoint intact
+  // and refuse with a version explanation rather than calling it damaged (#850).
+  const unversionedSave = { ...validSave };
+  delete unversionedSave.behaviorVersion;
+  for (const outdatedSave of [
+    unversionedSave,
+    { ...validSave, behaviorVersion: SAVE_BEHAVIOR_VERSION + 1 },
+  ]) {
+    const outdated = JSON.stringify({
+      ...entry,
+      save: JSON.stringify(outdatedSave),
+    });
+    f.slots.set(RECOVERY_KEY, outdated);
+    expect(recoverableCheckpoint(outdated)).toBeNull();
+    const res = await manager.recover();
+    expect(res.ok).toBe(false);
+    if (res.ok) throw new Error("Expected behavior version refusal");
+    expect(res.reason).toContain("version");
+    expect(res.reason).not.toContain("damaged");
+    expect(manager.active).toBe(false);
+    expect(f.slots.get(RECOVERY_KEY)).toBe(outdated);
+  }
 
   const release = vi.fn();
   let acquired!: (release: () => void) => void;

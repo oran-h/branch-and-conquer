@@ -69,3 +69,44 @@
     transition: none;
   }
 }
+/* The once-only keyboard hint (#788): beside the divider, over the edge of
+   the battlefield, so it never covers production tiles or camera controls.
+   It ignores the pointer, so it never blocks a drag or a map click. */
+.sidebar-divider-hint {
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 8px);
+  z-index: 1;
+  transform: translateY(-50%);
+  width: max-content;
+  max-width: 220px;
+  padding: 6px 10px;
+  color: #dbe6d7;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+  background: #1a2820;
+  border: 1px solid #9eff7566;
+  border-right: 3px solid #9eff75;
+  border-radius: 3px;
+  box-shadow: 0 6px 18px #0009;
+  pointer-events: none;
+  animation: sidebar-divider-hint-in 0.18s ease-out;
+}
+.sidebar-divider-hint[hidden] {
+  display: none;
+}
+.sidebar-divider-hint kbd {
+  margin: 0 1px;
+}
+@keyframes sidebar-divider-hint-in {
+  from {
+    opacity: 0;
+    transform: translate(6px, -50%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-divider-hint {
+    animation: none;
+  }
+}

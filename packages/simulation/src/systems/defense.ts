@@ -7,7 +7,8 @@ import { attackGarrison, nearestEnemyGarrison } from "../garrisons/combat";
 
 /**
  * Stationary defenses: inactive while under construction, then fire at the
- * nearest enemy in range. They never move or pursue.
+ * nearest legal enemy in range. Sniper Towers may prefer an armor class,
+ * falling back to nearest. Defenses never move or pursue.
  */
 export function updateDefense(
   state: GameState,
@@ -21,7 +22,14 @@ export function updateDefense(
   const weapon = DEFINITIONS[building.kind].weapon;
   const weaponState = building.weapon;
   if (!weapon || !weaponState) return;
-  const target = nearestEnemy(state, building, weapon.range);
+  const target = nearestEnemy(
+    state,
+    building,
+    weapon.range,
+    building.kind === "sniper-tower"
+      ? building.sniperTargetPriority
+      : undefined,
+  );
   if (!target) {
     const shell = nearestEnemyGarrison(state, building, weapon.range);
     if (shell) attackGarrison(state, building, shell, observer);

@@ -1,3 +1,4 @@
+import { isFrozen } from "./pin";
 import {
   TILE,
   type CommandResult,
@@ -23,6 +24,7 @@ import {
   tileOf,
 } from "../buildings/occupancy";
 import { keepsMapConnected } from "../buildings/placement";
+import { garrisonAt } from "../garrisons/state";
 
 export function isInfantry(kind: EntityKind): boolean {
   return kind === "soldier" || kind === "shielded-sentinel" || kind === "medic";
@@ -69,8 +71,25 @@ export function isEntrenched(
   return canEnterTrench(state, entity, tileX, tileY);
 }
 
-/** Stable ground and footprint requirements shared by digging and snapshot restore. */
+/** New digging must also avoid the footprint of an intact strongpoint. */
 export function trenchSiteCheck(
+  state: Readonly<GameState>,
+  x: number,
+  y: number,
+): CommandResult {
+  const storedSite = storedTrenchSiteCheck(state, x, y);
+  if (!storedSite.ok) return storedSite;
+  if (garrisonAt(state, x, y))
+    return { ok: false, reason: "A building is in the way." };
+  return storedSite;
+}
+
+/**
+ * Preserve formerly legal strongpoint-overlapping trenches in saved games
+ * (#818), including their paid cost and slot. Loading neither deletes nor
+ * refunds them. Terrain, ordinary buildings and HQ exits remain validated.
+ */
+export function storedTrenchSiteCheck(
   state: Readonly<GameState>,
   x: number,
   y: number,
@@ -98,6 +117,7 @@ function findSentinel(
   return state.entities.find(
     (e) =>
       e.id === sentinelId &&
+      !isFrozen(state, e) &&
       e.owner === owner &&
       (e.kind === "soldier" || e.kind === "shielded-sentinel") &&
       e.health > 0 &&

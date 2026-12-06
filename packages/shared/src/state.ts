@@ -3,9 +3,11 @@ import type { PlayerId, Point, Battlefield } from "./world";
 import type { Entity, EntityKind, UnitKind } from "./entities";
 import type { GameCommand } from "./commands";
 import type { TunnelConnection } from "./tunnels";
+import type { PontoonBridge } from "./pontoons";
 
 /** How a match is played; a skirmish is the default. */
-export type GameMode = "skirmish" | "survival" | "naval" | "laboratory";
+export type GameMode =
+  "skirmish" | "survival" | "naval" | "laboratory" | "sandbox";
 
 /** One-time research a player can buy at its headquarters. */
 export type UpgradeKind =
@@ -68,9 +70,18 @@ export type BattleEvent = {
       receiverKind?: EntityKind;
     }
   | {
+      /**
+       * A Thief (#830) took `amount` credits from the Refinery at `to`.
+       * `owner` is the Thief's side; the victim is the other player.
+       */
+      type: "credits-stolen";
+      amount: number;
+    }
+  | {
       type:
         | "ambush-triggered"
         | "shot"
+        | "freeze-launch"
         | "destroyed"
         | "crushed"
         | "produced"
@@ -92,7 +103,11 @@ export type BattleEvent = {
         | "airstrike-intercepted"
         | "base-blast"
         | "clear-unreachable"
-        | "obstacle-cleared";
+        | "obstacle-cleared"
+        | "pontoon-built"
+        | "pontoon-destroyed"
+        | "pontoon-blocked"
+        | "combat-stim";
     }
 );
 
@@ -201,6 +216,23 @@ export interface SupplyDrop {
 }
 
 /**
+ * An enemy building as a player last saw it (#358): where it stood and what
+ * it was, never its current health, production or construction. It stays
+ * until the player sees one of its tiles again.
+ */
+export interface RememberedBuilding extends Point {
+  id: number;
+  kind: EntityKind;
+  owner: PlayerId;
+}
+
+/** A crystal field's amount as a player last saw it (#358). */
+export interface RememberedDeposit {
+  id: number;
+  amount: number;
+}
+
+/**
  * A Smoke Screen (#630), public to both players. The cloud covers the tile's
  * surroundings from `startTick` for SMOKE_SCREEN_TICKS; the entry stays
  * listed until SMOKE_SCREEN_COOLDOWN_TICKS have passed, so it also holds its
@@ -212,6 +244,21 @@ export interface SmokeScreen {
   tileX: number;
   tileY: number;
   /** The tick it was laid. */
+  startTick: number;
+}
+
+/**
+ * An Iron Curtain (#810), public to both players. It protected the caster's
+ * entities around the tile from `startTick` for IRON_CURTAIN_TICKS; the
+ * entry stays listed until IRON_CURTAIN_COOLDOWN_TICKS have passed, so it
+ * also holds its owner's cooldown. Who is protected is kept on each entity.
+ */
+export interface IronCurtain {
+  owner: PlayerId;
+  /** Centre tile of the circle. */
+  tileX: number;
+  tileY: number;
+  /** The tick it was cast. */
   startTick: number;
 }
 
@@ -262,6 +309,13 @@ export interface TerritoryState {
   progress: number[];
 }
 
+export interface FreezeShot {
+  owner: PlayerId;
+  targetId: number;
+  from: Point;
+  launchTick: number;
+}
+
 export interface GameState {
   /** Absent in old snapshots: those games keep their original, shelter-free map. */
   garrisons?: import("./garrisons").Garrison[];
@@ -270,6 +324,7 @@ export interface GameState {
   airstrikes: AirstrikeFlight[];
   storms: StormStrike[];
   smokeScreens: SmokeScreen[];
+  ironCurtains: IronCurtain[];
   wrecks: FallingWreck[];
   baseBlasts: BaseBlast[];
   drones: DroneFlight[];
@@ -281,6 +336,27 @@ export interface GameState {
    * the player's entities has seen the tile. Exploration is permanent.
    */
   explored: [number[], number[]];
+  /**
+   * Each player's tiles in sight on this tick, row-major like `map.terrain`
+   * (#358): 1 where a tile's centre lies within the vision of one of the
+   * player's living entities. With live sight, enemies are observed
+   * only here; without it, every explored tile counts as in sight
+   * (`sightOf` in the simulation).
+   */
+  visible: [number[], number[]];
+  /** Each player's memory of enemy buildings seen, and not since disproved. */
+  rememberedBuildings: [RememberedBuilding[], RememberedBuilding[]];
+  /** Each player's memory of every crystal field's amount, by deposit id. */
+  rememberedDeposits: [RememberedDeposit[], RememberedDeposit[]];
+  /**
+   * Live sight only (#358, #365): each player's territory owner per tile as
+   * last seen (-1 neutral), row-major like `explored`. It starts from the
+   * starting territory, which follows from where the headquarters stand, and
+   * a tile updates whenever the player sees it. Out of sight the player is
+   * shown this instead of the real owner, so the border never reveals an
+   * enemy capturing ground the player cannot see. Absent in Classic.
+   */
+  rememberedTerritory?: [number[], number[]];
   supplyDrop: SupplyDrop | null;
   /** Absent only in snapshots made before territory; `restore` fills it. */
   territory?: TerritoryState;
@@ -296,18 +372,52 @@ export interface GameState {
   players: [PlayerState, PlayerState];
   commands: GameCommand[];
   events: BattleEvent[];
+  freezeShots?: FreezeShot[];
   outcome: "playing" | "blue" | "red" | "draw";
   /**
    * Game mode. Absent means a skirmish, so skirmish states and snapshots made
    * before modes existed are unchanged.
    */
-  mode?: "survival" | "naval" | "laboratory";
+  mode?: "survival" | "naval" | "laboratory" | "sandbox";
   /** Skirmish start; absent in legacy/Standard snapshots and other modes. */
   opening?: OpeningKind;
+  /**
+   * Live sight (#358), chosen when the match starts and the same for both
+   * players: enemies are seen only within current sight, and explored ground
+   * out of sight shows only what was last seen there. Absent means the
+   * permanent shroud, so snapshots made before the choice existed load
+   * unchanged.
+   */
+  liveSight?: true;
   /** Survival progress (issue #230); present exactly when `mode` is `"survival"`. */
   survival?: SurvivalState;
   /** Combat laboratory setup (issue #629); present exactly when `mode` is `"laboratory"`. */
   laboratory?: LaboratoryState;
+  /** Floating tactical pontoon bridges (#684); omitted until the first pontoon is started. */
+  pontoons?: PontoonBridge[];
+  /** Monotonic counter incremented when a pontoon completes or collapses (#684). */
+  pontoonVersion?: number;
+  /** Sandbox settings (issue #725); present exactly when `mode` is `"sandbox"`. */
+  sandbox?: SandboxState;
+}
+
+/**
+ * How red behaves in a Sandbox (#725). Off and Passive differ only at the
+ * start (Off has no red base); in both, red units hold position and red
+ * plans nothing. Active runs the ordinary opponent at `GameState.difficulty`.
+ */
+export type SandboxOpponent = "off" | "passive" | "active";
+
+/** The opponent choices a player picks in a Sandbox. */
+export type SandboxOpponentSetting = "off" | "passive" | Difficulty;
+
+/** Sandbox practice settings (#725). */
+export interface SandboxState {
+  opponent: SandboxOpponent;
+  /** Both sides' credits are refilled every tick while this is on. */
+  unlimitedCredits: boolean;
+  /** Blue has been given the whole map as explored ground (one-way). */
+  mapRevealed: boolean;
 }
 
 /** The two squads of a combat laboratory fight, blue's first. */

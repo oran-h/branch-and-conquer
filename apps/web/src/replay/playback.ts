@@ -1,4 +1,4 @@
-import type { GameState } from "@bac/shared";
+import { TICKS_PER_SECOND, type GameState } from "@bac/shared";
 import type { ReplayRecord } from "./record";
 import { Replayer } from "./replayer";
 
@@ -47,6 +47,14 @@ export class ReplayPlayback {
   }
   get problem(): string | null {
     return this.replayer.mismatch;
+  }
+
+  /** Relative jumps accumulate even while an earlier seek is rebuilding. */
+  skip(seconds: number): void {
+    this.seek((this.seekTarget ?? this.tick) + seconds * TICKS_PER_SECOND);
+    // A clamped boundary press (or cancelled pending jump) changes no state.
+    // Do not ask the loop to reset the event feed, alerts and camera for it.
+    if (this.seekTarget === this.tick) this.seekTarget = null;
   }
 
   /** Asks to jump to a tick; the match loop does the work over a few frames. */

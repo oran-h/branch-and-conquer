@@ -10,6 +10,10 @@ import { isAirborne } from "../targeting";
  * chain a soldier in place.
  */
 
+export function isFrozen(state: Readonly<GameState>, entity: Entity): boolean {
+  return (entity.frozenUntil ?? 0) > state.tick;
+}
+
 /** Whether `entity` is held in place this tick. */
 export function isPinned(state: Readonly<GameState>, entity: Entity): boolean {
   return (entity.pinnedUntil ?? 0) > state.tick;
@@ -25,7 +29,8 @@ export function canBePinned(
     isInfantry(target.kind) &&
     !target.tunnel &&
     !isAirborne(target) &&
-    (target.pinImmuneUntil ?? 0) <= state.tick
+    (target.pinImmuneUntil ?? 0) <= state.tick &&
+    (target.freezeImmuneUntil ?? 0) <= state.tick
   );
 }
 

@@ -9,6 +9,7 @@ import { stormAvailability, stormClocks } from "@bac/simulation";
 import { view } from "../game/session";
 import { toggleStorm, targetingStorm } from "../input/storm";
 import { $ } from "./dom";
+import { orderSymbol, STORM_ART } from "./order-art";
 
 /** m:ss for a tick count, rounded up so "0:00" only shows when ready. */
 export function formatCharge(ticks: number): string {
@@ -64,7 +65,7 @@ export function stormChips(state: Readonly<GameState>): {
 }
 
 export function stormButton(): string {
-  return `<button id="call-storm" aria-pressed="false" hidden><span>Call storm</span><span id="call-storm-status"></span></button>`;
+  return `<button id="call-storm" class="production-button order-tile" type="button" aria-pressed="false" hidden>${orderSymbol(STORM_ART)}<strong>Call storm</strong><span class="unit-meta"><span id="call-storm-status" class="unit-time"></span></span></button>`;
 }
 
 export function bindStormButton(): void {

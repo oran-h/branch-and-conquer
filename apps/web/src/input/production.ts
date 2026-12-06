@@ -2,7 +2,7 @@ import type { Entity, UnitKind } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
 import { headquarters } from "@bac/simulation";
 import { sound } from "../audio";
-import { view, issue } from "../game/session";
+import { view, issue, refuse } from "../game/session";
 import { productionShortcutDecision } from "./action-shortcuts";
 
 export type BatchSize = 1 | 5;
@@ -102,7 +102,7 @@ export function produceFromShortcut(
 ): boolean {
   const decision = productionShortcutDecision(view, kind);
   if (!decision.ok) {
-    if (decision.reason) view.message = decision.reason;
+    if (decision.reason) refuse(decision.reason);
     return false;
   }
   return produceUnit(kind, shiftHeld);

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("researches headquarters efficiency and displays shorter production at both queue positions", async ({
+test("researches headquarters efficiency and applies it to both grouped orders", async ({
   page,
 }, info) => {
   const errors: string[] = [];
@@ -89,19 +89,30 @@ test("researches headquarters efficiency and displays shorter production at both
     started: false,
   });
   const rows = page.locator("#queue .queue-item");
-  await expect(rows).toHaveCount(2);
-  await expect(rows.nth(0).locator("small")).toHaveText(
+  await expect(rows.locator("strong")).toHaveText("Sentinel X2");
+  await expect(rows.locator("small")).toHaveText(
     `${Math.ceil(queue[0]!.remaining / 20)}s`,
   );
-  await expect(rows.nth(1).locator("small")).toHaveText(
-    `${Math.ceil((queue[0]!.remaining + 80) / 20)}s`,
-  );
-  await expect(rows.nth(1).locator("button")).toHaveAttribute(
+  await expect(rows.locator("button")).toHaveAttribute(
     "aria-label",
-    "Cancel Sentinel · Refund 90 credits",
+    "Cancel newest Sentinel · Refund 90 credits",
   );
-  await rows.nth(1).scrollIntoViewIfNeeded();
+  await rows.scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath("efficiency-queue.png") });
+  await page.evaluate(
+    (remaining) => window.__BAC__!.advance(remaining + 1),
+    queue[0]!.remaining,
+  );
+  await expect(rows.locator("strong")).toHaveText("Sentinel");
+  const next = await page.evaluate(
+    () =>
+      window
+        .__BAC__!.snapshot()
+        .state.entities.find(
+          (entity) => entity.owner === 0 && entity.kind === "headquarters",
+        )!.queue[0]!,
+  );
+  expect(next).toMatchObject({ id: queue[1]!.id, total: 80, started: true });
   await page.evaluate(() => window.__BAC__!.advance(200));
   await expect(rows).toHaveCount(0);
   const final = await page.evaluate(() => window.__BAC__!.snapshot().state);
@@ -109,7 +120,8 @@ test("researches headquarters efficiency and displays shorter production at both
   expect(final.players[0].upgrades["sentinel-weapons"]).toBeUndefined();
 
   await page.getByRole("button", { name: "Main menu", exact: true }).click();
-  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.locator("#leave-match-confirm").click();
+  await page.locator("#start").click();
   await page.waitForFunction(() => window.__BAC__?.viewDrawn());
   await selectHeadquarters();
   await expect(status).toHaveText("◆ 300");

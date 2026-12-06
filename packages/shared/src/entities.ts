@@ -19,8 +19,10 @@ export type EntityKind =
   | "tunnel-entrance"
   | "medic"
   | "bulldozer"
+  | "pontoon-bridgelayer"
   | "rpg-soldier"
   | "grenadier"
+  | "cryo-trooper"
   | "flame-trooper"
   | "flak-truck"
   | "port"
@@ -37,7 +39,9 @@ export type EntityKind =
   | "attack-dog"
   | "observation-tower"
   | "crystal-extractor"
-  | "engineer";
+  | "engineer"
+  | "thief"
+  | "repair-depot";
 
 /** Stationary kinds that occupy tiles and block movement. */
 export type BuildingKind =
@@ -51,7 +55,8 @@ export type BuildingKind =
   | "refinery"
   | "storm-beacon"
   | "observation-tower"
-  | "crystal-extractor";
+  | "crystal-extractor"
+  | "repair-depot";
 
 /** Mobile kinds produced at a headquarters or a port (see `producer`). */
 export type UnitKind = Exclude<EntityKind, BuildingKind>;
@@ -72,6 +77,15 @@ export type RallyCategory = "infantry" | "vehicles";
 export type Layer = "ground" | "air";
 
 /** A damage upgrade bought for individual units (see `UNIT_UPGRADES`). */
+/** Optional player-selected fire priority for Sniper Towers. */
+export type SniperTargetPriority = "nearest" | "light" | "heavy";
+
+export function isSniperTargetPriority(
+  value: unknown,
+): value is SniperTargetPriority {
+  return value === "nearest" || value === "light" || value === "heavy";
+}
+
 export type UnitUpgradeKind = "tank-cannon" | "siege-shells";
 
 /**
@@ -117,10 +131,12 @@ export interface UnitDefinition {
     | "defense"
     | "beacon"
     | "clear"
+    | "bridge"
     | "intercept"
     | "transport"
     | "extract"
-    | "capture";
+    | "capture"
+    | "infiltrate";
   health: number;
   cost: number;
   buildTicks: number;
@@ -257,8 +273,11 @@ export type Order =
   | { type: "enter-garrison"; garrisonId: number }
   | { type: "attack-garrison"; garrisonId: number }
   | { type: "capture"; buildingId: number }
+  // A Thief (#830) walking to an enemy Refinery to steal credits.
+  | { type: "infiltrate"; refineryId: number }
   | { type: "enter-tunnel"; entranceId: number }
   | { type: "board-transport"; transportId: number }
+  | { type: "enter-repair-depot"; depotId: number }
   | { type: "move" | "attack-move"; destination: Point }
   | { type: "patrol"; origin: Point; destination: Point; returning: boolean }
   | { type: "attack"; targetId: number }
@@ -273,7 +292,8 @@ export type Order =
       depositId: number | null;
       delivery?: { buildingId: number; destination: Point };
     }
-  | { type: "clear"; tileX: number; tileY: number };
+  | { type: "clear"; tileX: number; tileY: number }
+  | { type: "build-pontoon"; tileX: number; tileY: number };
 
 export interface Production {
   id: number;
@@ -319,12 +339,19 @@ export interface PassageMove {
 }
 
 export interface Entity extends Point {
+  /** Missing means nearest (compatible with old match snapshots). */
+  sniperTargetPriority?: SniperTargetPriority;
   /** The one-time Fortification health increase has been applied. */
   fortificationApplied?: true;
   /** Private one-shot squad trigger. Absent means ordinary combat. */
   ambush?: { id: number; center: Point };
   /** Absent on the surface; serializable underground position and destination. */
   tunnel?: TunnelTransit;
+  /**
+   * Under its owner's active Iron Curtain (#810): it takes no damage until
+   * that curtain ends, or until it leaves the field.
+   */
+  ironCurtain?: true;
   id: number;
   owner: PlayerId;
   kind: EntityKind;
@@ -407,10 +434,19 @@ export interface Entity extends Point {
    */
   passengers?: Entity[];
   /**
+   * The vehicle inside a Repair Depot (#747), at most one. Like a passenger
+   * it is not in `state.entities` while inside: it keeps its stable id,
+   * owner and health, cannot be ordered, seen by the enemy or targeted, and
+   * drives out once repaired. Present only on a Repair Depot while occupied.
+   */
+  repairBay?: Entity;
+  /**
    * Pinned by an Attack Dog's bite (#423): the unit does not move before
    * this tick, though it keeps its orders and keeps firing.
    */
   pinnedUntil?: number;
+  frozenUntil?: number;
+  freezeImmuneUntil?: number;
   burn?: { until: number; nextDamage: number };
   /** No pinning weapon can pin this unit again before this tick (#423). */
   pinImmuneUntil?: number;
@@ -431,6 +467,11 @@ export interface Entity extends Point {
   lastAttackedTick: number;
   /** Ticks accumulated toward clearing the current obstacle tile. */
   clearProgress: number;
+  /**
+   * First tick at which a Combat Stim boost (#349) no longer applies. Absent
+   * on a unit that was never boosted, so older snapshots load unchanged.
+   */
+  stimUntil?: number;
   /**
    * The tick at which this unit's bought damage upgrade takes effect; absent
    * until one is bought. Before that tick the unit is still upgrading.

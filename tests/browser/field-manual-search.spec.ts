@@ -37,6 +37,7 @@ const descriptionOf = (page: Page, term: string) =>
 
 async function openFromMenu(page: Page) {
   await page.goto("/");
+  await page.locator("#menu-help-toggle").click();
   await page.locator("#menu-help").click();
 }
 
@@ -183,7 +184,7 @@ test("an Escape delivered while composing text does not dismiss the manual", asy
   });
   await page.keyboard.press("Escape");
   await expect(page.locator("#help-dialog")).toBeHidden();
-  await expect(page.locator("#menu-help")).toBeFocused();
+  await expect(page.locator("#menu-help-toggle")).toBeFocused();
   await session.detach();
 });
 
@@ -217,6 +218,7 @@ test("keyboard users can edit, clear repeatedly, dismiss and reopen with all ent
   page,
 }) => {
   await page.goto("/");
+  await page.locator("#menu-help-toggle").click();
   const opener = page.locator("#menu-help");
   await opener.focus();
   await page.keyboard.press("Enter");

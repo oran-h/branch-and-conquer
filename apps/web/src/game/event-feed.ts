@@ -31,7 +31,9 @@ export type FeedKind =
   | "building-lost"
   | "building-finished"
   | "building-captured"
+  | "credits-stolen"
   | "smoke-screen"
+  | "iron-curtain"
   | "unit-produced"
   | "under-attack"
   | "research"
@@ -76,10 +78,10 @@ function deliveryText(amount: number, count: number): string {
 /**
  * Keeps the player's event feed. It reads only the observation of player 0
  * (`observe(state, 0)`), once per simulation tick after the step, so an event
- * on ground the player has not explored never reaches it: observe has already
- * removed it, and the kind of an enemy that died is remembered only from
- * earlier observations. Browser presentation state; it never enters the game
- * state, commands or snapshots.
+ * on ground the player does not see at the time never reaches it (#358):
+ * observe has already removed it, and the kind of an enemy that died is
+ * remembered only from earlier observations. Browser presentation state; it
+ * never enters the game state, commands or snapshots.
  */
 export class EventFeed {
   private lines: FeedLine[] = [];
@@ -88,6 +90,17 @@ export class EventFeed {
   private warnedDeposits = new Set<number>();
   private primed = false;
   private nextId = 1;
+  private readonly listeners = new Set<(line: Readonly<FeedLine>) => void>();
+
+  /**
+   * Calls `listener` with every new line (not a merged delivery update), so
+   * other presentation, such as the voice announcer, reuses the feed's
+   * fog-safe detection. Returns an unsubscribe. Survives `reset`.
+   */
+  subscribe(listener: (line: Readonly<FeedLine>) => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
 
   /** Records the events of the tick just stepped. `state` must be observed. */
   record(state: Readonly<GameState>): void {
@@ -119,6 +132,14 @@ export class EventFeed {
           });
         } else if (e.type === "delivered" && e.owner === 0)
           this.delivered(e.amount ?? 0, e.from, tick);
+        // A Thief's theft (#830), told to both sides at the Refinery.
+        else if (e.type === "credits-stolen")
+          this.add("credits-stolen", tick, e.to, {
+            text:
+              e.owner === 0
+                ? `Thief stole ${e.amount} credits`
+                : `A Thief stole ${e.amount} credits from your Refinery`,
+          });
         else if (e.type === "crystal-pickup" && e.owner === 0)
           this.warnLowCrystal(state, e.to, tick);
       }
@@ -135,6 +156,20 @@ export class EventFeed {
                 screen.owner === 0
                   ? "Smoke Screen laid"
                   : "Enemy Smoke Screen laid",
+            },
+          );
+      // Likewise an Iron Curtain cast on the tick just stepped (#810).
+      for (const curtain of state.ironCurtains)
+        if (curtain.startTick === tick)
+          this.add(
+            "iron-curtain",
+            tick,
+            tileCenter(curtain.tileX, curtain.tileY),
+            {
+              text:
+                curtain.owner === 0
+                  ? "Iron Curtain cast"
+                  : "Enemy Iron Curtain cast",
             },
           );
       for (const entity of state.entities) {
@@ -272,15 +307,17 @@ export class EventFeed {
     at: Point,
     detail: Pick<FeedLine, "text" | "amount" | "count">,
   ): void {
-    this.lines.push({
+    const line: FeedLine = {
       id: this.nextId++,
       tick,
       kind,
       at: { x: at.x, y: at.y },
       ...detail,
-    });
+    };
+    this.lines.push(line);
     if (this.lines.length > FEED_KEEP)
       this.lines.splice(0, this.lines.length - FEED_KEEP);
+    for (const listener of this.listeners) listener(line);
   }
 
   /** Bounded, observed events for the current session, newest first. */

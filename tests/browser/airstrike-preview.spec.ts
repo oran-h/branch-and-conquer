@@ -19,7 +19,7 @@ const WAIT = { timeout: 10000 };
  * scenario reads back three screenshots (6.6 s there). Over three repeats on
  * one CPU the slowest scenario took 16.4 s; the maintainer's isolated pipeline
  * ran the old spec about 1.8 times slower than one CPU here, which leaves too
- * little of the previous 30 s default. The instructor-doubled scenario
+ * little of the previous 30 s default. The maintainer-doubled scenario
  * deadline is now 120 s.
  */
 test.describe.configure({ timeout: 120000 });

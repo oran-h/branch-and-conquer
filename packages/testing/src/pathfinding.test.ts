@@ -28,18 +28,44 @@ const tile = (p: Point): [number, number] => [
 ];
 
 /**
- * The default map with no rocks and only the two headquarters (the match
- * ends without them): open ground away from the bases.
+ * The default map with no rocks, no crystal deposits (solid since #288) and
+ * only the two headquarters (the match ends without them): open ground away
+ * from the bases.
  */
 function openField(): GameState {
   const state = createGame();
-  state.map = { ...state.map, terrain: state.map.terrain.map(() => 0) };
+  state.map = {
+    ...state.map,
+    terrain: state.map.terrain.map(() => 0),
+    // Flat, too: the map's high ground and valleys (#131) would wall it off.
+    elevation: state.map.terrain.map(() => 0),
+    deposits: [],
+  };
   state.entities = state.entities.filter((e) => e.kind === "headquarters");
   return state;
 }
 
 function rock(state: GameState, x: number, y: number) {
   state.map.terrain[y * state.map.width + x] = 1;
+}
+
+/**
+ * `count` idle Sentinels of one side in a north-south line centered on tile
+ * (x, y), 800 apart: closer than a Harvester and a Sentinel fit between
+ * (950), so a Harvester can't squeeze through a gap and must pass through
+ * them to cross. (Tile-center Sentinels leave 1000-wide gaps, and with
+ * straight routes (#288) a Harvester sliding along them finds one.)
+ */
+function solidWall(state: GameState, x: number, y: number, count: number) {
+  const center = tileCenter(x, y);
+  return Array.from({ length: count }, (_, i) => {
+    const sentinel = spawnEntity(state, "soldier", 0, {
+      x: center.x,
+      y: center.y + (i - (count - 1) / 2) * 800,
+    });
+    sentinel.order = { type: "idle" };
+    return sentinel;
+  });
 }
 
 /** Each step of a path, with the tile it starts from. */
@@ -233,17 +259,15 @@ describe("Harvesters and their own side's units (#221, #222)", () => {
 
   it("counts refused forward steps, sidesteps included, and resets on a new order or path", () => {
     // A Harvester walks east into three of its own idle Sentinels. Once its
-    // step is refused it slides around the middle one, moving every tick, and
-    // each such tick counts. It may pass on the tick the count reaches
-    // HARVESTER_UNSTICK_TICKS, and never overlaps a Sentinel before then.
+    // step is refused it slides around the middle one, moving on every
+    // counted tick. Near the wall it can rock between a backoff (counted) and
+    // an ordinary forward step (not counted). It may pass on the tick the
+    // count reaches HARVESTER_UNSTICK_TICKS, and never overlaps a Sentinel
+    // before then.
     const state = openField();
     const harvester = spawnEntity(state, "harvester", 0, tileCenter(5, 10));
     harvester.order = { type: "move", destination: tileCenter(12, 10) };
-    const wall = [9, 10, 11].map((y) => {
-      const sentinel = spawnEntity(state, "soldier", 0, tileCenter(8, y));
-      sentinel.order = { type: "idle" };
-      return sentinel;
-    });
+    const wall = solidWall(state, 8, 10, 3);
     const touching = DEFINITIONS.harvester.radius + DEFINITIONS.soldier.radius;
     const overlaps = () =>
       wall.some(
@@ -271,7 +295,10 @@ describe("Harvesters and their own side's units (#221, #222)", () => {
     expect(firstBlocked).toBeGreaterThan(0);
     // Every counted tick here was a sidestep, not a standstill.
     expect(slidWhileCounting).toBe(HARVESTER_UNSTICK_TICKS);
-    expect(allowed).toBe(firstBlocked + HARVESTER_UNSTICK_TICKS - 1);
+    // Ten counted ticks, possibly with uncounted forward steps between them.
+    expect(allowed).toBeGreaterThanOrEqual(
+      firstBlocked + HARVESTER_UNSTICK_TICKS - 1,
+    );
     expect(firstOverlap).toBeGreaterThan(allowed);
 
     // A new order resets the count, and with it the permission.
@@ -291,12 +318,7 @@ describe("Harvesters and their own side's units (#221, #222)", () => {
     const state = openField();
     const harvester = spawnEntity(state, "harvester", 0, tileCenter(5, 10));
     harvester.order = { type: "move", destination: tileCenter(30, 10) };
-    const wall = (x: number) =>
-      [9, 10, 11].map((y) => {
-        const sentinel = spawnEntity(state, "soldier", 0, tileCenter(x, y));
-        sentinel.order = { type: "idle" };
-        return sentinel;
-      });
+    const wall = (x: number) => solidWall(state, x, 10, 3);
     const first = wall(8),
       second = wall(20);
     const touching = DEFINITIONS.harvester.radius + DEFINITIONS.soldier.radius;
@@ -358,18 +380,16 @@ describe("Harvesters and their own side's units (#221, #222)", () => {
 
   it("frees a Sentinel that a stopped Harvester still overlaps (YaelYaniv123's case)", () => {
     const state = openField();
-    const wall = [11, 12, 13, 14, 15, 16, 17].map((y) => {
-      const sentinel = spawnEntity(state, "soldier", 0, tileCenter(14, y));
-      sentinel.order = { type: "idle" };
-      return sentinel;
-    });
+    const wall = solidWall(state, 14, 14, 7);
     const harvester = spawnEntity(state, "harvester", 0, tileCenter(11, 14));
     harvester.order = { type: "move", destination: tileCenter(18, 14) };
     const touching = DEFINITIONS.harvester.radius + DEFINITIONS.soldier.radius;
     const apart = (a: { x: number; y: number }, b: { x: number; y: number }) =>
       Math.hypot(a.x - b.x, a.y - b.y);
-    // Deep inside, not just touching: two Harvester steps past the edge.
-    const deep = touching - 2 * DEFINITIONS.harvester.movement!.speed;
+    // Inside, not just touching: a Harvester step past the edge. (It slips
+    // through the wall between two Sentinels 800 apart, so never more than
+    // 400 from either.)
+    const deep = touching - DEFINITIONS.harvester.movement!.speed;
     let overlapped: (typeof wall)[number] | undefined;
     for (let t = 0; t < 400 && !overlapped; t++) {
       step(state);
@@ -512,10 +532,7 @@ describe("Harvesters and their own side's units (#221, #222)", () => {
     const state = openField();
     const harvester = spawnEntity(state, "harvester", 0, tileCenter(5, 10));
     harvester.order = { type: "move", destination: tileCenter(12, 10) };
-    for (const y of [9, 10, 11])
-      spawnEntity(state, "soldier", 0, tileCenter(8, y)).order = {
-        type: "idle",
-      };
+    solidWall(state, 8, 10, 3);
     for (
       let t = 0;
       t < 200 && harvester.movement!.blockedTicks < HARVESTER_UNSTICK_TICKS;

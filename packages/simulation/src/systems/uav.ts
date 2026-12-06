@@ -3,9 +3,10 @@ import { TILE } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
 import type { DamageObserver } from "../entities";
 import { headquarters } from "../entities";
-import { setOrder } from "../orders";
+import { advanceMoveOrder, setOrder } from "../orders";
 import { updateCombatUnit } from "./combat";
 import { fly } from "./flight";
+import { advancePatrol } from "./patrol";
 
 /**
  * The UAV (#589). It flies straight, like every flyer. A move order takes it
@@ -106,16 +107,18 @@ export function updateUav(
     }
     return;
   }
-  if (
-    order.type === "move" ||
-    order.type === "attack-move" ||
-    order.type === "patrol"
-  ) {
+  if (order.type === "patrol") {
+    advancePatrol(state, entity, order);
+    return;
+  }
+  if (order.type === "move" || order.type === "attack-move") {
     // It never fires on the way: every target is the player's choice.
     if (fly(state, entity, order.destination)) {
-      uav.loiter = { x: order.destination.x, y: order.destination.y };
-      uav.loiterStep = 0;
-      setOrder(entity, { type: "idle" });
+      if (!entity.waypoints?.length) {
+        uav.loiter = { x: order.destination.x, y: order.destination.y };
+        uav.loiterStep = 0;
+      }
+      advanceMoveOrder(entity);
     }
     return;
   }

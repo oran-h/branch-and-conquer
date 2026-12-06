@@ -6,11 +6,13 @@ import {
   buildPbrArtillery,
   buildPbrAttackHelicopter,
   buildPbrBulldozer,
+  buildPbrPontoonBridgelayer,
   buildPbrGunboat,
   buildPbrHeavyHarvester,
   buildPbrIronDome,
   buildPbrPort,
   buildPbrRefinery,
+  buildPbrRepairDepot,
   buildPbrSniperTower,
   buildPbrStrikeDrone,
   buildPbrTunnelEntrance,
@@ -266,6 +268,14 @@ async function run() {
       lookY: 0.48,
       columns: 16,
     },
+    {
+      key: "pontoon-bridgelayer",
+      build: buildPbrPontoonBridgelayer,
+      frameSize: 144,
+      frustum: 2.18,
+      lookY: 0.52,
+      columns: 16,
+    },
 
     // Air & Naval (16 headings; flyers omit ground shadow so live ground shadows handle altitude!)
     {
@@ -354,6 +364,17 @@ async function run() {
       lookY: 0.58,
       columns: 1,
     },
+    // Repair Depot (#747): a 3×3 hangar, scaled like the headquarters; one
+    // column per state (0 empty, door open; 1 repairing, door down).
+    {
+      key: "repair-depot",
+      build: buildPbrRepairDepot,
+      frameSize: 352,
+      frustum: 3.05,
+      lookY: 1.0,
+      columns: 2,
+      states: true,
+    },
   ];
 
   const results = {};
@@ -394,8 +415,10 @@ async function run() {
             s.key === "jet-ski" || s.key === "warship"
               ? navalMaterials(team)
               : mats,
+            col,
           );
-          if (s.columns > 1) {
+          // A `states` sheet shows one state per column at a fixed yaw.
+          if (s.columns > 1 && !s.states) {
             obj.rotation.y = yawForScreenAngle((col * Math.PI * 2) / s.columns);
           } else {
             obj.rotation.y = 0.14;

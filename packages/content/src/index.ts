@@ -44,6 +44,7 @@ export {
   isUnitKind,
   producerKindOf,
 } from "./units";
+export { THIEF_STEAL_CAP, THIEF_STEAL_PERCENT, thiefTake } from "./units/thief";
 export { validateDefinitions, validateSplash, validateTargetRules };
 export { tileCenter } from "./coordinates";
 export { createBattlefield };
@@ -74,19 +75,23 @@ export { harvestPrice } from "./harvester-price";
 export * from "./airstrikes";
 export * from "./storm";
 export * from "./smoke";
+export * from "./iron-curtain";
 export * from "./weather";
+export * from "./crippled";
 export * from "./scan";
 export * from "./base-blast";
 export * from "./drones";
 export * from "./recon";
 export * from "./buildings";
 export * from "./healing";
+export * from "./pontoons";
 export * from "./repair-stations";
 export * from "./tunnels";
 export * from "./targets";
 export * from "./rally-categories";
 export * from "./splash";
 export * from "./upgrades";
+export * from "./combat-stim";
 export * from "./unit-upgrades";
 export * from "./damage";
 export * from "./survival";
@@ -98,8 +103,17 @@ export * from "./territory";
 export * from "./garrisons";
 
 export {
+  FREEZE_TICKS,
+  FREEZE_IMMUNITY_TICKS,
+  FREEZE_COOLDOWN_TICKS,
+  FREEZE_FLIGHT_TICKS,
+  FREEZE_RANGE,
+} from "./units/cryo-trooper";
+
+export {
   FLAME_HALF_ANGLE,
   FLAME_BURN_TICKS,
   FLAME_BURN_INTERVAL,
   FLAME_BURN_DAMAGE,
 } from "./units/flame-trooper";
+export { REPAIR_DEPOT } from "./units/repair-depot";

@@ -176,6 +176,7 @@ test("produces a UAV, shows its munitions and sends it to circle an area", async
   );
   await page.mouse.click(here2.x, here2.y - ALTITUDE * z);
   await expect(page.locator("#selection-title")).toHaveText("UAV");
+  await page.locator("#more-orders-toggle").click();
   await page.locator("#stop").click();
   await expect.poll(counted).toBe((await idleOthers()) + 1);
   await pause(page);

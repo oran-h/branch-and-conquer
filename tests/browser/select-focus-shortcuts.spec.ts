@@ -21,7 +21,7 @@ const commandCount = async (page: Page, type: string) =>
 
 /** Opens Event history and gives its Show dropdown keyboard focus. */
 async function focusHistoryFilter(page: Page) {
-  await page.getByText("Event history", { exact: true }).click();
+  await page.locator("#event-history-toggle").click();
   const filter = page.locator("#event-history-filter");
   await expect(filter).toBeVisible();
   await filter.focus();

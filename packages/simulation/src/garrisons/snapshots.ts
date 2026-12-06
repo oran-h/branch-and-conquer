@@ -1,5 +1,6 @@
 import { DEFINITIONS, GARRISON, GARRISON_SITES } from "@bac/content";
 import { TILE, type GameState } from "@bac/shared";
+import { hasSkirmishStrongpoints } from "./state";
 
 /** Validate membership across every off-field container before common entity checks. */
 export function restoreGarrisons(state: GameState): void {
@@ -21,10 +22,7 @@ export function restoreGarrisons(state: GameState): void {
       state.garrisons.length !== GARRISON_SITES.length)
   )
     throw invalid();
-  if (
-    state.garrisons.length &&
-    (state.mode || (state.map.id ?? "verdant-divide") !== "verdant-divide")
-  )
+  if (state.garrisons.length && !hasSkirmishStrongpoints(state))
     throw invalid();
   const ids = new Set([
     ...state.entities.map((unit) => unit.id),
@@ -32,6 +30,9 @@ export function restoreGarrisons(state: GameState): void {
       .flatMap((unit) => unit.passengers ?? [])
       .map((unit) => unit.id),
     ...(state.cableCar?.journey?.passengers ?? []).map((unit) => unit.id),
+    ...state.entities
+      .flatMap((unit) => (unit.repairBay ? [unit.repairBay] : []))
+      .map((unit) => unit.id),
   ]);
   const safe = (value: number, min = 0, max = Number.MAX_SAFE_INTEGER) =>
     Number.isSafeInteger(value) && value >= min && value <= max;

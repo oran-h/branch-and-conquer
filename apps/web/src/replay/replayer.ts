@@ -22,8 +22,9 @@ export class Replayer {
   }
 
   private fresh(): GameState {
-    const { seed, battlefield, mode, difficulty, opening } = this.record;
-    return createGame(seed, battlefield, mode, difficulty, opening);
+    const { seed, battlefield, mode, difficulty, opening, liveSight } =
+      this.record;
+    return createGame(seed, battlefield, mode, difficulty, opening, liveSight);
   }
 
   get tick(): number {

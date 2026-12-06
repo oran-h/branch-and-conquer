@@ -473,10 +473,9 @@ describe("trench digging", () => {
       );
       traveller.tunnel = { ...tunnelState };
 
-      expect({ ...observe(withTraveller.state, owner), nextId: 0 }).toEqual({
-        ...observe(withoutTraveller.state, owner),
-        nextId: 0,
-      });
+      expect(observe(withTraveller.state, owner)).toEqual(
+        observe(withoutTraveller.state, owner),
+      );
       expect(
         validateTrench(
           withTraveller.state,

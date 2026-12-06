@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { DEFINITIONS, GARRISON, tileCenter } from "@bac/content";
+import {
+  DEFINITIONS,
+  GARRISON,
+  stimmedCooldown,
+  tileCenter,
+} from "@bac/content";
 import { TILE, type PlayerId, type UnitKind } from "@bac/shared";
 import {
   createGame,
@@ -49,6 +54,25 @@ function fixture(owner: PlayerId, kind: UnitKind = "machine-gunner") {
 }
 
 describe("strongpoint weapon setup (#632, #253)", () => {
+  it("applies Combat Stim to a shot at a strongpoint", () => {
+    const { state, building, unit, attack } = fixture(0, "soldier");
+    expect(
+      submitCommand(state, {
+        type: "combat-stim",
+        playerId: 0,
+        tick: state.tick,
+        entityIds: [unit.id],
+      }).ok,
+    ).toBe(true);
+    attack();
+    const firedAt = state.tick;
+    step(state);
+    expect(building.health).toBeLessThan(GARRISON.health);
+    expect(unit.weapon!.nextAttack).toBe(
+      firedAt + stimmedCooldown(DEFINITIONS.soldier.weapon!.cooldown),
+    );
+  });
+
   for (const owner of [0, 1] as const) {
     it.each(["explicit", "automatic"] as const)(
       `waits for setup before %s shell fire for owner ${owner}`,

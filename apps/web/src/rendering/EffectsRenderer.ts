@@ -22,6 +22,7 @@ import {
 } from "./rockets";
 import { drawRocketShot, ROCKET_LAUNCH_HEIGHT } from "./rocket-shot";
 import { drawGrenadeShot } from "./grenade-shot";
+import { drawStimBurst } from "./combat-stim";
 import { drawCrush } from "./crush-effect";
 import { visualUpgradeFor } from "./upgrade-look";
 import {
@@ -542,6 +543,8 @@ export class EffectsRenderer {
           }
         }
       }
+      if (event.type === "combat-stim")
+        drawStimBurst(g, event, x, event.to.y * scale + 6, age, reduced);
       if (event.type === "heal" && age < 10) {
         const fade = (10 - age) / 10;
         g.lineStyle(1.5, 0x8dffb0, fade * 0.8);
@@ -594,8 +597,22 @@ export class EffectsRenderer {
         state.outcome === "playing" &&
         !document.hidden &&
         event.tunnelId === undefined
-      )
-        playObservedEventSound(event, this.kinds);
+      ) {
+        const camera = g.scene?.cameras?.main;
+        const worldView = camera?.worldView;
+        playObservedEventSound(
+          event,
+          this.kinds,
+          worldView
+            ? {
+                x: worldView.centerX,
+                y: worldView.centerY,
+                width: worldView.width,
+                height: worldView.height,
+              }
+            : undefined,
+        );
+      }
     }
     // step() has finished every tick before state.tick when rendering begins.
     this.nextSoundTick = state.tick;

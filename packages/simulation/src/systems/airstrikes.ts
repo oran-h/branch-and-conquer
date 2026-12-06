@@ -23,6 +23,7 @@ import { shootDownStrikePlane } from "./interception";
 import { protectedTunnel } from "../tunnels/protection";
 import { garrisonCovers } from "../garrisons/state";
 import { damageGarrison } from "../garrisons/damage";
+import { damagePontoonsOnTile } from "./pontoons";
 
 export function airstrikeAvailability(
   state: GameState,
@@ -162,6 +163,13 @@ export function resolveAirstrikes(
       for (const building of state.garrisons ?? [])
         if (garrisonCovers(building, drop.tileX, drop.tileY))
           damageGarrison(state, building, AIRSTRIKE_DAMAGE);
+      damagePontoonsOnTile(
+        state,
+        drop.tileX,
+        drop.tileY,
+        AIRSTRIKE_DAMAGE,
+        observer,
+      );
       // Units and buildings on the tile are hit; the headquarters is exempt,
       // so an airstrike can break defenses but cannot end the match.
       for (const target of state.entities) {

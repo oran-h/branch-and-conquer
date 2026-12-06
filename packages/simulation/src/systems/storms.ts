@@ -17,6 +17,8 @@ import { applyDamage } from "../entities";
 import { occupiesTile } from "../buildings/occupancy";
 import { validStrikeTile } from "./airstrikes";
 import { protectedTunnel } from "../tunnels/protection";
+import { garrisonCovers } from "../garrisons/state";
+import { damageGarrison } from "../garrisons/damage";
 
 type StormCommand = Extract<GameCommand, { type: "storm-strike" }>;
 
@@ -156,7 +158,10 @@ export function updateBeacon(beacon: Entity): void {
  * players on any tile of the square, including the headquarters; a storm
  * already called still lands if its beacon is destroyed meanwhile. An
  * enemy's tunnel entrance is spared while its connection is unfinished
- * (`protectedTunnel`), as every other weapon spares it.
+ * (`protectedTunnel`), as every other weapon spares it. A strongpoint
+ * (garrison) overlapping any tile of the square takes one hit per storm, not
+ * one per covered tile; occupants are sheltered unless the strongpoint
+ * collapses, as with every other area weapon.
  */
 export function resolveStorms(
   state: GameState,
@@ -175,6 +180,11 @@ export function resolveStorms(
         tiles.some(({ tileX, tileY }) => occupiesTile(target, tileX, tileY))
       )
         applyDamage(target, STORM_DAMAGE, observer);
+    for (const building of state.garrisons ?? [])
+      if (
+        tiles.some(({ tileX, tileY }) => garrisonCovers(building, tileX, tileY))
+      )
+        damageGarrison(state, building, STORM_DAMAGE);
     const center = tileCenter(storm.tileX, storm.tileY);
     state.events.push({
       tick: state.tick,

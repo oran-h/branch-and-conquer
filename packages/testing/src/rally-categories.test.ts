@@ -16,6 +16,7 @@ describe("rally categories (#544)", () => {
       "shielded-sentinel": "infantry",
       medic: "infantry",
       grenadier: "infantry",
+      "cryo-trooper": "infantry",
       "flame-trooper": "infantry",
       "rpg-soldier": "infantry",
       "machine-gunner": "infantry",
@@ -23,6 +24,8 @@ describe("rally categories (#544)", () => {
       "attack-dog": "infantry",
       // Infantry, so it gathers with the foot soldiers (#142).
       engineer: "infantry",
+      // Unarmed like the Engineer, and gathers with them (#830).
+      thief: "infantry",
       tank: "vehicles",
       "attack-jeep": "vehicles",
       artillery: "vehicles",

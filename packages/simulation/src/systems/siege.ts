@@ -1,4 +1,4 @@
-import type { Entity, GameState } from "@bac/shared";
+import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
 import { DEFINITIONS, FOOTPRINT } from "@bac/content";
 import { footprintCovers, isBuilding, tileOf } from "../buildings/occupancy";
 import { canObserve } from "../observation";
@@ -36,6 +36,20 @@ export function spotted(
       e.owner === owner &&
       e.health > 0 &&
       tiles.some(([x, y]) => seesTile(e, x, y)),
+  );
+}
+
+/** Live allied sight of one ground point, including recon and garrison occupants. */
+export function spottedPoint(
+  state: Readonly<GameState>,
+  owner: Entity["owner"],
+  point: Point,
+): boolean {
+  if (reconSees(state, owner, point)) return true;
+  const tileX = Math.floor(point.x / TILE);
+  const tileY = Math.floor(point.y / TILE);
+  return [...state.entities, ...garrisonOccupants(state)].some(
+    (e) => e.owner === owner && e.health > 0 && seesTile(e, tileX, tileY),
   );
 }
 

@@ -18,6 +18,7 @@ export const VEHICLE_KINDS: ReadonlySet<EntityKind> = new Set<EntityKind>([
   "harvester",
   "heavy-harvester",
   "bulldozer",
+  "pontoon-bridgelayer",
   "troop-transport",
   "attack-jeep",
   "gunboat",
@@ -45,6 +46,12 @@ export interface TargetRule {
 
 /** Kinds whose weapons are restricted. Every other weapon hits any enemy. */
 export const TARGET_RULES: Partial<Record<EntityKind, TargetRule>> = {
+  "cryo-trooper": {
+    automatic: [],
+    ordered: ["infantry", "vehicle"],
+    acceptsKind: () => false,
+    reason: "Use Freeze Shot to target an enemy ground unit.",
+  },
   "flame-trooper": {
     automatic: ["infantry"],
     ordered: ["infantry"],

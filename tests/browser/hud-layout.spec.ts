@@ -1,4 +1,9 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { resolve } from "node:path";
+import type { view as GameView } from "../../apps/web/src/game/session";
+import type { spawnEntity as SpawnEntity } from "../../packages/simulation/src/entities";
+import { clickCanvasAt } from "./canvas-input";
+import { productionGroupOf } from "../../apps/web/src/ui/production-groups";
 
 async function bottomEdge(locator: Locator): Promise<number> {
   const box = await locator.boundingBox();
@@ -16,6 +21,60 @@ async function tabToId(page: Page, targetId: string, maxTabs = 25) {
     `Native Tab did not reach #${targetId} within ${maxTabs} keys`,
   );
 }
+
+test("Port shows Ships and returning to HQ restores the previous active tab", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.locator("#mode-naval").click();
+  await page.locator("#start").click();
+  await page.waitForFunction(() => window.__BAC__?.viewDrawn());
+  await page.locator("#production-group-toggle-support").click();
+  await expect(page.locator("#production-active-tab")).toHaveText("Support");
+
+  const simulation =
+    "/@fs/" +
+    resolve("packages/simulation/src/entities.ts").replaceAll("\\", "/");
+  const portId = await page.evaluate(async (path) => {
+    const session = "/src/game/session.ts";
+    const { view }: { view: typeof GameView } = await import(
+      /* @vite-ignore */ session
+    );
+    const { spawnEntity }: { spawnEntity: typeof SpawnEntity } = await import(
+      /* @vite-ignore */ path
+    );
+    const hq = view.state.entities.find((entity) => entity.id === 1)!;
+    return spawnEntity(view.state, "port", 0, {
+      x: hq.x + 5000,
+      y: hq.y + 3000,
+    }).id;
+  }, simulation);
+  await clickCanvasAt(
+    page,
+    await page.evaluate((id) => window.__BAC__!.screenPoint(id)!, portId),
+  );
+  await expect(page.locator("#production-title")).toHaveText("Port production");
+  await expect(page.locator("#production-grid")).toHaveAttribute(
+    "data-producer",
+    "naval-port",
+  );
+  await expect(page.locator("#production-group-toggle-support")).toBeVisible();
+  await expect(page.locator("#production-active-tab")).toHaveText("Ships");
+  await expect(page.locator("#production-group-body-ships")).toBeVisible();
+
+  await clickCanvasAt(
+    page,
+    await page.evaluate(() => window.__BAC__!.screenPoint(1)!),
+  );
+  await expect(page.locator("#production-title")).toHaveText("Base production");
+  await expect(page.locator("#production-grid")).toHaveAttribute(
+    "data-producer",
+    "headquarters",
+  );
+  await expect(page.locator("#production-active-tab")).toHaveText("Support");
+  await expect(page.locator("#production-group-body-support")).toBeVisible();
+  await expect(page.locator("#production-group-body-ships")).toBeHidden();
+});
 
 test("checks HUD geometry above the fold and verifies visible native focus on VICTORY / DEFEAT actions", async ({
   page,
@@ -45,18 +104,16 @@ test("checks HUD geometry above the fold and verifies visible native focus on VI
   expect(armyBox).not.toBeNull();
   expect(productionBox).not.toBeNull();
 
-  // Battlefield objective is visible; Base production and Select combat units fit inside the sidebar fold.
+  // Battlefield objective is visible; empty selection/queue stay compact and
+  // Base production + Select combat units fit inside the sidebar fold.
   expect(armyBox!.y).toBeGreaterThan(productionBox!.y);
   expect(armyBox!.y + armyBox!.height).toBeLessThanOrEqual(foldLimit);
-  expect(await bottomEdge(page.locator("#attack-move"))).toBeLessThanOrEqual(
-    foldLimit,
-  );
-  expect(await bottomEdge(page.locator("#stop"))).toBeLessThanOrEqual(
-    foldLimit,
-  );
+  await expect(page.locator(".selection-panel")).toHaveClass(/\bis-empty\b/);
+  await expect(page.locator("#queue")).toHaveClass(/\bis-empty\b/);
+  await expect(page.locator("#production-active-tab")).toHaveText("Infantry");
 
   // In the settled opening unselected state, all 6 command tabs and the
-  // Infantry tiles fit inside the sidebar fold without scrolling.
+  // Infantry tiles fit inside the sidebar fold without scrolling or clipping.
   for (const id of [
     "#production-group-toggle-infantry",
     "#production-group-toggle-vehicles",
@@ -66,6 +123,7 @@ test("checks HUD geometry above the fold and verifies visible native focus on VI
     "#production-group-toggle-upgrades",
     "#produce-soldier",
     "#produce-shielded-sentinel",
+    "#produce-attack-dog",
   ]) {
     expect(await bottomEdge(page.locator(id))).toBeLessThanOrEqual(foldLimit);
   }
@@ -73,6 +131,21 @@ test("checks HUD geometry above the fold and verifies visible native focus on VI
     (el) => el.scrollHeight <= el.clientHeight,
   );
   expect(fitsWithoutScroll).toBe(true);
+
+  // Selecting combat units reveals primary orders inside the fold; secondary
+  // orders open in a tray under the selection card (#939).
+  await page.locator("#select-army").click();
+  expect(await bottomEdge(page.locator("#attack-move"))).toBeLessThanOrEqual(
+    foldLimit,
+  );
+  expect(
+    await bottomEdge(page.locator("#more-orders-toggle")),
+  ).toBeLessThanOrEqual(foldLimit);
+  await page.locator("#more-orders-toggle").click();
+  await expect(page.locator("#more-orders-panel")).toBeVisible();
+  expect(await bottomEdge(page.locator("#stop"))).toBeLessThanOrEqual(
+    foldLimit,
+  );
 
   // Switching to Vehicles and Support tabs reveals their buttons inside the fold.
   await page.locator("#production-group-toggle-vehicles").click();
@@ -127,6 +200,7 @@ test("checks HUD geometry above the fold and verifies visible native focus on VI
     "MISSION ACCOMPLISHED",
   );
   await expect(page.locator("#result-title")).toHaveText("Victory.");
+  await result.locator("#result-details > summary").click();
   await expect(result.locator(".result-summary")).toBeVisible();
   await page.screenshot({
     path: test.info().outputPath("result-victory.png"),
@@ -167,10 +241,11 @@ test("checks HUD geometry above the fold and verifies visible native focus on VI
   expect(menuFocused.equals(menuUnfocused)).toBe(false);
 
   await page.keyboard.press("Shift+Tab");
-  // Main added #watch-replay between #inspect-battlefield and #result-menu.
-  const prevId = await page.evaluate(() => document.activeElement?.id);
-  if (prevId === "watch-replay") {
-    await page.keyboard.press("Shift+Tab");
+  // Replay actions sit between Inspect battlefield and Main menu.
+  for (const replayId of ["download-replay", "watch-replay"]) {
+    if ((await page.evaluate(() => document.activeElement?.id)) === replayId) {
+      await page.keyboard.press("Shift+Tab");
+    }
   }
   expect(await page.evaluate(() => document.activeElement?.id)).toBe(
     "inspect-battlefield",
@@ -203,6 +278,7 @@ test("checks HUD geometry above the fold and verifies visible native focus on VI
   await expect(result).toHaveAttribute("data-outcome", "defeat");
   await expect(page.locator("#result-kicker")).toHaveText("COMMAND LOST");
   await expect(page.locator("#result-title")).toHaveText("Command lost.");
+  await result.locator("#result-details > summary").click();
   await expect(result.locator(".result-summary")).toBeVisible();
   await page.screenshot({
     path: test.info().outputPath("result-defeat.png"),
@@ -230,7 +306,7 @@ test("keeps populated 5/5 production queue and Select combat units clear of the 
   await expect(page.locator("#produce-soldier")).toBeEnabled();
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());
 
-  // Grant enough credits to purchase five Sentinels through native clicks.
+  // Grant enough credits for five distinct queue rows.
   await page.evaluate(async () => {
     const session = "/src/game/session.ts";
     const { view } = (await import(/* @vite-ignore */ session)) as {
@@ -243,55 +319,43 @@ test("keeps populated 5/5 production queue and Select combat units clear of the 
   await page.mouse.click(hq.x, hq.y);
   await expect(page.locator("#selection-title")).toHaveText("Headquarters");
 
-  for (let i = 0; i < 5; i++) {
-    await page.locator("#produce-soldier").click();
+  await page.locator("#produce-soldier").click();
+  await expect(page.locator("#queue-count")).toHaveText("1 / 5");
+  await page.evaluate(async () => {
+    const session = "/src/game/session.ts";
+    const { view }: { view: typeof GameView } = await import(
+      /* @vite-ignore */ session
+    );
+    const hq = view.state.entities.find(
+      (entity) => entity.owner === 0 && entity.kind === "headquarters",
+    )!;
+    hq.queue[0]!.remaining = hq.queue[0]!.total = 20 * 60 * 60;
+  });
+  for (const kind of ["tank", "harvester", "medic", "grenadier"] as const) {
+    const tab = page.locator(
+      `#production-group-toggle-${productionGroupOf(kind)}`,
+    );
+    if ((await tab.getAttribute("aria-expanded")) !== "true") await tab.click();
+    await page.locator(`#produce-${kind}`).click();
   }
   await expect(page.locator("#queue-count")).toHaveText("5 / 5");
 
-  // Pause so queue items stay at 5/5 while checking geometry across selections and tabs.
-  await page.getByRole("button", { name: /^Pause/ }).click();
-
-  const sentinelId = await page.evaluate(async () => {
-    const session = "/src/game/session.ts";
-    const { view } = (await import(/* @vite-ignore */ session)) as {
-      view: {
-        state: {
-          entities: Array<{ id: number; owner: number; kind: string }>;
-        };
-      };
-    };
-    return (
-      view.state.entities.find((e) => e.owner === 0 && e.kind === "soldier")
-        ?.id ?? null
-    );
-  });
-  expect(sentinelId).not.toBeNull();
-
-  const selections: Array<{
-    label: string;
-    entityId: number;
-    expectedTitle: string;
-  }> = [
-    { label: "hq", entityId: 1, expectedTitle: "Headquarters" },
-    { label: "sentinel", entityId: sentinelId!, expectedTitle: "Sentinel" },
-  ];
-
-  for (const selection of selections) {
-    if (selection.label === "sentinel") {
-      await page.getByRole("button", { name: /^Resume/ }).click();
-    }
-    const target = await page.evaluate(
-      (id) => window.__BAC__!.screenPoint(id)!,
-      selection.entityId,
-    );
-    await page.mouse.click(target.x, target.y);
-    await expect(page.locator("#selection-title")).toHaveText(
-      selection.expectedTitle,
-    );
-    if (selection.label === "sentinel") {
+  for (const selection of ["Headquarters", "Sentinel"]) {
+    if (selection === "Sentinel") {
+      // Stage the unit selection directly so the fixture measures panel layout.
+      await page.evaluate(async () => {
+        const session = "/src/game/session.ts";
+        const { view }: { view: typeof GameView } = await import(
+          /* @vite-ignore */ session
+        );
+        const sentinel = view.state.entities.find(
+          (entity) => entity.owner === 0 && entity.kind === "soldier",
+        )!;
+        view.selected = [sentinel.id];
+      });
       await expect(page.locator("#attack-move")).toBeVisible();
-      await page.getByRole("button", { name: /^Pause/ }).click();
     }
+    await expect(page.locator("#selection-title")).toHaveText(selection);
 
     for (const tab of [
       "#production-group-toggle-vehicles",
@@ -358,7 +422,7 @@ test("keeps populated 5/5 production queue and Select combat units clear of the 
       expect(geometry.followUnobscured).toBe(true);
 
       if (
-        selection.label === "sentinel" &&
+        selection === "Sentinel" &&
         tab === "#production-group-toggle-vehicles"
       ) {
         await page.screenshot({
@@ -391,5 +455,84 @@ test("keeps populated 5/5 production queue and Select combat units clear of the 
         expect(cancelCheck.unobscured).toBe(true);
       }
     }
+  }
+});
+
+test("selected infantry and vehicle titles and health fit at 1440×900", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.waitForFunction(() => window.__BAC__?.viewDrawn());
+
+  const simulation =
+    "/@fs/" +
+    resolve("packages/simulation/src/entities.ts").replaceAll("\\", "/");
+  const ids = await page.evaluate(async (path) => {
+    const session = "/src/game/session.ts";
+    const { view }: { view: typeof GameView } = await import(
+      /* @vite-ignore */ session
+    );
+    const { spawnEntity }: { spawnEntity: typeof SpawnEntity } = await import(
+      /* @vite-ignore */ path
+    );
+    const hq = view.state.entities.find((entity) => entity.id === 1)!;
+    return [
+      spawnEntity(view.state, "soldier", 0, {
+        x: hq.x + 3000,
+        y: hq.y + 3000,
+      }).id,
+      spawnEntity(view.state, "tank", 0, {
+        x: hq.x + 5000,
+        y: hq.y + 3000,
+      }).id,
+    ];
+  }, simulation);
+
+  for (const [kind, id] of ["infantry", "vehicle"].map(
+    (kind, index) => [kind, ids[index]!] as const,
+  )) {
+    await clickCanvasAt(
+      page,
+      await page.evaluate((unitId) => window.__BAC__!.screenPoint(unitId)!, id),
+    );
+    await expect(page.locator(".selection-panel")).not.toHaveClass(
+      /\bis-empty\b/,
+    );
+    for (const selector of [
+      ".selection-title",
+      ".selection-health",
+      "#selection-description",
+    ]) {
+      const { child, panel } = await page.evaluate((selector) => {
+        const child = document.querySelector(selector)!.getBoundingClientRect();
+        const panel = document
+          .querySelector(".selection-panel")!
+          .getBoundingClientRect();
+        return {
+          child: { top: child.top, bottom: child.bottom, height: child.height },
+          panel: { top: panel.top, bottom: panel.bottom },
+        };
+      }, selector);
+      expect(child.height, kind + " " + selector).toBeGreaterThan(0);
+      expect(child.top, kind + " " + selector).toBeGreaterThanOrEqual(
+        panel.top,
+      );
+      expect(child.bottom, kind + " " + selector).toBeLessThanOrEqual(
+        panel.bottom + 1,
+      );
+    }
+    const selectionBottom = await bottomEdge(page.locator(".selection-panel"));
+    const productionTop = (await page
+      .locator(".production-panel")
+      .boundingBox())!.y;
+    expect(selectionBottom, kind + " panel overlap").toBeLessThanOrEqual(
+      productionTop,
+    );
+    await page.locator(".selection-panel").screenshot({
+      path: test.info().outputPath("selected-" + kind + "-1440.png"),
+      animations: "disabled",
+    });
   }
 });

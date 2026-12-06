@@ -1,3 +1,4 @@
+import { isFrozen } from "./pin";
 import {
   TILE,
   type CommandResult,
@@ -21,6 +22,7 @@ import { event } from "../events";
 export function canAmbush(entity: Entity): boolean {
   return (
     entity.health > 0 &&
+    entity.kind !== "cryo-trooper" &&
     !entity.tunnel &&
     entity.movement !== undefined &&
     entity.weapon !== undefined &&
@@ -122,7 +124,7 @@ export function applyAmbush(state: GameState, command: AmbushCommand): void {
 export function resolveAmbushes(state: GameState): void {
   const groups = new Map<string, Entity[]>();
   for (const entity of state.entities) {
-    if (!entity.ambush) continue;
+    if (!entity.ambush || isFrozen(state, entity)) continue;
     if (!canAmbush(entity) || entity.order.type !== "idle") {
       delete entity.ambush;
       continue;
