@@ -4,7 +4,13 @@ Real screenshots of the deployed game, newest first. Each distinct production co
 
 [Play production](https://branch-and-conquer.vercel.app/) · [Repository](https://github.com/oran-h/branch-and-conquer)
 
-366 captured versions · Pages: [1](README.md) · [2](gallery-2.md) · [3](gallery-3.md) · [4](gallery-4.md) · [5](gallery-5.md) · [6](gallery-6.md) · [7](gallery-7.md) · [8](gallery-8.md) · [9](gallery-9.md) · [10](gallery-10.md) · **11** · [12](gallery-12.md) · [13](gallery-13.md) · [14](gallery-14.md) · [15](gallery-15.md) · [16](gallery-16.md) · [17](gallery-17.md) · [18](gallery-18.md) · [19](gallery-19.md)
+367 captured versions · Pages: [1](README.md) · [2](gallery-2.md) · [3](gallery-3.md) · [4](gallery-4.md) · [5](gallery-5.md) · [6](gallery-6.md) · [7](gallery-7.md) · [8](gallery-8.md) · [9](gallery-9.md) · [10](gallery-10.md) · **11** · [12](gallery-12.md) · [13](gallery-13.md) · [14](gallery-14.md) · [15](gallery-15.md) · [16](gallery-16.md) · [17](gallery-17.md) · [18](gallery-18.md) · [19](gallery-19.md)
+
+## 2026-11-25 · 58460b6
+
+[Source revision](https://github.com/oran-h/branch-and-conquer/commit/58460b632b200f3d4ca9d0bca9cd0fa2ab497046) · [Capture metadata](captures/58460b632b200f3d4ca9d0bca9cd0fa2ab497046.json)
+
+![Production game at 58460b6](images/58460b632b200f3d4ca9d0bca9cd0fa2ab497046.jpg)
 
 ## 2026-11-25 · 1adf157
 
@@ -119,11 +125,5 @@ Real screenshots of the deployed game, newest first. Each distinct production co
 [Source revision](https://github.com/oran-h/branch-and-conquer/commit/9e4489854bf79c54a382b13cc86ca2fe5882cb56) · [Capture metadata](captures/9e4489854bf79c54a382b13cc86ca2fe5882cb56.json)
 
 ![Production game at 9e44898](images/9e4489854bf79c54a382b13cc86ca2fe5882cb56.jpg)
-
-## 2026-11-25 · 832fc52
-
-[Source revision](https://github.com/oran-h/branch-and-conquer/commit/832fc52f137f73ff026c554e7151a0fcbe2ee1f3) · [Capture metadata](captures/832fc52f137f73ff026c554e7151a0fcbe2ee1f3.json)
-
-![Production game at 832fc52](images/832fc52f137f73ff026c554e7151a0fcbe2ee1f3.jpg)
 
 Pages: [1](README.md) · [2](gallery-2.md) · [3](gallery-3.md) · [4](gallery-4.md) · [5](gallery-5.md) · [6](gallery-6.md) · [7](gallery-7.md) · [8](gallery-8.md) · [9](gallery-9.md) · [10](gallery-10.md) · **11** · [12](gallery-12.md) · [13](gallery-13.md) · [14](gallery-14.md) · [15](gallery-15.md) · [16](gallery-16.md) · [17](gallery-17.md) · [18](gallery-18.md) · [19](gallery-19.md)
