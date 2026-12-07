@@ -10,6 +10,7 @@ import {
 } from "@bac/content";
 import { supplyDropSite } from "../supply-drop-site";
 import { event } from "../events";
+import { playerSlot } from "../geometry";
 
 export type SupplyDropPhase =
   | { phase: "none" }
@@ -67,7 +68,11 @@ function ringPresence(
       continue;
     const dx = entity.x - centre.x,
       dy = entity.y - centre.y;
-    if (dx * dx + dy * dy <= limit) present[entity.owner] = true;
+    if (dx * dx + dy * dy <= limit) {
+      if (entity.owner === 0) present[0] = true;
+      else if (entity.owner === 1) present[1] = true;
+      else throw new Error("Invalid player id");
+    }
   }
   return present;
 }
@@ -116,7 +121,7 @@ export function resolveSupplyDrops(state: GameState): void {
   drop.holder = holder;
   if (drop.progress < SUPPLY_DROP.captureTicks) return;
   if (supplyDropKind(drop) === "healing") healAround(state, drop, holder);
-  else state.players[holder].credits += SUPPLY_DROP.reward;
+  else playerSlot(state.players, holder).credits += SUPPLY_DROP.reward;
   state.supplyDrop = null;
 }
 

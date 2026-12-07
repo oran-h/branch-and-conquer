@@ -35,6 +35,7 @@ export function resolveTextureEntry(entry, assetsRoot) {
   if (
     parsed.protocol !== "https:" ||
     parsed.hostname !== ALLOWED_HOST ||
+    parsed.port !== "" ||
     !parsed.pathname.startsWith(ALLOWED_PATH_PREFIX) ||
     parsed.username !== "" ||
     parsed.password !== "" ||

@@ -41,6 +41,7 @@ describe("render-studio texture fetcher validation", () => {
       { ...base, path: "/abs/path.jpg" },
       { ...base, path: "mud/nested/extra.jpg" },
       { ...base, url: "http://dl.polyhaven.org/file/ph-assets/a.jpg" },
+      { ...base, url: "https://dl.polyhaven.org:8443/file/ph-assets/a.jpg" },
       { ...base, url: "https://evil.example/file/ph-assets/a.jpg" },
       { ...base, url: "https://dl.polyhaven.org/other/a.jpg" },
       { ...base, url: `${validUrl}?token=leak` },

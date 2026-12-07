@@ -342,8 +342,11 @@ export function restore(snapshot: string): GameState {
   // priority here and let command execution handle the current tower state.
   for (const command of state.commands) {
     if (
-      command?.type === "sniper-priority" &&
-      !isSniperTargetPriority(command.priority)
+      !command ||
+      typeof command !== "object" ||
+      (command.playerId !== 0 && command.playerId !== 1) ||
+      (command.type === "sniper-priority" &&
+        !isSniperTargetPriority(command.priority))
     )
       throw new Error("Unsupported or invalid snapshot");
   }
@@ -395,7 +398,16 @@ export function restore(snapshot: string): GameState {
     );
   // Version 1 snapshots made before mine placement have no mine list.
   if (!Object.hasOwn(state, "mines")) state.mines = [];
-  if (!Array.isArray(state.mines)) throw new Error("Invalid mine list");
+  if (
+    !Array.isArray(state.mines) ||
+    state.mines.some(
+      (mine) =>
+        !mine ||
+        typeof mine !== "object" ||
+        (mine.owner !== 0 && mine.owner !== 1),
+    )
+  )
+    throw new Error("Invalid mine list");
   if (!Object.hasOwn(state, "trenches")) state.trenches = [];
   if (!Array.isArray(state.trenches)) throw new Error("Invalid trench list");
   const trenchCounts = [0, 0];
@@ -499,7 +511,13 @@ export function restore(snapshot: string): GameState {
     throw new Error("Invalid iron curtains");
   for (const strike of state.airstrikes) {
     if (
-      strike?.targets !== undefined &&
+      !strike ||
+      typeof strike !== "object" ||
+      (strike.owner !== 0 && strike.owner !== 1)
+    )
+      throw new Error("Invalid pending airstrikes");
+    if (
+      strike.targets !== undefined &&
       !validScatteredTargets(state, strike.targets)
     )
       throw new Error("Invalid scattered airstrike targets");
