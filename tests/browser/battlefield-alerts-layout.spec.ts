@@ -44,6 +44,10 @@ test("battlefield alerts overlay without moving the command panel (#675)", async
   await page.goto("/");
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.waitForFunction(() => window.__BAC__?.viewDrawn());
+  for (const id of Object.keys(TEXT)) {
+    await expect(page.locator(`[id="${id}"]`)).toHaveCount(1);
+    await expect(page.locator(`.battlefield-alerts > #${id}`)).toHaveCount(1);
+  }
   await page.locator("#production-group-toggle-buildings").click();
   await expect(page.locator("#build-iron-dome")).toBeVisible();
 

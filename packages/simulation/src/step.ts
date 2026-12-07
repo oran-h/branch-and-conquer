@@ -15,6 +15,7 @@ import { crushPositions, resolveCrushing } from "./systems/crushing";
 import { production } from "./systems/production";
 import { updateUnit } from "./systems/units";
 import { resolveOutcome } from "./systems/outcome";
+import { resolveSandbox } from "./sandbox";
 import { resolveMines } from "./systems/mines";
 import { resolveAirstrikes } from "./systems/airstrikes";
 import { resolveStorms } from "./systems/storms";
@@ -27,6 +28,7 @@ import { resolveRepairs } from "./buildings/repair";
 import { resolveRepairStations } from "./systems/repair-stations";
 import { resolveRepairDepots } from "./systems/repair-depot";
 import { maintainTunnels, updateTunnelUnit } from "./tunnels/transit";
+import { maintainPontoons } from "./systems/pontoons";
 import { resolveSupplyDrops } from "./systems/supply-drops";
 import { revealVision } from "./systems/vision";
 import { rememberTerritory } from "./systems/sight-memory";
@@ -65,6 +67,9 @@ export function step(
   if (state.tunnels.length) maintainTunnels(state, true);
   for (const producer of state.entities.filter(isProducer))
     production(state, producer);
+  // Sandbox (#725): refill the banks and keep a non-planning red holding,
+  // including any unit that just left production, before units act.
+  resolveSandbox(state);
   // Drones fly before units act: a rifle that fires at a drone this tick has
   // spent its shot on it.
   resolveDrones(state, observer);
@@ -102,6 +107,7 @@ export function step(
   resolveStorms(state, observer);
   resolveWrecks(state, observer);
   if (state.tunnels.length) maintainTunnels(state);
+  if (state.pontoons?.length) maintainPontoons(state);
   resolveCableCar(state);
   resolveSupplyDrops(state);
   updateCamouflage(state);

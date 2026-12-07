@@ -5,8 +5,12 @@ import type {
   PlayerId,
   UnitKind,
 } from "@bac/shared";
-import { DEFINITIONS, UPGRADES } from "@bac/content";
-import { productionPrice, researchCheck } from "@bac/simulation";
+import { DEFINITIONS, UPGRADES, UPGRADE_KINDS } from "@bac/content";
+import {
+  availableCredits,
+  productionPrice,
+  researchCheck,
+} from "@bac/simulation";
 import { desiredFlakCount } from "./anti-air";
 import { MAX_AI_ARTILLERY, type DifficultyProfile } from "./profiles";
 import type { TurtleAssessment } from "./siege";
@@ -115,8 +119,8 @@ export function chooseNextUnit(
 }
 
 /**
- * Plans legal HQ unit production and (on Hard) Sentinel Weapons research.
- * Keeps HQ producing nonstop, starts Sentinel Weapons early, and protects
+ * Plans legal HQ unit production and (on Hard) research of every available
+ * upgrade. Keeps HQ producing nonstop, starts research early, and protects
  * expensive unit savings (Tank / Harvester / Artillery) from optional spending.
  */
 export function planHeadquartersProduction(
@@ -134,7 +138,12 @@ export function planHeadquartersProduction(
 ): ProductionPlan {
   const commands: GameCommand[] = [];
   const base = { playerId, tick: state.tick };
-  let remaining = creditsLeft;
+  // Reserve pending command costs up front: a new unit and a new research this
+  // decision both spend from one coherent remainder, so their combined cost
+  // never exceeds the bank (which would silently drop the later command at
+  // submission). creditsLeft is the caller's view of the bank; availableCredits
+  // subtracts what earlier pending commands already reserve.
+  let remaining = Math.min(creditsLeft, availableCredits(state, playerId));
 
   const kind = chooseNextUnit(
     hq,
@@ -161,24 +170,36 @@ export function planHeadquartersProduction(
     queuedUnit = true;
   }
 
-  // On Hard, research Sentinel Weapons (+3 Sentinel damage) once HQ is active
-  // (or before saving for Artillery) so infantry waves hit harder all match.
+  // On Hard, start research once the economy and army are established. Every
+  // available upgrade is considered in UPGRADE_KINDS order (Sentinel Weapons
+  // first), so upgrades added later are researched with no further change here;
+  // researchCheck enforces eligibility. At most one upgrade starts per decision
+  // cycle. It spends the post-production remainder; like the original Sentinel
+  // Weapons rule, it may also start while the HQ is saving for Artillery
+  // (kind === "artillery"), a bounded one-time cost that does not stop ordinary
+  // unit production.
   const hqBusy = hq.queue.length > 0 || queuedUnit;
   if (
     profile.useResearch &&
     (hqBusy || kind === "artillery") &&
     harvesters.length >= profile.openingHarvesters &&
-    fighters.length >= 6 &&
-    remaining >= UPGRADES["sentinel-weapons"].cost &&
-    researchCheck(state, playerId, hq.id, "sentinel-weapons").ok
+    fighters.length >= 6
   ) {
-    commands.push({
-      ...base,
-      type: "research",
-      headquartersId: hq.id,
-      upgrade: "sentinel-weapons",
-    });
-    remaining -= UPGRADES["sentinel-weapons"].cost;
+    for (const upgrade of UPGRADE_KINDS) {
+      if (
+        remaining >= UPGRADES[upgrade].cost &&
+        researchCheck(state, playerId, hq.id, upgrade).ok
+      ) {
+        commands.push({
+          ...base,
+          type: "research",
+          headquartersId: hq.id,
+          upgrade,
+        });
+        remaining -= UPGRADES[upgrade].cost;
+        break;
+      }
+    }
   }
 
   // Protect savings when HQ is saving for an expensive unit (Tank, Harvester,

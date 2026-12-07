@@ -40,6 +40,8 @@ export interface ReplayRecord {
   difficulty: Difficulty;
   /** Omitted for Standard, including recordings made before opening metadata. */
   opening?: OpeningKind;
+  /** Omitted for Classic fog, including recordings made before Live Sight. */
+  liveSight?: true;
   commands: RecordedCommand[];
   /** State hashes taken just before the step of a few ticks, as [tick, hash]. */
   checkpoints: [number, string][];
@@ -79,6 +81,7 @@ export class MatchRecorder {
             mode: state.mode ?? "skirmish",
             difficulty: state.difficulty,
             ...(state.opening === undefined ? {} : { opening: state.opening }),
+            ...(state.liveSight ? { liveSight: true as const } : {}),
             commands: [],
             checkpoints: [],
           }

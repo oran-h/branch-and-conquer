@@ -160,12 +160,25 @@
     opacity: 1;
   }
 }
+/* The canvas keeps its drawing's proportions (#786). Its width is the smaller
+   of the dock's width and the height cap times the map's ratio (set by
+   Minimap as --minimap-ratio), plus the 2px borders, and its height follows
+   from the ratio. So every map size fills the available width or height
+   without stretching, and a capped height narrows it and centres it instead.
+   Pointer mapping measures the content box (#331), so clicks still match. */
 .minimap {
+  --minimap-max-height: 170px;
   display: block;
-  flex: 1 1 auto;
+  flex: 0 1 auto;
+  align-self: center;
   min-width: 0;
-  width: 100%;
+  width: min(
+    100%,
+    calc((var(--minimap-max-height) - 4px) * var(--minimap-ratio, 1.5) + 4px)
+  );
   height: auto;
+  max-height: var(--minimap-max-height);
+  margin-inline: auto;
   border: 2px solid #55614f;
   border-radius: 3px;
   background: #111c14;

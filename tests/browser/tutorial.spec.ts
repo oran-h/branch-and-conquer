@@ -91,6 +91,7 @@ test("teaches six steps in order, holding the battlefield for each order", async
 }) => {
   test.setTimeout(120_000);
   await page.goto("/");
+  await page.locator("#menu-help-toggle").click();
   await page.getByRole("button", { name: "Learn to play" }).click();
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());
   // Unlimited money in the tutorial, shown as such in the top bar.
@@ -253,6 +254,7 @@ test("tutorial waits for a hidden command before revealing it", async ({
   page,
 }) => {
   await page.goto("/");
+  await page.locator("#menu-help-toggle").click();
   await page.getByRole("button", { name: "Learn to play" }).click();
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());
   await page.evaluate(async () => {
@@ -286,6 +288,7 @@ test("tutorial cues preserve keyboard focus through resizing and clear after res
   page,
 }) => {
   await page.goto("/");
+  await page.locator("#menu-help-toggle").click();
   await page.getByRole("button", { name: "Learn to play" }).click();
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());
   await page.evaluate(async () => {
@@ -328,6 +331,7 @@ test("tutorial cues preserve keyboard focus through resizing and clear after res
 
 test("the last card starts a fresh skirmish", async ({ page }) => {
   await page.goto("/");
+  await page.locator("#menu-help-toggle").click();
   await page.getByRole("button", { name: "Learn to play" }).click();
   await expect(card(page)).toBeVisible();
   // Finish every step at once, as if played.
@@ -352,6 +356,7 @@ test("ending the tutorial returns to the menu, and a skirmish starts as usual", 
   page,
 }) => {
   await page.goto("/");
+  await page.locator("#menu-help-toggle").click();
   await page.getByRole("button", { name: "Learn to play" }).click();
   await expect(card(page)).toBeVisible();
   await card(page).getByRole("button", { name: "End tutorial" }).click();
@@ -369,6 +374,7 @@ test("restarting from the pause menu starts the tutorial again", async ({
   page,
 }) => {
   await page.goto("/");
+  await page.locator("#menu-help-toggle").click();
   await page.getByRole("button", { name: "Learn to play" }).click();
   await expectHolding(page, 1);
   const [harvester] = await ids(page, HARVESTER);
@@ -394,6 +400,7 @@ test("restarting from the pause menu starts the tutorial again", async ({
 
 test("is not stranded by a full production queue", async ({ page }) => {
   await page.goto("/");
+  await page.locator("#menu-help-toggle").click();
   await page.getByRole("button", { name: "Learn to play" }).click();
   await expectHolding(page, 1);
   // The first card says this is a safe place to learn.
@@ -438,6 +445,7 @@ test("shows the completion card again after a dismissed run is restarted", async
   page,
 }) => {
   await page.goto("/");
+  await page.locator("#menu-help-toggle").click();
   await page.getByRole("button", { name: "Learn to play" }).click();
   await expectHolding(page, 1);
   // Finish every step at once, as if played, then dismiss the last card.
@@ -482,6 +490,7 @@ test("always teaches on the default battlefield; a fresh skirmish uses the chose
   await page.goto("/");
   const map = async () => (await state(page)).map.id ?? "verdant-divide";
   await selectBattlefield(page, "copper-spring");
+  await page.locator("#menu-help-toggle").click();
   await page.getByRole("button", { name: "Learn to play" }).click();
   await expectHolding(page, 1);
   // The lesson is the same for everyone: the default battlefield.
@@ -553,6 +562,7 @@ test("keeps tutorial-origin results out of personal bests; a fresh skirmish reco
 
   // A tutorial victory before the lessons are done: nothing is recorded.
   await page.locator("#result-menu").click();
+  await page.locator("#menu-help-toggle").click();
   await page.getByRole("button", { name: "Learn to play" }).click();
   await expectHolding(page, 1);
   await page.evaluate(async () => {

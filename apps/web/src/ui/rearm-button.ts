@@ -2,10 +2,11 @@ import type { Entity } from "@bac/shared";
 import { validateCommand } from "@bac/simulation";
 import { issue, view } from "../game/session";
 import { $ } from "./dom";
+import { orderSymbol, REARM_ART } from "./order-art";
 
 /** Sends the selected UAVs home to rearm before they run out (#589). */
 export function rearmButton(): string {
-  return `<button id="rearm" type="button" hidden disabled><span>Return to rearm</span><span id="rearm-detail"></span></button>`;
+  return `<button id="rearm" class="production-button order-tile" type="button" hidden disabled>${orderSymbol(REARM_ART)}<strong>Rearm</strong><span class="unit-meta"><span id="rearm-detail" class="unit-time"></span></span></button>`;
 }
 
 const uavIds = () =>

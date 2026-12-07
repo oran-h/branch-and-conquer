@@ -1,6 +1,6 @@
 import { TILE, type Point } from "@bac/shared";
 import { headquarters, smokeAvailability } from "@bac/simulation";
-import { issue, view } from "../game/session";
+import { issue, refuse, view } from "../game/session";
 import { enterTargeting, registerTargeting } from "./targeting";
 
 // Laying a Smoke Screen from the headquarters (#630): press the button,
@@ -25,7 +25,7 @@ export function targetingSmoke(): boolean {
 export function cancelSmoke(): void {
   targetingHQ = undefined;
 }
-registerTargeting("smoke", cancelSmoke);
+registerTargeting("smoke", cancelSmoke, targetingSmoke);
 
 /** While aiming, the tile a click at `world` would smoke (preview only). */
 export function smokeAim(
@@ -51,7 +51,7 @@ export function toggleSmoke(): void {
     return;
   const result = smokeAvailability(view.state, 0, hq.id);
   if (!result.ok) {
-    view.message = result.reason;
+    refuse(result.reason);
     return;
   }
   enterTargeting("smoke");

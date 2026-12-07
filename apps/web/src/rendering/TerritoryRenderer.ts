@@ -1,30 +1,30 @@
 import type Phaser from "phaser";
 import type { GameState } from "@bac/shared";
 import { connectedTerritory } from "@bac/simulation";
+import { settings, type TerritoryDisplay } from "../settings";
 import { TEAM_COLORS } from "../art/entity-textures";
 import { TILE_PIXELS } from "./metrics";
 
 /**
- * The territory border (#365), drawn from the observed state, so unexplored
- * ground shows no border. It stays subordinate to the battle: a faint team
- * tint, a thin line where ownership changes, and a soft pulse on tiles being
- * captured, all below scenery, units and health bars.
+ * The territory border (#365, #950), drawn from the observed state. Default
+ * presentation is contour-first: a thin team edge, almost no fill wash, and a
+ * restrained capture cue — subordinate to terrain, water and units.
  */
 
 /** Texture pixels per tile; the image is scaled up to the battlefield. */
 export const TERRITORY_PIXELS_PER_TILE = 8;
-/** Opacity of the tint over a player's territory. */
-export const TERRITORY_TINT_ALPHA = 0.14;
+/** Opacity of the tint over a player's territory (standard, calm). */
+export const TERRITORY_TINT_ALPHA = 0.045;
 /** Opacity of the line along the border. */
-export const TERRITORY_BORDER_ALPHA = 0.75;
+export const TERRITORY_BORDER_ALPHA = 0.52;
 /** Width of the line, in texture pixels, on the owned side of the border. */
 export const TERRITORY_BORDER_PIXELS = 1;
 /** Opacity of the tint over own territory cut off from the headquarters. */
-export const TERRITORY_DISCONNECTED_TINT_ALPHA = 0.07;
+export const TERRITORY_DISCONNECTED_TINT_ALPHA = 0.02;
 /** On and off length, in texture pixels, of the dashed border of cut-off ground. */
 export const TERRITORY_DASH_PIXELS = 2;
-/** Opacity of the territory tint on the minimap. */
-export const MINIMAP_TERRITORY_ALPHA = 0.28;
+/** Opacity of the territory tint on the minimap (stronger than the battlefield). */
+export const MINIMAP_TERRITORY_ALPHA = 0.32;
 /**
  * Above the ground texture and roads (depth 0) and below the Vantage markers
  * (2); scenery and entities are drawn at their screen y, far above.
@@ -42,6 +42,41 @@ const PHASER_COLORS = [
   parseInt(TEAM_COLORS[0].slice(1), 16),
   parseInt(TEAM_COLORS[1].slice(1), 16),
 ] as const;
+
+/** Paint alphas for a display mode; contextual play slightly strengthens edges. */
+export function territoryPaintAlphas(
+  mode: TerritoryDisplay,
+  contextual: boolean,
+): { tint: number; cutTint: number; border: number } {
+  if (mode === "minimal")
+    return {
+      tint: 0,
+      cutTint: 0,
+      border: contextual ? 0.62 : 0.42,
+    };
+  return {
+    tint: contextual ? 0.07 : TERRITORY_TINT_ALPHA,
+    cutTint: contextual
+      ? TERRITORY_DISCONNECTED_TINT_ALPHA + 0.01
+      : TERRITORY_DISCONNECTED_TINT_ALPHA,
+    border: contextual ? 0.68 : TERRITORY_BORDER_ALPHA,
+  };
+}
+
+/**
+ * Whether the battlefield should emphasize territory right now. Callers pass
+ * `placing` so this module stays free of input / session imports.
+ */
+export function territoryContextual(
+  state: GameState,
+  placing = false,
+): boolean {
+  if (placing) return true;
+  const progress = state.territory?.progress;
+  if (!progress) return false;
+  for (let i = 0; i < progress.length; i++) if (progress[i] !== 0) return true;
+  return false;
+}
 
 /** Tiles to repaint: every tile whose owner changed, plus its 4 neighbours. */
 export function dirtyTiles(
@@ -66,12 +101,10 @@ export function dirtyTiles(
 }
 
 /**
- * Paints one tile into `pixels`, which covers the whole map: transparent for
- * neutral ground, the team tint for owned ground, and a border strip along
- * each side whose neighbour has another owner. The map edge is not a border.
- * A tile marked in `cut` (own ground cut off from the headquarters) gets a
- * lighter tint and a dashed border, so the three states differ by pattern,
- * not only by color.
+ * Paints one tile into `pixels`: transparent for neutral ground, a faint team
+ * tint for owned ground, and a border strip along each side whose neighbour
+ * has another owner. The map edge is not a border. Cut-off own ground uses a
+ * lighter tint and a dashed border.
  */
 export function paintTerritoryTile(
   pixels: ImageData,
@@ -81,6 +114,11 @@ export function paintTerritoryTile(
   tileX: number,
   tileY: number,
   cut?: Uint8Array,
+  alphas: { tint: number; cutTint: number; border: number } = {
+    tint: TERRITORY_TINT_ALPHA,
+    cutTint: TERRITORY_DISCONNECTED_TINT_ALPHA,
+    border: TERRITORY_BORDER_ALPHA,
+  },
 ): void {
   const n = TERRITORY_PIXELS_PER_TILE,
     stride = pixels.width,
@@ -98,12 +136,9 @@ export function paintTerritoryTile(
     east = differs(1, 0),
     north = differs(0, -1),
     south = differs(0, 1);
-  const tint = Math.round(
-      (dashed ? TERRITORY_DISCONNECTED_TINT_ALPHA : TERRITORY_TINT_ALPHA) * 255,
-    ),
-    line = Math.round(TERRITORY_BORDER_ALPHA * 255),
+  const tint = Math.round((dashed ? alphas.cutTint : alphas.tint) * 255),
+    line = Math.round(alphas.border * 255),
     edge = TERRITORY_BORDER_PIXELS;
-  // A dash is on along the first TERRITORY_DASH_PIXELS of every pair.
   const on = (along: number) =>
     !dashed || Math.floor(along / TERRITORY_DASH_PIXELS) % 2 === 0;
   const color = own === 0 || own === 1 ? COLORS[own] : null;
@@ -127,11 +162,10 @@ export function paintTerritoryTile(
 }
 
 /**
- * Where the diagonal stripes of a contested tile start, from 0 to 1. They
- * drift slowly; with reduced motion they stand still.
+ * Capture-cue phase from 0 to 1. With reduced motion the outline stays still.
  */
 export function stripePhase(timeMs: number, reducedMotion: boolean): number {
-  return reducedMotion ? 0 : (timeMs / 1500) % 1;
+  return reducedMotion ? 0 : (timeMs / 1800) % 1;
 }
 
 /** A cheap fingerprint of the owners, to skip redraws when nothing changed. */
@@ -148,23 +182,39 @@ export class TerritoryRenderer {
   private pixels: ImageData | null = null;
   private previous: number[] | null = null;
   private pulse: Phaser.GameObjects.Graphics | null = null;
+  private lastMode: TerritoryDisplay | null = null;
+  private lastContextual = false;
 
   constructor(private readonly scene: Phaser.Scene) {}
 
-  render(state: GameState): void {
+  render(state: GameState, placing = false): void {
     const territory = state.territory;
     if (!territory) return;
+    const mode = settings().territoryDisplay;
+    const contextual = territoryContextual(state, placing);
     const { width, height } = state.map;
+    if (mode === "hidden") {
+      this.image?.setVisible(false);
+      this.pulse?.clear().setVisible(false);
+      this.lastMode = mode;
+      this.lastContextual = contextual;
+      this.previous = null;
+      return;
+    }
     this.ensureTexture(width, height);
-    // Only the viewer's own ground is marked cut off: the enemy headquarters
-    // may be unexplored, so the enemy's connectivity is never inferred.
+    this.image?.setVisible(true);
+    this.pulse?.setVisible(true);
     const connected = connectedTerritory(state, 0);
     const cut = Uint8Array.from(territory.owner, (o, i) =>
       o === 0 && connected[i] === 0 ? 1 : 0,
     );
-    // Owner and cut together decide a tile's look, so both make it dirty.
     const looks = territory.owner.map((o, i) => o * 2 + (cut[i] ?? 0));
-    const dirty = dirtyTiles(this.previous, looks, width, height);
+    const styleChanged =
+      mode !== this.lastMode || contextual !== this.lastContextual;
+    const dirty = styleChanged
+      ? new Set(Array.from({ length: width * height }, (_, i) => i))
+      : dirtyTiles(this.previous, looks, width, height);
+    const alphas = territoryPaintAlphas(mode, contextual);
     if (dirty.size > 0) {
       for (const i of dirty)
         paintTerritoryTile(
@@ -175,48 +225,45 @@ export class TerritoryRenderer {
           i % width,
           Math.floor(i / width),
           cut,
+          alphas,
         );
       this.previous = looks;
+      this.lastMode = mode;
+      this.lastContextual = contextual;
       this.texture!.getContext().putImageData(this.pixels!, 0, 0);
       this.texture!.refresh();
     }
-    this.drawStripes(territory.progress, width);
+    this.drawCaptureCues(territory.progress, width);
   }
 
   /** A new match starts with a fresh border. */
   reset(): void {
     this.previous = null;
+    this.lastMode = null;
   }
 
   /**
-   * Tiles being captured carry diagonal stripes in the capturing side's
-   * color: a pattern, not only a tint, so contested ground reads without
-   * color.
+   * Contested tiles get a soft inset outline in the capturing side's color —
+   * enough to read capture without diagonal stripes washing the ground.
    */
-  private drawStripes(progress: readonly number[], width: number): void {
+  private drawCaptureCues(progress: readonly number[], width: number): void {
     const g = (this.pulse ??= this.scene.add
       .graphics()
       .setDepth(TERRITORY_DEPTH + 0.5));
     g.clear();
+    if (settings().territoryDisplay === "hidden") return;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const phase = stripePhase(this.scene.time.now, still);
+    const pulse = still ? 0.35 : 0.22 + 0.2 * Math.sin(phase * Math.PI * 2);
     const t = TILE_PIXELS;
+    const inset = Math.max(2, Math.round(t * 0.12));
     for (let i = 0; i < progress.length; i++) {
       const p = progress[i] ?? 0;
       if (p === 0) continue;
       const x = (i % width) * t,
         y = Math.floor(i / width) * t;
-      g.lineStyle(2, PHASER_COLORS[p > 0 ? 0 : 1], 0.5);
-      for (let k = 0; k < 3; k++) {
-        // A diagonal from the tile's left/bottom edge to its top/right edge.
-        const d = ((k + phase) / 3) * 2 * t;
-        g.lineBetween(
-          x + Math.max(0, d - t),
-          y + Math.min(d, t),
-          x + Math.min(d, t),
-          y + Math.max(0, d - t),
-        );
-      }
+      g.lineStyle(2, PHASER_COLORS[p > 0 ? 0 : 1], pulse);
+      g.strokeRect(x + inset, y + inset, t - inset * 2, t - inset * 2);
     }
   }
 
@@ -229,7 +276,6 @@ export class TerritoryRenderer {
     if (this.scene.textures.exists(TEXTURE))
       this.scene.textures.remove(TEXTURE);
     this.texture = this.scene.textures.createCanvas(TEXTURE, w, h)!;
-    // Nearest-neighbour scaling keeps the border line crisp.
     this.texture.setFilter(1 as Phaser.Textures.FilterMode);
     this.pixels = this.texture.getContext().createImageData(w, h);
     this.image = this.scene.add

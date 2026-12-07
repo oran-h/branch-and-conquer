@@ -1,7 +1,13 @@
 import { ignite } from "./flame-burn";
 import { smokeBlocks } from "./smoke";
 import type { DamageObserver } from "../entities";
-import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
+import {
+  TILE,
+  type Entity,
+  type GameState,
+  type Point,
+  type SniperTargetPriority,
+} from "@bac/shared";
 import { applyDamage, escortTarget } from "../entities";
 import { pinOnHit } from "./pin";
 import {
@@ -30,6 +36,7 @@ import { explode } from "./splash";
 import { effectiveAttackDamage, effectiveAttackRange } from "../topography";
 import { spotted } from "./siege";
 import { shotDamage } from "../damage";
+import { weaponCooldown } from "./combat-stim";
 import { isEntrenched } from "./trenches";
 import { reveal } from "./camouflage";
 import {
@@ -38,11 +45,17 @@ import {
   updateGarrisonAttack,
 } from "../garrisons/combat";
 import { weaponSplash } from "../garrisons/weapon-splash";
+import { attackPontoon, nearestEnemyPontoon } from "./pontoons";
+import { isSetUp } from "./weapon-readiness";
+
+export { isSetUp } from "./weapon-readiness";
 
 /** Distance within which an idle combat unit assists a friendly unit taking fire (#509). */
 export const IDLE_ASSIST_RADIUS = 4 * TILE;
 /** Maximum distance an idle combat unit may step away from its guard post (#509). */
 export const IDLE_GUARD_LEASH = 3 * TILE;
+/** Maximum active return ticks per remembered post, independent of replanning. */
+export const RETURN_TO_POST_MAX_TICKS = 600;
 /** Recent shot window (ticks) that triggers nearby idle ally assistance (#509). */
 const IDLE_ASSIST_WINDOW_TICKS = 20;
 
@@ -142,7 +155,12 @@ export function nearestEnemy(
   state: GameState,
   entity: Entity,
   range: number,
+  priority: SniperTargetPriority = "nearest",
 ): Entity | undefined {
+  const favored = (target: Entity) =>
+    priority !== "nearest" && DEFINITIONS[target.kind].armor === priority
+      ? 0
+      : 1;
   return state.entities
     .filter(
       (e) =>
@@ -152,7 +170,10 @@ export function nearestEnemy(
           spotted(state, entity.owner, e)),
     )
     .sort(
-      (a, b) => distance(a, entity) - distance(b, entity) || a.id - b.id,
+      (a, b) =>
+        favored(a) - favored(b) ||
+        distance(a, entity) - distance(b, entity) ||
+        a.id - b.id,
     )[0];
 }
 
@@ -277,7 +298,7 @@ export function fireShot(
     weaponState.nextAttack = state.tick + weapon.burst.interval;
   } else {
     delete weaponState.burstShotsFired;
-    weaponState.nextAttack = state.tick + weapon.cooldown;
+    weaponState.nextAttack = state.tick + weaponCooldown(state, attacker);
   }
   event(state, "shot", attacker, target, {
     shooterKind: attacker.kind,
@@ -530,19 +551,29 @@ export function updateCombatUnit(
     // 1. In-range enemy (ordinary auto-acquisition)
     // 2. Self-retaliation (#273) when hit from beyond weapon range
     // 3. Bounded nearby-ally assist (#509) within IDLE_GUARD_LEASH of guardPost
-    target =
-      nearestEnemy(state, entity, weapon.range) ??
-      retaliationTarget(state, entity);
+    const inRange = nearestEnemy(state, entity, weapon.range);
+    // Retaliation applies only when nothing is inside own search range.
+    const retaliation = inRange ? undefined : retaliationTarget(state, entity);
+    target = inRange ?? retaliation;
+    // Return to post after retaliation (#843): remember the idle tile this
+    // unit is pulled off, only when retaliation (not an in-range enemy or a
+    // player order) starts the chase and no post is already remembered (a
+    // re-engagement keeps the original post; independent of #509 `guardPost`).
+    if (retaliation && !entity.retaliationPost)
+      entity.retaliationPost = { x: entity.x, y: entity.y };
     if (
       !target &&
       !def.needsSpotter &&
       !isAirborne(entity) &&
       !isEntrenched(state, entity)
     ) {
-      const anchor = entity.guardPost ?? { x: entity.x, y: entity.y };
+      const anchor = entity.guardPost ?? entity.retaliationPost ?? entity;
       const attacker = allyUnderFireAttacker(state, entity, anchor);
       if (attacker) {
-        entity.guardPost ??= { x: entity.x, y: entity.y };
+        // A retaliation return already remembers where to go after the assist.
+        // Keep any earlier guard post, but do not record a mid-return anchor.
+        if (!entity.retaliationPost)
+          entity.guardPost ??= { x: entity.x, y: entity.y };
         target = attacker;
       }
     }
@@ -575,6 +606,14 @@ export function updateCombatUnit(
   ) {
     const shell = nearestEnemyGarrison(state, entity, weapon.range);
     if (shell && attackGarrison(state, entity, shell, observer)) return;
+    if (state.pontoons?.length) {
+      const pontoonTarget = nearestEnemyPontoon(state, entity, weapon.range);
+      if (
+        pontoonTarget &&
+        attackPontoon(state, entity, pontoonTarget, observer)
+      )
+        return;
+    }
   }
   const approach = target && engage(state, entity, target, observer);
   if (target && approach === "unreachable") {
@@ -588,7 +627,11 @@ export function updateCombatUnit(
     (approach === "unreachable" && entity.order.type === "attack-move")
   ) {
     treatWounded(state, entity);
-    if (entity.order.type === "idle" && entity.guardPost) {
+    if (entity.order.type === "idle" && entity.retaliationPost) {
+      // Return to post after retaliation (#843): no target in range, no
+      // retaliation, no #509 ally-assist -> walk back; `setOrder` cancels.
+      returnToPost(state, entity, entity.retaliationPost);
+    } else if (entity.order.type === "idle" && entity.guardPost) {
       const result = move(state, entity, entity.guardPost, {
         settleInCrowd: true,
       });
@@ -610,16 +653,27 @@ export function updateCombatUnit(
   }
 }
 
+function returnToPost(
+  state: GameState,
+  entity: Entity,
+  post: NonNullable<Entity["retaliationPost"]>,
+): void {
+  const result = move(state, entity, post, { exact: true });
+  if (result === "arrived" || result === "unreachable") {
+    delete entity.retaliationPost;
+    return;
+  }
+
+  // Replanning resets the movement counter. Charge the post's own budget
+  // on every return tick, including sidesteps that briefly reduce distance.
+  post.returnTicks = (post.returnTicks ?? 0) + 1;
+  if (post.returnTicks >= RETURN_TO_POST_MAX_TICKS)
+    delete entity.retaliationPost;
+}
+
 /**
  * Whether `entity`'s weapon may fire as far as setting up goes: always for a
  * weapon without `setupTicks`, otherwise once that many ticks have passed
  * since the unit last moved (#253). Derived from the tick, so both players
  * and every order follow the same rule.
  */
-export function isSetUp(
-  state: Readonly<GameState>,
-  entity: Readonly<Entity>,
-): boolean {
-  const setup = DEFINITIONS[entity.kind].setupTicks;
-  return !setup || state.tick - (entity.movedAt ?? state.tick) >= setup;
-}

@@ -16,6 +16,7 @@ import { tileOf } from "../buildings/occupancy";
 import { captureBuildings } from "./capture";
 import { isExplored } from "./vision";
 import { isCamouflaged } from "./camouflage";
+import { canTraverseElevation } from "../topography";
 
 /** Each player's headquarters tile, or undefined when either is missing. */
 function hqTiles(
@@ -142,7 +143,12 @@ function rateAt(
   return Math.max(rules.minRate, Math.floor(rules.baseRate * factor));
 }
 
-/** Adds each eligible entity's weight to the tiles within its radius. */
+/**
+ * Adds each eligible entity's weight to ownable tiles within its radius that
+ * a ground unit could reach from its tile through land or bridges (#950).
+ * Water, rock and unclimbable elevation steps block the flood; Euclidean
+ * range still caps how far it spreads, so this stays a small local search.
+ */
 function presence(
   state: Readonly<GameState>,
   rules: TerritoryRules,
@@ -152,6 +158,8 @@ function presence(
     new Int32Array(width * height),
     new Int32Array(width * height),
   ];
+  const seen = new Uint8Array(width * height);
+  let stamp = 1;
   for (const entity of state.entities) {
     const source = rules.presence[entity.kind];
     // Underground troops cannot see or influence the surface (#217/#365).
@@ -165,19 +173,51 @@ function presence(
       isCamouflaged(state, entity)
     )
       continue;
+    const startX = Math.floor(entity.x / TILE),
+      startY = Math.floor(entity.y / TILE);
+    if (
+      startX < 0 ||
+      startY < 0 ||
+      startX >= width ||
+      startY >= height ||
+      !isOwnable(state, startX, startY)
+    )
+      continue;
     const reach = source.radiusTiles * TILE,
       limit = reach * reach;
-    const left = Math.max(0, Math.floor((entity.x - reach) / TILE)),
-      right = Math.min(width - 1, Math.floor((entity.x + reach) / TILE)),
-      top = Math.max(0, Math.floor((entity.y - reach) / TILE)),
-      bottom = Math.min(height - 1, Math.floor((entity.y + reach) / TILE));
     const tiles = weights[entity.owner];
-    for (let y = top; y <= bottom; y++) {
-      const dy = y * TILE + TILE / 2 - entity.y;
-      for (let x = left; x <= right; x++) {
-        const dx = x * TILE + TILE / 2 - entity.x;
-        if (dx * dx + dy * dy <= limit)
-          tiles[y * width + x] = (tiles[y * width + x] ?? 0) + source.weight;
+    if (stamp === 255) {
+      seen.fill(0);
+      stamp = 1;
+    } else stamp++;
+    const queue = [startY * width + startX];
+    seen[queue[0]!] = stamp;
+    for (let q = 0; q < queue.length; q++) {
+      const i = queue[q]!;
+      const x = i % width,
+        y = (i - x) / width;
+      const dx = x * TILE + TILE / 2 - entity.x,
+        dy = y * TILE + TILE / 2 - entity.y;
+      if (dx * dx + dy * dy > limit) continue;
+      tiles[i] = (tiles[i] ?? 0) + source.weight;
+      for (const [ox, oy] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ] as const) {
+        const nx = x + ox,
+          ny = y + oy;
+        if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+        if (!isOwnable(state, nx, ny)) continue;
+        if (!canTraverseElevation(state, x, y, nx, ny)) continue;
+        const ndx = nx * TILE + TILE / 2 - entity.x,
+          ndy = ny * TILE + TILE / 2 - entity.y;
+        if (ndx * ndx + ndy * ndy > limit) continue;
+        const ni = ny * width + nx;
+        if (seen[ni] === stamp) continue;
+        seen[ni] = stamp;
+        queue.push(ni);
       }
     }
   }

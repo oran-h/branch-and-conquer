@@ -3,6 +3,7 @@ import { NextStepCue, nextSteps, type NextStep } from "../game/next-steps";
 import { view } from "../game/session";
 import { settings, updateSettings } from "../settings";
 import { $ } from "./dom";
+import type { EnemyHqStatus } from "./enemy-hq-status";
 
 /**
  * The "Next step" cue (#607) in the battlefield's upper-left overlay, between
@@ -50,8 +51,14 @@ function announce(step: NextStep | null): void {
     : "";
 }
 
-/** Touches the DOM only when the cue's text changes. */
-export function updateNextStepsPanel(observed: Readonly<GameState>): void {
+/**
+ * Touches the DOM only when the cue's text changes. `enemyHq` is the status
+ * the sidebar header shows (#940), so the two never disagree.
+ */
+export function updateNextStepsPanel(
+  observed: Readonly<GameState>,
+  enemyHq: EnemyHqStatus,
+): void {
   const panel = $("next-steps");
   if (!nextStepsApply() || !settings().showNextSteps) {
     // Hidden in Settings mid-match: keep the match's history for when it is
@@ -63,7 +70,7 @@ export function updateNextStepsPanel(observed: Readonly<GameState>): void {
     shown = "";
     return;
   }
-  const steps = cue.remember(observed.tick, nextSteps(observed));
+  const steps = cue.remember(observed.tick, nextSteps(observed, enemyHq));
   const current = cue.update(observed.tick, steps);
   panel.hidden = !current;
   announce(current);

@@ -29,7 +29,7 @@ body:
     id: dependencies
     attributes:
       label: Related work and affected systems
-      description: Link related issues and PRs. Identify dependencies, shared-contract changes, and earlier student work you will build on.
+      description: Link related issues and PRs. Identify dependencies, shared-contract changes, and earlier contributor work you will build on.
   - type: textarea
     id: acceptance
     attributes:
@@ -48,4 +48,4 @@ body:
     id: decisions
     attributes:
       label: Open decisions
-      description: Note questions for maintainers or classmates and anything that could block the work.
+      description: Note questions for maintainers or other contributors and anything that could block the work.

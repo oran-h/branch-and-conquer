@@ -5,7 +5,7 @@ import {
   validateTrench,
   validateFillTrench,
 } from "@bac/simulation";
-import { issue, view } from "../game/session";
+import { issue, refuse, view } from "../game/session";
 import { enterTargeting, registerTargeting } from "./targeting";
 
 let diggingSentinel: number | undefined;
@@ -70,7 +70,11 @@ export function cancelTrench(): void {
   diggingSentinel = undefined;
   trenchHover = undefined;
 }
-registerTargeting("trench", cancelTrench);
+registerTargeting(
+  "trench",
+  cancelTrench,
+  () => targetingTrench() !== undefined,
+);
 
 export function toggleTrench(nextMode: "dig" | "fill" = "dig"): void {
   if (targetingTrench() !== undefined && mode === nextMode) {
@@ -94,7 +98,7 @@ export function toggleTrench(nextMode: "dig" | "fill" = "dig"): void {
       ? trenchReadiness(view.state, 0, sentinel.id)
       : { ok: true as const };
   if (!ready.ok) {
-    view.message = ready.reason;
+    refuse(ready.reason);
     return;
   }
   enterTargeting("trench");
@@ -126,7 +130,7 @@ export function handleTrenchClick(
         ? validateFillTrench(view.state, 0, sentinelId, tileX, tileY)
         : validateTrench(view.state, 0, sentinelId, tileX, tileY);
     if (!check.ok) {
-      view.message = check.reason;
+      refuse(check.reason);
       return true;
     }
     if (

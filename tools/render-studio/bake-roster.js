@@ -6,6 +6,7 @@ import {
   buildPbrArtillery,
   buildPbrAttackHelicopter,
   buildPbrBulldozer,
+  buildPbrPontoonBridgelayer,
   buildPbrGunboat,
   buildPbrHeavyHarvester,
   buildPbrIronDome,
@@ -265,6 +266,14 @@ async function run() {
       frameSize: 144,
       frustum: 2.02,
       lookY: 0.48,
+      columns: 16,
+    },
+    {
+      key: "pontoon-bridgelayer",
+      build: buildPbrPontoonBridgelayer,
+      frameSize: 144,
+      frustum: 2.18,
+      lookY: 0.52,
       columns: 16,
     },
 

@@ -15,6 +15,7 @@ import { pointVisible } from "../systems/sight-memory";
 import { setOrder } from "../orders";
 import { effectiveAttackRange } from "../topography";
 import { fireShot, inRange, isSetUp, nearestEnemy } from "../systems/combat";
+import { weaponCooldown } from "../systems/combat-stim";
 import { moveIntoArea } from "../systems/movement";
 import { explode } from "../systems/splash";
 import { seesTile } from "../systems/vision";
@@ -202,7 +203,7 @@ export function attackGarrison(
       { garrisonId: building.id },
       observer,
     );
-  reload.nextAttack = state.tick + weapon.cooldown;
+  reload.nextAttack = state.tick + weaponCooldown(state, unit);
   state.events.push({
     tick: state.tick,
     type: "shot",

@@ -27,7 +27,7 @@ export function targetingStorm(): boolean {
 export function cancelStorm(): void {
   targetingBeacon = undefined;
 }
-registerTargeting("storm", cancelStorm);
+registerTargeting("storm", cancelStorm, targetingStorm);
 
 /** While aiming, the tiles a click at `world` would strike (local preview only). */
 export function stormAim(

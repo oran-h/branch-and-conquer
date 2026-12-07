@@ -134,7 +134,9 @@ export function updateSurvivalHud(state: Readonly<GameState>): void {
       ? "NAVAL WARFARE"
       : state.mode === "laboratory"
         ? "COMBAT LABORATORY"
-        : "SKIRMISH";
+        : state.mode === "sandbox"
+          ? "SANDBOX"
+          : "SKIRMISH";
   if ($("operation-mode").textContent !== mode)
     $("operation-mode").textContent = mode;
   updateApproachArrow(state, !!progress?.approach);

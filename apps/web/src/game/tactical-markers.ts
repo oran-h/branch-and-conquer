@@ -4,6 +4,7 @@ export const MAX_TACTICAL_MARKERS = 5;
 
 export interface TacticalMarker extends Point {
   readonly id: number;
+  readonly slot: number;
 }
 
 /**
@@ -46,6 +47,14 @@ export class TacticalMarkers {
     this.placing = false;
   }
 
+  private nextFreeSlot(): number | null {
+    const used = new Set(this.entries.map((marker) => marker.slot));
+    for (let slot = 1; slot <= MAX_TACTICAL_MARKERS; slot++) {
+      if (!used.has(slot)) return slot;
+    }
+    return null;
+  }
+
   place(
     point: Point,
     map: { width: number; height: number },
@@ -63,8 +72,12 @@ export class TacticalMarkers {
       return null;
     }
 
+    const slot = this.nextFreeSlot();
+    if (slot === null) return null;
+
     const marker = {
       id: this.nextId++,
+      slot,
       x: point.x,
       y: point.y,
     };
