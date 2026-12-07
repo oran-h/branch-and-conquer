@@ -53,9 +53,9 @@ export function verifyVercelOutput({ config, vercelJson, files }) {
 }
 
 // Vercel writes route sources as regular expressions, for example
-// "^/assets(?:/(.*))$" for a vercel.json source of "/assets/(.*)". So an entry
-// counts only if its regex matches a real path under the prefix and does not
-// match the root page, which rules out catch-all routes.
+// "^/assets(?:/(.*))$" for "/assets/(.*)" and "^(?:/(.*))$" for "/(.*)".
+// Prefix rules (like "/assets/") must match under that prefix without matching
+// the root page, while global catch-all rules ("/") must cover both.
 const ROOT_PROBE = "/index.html";
 function routeCovers(source, prefix) {
   let matcher;
@@ -63,6 +63,9 @@ function routeCovers(source, prefix) {
     matcher = new RegExp(source);
   } catch {
     return false;
+  }
+  if (prefix === "/") {
+    return matcher.test(ROOT_PROBE) && matcher.test("/probe-asset.js");
   }
   return matcher.test(prefix + "probe-asset.js") && !matcher.test(ROOT_PROBE);
 }

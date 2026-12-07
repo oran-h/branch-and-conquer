@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { liveProblems } from "./verify-live.mjs";
+import { expectedAssetCacheControl, liveProblems } from "./verify-live.mjs";
 
 const REVISION = "a".repeat(40);
 const CACHE = "public, max-age=31536000, immutable";
@@ -49,4 +49,22 @@ test("rejects a hashed script that lost the immutable cache policy", () => {
 test("rejects a hashed script with no Cache-Control header at all", () => {
   const problems = liveProblems({ ...good, assetCacheControl: null });
   assert.match(problems[0], /\(none\)/);
+});
+
+test("reads the /assets/(.*) Cache-Control policy regardless of rule order", () => {
+  assert.equal(
+    expectedAssetCacheControl({
+      headers: [
+        {
+          source: "/(.*)",
+          headers: [{ key: "X-Frame-Options", value: "DENY" }],
+        },
+        {
+          source: "/assets/(.*)",
+          headers: [{ key: "Cache-Control", value: CACHE }],
+        },
+      ],
+    }),
+    CACHE,
+  );
 });

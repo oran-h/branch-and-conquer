@@ -8,6 +8,22 @@ import { pathToFileURL } from "node:url";
 const LIVE_ORIGIN = "https://branch-and-conquer.vercel.app";
 const INDEX_SCRIPT = /\/assets\/index-[\w-]+\.js/;
 
+/** Extracts the Cache-Control policy declared for `/assets/(.*)` in `vercel.json`. */
+export function expectedAssetCacheControl(vercelJson) {
+  const assetRule = (vercelJson?.headers ?? []).find(
+    (rule) => rule?.source === "/assets/(.*)",
+  );
+  const cacheHeader = (assetRule?.headers ?? []).find(
+    (header) => header?.key?.toLowerCase() === "cache-control",
+  );
+  if (!cacheHeader?.value) {
+    throw new Error(
+      "vercel.json lacks a Cache-Control header for /assets/(.*)",
+    );
+  }
+  return cacheHeader.value;
+}
+
 /**
  * Returns problems with the live site; an empty list means it is correct.
  * @param {{ buildInfoText: string, indexHtml: string, assetCacheControl: string | null,
@@ -72,7 +88,7 @@ async function main() {
     return 1;
   }
   const vercelJson = JSON.parse(readFileSync("vercel.json", "utf8"));
-  const expectedCacheControl = vercelJson.headers[0].headers[0].value;
+  const expectedCacheControl = expectedAssetCacheControl(vercelJson);
   let problems = ["not checked yet"];
   for (let attempt = 1; attempt <= 12 && problems.length > 0; attempt++) {
     try {
