@@ -319,6 +319,8 @@ export function restore(snapshot: string): GameState {
   const state = JSON.parse(snapshot) as GameState;
   if (
     state.version !== 1 ||
+    !Array.isArray(state.players) ||
+    state.players.length !== 2 ||
     !Array.isArray(state.entities) ||
     !Array.isArray(state.commands) ||
     !Number.isSafeInteger(state.tick) ||
@@ -340,8 +342,11 @@ export function restore(snapshot: string): GameState {
   // priority here and let command execution handle the current tower state.
   for (const command of state.commands) {
     if (
-      command?.type === "sniper-priority" &&
-      !isSniperTargetPriority(command.priority)
+      !command ||
+      typeof command !== "object" ||
+      (command.playerId !== 0 && command.playerId !== 1) ||
+      (command.type === "sniper-priority" &&
+        !isSniperTargetPriority(command.priority))
     )
       throw new Error("Unsupported or invalid snapshot");
   }
@@ -393,7 +398,16 @@ export function restore(snapshot: string): GameState {
     );
   // Version 1 snapshots made before mine placement have no mine list.
   if (!Object.hasOwn(state, "mines")) state.mines = [];
-  if (!Array.isArray(state.mines)) throw new Error("Invalid mine list");
+  if (
+    !Array.isArray(state.mines) ||
+    state.mines.some(
+      (mine) =>
+        !mine ||
+        typeof mine !== "object" ||
+        (mine.owner !== 0 && mine.owner !== 1),
+    )
+  )
+    throw new Error("Invalid mine list");
   if (!Object.hasOwn(state, "trenches")) state.trenches = [];
   if (!Array.isArray(state.trenches)) throw new Error("Invalid trench list");
   const trenchCounts = [0, 0];
@@ -497,7 +511,13 @@ export function restore(snapshot: string): GameState {
     throw new Error("Invalid iron curtains");
   for (const strike of state.airstrikes) {
     if (
-      strike?.targets !== undefined &&
+      !strike ||
+      typeof strike !== "object" ||
+      (strike.owner !== 0 && strike.owner !== 1)
+    )
+      throw new Error("Invalid pending airstrikes");
+    if (
+      strike.targets !== undefined &&
       !validScatteredTargets(state, strike.targets)
     )
       throw new Error("Invalid scattered airstrike targets");
@@ -598,7 +618,8 @@ export function restore(snapshot: string): GameState {
     if (
       !entity ||
       typeof entity !== "object" ||
-      !Object.hasOwn(DEFINITIONS, entity.kind)
+      !Object.hasOwn(DEFINITIONS, entity.kind) ||
+      (entity.owner !== 0 && entity.owner !== 1)
     )
       throw new Error("Unsupported or invalid snapshot");
     if (Object.hasOwn(entity, "burn")) {
@@ -844,6 +865,8 @@ export function restore(snapshot: string): GameState {
   restoreTunnels(state);
   restoreProductionPrices(state);
   for (const player of state.players) {
+    if (!player || typeof player !== "object")
+      throw new Error("Unsupported or invalid snapshot");
     player.nextBuildTick ??= 0;
     if (!Object.hasOwn(player, "camouflage")) player.camouflage = 0;
     else if (

@@ -139,3 +139,35 @@ test("rejects an underscore file that Vercel would serve as plain text", () => {
   assert.equal(problems.length, 1);
   assert.match(problems[0], /publishes _secrets\.txt/);
 });
+
+test("accepts global catch-all security headers alongside prefix-scoped asset cache", () => {
+  const withSecurity = {
+    headers: [
+      ...vercelJson.headers,
+      {
+        source: "/(.*)",
+        headers: [{ key: "X-Content-Type-Options", value: "nosniff" }],
+      },
+    ],
+  };
+  const config = {
+    version: 3,
+    routes: [
+      {
+        src: "^/assets(?:/(.*))$",
+        headers: { "Cache-Control": "public, max-age=31536000, immutable" },
+        continue: true,
+      },
+      {
+        src: "^(?:/(.*))$",
+        headers: { "X-Content-Type-Options": "nosniff" },
+        continue: true,
+      },
+    ],
+  };
+  assert.deepEqual(verify({ config, vercelJson: withSecurity }), []);
+  assert.equal(
+    verify({ config: validRoutes, vercelJson: withSecurity }).length,
+    1,
+  );
+});

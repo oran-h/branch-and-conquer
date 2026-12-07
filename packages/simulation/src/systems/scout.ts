@@ -5,7 +5,7 @@ import {
   type GameState,
   type Point,
 } from "@bac/shared";
-import { distance } from "../geometry";
+import { distance, playerSlot } from "../geometry";
 import { observe } from "../observation";
 import { advanceMoveOrder, setOrder } from "../orders";
 import { findPathTo } from "../pathfinding";
@@ -36,7 +36,7 @@ function scoutDestination(
   entity: Entity,
   skipped: Navigation["skipped"],
 ): Point | undefined {
-  const explored = state.explored[entity.owner];
+  const explored = playerSlot(state.explored, entity.owner);
   if (!explored.includes(0)) return;
   const { width } = state.map;
   const start = tileIndex(entity, width);
