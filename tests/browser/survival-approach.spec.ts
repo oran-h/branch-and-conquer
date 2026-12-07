@@ -22,6 +22,18 @@ test("the wave countdown names the approach in its last 30 seconds", async ({
   await page.evaluate(() => window.__BAC__!.advance(35 * 20));
   await expect(wave).toHaveText(/ · North-east approach$/);
   await expect(arrow).toBeVisible();
+  // Top bar and its Pause action still fit inside the viewport cleanly.
+  const fit = await page.evaluate(() => {
+    const bar = document.querySelector(".topbar")!;
+    const pause = document.getElementById("pause")!.getBoundingClientRect();
+    return {
+      overflows: bar.scrollWidth > bar.clientWidth,
+      pauseRight: pause.right,
+      viewportWidth: window.innerWidth,
+    };
+  });
+  expect(fit.overflows).toBe(false);
+  expect(fit.pauseRight).toBeLessThanOrEqual(fit.viewportWidth);
   // The arrow sits inside the minimap's box.
   const canvas = (await page.locator("#minimap").boundingBox())!;
   const point = (await arrow.boundingBox())!;
