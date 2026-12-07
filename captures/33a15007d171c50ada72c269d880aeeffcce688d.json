@@ -1,0 +1,12 @@
+{
+  "revision": "33a15007d171c50ada72c269d880aeeffcce688d",
+  "version": "0.1.0",
+  "capturedAt": "2026-12-07T06:54:26.246Z",
+  "productionUrl": "https://branch-and-conquer.vercel.app/",
+  "viewport": {
+    "width": 1920,
+    "height": 1080
+  },
+  "imageSha256": "70ca1b9c00e3cb636f2b44eba34f21d73c06ea66822054911f7ac1b5b0bc850b",
+  "workflowUrl": "https://github.com/oran-h/branch-and-conquer/actions/runs/47759142248"
+}
