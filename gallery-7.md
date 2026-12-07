@@ -4,7 +4,13 @@ Real screenshots of the deployed game, newest first. Each distinct production co
 
 [Play production](https://branch-and-conquer.vercel.app/) · [Repository](https://github.com/oran-h/branch-and-conquer)
 
-367 captured versions · Pages: [1](README.md) · [2](gallery-2.md) · [3](gallery-3.md) · [4](gallery-4.md) · [5](gallery-5.md) · [6](gallery-6.md) · **7** · [8](gallery-8.md) · [9](gallery-9.md) · [10](gallery-10.md) · [11](gallery-11.md) · [12](gallery-12.md) · [13](gallery-13.md) · [14](gallery-14.md) · [15](gallery-15.md) · [16](gallery-16.md) · [17](gallery-17.md) · [18](gallery-18.md) · [19](gallery-19.md)
+368 captured versions · Pages: [1](README.md) · [2](gallery-2.md) · [3](gallery-3.md) · [4](gallery-4.md) · [5](gallery-5.md) · [6](gallery-6.md) · **7** · [8](gallery-8.md) · [9](gallery-9.md) · [10](gallery-10.md) · [11](gallery-11.md) · [12](gallery-12.md) · [13](gallery-13.md) · [14](gallery-14.md) · [15](gallery-15.md) · [16](gallery-16.md) · [17](gallery-17.md) · [18](gallery-18.md) · [19](gallery-19.md)
+
+## 2026-11-29 · 1efec8f
+
+[Source revision](https://github.com/oran-h/branch-and-conquer/commit/1efec8f3c1a8ada38d1c07920bf65270ce545d9c) · [Capture metadata](captures/1efec8f3c1a8ada38d1c07920bf65270ce545d9c.json)
+
+![Production game at 1efec8f](images/1efec8f3c1a8ada38d1c07920bf65270ce545d9c.jpg)
 
 ## 2026-11-29 · cecde44
 
@@ -119,11 +125,5 @@ Real screenshots of the deployed game, newest first. Each distinct production co
 [Source revision](https://github.com/oran-h/branch-and-conquer/commit/dfafa1338aa8315c2b66f3297a4050b479f40618) · [Capture metadata](captures/dfafa1338aa8315c2b66f3297a4050b479f40618.json)
 
 ![Production game at dfafa13](images/dfafa1338aa8315c2b66f3297a4050b479f40618.jpg)
-
-## 2026-11-28 · 5e35cd9
-
-[Source revision](https://github.com/oran-h/branch-and-conquer/commit/5e35cd9e4515f6c9b447402d25074f02da275077) · [Capture metadata](captures/5e35cd9e4515f6c9b447402d25074f02da275077.json)
-
-![Production game at 5e35cd9](images/5e35cd9e4515f6c9b447402d25074f02da275077.jpg)
 
 Pages: [1](README.md) · [2](gallery-2.md) · [3](gallery-3.md) · [4](gallery-4.md) · [5](gallery-5.md) · [6](gallery-6.md) · **7** · [8](gallery-8.md) · [9](gallery-9.md) · [10](gallery-10.md) · [11](gallery-11.md) · [12](gallery-12.md) · [13](gallery-13.md) · [14](gallery-14.md) · [15](gallery-15.md) · [16](gallery-16.md) · [17](gallery-17.md) · [18](gallery-18.md) · [19](gallery-19.md)
