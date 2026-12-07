@@ -1,5 +1,5 @@
 import { smokeBlocksPoint } from "../systems/smoke";
-import { DEFINITIONS, GARRISON, SPLASH } from "@bac/content";
+import { DEFINITIONS, GARRISON } from "@bac/content";
 import {
   TILE,
   type CommandResult,
@@ -17,13 +17,12 @@ import { effectiveAttackRange } from "../topography";
 import { fireShot, inRange, isSetUp, nearestEnemy } from "../systems/combat";
 import { weaponCooldown } from "../systems/combat-stim";
 import { moveIntoArea } from "../systems/movement";
-import { explode } from "../systems/splash";
+import { splashShot } from "../systems/splash";
 import { seesTile } from "../systems/vision";
 import { reconSees } from "../systems/recon";
 import { reveal } from "../systems/camouflage";
 import { damageGarrison, garrisonShotDamage } from "./damage";
 import { garrisonDistance, garrisonOccupants, garrisonOf } from "./state";
-import { weaponSplash } from "./weapon-splash";
 
 export function canAttackGarrison(unit: Entity): boolean {
   const def = DEFINITIONS[unit.kind];
@@ -189,18 +188,18 @@ export function attackGarrison(
   )
     return true;
   reveal(unit);
-  const splash = SPLASH[unit.kind];
-  if (splash) explode(state, unit, building, splash.radius, observer);
+  const splash = def.splash;
+  if (splash?.primary === "included")
+    splashShot(state, unit, building, splash, {}, observer);
   else
     damageGarrison(state, building, garrisonShotDamage(state, unit, building));
-  if (def.splash)
-    weaponSplash(
+  if (splash?.primary === "excluded")
+    splashShot(
       state,
       unit,
       building,
-      "ground",
-      def.splash,
-      { garrisonId: building.id },
+      splash,
+      { garrisonId: building.id, layer: "ground" },
       observer,
     );
   reload.nextAttack = state.tick + weaponCooldown(state, unit);

@@ -115,6 +115,24 @@ export interface WeaponCapability {
   burst?: { shots: number; interval: number };
 }
 
+/**
+ * Area blast carried by a unit's main weapon (#375). Every shot bursts around
+ * its impact point according to `reach`, `primary`, `percent`, and optional
+ * `maxTargets`.
+ */
+export interface SplashProfile {
+  /** Blast radius around the impact point, in world units. */
+  radius: number;
+  /** Whether the blast reaches a victim's body/footprint or center-to-center. */
+  reach: "body" | "centre";
+  /** Whether the blast replaces the direct hit or hits neighbors in addition. */
+  primary: "included" | "excluded";
+  /** Percentage of a direct shot dealt to blast victims (1–100). */
+  percent: number;
+  /** Maximum victims hit (nearest first, ties by id); omitted hits every match in state order. */
+  maxTargets?: number;
+}
+
 export interface UnitDefinition {
   name: string;
   description: string;
@@ -212,17 +230,8 @@ export interface UnitDefinition {
    * enemies that one of its owner's units or buildings currently sees.
    */
   needsSpotter?: boolean;
-  /**
-   * Each shot also hits up to `maxTargets` other enemies on the target's
-   * layer within `tileRadius` tiles of the target, nearest first, for
-   * `percent` of the damage a direct shot would deal each of them.
-   *
-   * This is the Attack Helicopter's rocket splash: a few nearby victims for a
-   * share of the damage. It is separate from the Grenadier's blast (`SPLASH`
-   * in content), which hits every enemy in a radius for full damage. No kind
-   * uses both.
-   */
-  splash?: { percent: number; tileRadius: number; maxTargets: number };
+  /** Area blast rule for the unit's main weapon (#375). */
+  splash?: SplashProfile;
   /**
    * A secondary gun for flyers: against a target in the air a shot deals
    * this percent of its damage and never splashes (the splash belongs to the

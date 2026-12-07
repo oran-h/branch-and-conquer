@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DEFINITIONS, SMOKE_SCREEN_TICKS, tileCenter } from "@bac/content";
 import type { Entity, GameState, PlayerId } from "@bac/shared";
 import { inSmoke, smokeBlocks, spawnEntity, step } from "@bac/simulation";
-import { explode } from "../../simulation/src/systems/splash";
+import { splashShot } from "../../simulation/src/systems/splash";
 import { OWNERS, other, smokeGame } from "./smoke-screen-helpers";
 
 // Smoke blocks direct fire across its edge, in either direction (#630).
@@ -122,7 +122,12 @@ describe("smoke and direct fire (#630)", () => {
       expect(smokeBlocks(state, flyer, shooter)).toBe(false);
       expect(smokeBlocks(state, shooter, enemy)).toBe(true);
       const health = enemy.health;
-      explode(state, shooter, enemy, 2000);
+      splashShot(state, shooter, enemy, {
+        radius: 2000,
+        reach: "body",
+        primary: "included",
+        percent: 100,
+      });
       expect(enemy.health).toBeLessThan(health);
     },
   );

@@ -1,11 +1,6 @@
 import { DEFINITIONS } from "./units";
-import {
-  validateDefinitions,
-  validateSplash,
-  validateTargetRules,
-} from "./validation";
+import { validateDefinitions, validateTargetRules } from "./validation";
 import { TARGET_RULES } from "./targets";
-import { SPLASH } from "./splash";
 import { TERRITORY, validateTerritory } from "./territory";
 import { REPAIR_STATIONS, validateRepairStations } from "./repair-stations";
 import { createBattlefield } from "./maps/verdant-divide";
@@ -17,7 +12,6 @@ import {
 } from "./maps/supply-sites";
 validateDefinitions(DEFINITIONS);
 validateTargetRules(DEFINITIONS, TARGET_RULES);
-validateSplash(DEFINITIONS, SPLASH);
 validateTerritory(TERRITORY);
 validateRepairStations(DEFINITIONS, REPAIR_STATIONS);
 for (const [id, sites] of Object.entries(SUPPLY_SITES)) {
@@ -45,7 +39,7 @@ export {
   producerKindOf,
 } from "./units";
 export { THIEF_STEAL_CAP, THIEF_STEAL_PERCENT, thiefTake } from "./units/thief";
-export { validateDefinitions, validateSplash, validateTargetRules };
+export { validateDefinitions, validateTargetRules };
 export { tileCenter } from "./coordinates";
 export { createBattlefield };
 export {
@@ -89,7 +83,6 @@ export * from "./repair-stations";
 export * from "./tunnels";
 export * from "./targets";
 export * from "./rally-categories";
-export * from "./splash";
 export * from "./upgrades";
 export * from "./combat-stim";
 export * from "./unit-upgrades";

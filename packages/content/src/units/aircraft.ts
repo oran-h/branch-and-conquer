@@ -1,4 +1,4 @@
-import type { UnitDefinition } from "@bac/shared";
+import { TILE, type UnitDefinition } from "@bac/shared";
 export const aircraftDefinition: UnitDefinition = {
   name: "Attack Helicopter",
   description: "Heavy gunship that rockets ground forces",
@@ -29,7 +29,13 @@ export const aircraftDefinition: UnitDefinition = {
   // the tank hunter's role.
   armor: "light",
   weapon: { class: "cannon", damage: 50, range: 3200, cooldown: 30 },
-  splash: { percent: 50, tileRadius: 1, maxTargets: 3 },
+  splash: {
+    radius: TILE,
+    reach: "centre",
+    primary: "excluded",
+    percent: 50,
+    maxTargets: 3,
+  },
   // Shot down, it spins and falls for 1.5 s, then the wreck hits everything
   // under it, friend or foe.
   crash: { ticks: 30, damage: 60, tileRadius: 1 },
