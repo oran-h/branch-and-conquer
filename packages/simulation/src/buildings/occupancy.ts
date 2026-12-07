@@ -9,6 +9,7 @@ import { FOOTPRINT, isBuildingKind } from "@bac/content";
 import type { BuildingKind } from "@bac/shared";
 import { isAirborne } from "../targeting";
 import { garrisonAt } from "../garrisons/state";
+import { spatialIndexFor } from "../spatial-index";
 
 /** True for stationary entities that occupy tiles (headquarters, turrets, …). */
 export function isBuilding(
@@ -103,6 +104,12 @@ export function structureAt(
   x: number,
   y: number,
 ): (Entity & { kind: BuildingKind }) | undefined {
+  const index = spatialIndexFor(state);
+  if (index) {
+    if (x < 0 || y < 0 || x >= index.width || y >= index.height)
+      return undefined;
+    return index.buildingGrid[y * index.width + x];
+  }
   return state.entities.find(
     (entity): entity is Entity & { kind: BuildingKind } =>
       isBuilding(entity) && footprintCovers(entity, x, y),
