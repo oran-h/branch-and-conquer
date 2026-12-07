@@ -292,6 +292,12 @@ export function createGitHubClient({
       return paginate(`/repos/${repository}/pulls/${num}/reviews`);
     },
 
+    async listPullCommits(repository, prNumber) {
+      assertRepository(repository);
+      const num = assertPrNumber(prNumber);
+      return paginate(`/repos/${repository}/pulls/${num}/commits`);
+    },
+
     async listIssueComments(repository, issueNumber) {
       assertRepository(repository);
       const num = assertPrNumber(issueNumber);

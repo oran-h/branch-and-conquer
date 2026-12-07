@@ -27,6 +27,249 @@ export const DEFAULT_REVIEW_BOT_LOGIN = "bac-review-bot[bot]";
 const REVIEW_GATE_MARKER_RE =
   /<!--\s*bac-review:v1:kind=pr:pr=(\d+):sha=([a-f0-9]{40}):verdict=(changes_requested|commented|clean)\s*-->/i;
 
+const CLOSING_KEYWORD_VERB = new Map([
+  ["close", "Closes"],
+  ["closes", "Closes"],
+  ["closed", "Closes"],
+  ["fix", "Fixes"],
+  ["fixes", "Fixes"],
+  ["fixed", "Fixes"],
+  ["resolve", "Resolves"],
+  ["resolves", "Resolves"],
+  ["resolved", "Resolves"],
+]);
+
+const ISSUE_REF_SOURCE = "(?:[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+)?#[1-9]\\d*";
+const CLOSING_PHRASE_RE = new RegExp(
+  `(?:^|[^\\w-])(close[sd]?|fix(?:es|ed)?|resolve[sd]?):?[ \\t]+(${ISSUE_REF_SOURCE})(?!\\d)`,
+  "gi",
+);
+const CONTINUATION_REF_RE = new RegExp(
+  `[ \\t]*,[ \\t]*(?:(close[sd]?|fix(?:es|ed)?|resolve[sd]?):?[ \\t]+)?(${ISSUE_REF_SOURCE})(?!\\d)`,
+  "iy",
+);
+const CO_AUTHOR_TRAILER_RE = /^Co-authored-by:\s*(.+)$/i;
+
+function stripHtmlComments(text) {
+  let out = "";
+  let pos = 0;
+  while (pos < text.length) {
+    const start = text.indexOf("<!--", pos);
+    if (start === -1) {
+      out += text.slice(pos);
+      break;
+    }
+    out += text.slice(pos, start);
+    const end = text.indexOf("-->", start + 4);
+    if (end === -1) break;
+    out += " ";
+    pos = end + 3;
+  }
+  return out;
+}
+
+function stripInlineCodeOnLine(line) {
+  let out = "";
+  let pos = 0;
+  while (pos < line.length) {
+    const start = line.indexOf("`", pos);
+    if (start === -1) {
+      out += line.slice(pos);
+      break;
+    }
+    out += line.slice(pos, start);
+    let ticks = 1;
+    while (line[start + ticks] === "`") ticks += 1;
+    const closer = "`".repeat(ticks);
+    const end = line.indexOf(closer, start + ticks);
+    if (end === -1) {
+      out += line.slice(start);
+      break;
+    }
+    out += " ";
+    pos = end + ticks;
+  }
+  return out;
+}
+
+function stripMarkdownCodeAndComments(markdown) {
+  const withoutComments = stripHtmlComments(markdown);
+  const lines = withoutComments.split(/\r?\n/);
+  const kept = [];
+  let fenceChar = "";
+  let fenceLen = 0;
+  for (const line of lines) {
+    const trimmed = line.trimStart();
+    if (!fenceChar) {
+      if (trimmed.startsWith("```") || trimmed.startsWith("~~~")) {
+        const ch = trimmed[0];
+        let count = 0;
+        while (trimmed[count] === ch) count += 1;
+        fenceChar = ch;
+        fenceLen = count;
+        kept.push("");
+        continue;
+      }
+      kept.push(stripInlineCodeOnLine(line));
+    } else {
+      let count = 0;
+      while (trimmed[count] === fenceChar) count += 1;
+      if (count >= fenceLen && trimmed.slice(count).trim() === "") {
+        fenceChar = "";
+        fenceLen = 0;
+      }
+      kept.push("");
+    }
+  }
+  return kept.join("\n");
+}
+
+/**
+ * Extracts GitHub closing-issue trailers (Closes/Fixes/Resolves #123 or
+ * owner/repo#123) from prose in a PR description, ignoring code blocks, inline
+ * code, and HTML comments, deduplicated by reference.
+ */
+export function extractClosingIssueTrailers(body) {
+  if (typeof body !== "string" || body.trim() === "") return [];
+  const cleaned = stripMarkdownCodeAndComments(body);
+  const trailers = [];
+  const seenRefs = new Set();
+  const record = (rawVerb, ref) => {
+    const key = ref.toLowerCase();
+    if (seenRefs.has(key)) return;
+    seenRefs.add(key);
+    const verb =
+      CLOSING_KEYWORD_VERB.get(String(rawVerb).toLowerCase()) ?? "Closes";
+    trailers.push(`${verb} ${ref}`);
+  };
+
+  let match;
+  CLOSING_PHRASE_RE.lastIndex = 0;
+  while ((match = CLOSING_PHRASE_RE.exec(cleaned)) !== null) {
+    const baseVerb = match[1];
+    record(baseVerb, match[2]);
+    let cursor = match.index + match[0].length;
+    while (cursor < cleaned.length) {
+      CONTINUATION_REF_RE.lastIndex = cursor;
+      const next = CONTINUATION_REF_RE.exec(cleaned);
+      if (!next) break;
+      record(next[1] ?? baseVerb, next[2]);
+      cursor += next[0].length;
+    }
+    CLOSING_PHRASE_RE.lastIndex = cursor;
+  }
+  return trailers;
+}
+
+function addCoAuthorTrailer(coAuthorMap, rawValue) {
+  const value = String(rawValue ?? "").trim();
+  if (!value) return;
+  const emailMatch = /<([^<>\s]+)>/.exec(value);
+  const key = (emailMatch ? emailMatch[1] : value).toLowerCase();
+  if (!coAuthorMap.has(key)) {
+    coAuthorMap.set(key, `Co-authored-by: ${value}`);
+  }
+}
+
+/**
+ * Builds the squash merge commit body so GitHub closing keywords from the PR
+ * description are included on main without dropping commit messages or
+ * Co-authored-by attribution. Returns undefined when the PR description adds
+ * no closing keywords missing from the PR commits.
+ */
+export function buildSquashCommitMessage({
+  prTitle = "",
+  prBody = "",
+  commits = [],
+  commitTitle = "",
+} = {}) {
+  const prTrailers = extractClosingIssueTrailers(prBody);
+  if (prTrailers.length === 0) return undefined;
+
+  const list = Array.isArray(commits) ? commits : [];
+  const commitClosingRefs = new Set();
+  for (const commit of list) {
+    for (const trailer of extractClosingIssueTrailers(
+      commit?.commit?.message ?? "",
+    )) {
+      const ref = trailer.slice(trailer.indexOf(" ") + 1).toLowerCase();
+      commitClosingRefs.add(ref);
+    }
+  }
+
+  const missingTrailers = prTrailers.filter((trailer) => {
+    const ref = trailer.slice(trailer.indexOf(" ") + 1).toLowerCase();
+    return !commitClosingRefs.has(ref);
+  });
+  if (missingTrailers.length === 0) return undefined;
+
+  const nonMergeCommits = list.filter(
+    (c) => !Array.isArray(c?.parents) || c.parents.length <= 1,
+  );
+  const workCommits = nonMergeCommits.length > 0 ? nonMergeCommits : list;
+  const cleanTitle = String(prTitle ?? "").trim();
+  const primaryEmail = (
+    workCommits[0]?.commit?.author?.email ??
+    list[0]?.commit?.author?.email ??
+    ""
+  )
+    .trim()
+    .toLowerCase();
+
+  const coAuthorMap = new Map();
+  for (const commit of list) {
+    const author = commit?.commit?.author;
+    const name = String(author?.name ?? "").trim();
+    const email = String(author?.email ?? "").trim();
+    const lowerEmail = email.toLowerCase();
+    if (
+      name &&
+      email &&
+      lowerEmail !== primaryEmail &&
+      !name.includes("[bot]") &&
+      !lowerEmail.includes("[bot]")
+    ) {
+      addCoAuthorTrailer(coAuthorMap, `${name} <${email}>`);
+    }
+  }
+
+  const bodySections = [];
+  for (const commit of workCommits) {
+    const rawMsg = String(commit?.commit?.message ?? "").replace(/\r\n/g, "\n");
+    if (!rawMsg.trim()) continue;
+    const lines = rawMsg.split("\n");
+    const subject = (lines[0] ?? "").trim();
+    const keptLines = [];
+    for (const line of lines.slice(1)) {
+      const coMatch = CO_AUTHOR_TRAILER_RE.exec(line.trim());
+      if (coMatch) {
+        addCoAuthorTrailer(coAuthorMap, coMatch[1]);
+      } else {
+        keptLines.push(line);
+      }
+    }
+    const bodyText = keptLines.join("\n").trim();
+    const singleMatchesTitle =
+      workCommits.length === 1 &&
+      (subject === cleanTitle || subject === commitTitle);
+    if (singleMatchesTitle) {
+      if (bodyText) bodySections.push(bodyText);
+    } else if (subject && bodyText) {
+      bodySections.push(`* ${subject}\n\n${bodyText}`);
+    } else if (subject) {
+      bodySections.push(`* ${subject}`);
+    }
+  }
+
+  const parts = [];
+  if (bodySections.length > 0) parts.push(bodySections.join("\n\n"));
+  parts.push(missingTrailers.join("\n"));
+  if (coAuthorMap.size > 0) {
+    parts.push([...coAuthorMap.values()].join("\n"));
+  }
+  return parts.join("\n\n");
+}
+
 function isTrustedReviewBotAuthor(
   user,
   { reviewBotLogin = DEFAULT_REVIEW_BOT_LOGIN, ownerId = MAINTAINER_ID } = {},
@@ -657,10 +900,23 @@ export async function landCandidate(
       : `${cleanTitle} (#${prNumber})`
     : undefined;
 
+  const closingTrailers = extractClosingIssueTrailers(pr.body);
+  const pullCommits =
+    closingTrailers.length > 0 && typeof client.listPullCommits === "function"
+      ? await client.listPullCommits(repository, prNumber)
+      : [];
+  const commitMessage = buildSquashCommitMessage({
+    prTitle: cleanTitle,
+    prBody: pr.body,
+    commits: pullCommits,
+    commitTitle,
+  });
+
   const mergeResult = await client.mergePull(repository, prNumber, {
     sha: headSha,
     mergeMethod: "squash",
     commitTitle,
+    ...(commitMessage ? { commitMessage } : {}),
   });
   if (!mergeResult.ok) {
     await client.createCommitStatus(repository, headSha, {

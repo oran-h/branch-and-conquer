@@ -7,7 +7,9 @@ import {
   RETRY_COOLDOWN_MS,
   assessCandidate,
   baseTag,
+  buildSquashCommitMessage,
   evaluateReviewBotGate,
+  extractClosingIssueTrailers,
   failureCommentMarker,
   landCandidate,
   planLane,
@@ -585,4 +587,134 @@ test("landCandidate handles HTTP 403 merge rejection on fork PRs without throwin
   assert.match(statuses.at(-1).description, /^Merge rejected \(403\)/);
   assert.equal(comments.length, 1);
   assert.match(comments[0], /Cross-repo fork PRs/);
+});
+
+test("extractClosingIssueTrailers extracts deduplicated closing references outside code blocks", () => {
+  const body = [
+    "Closes #811",
+    "fixes #870, #871 and Resolves oran-h/other#42.",
+    "Repeat: closes #811.",
+    "Inline example: `Fixes #999` should be ignored.",
+    "<!-- Closes #998 -->",
+    "```md",
+    "Closes #997",
+    "```",
+  ].join("\n");
+
+  assert.deepEqual(extractClosingIssueTrailers(body), [
+    "Closes #811",
+    "Fixes #870",
+    "Fixes #871",
+    "Resolves oran-h/other#42",
+  ]);
+  assert.deepEqual(extractClosingIssueTrailers(""), []);
+});
+
+test("buildSquashCommitMessage preserves commit bodies, Co-authored-by trailers, and appends missing closing trailers", () => {
+  const msg = buildSquashCommitMessage({
+    prTitle: "Add P shortcut (#603)",
+    prBody: "Closes #603\nResolves #604\n",
+    commitTitle: "Add P shortcut (#603) (#609)",
+    commits: [
+      {
+        parents: [{ sha: MAIN }],
+        commit: {
+          message:
+            "Add P as the keyboard shortcut for Patrol (#603)\n\nInitial implementation.\n\nCo-authored-by: Helper <helper@example.com>",
+          author: { name: "Nathan", email: "nathan@example.com" },
+        },
+      },
+      {
+        parents: [{ sha: MAIN }, { sha: HEAD }],
+        commit: {
+          message: "Merge main into feat/603-patrol-shortcut",
+          author: { name: "Oran", email: "oran@example.com" },
+        },
+      },
+      {
+        parents: [{ sha: HEAD }],
+        commit: {
+          message: "Adapt Patrol UI (#603)",
+          author: { name: "Oran", email: "oran@example.com" },
+        },
+      },
+    ],
+  });
+
+  assert.equal(
+    msg,
+    [
+      "* Add P as the keyboard shortcut for Patrol (#603)\n\nInitial implementation.\n\n* Adapt Patrol UI (#603)",
+      "Closes #603\nResolves #604",
+      "Co-authored-by: Oran <oran@example.com>\nCo-authored-by: Helper <helper@example.com>",
+    ].join("\n\n"),
+  );
+
+  // When commits already carry every closing reference, return undefined.
+  assert.equal(
+    buildSquashCommitMessage({
+      prTitle: "Fix thing",
+      prBody: "Closes #10",
+      commits: [
+        {
+          parents: [{ sha: MAIN }],
+          commit: {
+            message: "Fix thing\n\nCloses #10",
+            author: { name: "Nathan", email: "nathan@example.com" },
+          },
+        },
+      ],
+    }),
+    undefined,
+  );
+});
+
+test("landCandidate passes commitMessage with closing trailers from PR body", async () => {
+  const prObj = {
+    number: 871,
+    title: "Name the next Survival wave approach",
+    body: "Closes #811\nCloses #870\n\nDetails.",
+    state: "open",
+    draft: false,
+    mergeable: true,
+    base: { ref: "main", sha: MAIN },
+    head: { sha: HEAD },
+    merge_commit_sha: MERGE,
+  };
+
+  const { client, getMergedOptions } = createLandStubClient({ prObj });
+  client.listPullCommits = async () => [
+    {
+      parents: [{ sha: MAIN }],
+      commit: {
+        message: "Add survival cue",
+        author: { name: "Ben", email: "ben@example.com" },
+      },
+    },
+  ];
+
+  const result = await landCandidate(client, {
+    repository: "oran-h/branch-and-conquer",
+    ownerId: OWNER_ID,
+    hasMoreApproved: false,
+    candidate: {
+      prNumber: 871,
+      headSha: HEAD,
+      baseSha: MAIN,
+      mergeSha: MERGE,
+      treeSha: TREE,
+    },
+    verifyOutcome: "success",
+    nowMs: NOW_MS,
+  });
+
+  assert.equal(result.action, "merged");
+  assert.equal(
+    getMergedOptions().commitTitle,
+    "Name the next Survival wave approach (#871)",
+  );
+  assert.equal(
+    getMergedOptions().commitMessage,
+    "* Add survival cue\n\nCloses #811\nCloses #870",
+  );
 });
