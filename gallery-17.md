@@ -4,7 +4,13 @@ Real screenshots of the deployed game, newest first. Each distinct production co
 
 [Play production](https://branch-and-conquer.vercel.app/) · [Repository](https://github.com/oran-h/branch-and-conquer)
 
-364 captured versions · Pages: [1](README.md) · [2](gallery-2.md) · [3](gallery-3.md) · [4](gallery-4.md) · [5](gallery-5.md) · [6](gallery-6.md) · [7](gallery-7.md) · [8](gallery-8.md) · [9](gallery-9.md) · [10](gallery-10.md) · [11](gallery-11.md) · [12](gallery-12.md) · [13](gallery-13.md) · [14](gallery-14.md) · [15](gallery-15.md) · [16](gallery-16.md) · **17** · [18](gallery-18.md) · [19](gallery-19.md)
+365 captured versions · Pages: [1](README.md) · [2](gallery-2.md) · [3](gallery-3.md) · [4](gallery-4.md) · [5](gallery-5.md) · [6](gallery-6.md) · [7](gallery-7.md) · [8](gallery-8.md) · [9](gallery-9.md) · [10](gallery-10.md) · [11](gallery-11.md) · [12](gallery-12.md) · [13](gallery-13.md) · [14](gallery-14.md) · [15](gallery-15.md) · [16](gallery-16.md) · **17** · [18](gallery-18.md) · [19](gallery-19.md)
+
+## 2026-11-17 · 97a983d
+
+[Source revision](https://github.com/oran-h/branch-and-conquer/commit/97a983d103d48b578fcebf5a8db6fee67190f59c) · [Capture metadata](captures/97a983d103d48b578fcebf5a8db6fee67190f59c.json)
+
+![Production game at 97a983d](images/97a983d103d48b578fcebf5a8db6fee67190f59c.jpg)
 
 ## 2026-11-17 · c370e41
 
@@ -119,11 +125,5 @@ Real screenshots of the deployed game, newest first. Each distinct production co
 [Source revision](https://github.com/oran-h/branch-and-conquer/commit/3d0930a9c6fe2f7d982f0e35754448af8c4b10a0) · [Capture metadata](captures/3d0930a9c6fe2f7d982f0e35754448af8c4b10a0.json)
 
 ![Production game at 3d0930a](images/3d0930a9c6fe2f7d982f0e35754448af8c4b10a0.jpg)
-
-## 2026-11-14 · 39d190c
-
-[Source revision](https://github.com/oran-h/branch-and-conquer/commit/39d190ce65ed8d01e9998c5a5b6c755808bab402) · [Capture metadata](captures/39d190ce65ed8d01e9998c5a5b6c755808bab402.json)
-
-![Production game at 39d190c](images/39d190ce65ed8d01e9998c5a5b6c755808bab402.jpg)
 
 Pages: [1](README.md) · [2](gallery-2.md) · [3](gallery-3.md) · [4](gallery-4.md) · [5](gallery-5.md) · [6](gallery-6.md) · [7](gallery-7.md) · [8](gallery-8.md) · [9](gallery-9.md) · [10](gallery-10.md) · [11](gallery-11.md) · [12](gallery-12.md) · [13](gallery-13.md) · [14](gallery-14.md) · [15](gallery-15.md) · [16](gallery-16.md) · **17** · [18](gallery-18.md) · [19](gallery-19.md)
