@@ -359,3 +359,27 @@ test("mergePull returns HTTP 403 rejection without throwing", async () => {
   assert.equal(result.status, 403);
   assert.equal(result.data.message, "Resource not accessible by integration");
 });
+
+test("listPullCommits paginates pull request commits", async () => {
+  const seenUrls = [];
+  const client = createGitHubClient({
+    token: "test-token",
+    fetchImpl: async (url) => {
+      seenUrls.push(String(url));
+      return new Response(
+        JSON.stringify([{ sha: HEAD, commit: { message: "feat" } }]),
+        { status: 200 },
+      );
+    },
+  });
+  const commits = await client.listPullCommits(
+    "oran-h/branch-and-conquer",
+    609,
+  );
+  assert.equal(commits.length, 1);
+  assert.equal(commits[0].sha, HEAD);
+  assert.match(
+    seenUrls[0],
+    /\/repos\/oran-h\/branch-and-conquer\/pulls\/609\/commits/,
+  );
+});
