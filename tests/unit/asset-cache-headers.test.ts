@@ -68,8 +68,8 @@ test("all routes send Baseline CSP and security headers without unsafe directive
   ]) {
     expect(csp).toContain(directive);
   }
-  expect(csp).not.toContain("'unsafe-inline'");
-  expect(csp).not.toContain("'unsafe-eval'");
+  // Disallow any 'unsafe-*' CSP directive (inline styles/scripts or dynamic evaluation).
+  expect(csp).not.toContain("'unsafe-");
 });
 
 test("nothing unhashed can land under /assets/", () => {

@@ -15,14 +15,13 @@ const manifestPath = path.join(
   "tools/render-studio/texture-sources.json",
 );
 const validSha = "a".repeat(64);
-const validUrl =
-  "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/test/test.jpg";
+const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as {
+  files: Array<{ path: string; url: string; sha256: string }>;
+};
+const validUrl = manifest.files[0]!.url;
 
 describe("render-studio texture fetcher validation", () => {
   it("accepts every entry in texture-sources.json inside the assets root", () => {
-    const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as {
-      files: Array<{ path: string; url: string; sha256: string }>;
-    };
     const assetsRoot = path.join(rootDir, "tools/render-studio/assets");
     expect(manifest.files.length).toBeGreaterThan(0);
     for (const entry of manifest.files) {
@@ -35,15 +34,23 @@ describe("render-studio texture fetcher validation", () => {
   it("rejects untrusted hosts, protocols, query params, bad hashes, and escaping paths", () => {
     const assetsRoot = path.join(rootDir, "tools/render-studio/assets");
     const base = { path: "mud/albedo.jpg", url: validUrl, sha256: validSha };
+    const withProtocol = validUrl.replace(/^https:/, "http:");
+    const withPort = Object.assign(new URL(validUrl), { port: "8443" }).href;
+    const withOtherHost = Object.assign(new URL(validUrl), {
+      hostname: "evil.example",
+    }).href;
+    const withOtherPath = Object.assign(new URL(validUrl), {
+      pathname: "/other/a.jpg",
+    }).href;
 
     for (const bad of [
       { ...base, path: "../escape.jpg" },
       { ...base, path: "/abs/path.jpg" },
       { ...base, path: "mud/nested/extra.jpg" },
-      { ...base, url: "http://dl.polyhaven.org/file/ph-assets/a.jpg" },
-      { ...base, url: "https://dl.polyhaven.org:8443/file/ph-assets/a.jpg" },
-      { ...base, url: "https://evil.example/file/ph-assets/a.jpg" },
-      { ...base, url: "https://dl.polyhaven.org/other/a.jpg" },
+      { ...base, url: withProtocol },
+      { ...base, url: withPort },
+      { ...base, url: withOtherHost },
+      { ...base, url: withOtherPath },
       { ...base, url: `${validUrl}?token=leak` },
       { ...base, sha256: "not-a-sha" },
     ]) {
