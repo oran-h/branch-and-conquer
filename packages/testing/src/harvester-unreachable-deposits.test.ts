@@ -7,6 +7,7 @@ import {
 } from "@bac/content";
 import {
   createGame,
+  hashState,
   restore,
   serialize,
   spawnEntity,
@@ -341,11 +342,13 @@ describe("partial cargo when remaining deposits are unreachable (#729)", () => {
       expect(harvester.cargo).toBe(40);
       expect(state.players[owner].gathered).toBe(0);
       const resumed = restore(serialize(state));
+      expect(resumed).toEqual(state);
       for (let tick = 0; tick < 600; tick++) {
         step(state);
         step(resumed);
-        expect(resumed).toEqual(state);
+        expect(hashState(resumed)).toBe(hashState(state));
       }
+      expect(resumed).toEqual(state);
       expect(harvester.cargo).toBe(0);
       expect(state.players[owner].gathered).toBe(40);
     },
