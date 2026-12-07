@@ -21,7 +21,7 @@ import {
   step,
 } from "@bac/simulation";
 import { weaponDamage } from "../../simulation/src/research";
-import { explode } from "../../simulation/src/systems/splash";
+import { splashShot } from "../../simulation/src/systems/splash";
 
 // Directional Tank armor (#633): stronger from the front, weaker from the
 // rear, for direct shots only.
@@ -155,11 +155,17 @@ describe("directional damage from a direct shot (#633)", () => {
   it("leaves a Grenadier's burst and units without the armor unchanged", () => {
     const { state, tank, shooter } = tankAndShooter(0, "soldier", 180);
     const health = tank.health;
-    explode(state, shooter, tank, 1500);
+    const burstSplash = {
+      radius: 1500,
+      reach: "body" as const,
+      primary: "included" as const,
+      percent: 100,
+    };
+    splashShot(state, shooter, tank, burstSplash);
     const burst = health - tank.health;
     tank.health = health;
     tank.hullFacing = Math.PI;
-    explode(state, shooter, tank, 1500);
+    splashShot(state, shooter, tank, burstSplash);
     expect(health - tank.health).toBe(burst);
     const sentinel = spawnEntity(state, "soldier", 0, {
       x: shooter.x + 2000,

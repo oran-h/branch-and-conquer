@@ -95,13 +95,13 @@ describe("rocket splash", () => {
     const direct = shotDamage(s, heli, neighbors[0]!);
     const splash = Math.floor((direct * SPLASH.percent + 50) / 100);
     const hit = neighbors.filter((n) => n.health < n.maxHealth);
-    expect(hit).toHaveLength(SPLASH.maxTargets);
+    expect(hit).toHaveLength(SPLASH.maxTargets!);
     for (const n of hit) expect(n.maxHealth - n.health).toBe(splash);
     expect(far.health).toBe(far.maxHealth);
     expect(target.maxHealth - target.health).toBe(shotDamage(s, heli, target));
     expect(
       s.events.filter((e) => e.type === "splash-hit" && e.tick === tick),
-    ).toHaveLength(SPLASH.maxTargets);
+    ).toHaveLength(SPLASH.maxTargets!);
   });
 
   it("never hits the attacker's own units, or a flyer over the target", () => {
@@ -337,9 +337,12 @@ describe("content validation of the splash and crash rules", () => {
 
   it("rejects a splash or crash rule that is not made of positive integers", () => {
     for (const splash of [
+      { ...SPLASH, radius: 0 },
+      { ...SPLASH, radius: 1.5 },
+      { ...SPLASH, reach: "side" },
+      { ...SPLASH, primary: "both" },
       { ...SPLASH, percent: 0 },
       { ...SPLASH, percent: 101 },
-      { ...SPLASH, tileRadius: -1 },
       { ...SPLASH, maxTargets: 1.5 },
     ])
       expect(() => validateDefinitions(withHeli({ splash }))).toThrow(

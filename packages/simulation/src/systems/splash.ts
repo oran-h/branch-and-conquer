@@ -1,13 +1,24 @@
-import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
+import {
+  TILE,
+  type Entity,
+  type GameState,
+  type Garrison,
+  type Layer,
+  type Point,
+  type SplashProfile,
+} from "@bac/shared";
 import { DEFINITIONS, FOOTPRINT } from "@bac/content";
 import { applyDamage, type DamageObserver } from "../entities";
 import { isBuilding, tileOf } from "../buildings/occupancy";
 import { shotDamage } from "../damage";
-import { canTarget } from "../targeting";
+import { distance } from "../geometry";
+import { canTarget, layerOf } from "../targeting";
 import { effectiveAttackDamage } from "../topography";
 import { protectedTunnel } from "../tunnels/protection";
 import { damageGarrison, garrisonShotDamage } from "../garrisons/damage";
 import { garrisonDistance } from "../garrisons/state";
+
+const ALL_LAYERS: readonly Layer[] = ["ground", "air"];
 
 /**
  * Whether a blast of `radius` around `center` reaches an entity: a unit when
@@ -36,54 +47,132 @@ export function blastReaches(
   return dx * dx + dy * dy <= reach * reach;
 }
 
-/**
- * Bursts a shot from `shooter` at `center`: every living enemy unit and
- * building the blast reaches takes the shooter's shot damage once, scaled for
- * its own armor and including research, exactly as if it were the target
- * (`shotDamage`), adjusted for the height between the shooter and that
- * entity (`effectiveAttackDamage`); shields absorb first, as for any hit. The shooter's own
- * side is never damaged, and neither is anything its weapon cannot target
- * (`canTarget`): a ground-only grenade passes under aircraft and drones.
- * Entities are visited in stable state order, so the result is deterministic.
- */
-export function explode(
-  state: GameState,
-  shooter: Entity,
+export interface SplashOptions {
+  entityId?: number;
+  garrisonId?: number;
+  layer?: Layer;
+}
+
+type SplashVictim =
+  { type: "entity"; value: Entity } | { type: "shell"; value: Garrison };
+
+function scaleDamage(direct: number, percent: number): number {
+  return percent === 100
+    ? direct
+    : Math.max(1, Math.floor((direct * percent + 50) / 100));
+}
+
+function blastGap(
+  victim: SplashVictim,
   center: Point,
-  radius: number,
+  reach: SplashProfile["reach"],
+): number {
+  if (victim.type === "shell") return garrisonDistance(victim.value, center);
+  const centerDist = distance(victim.value, center);
+  if (reach === "centre") return centerDist;
+  return Math.max(0, centerDist - DEFINITIONS[victim.value.kind].radius);
+}
+
+/**
+ * Applies a unit's `SplashProfile` blast around `center`, hitting living enemy
+ * units, buildings, and garrison shells without hurting the shooter's side or
+ * protected tunnels. Capped blasts take the nearest victims first (ties by id);
+ * uncapped blasts hit every victim in deterministic state order.
+ */
+export function splashShot(
+  state: GameState,
+  attacker: Entity,
+  center: Point,
+  splash: SplashProfile,
+  options: SplashOptions = {},
   observer?: DamageObserver,
 ): void {
-  if (
-    !shooter.tunnel &&
-    (DEFINITIONS[shooter.kind].targets ?? ["ground", "air"]).includes("ground")
-  )
-    for (const building of state.garrisons ?? [])
-      if (
-        building.owner !== shooter.owner &&
-        building.health > 0 &&
-        garrisonDistance(building, center) <= radius
-      )
-        damageGarrison(
-          state,
-          building,
-          garrisonShotDamage(state, shooter, building),
-        );
-  for (const entity of state.entities)
-    if (
-      entity.owner !== shooter.owner &&
-      entity.health > 0 &&
-      !protectedTunnel(state, entity) &&
-      canTarget(shooter, entity) &&
-      blastReaches(entity, center, radius)
-    )
-      applyDamage(
-        entity,
+  const includeGarrisons =
+    !attacker.tunnel &&
+    (options.layer !== undefined
+      ? options.layer === "ground"
+      : (DEFINITIONS[attacker.kind].targets ?? ALL_LAYERS).includes("ground"));
+  const entityInReach = (entity: Entity): boolean =>
+    splash.reach === "body"
+      ? blastReaches(entity, center, splash.radius)
+      : distance(entity, center) <= splash.radius;
+
+  const hitVictim = (victim: SplashVictim): void => {
+    if (victim.type === "shell") {
+      const damage = scaleDamage(
+        garrisonShotDamage(state, attacker, victim.value),
+        splash.percent,
+      );
+      damageGarrison(state, victim.value, damage);
+    } else {
+      const damage = scaleDamage(
         effectiveAttackDamage(
           state,
-          shooter,
-          entity,
-          shotDamage(state, shooter, entity),
+          attacker,
+          victim.value,
+          shotDamage(state, attacker, victim.value),
         ),
-        observer,
+        splash.percent,
       );
+      applyDamage(victim.value, damage, observer);
+    }
+    if (splash.primary === "excluded") {
+      state.events.push({
+        tick: state.tick,
+        type: "splash-hit",
+        entityId: attacker.id,
+        owner: attacker.owner,
+        from: { x: center.x, y: center.y },
+        to: { x: victim.value.x, y: victim.value.y },
+      });
+    }
+  };
+
+  const matchingShells: Garrison[] = [];
+  if (includeGarrisons) {
+    for (const building of state.garrisons ?? []) {
+      if (
+        building.id !== options.garrisonId &&
+        building.owner !== attacker.owner &&
+        building.health > 0 &&
+        garrisonDistance(building, center) <= splash.radius
+      )
+        matchingShells.push(building);
+    }
+  }
+
+  const matchingEntities: Entity[] = [];
+  for (const entity of state.entities) {
+    if (
+      entity.id !== options.entityId &&
+      entity.owner !== attacker.owner &&
+      entity.health > 0 &&
+      (options.layer === undefined || layerOf(entity.kind) === options.layer) &&
+      !protectedTunnel(state, entity) &&
+      canTarget(attacker, entity) &&
+      entityInReach(entity)
+    )
+      matchingEntities.push(entity);
+  }
+
+  if (splash.maxTargets === undefined) {
+    for (const value of matchingShells) hitVictim({ type: "shell", value });
+    for (const value of matchingEntities) hitVictim({ type: "entity", value });
+    return;
+  }
+
+  const victims: SplashVictim[] = [
+    ...matchingEntities.map((value): SplashVictim => ({
+      type: "entity",
+      value,
+    })),
+    ...matchingShells.map((value): SplashVictim => ({ type: "shell", value })),
+  ];
+  victims.sort(
+    (a, b) =>
+      blastGap(a, center, splash.reach) - blastGap(b, center, splash.reach) ||
+      a.value.id - b.value.id ||
+      (a.type === b.type ? 0 : a.type === "entity" ? -1 : 1),
+  );
+  for (const victim of victims.slice(0, splash.maxTargets)) hitVictim(victim);
 }

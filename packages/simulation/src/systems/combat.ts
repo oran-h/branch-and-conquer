@@ -14,12 +14,7 @@ import {
 import { forEachNearbyUnit, spatialIndexFor } from "../spatial-index";
 import { applyDamage, escortTarget } from "../entities";
 import { pinOnHit } from "./pin";
-import {
-  DEFINITIONS,
-  FLAME_HALF_ANGLE,
-  RETALIATION_TICKS,
-  SPLASH,
-} from "@bac/content";
+import { DEFINITIONS, FLAME_HALF_ANGLE, RETALIATION_TICKS } from "@bac/content";
 import { distance } from "../geometry";
 import { event } from "../events";
 import { advanceMoveOrder, setOrder } from "../orders";
@@ -36,7 +31,7 @@ import { sameBattlefield } from "../layers";
 import { protectedTunnel } from "../tunnels/protection";
 import { releaseHealPulse, treatWounded } from "./healing";
 import { autoTargetable, orderTargetCheck } from "../target-rules";
-import { explode } from "./splash";
+import { splashShot } from "./splash";
 import {
   effectiveAttackDamage,
   effectiveAttackRange,
@@ -53,7 +48,6 @@ import {
   nearestEnemyGarrison,
   updateGarrisonAttack,
 } from "../garrisons/combat";
-import { weaponSplash } from "../garrisons/weapon-splash";
 import { attackPontoon, nearestEnemyPontoon } from "./pontoons";
 import { isSetUp } from "./weapon-readiness";
 
@@ -267,16 +261,16 @@ export function fireShot(
   const shield = target.shield;
   // Firing gives a camouflaged unit away (#321).
   reveal(attacker);
-  // A splash weapon (the Grenadier) hits every enemy in its blast, the
-  // primary target included; every other weapon hits only its target. Both
-  // apply the height difference between shooter and victim (topography).
-  const splash = SPLASH[attacker.kind];
-  if (splash)
-    explode(
+  // A blast with primary included (the Grenadier) hits every enemy around
+  // the target once; every other weapon hits its primary target directly.
+  const splash = def.splash;
+  if (splash?.primary === "included")
+    splashShot(
       state,
       attacker,
       { x: target.x, y: target.y },
-      splash.radius,
+      splash,
+      {},
       observer,
     );
   else
@@ -347,46 +341,18 @@ export function fireShot(
   });
   // The splash belongs to the main weapon; a secondary anti-air gun's shot
   // at a flyer does not splash.
-  if (def.splash && !(def.airDamagePercent !== undefined && isAirborne(target)))
-    weaponSplash(
+  if (
+    splash?.primary === "excluded" &&
+    !(def.airDamagePercent !== undefined && isAirborne(target))
+  )
+    splashShot(
       state,
       attacker,
       target,
-      layerOf(target.kind),
-      def.splash,
-      { entityId: target.id },
+      splash,
+      { entityId: target.id, layer: layerOf(target.kind) },
       observer,
     );
-}
-
-/**
- * The other enemies a splash weapon hits around `target`: on the target's
- * layer, that the weapon can hit and that are not protected tunnel
- * entrances, within the splash radius of the target's
- * centre, nearest first (ties by id, so the choice is deterministic).
- */
-export function splashTargets(
-  state: Readonly<GameState>,
-  attacker: Entity,
-  target: Entity,
-  splash: { tileRadius: number; maxTargets: number },
-): Entity[] {
-  const layer = layerOf(target.kind);
-  return state.entities
-    .filter(
-      (e) =>
-        e.id !== target.id &&
-        e.owner !== attacker.owner &&
-        e.health > 0 &&
-        layerOf(e.kind) === layer &&
-        canTarget(attacker, e) &&
-        // An enemy tunnel entrance stays protected until the whole connection
-        // is built; the filter runs before the cap, so it takes no victim slot.
-        !protectedTunnel(state, e) &&
-        distance(e, target) <= splash.tileRadius * TILE,
-    )
-    .sort((a, b) => distance(a, target) - distance(b, target) || a.id - b.id)
-    .slice(0, splash.maxTargets);
 }
 
 /**
