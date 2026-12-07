@@ -78,11 +78,12 @@
     --minimap-max-height: 170px;
   }
 }
-/* Survival adds its wave clock to the telemetry, which squeezed the control
-   hint to a sliver up to and including 1366 px (#762, as in #465). While the
-   clock shows, the small CREDITS / UNITS / TIME captions give their room to
-   the hint. They stay in the accessibility tree, so the values keep their
-   names for screen readers. 1440 px and wider have room for everything. */
+/* Survival adds its wave clock (and late-countdown approach cue, #811) to
+   the telemetry, which squeezed the control hint to a sliver and pushed the
+   right edge past 1366 px (#762, as in #465). While the clock shows below
+   1440 px, the small CREDITS / UNITS / TIME captions and the brand wordmark
+   yield their room; the captions stay in the accessibility tree and the crest
+   keeps its link label. 1440 px and wider have room for everything. */
 @media (max-width: 1439px) {
   .topbar-telemetry:has(#survival-hud:not([hidden]))
     :is(.credit-label, .population-label, .match-clock > span:first-child) {
@@ -92,6 +93,9 @@
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+  .topbar:has(#survival-hud:not([hidden])) .brand .brand-wordmark {
+    display: none;
   }
 }
 /* Below the 1366 px desktop size the wordmark gives its room to the control

@@ -135,10 +135,30 @@
   gap: 3px;
 }
 .minimap-dock {
+  position: relative;
   display: flex;
   align-items: stretch;
   justify-content: space-between;
   gap: 5px;
+}
+/* Coming-wave arrow on the minimap (#811), placed by updateSurvivalHud. */
+.survival-approach {
+  position: absolute;
+  z-index: 2;
+  color: #ffd27d;
+  font-size: 12px;
+  line-height: 1;
+  pointer-events: none;
+  text-shadow: 0 1px 3px #000;
+  animation: survival-approach-pulse 0.9s ease-in-out infinite alternate;
+}
+@keyframes survival-approach-pulse {
+  from {
+    opacity: 0.5;
+  }
+  to {
+    opacity: 1;
+  }
 }
 /* The canvas keeps its drawing's proportions (#786). Its width is the smaller
    of the dock's width and the height cap times the map's ratio (set by
