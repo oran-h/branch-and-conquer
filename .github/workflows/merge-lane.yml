@@ -114,7 +114,7 @@ jobs:
           private-key: ${{ secrets.MERGE_BOT_PRIVATE_KEY }}
           repositories: ${{ github.event.repository.name }}
           permission-contents: write
-          permission-issues: read
+          permission-issues: write
           permission-pull-requests: write
           permission-statuses: write
           permission-checks: read
