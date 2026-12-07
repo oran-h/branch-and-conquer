@@ -15,6 +15,7 @@ import {
   tunnelPoint,
 } from "@bac/content";
 import { applyDamage, type DamageObserver } from "../entities";
+import { relocateEntity } from "../spatial-index";
 import { shotDamage } from "../damage";
 import { event } from "../events";
 import { distance } from "../geometry";
@@ -164,6 +165,7 @@ function exitAt(
       delete e.tunnel;
       e.x = point.x;
       e.y = point.y;
+      relocateEntity(state, e);
       setOrder(e, { type: "idle" });
       return "exited";
     }

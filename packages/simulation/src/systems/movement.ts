@@ -23,6 +23,12 @@ import {
 import { isGroundUnit, isUnit } from "../buildings/occupancy";
 import { canTraverseElevation, elevationAdjustedSpeed } from "../topography";
 import { isAirborne } from "../targeting";
+import {
+  entityOrdinal,
+  relocateEntity,
+  someNearbyUnit,
+  spatialIndexFor,
+} from "../spatial-index";
 import { fly } from "./flight";
 import { canCrush } from "./crushing";
 
@@ -83,8 +89,9 @@ export function routeClearance(entity: Entity): number {
 
 export function occupiedTiles(state: GameState, entity: Entity): Set<number> {
   const domain = domainOf(entity.kind);
+  const candidates = spatialIndexFor(state)?.groundUnits ?? state.entities;
   return new Set(
-    state.entities
+    candidates
       .filter(
         (e) =>
           e.id !== entity.id &&
@@ -167,7 +174,7 @@ function stepBlocked(state: GameState, entity: Entity, target: Point): boolean {
   const y = entity.y + Math.round(((target.y - entity.y) / length) * speed);
   const domain = domainOf(entity.kind);
   const radius = DEFINITIONS[entity.kind].radius;
-  return state.entities.some((e) => {
+  const blockedBy = (e: Entity): boolean => {
     if (
       e.id === entity.id ||
       !isGroundUnit(e) ||
@@ -180,7 +187,11 @@ function stepBlocked(state: GameState, entity: Entity, target: Point): boolean {
     const after = Math.hypot(e.x - x, e.y - y);
     const now = Math.hypot(e.x - entity.x, e.y - entity.y);
     return after < reach && !(now < reach && after > now);
-  });
+  };
+  const index = spatialIndexFor(state);
+  return index
+    ? someNearbyUnit(index, x, y, radius, blockedBy)
+    : state.entities.some(blockedBy);
 }
 
 export type MovementResult = "arrived" | "moving" | "blocked" | "unreachable";
@@ -559,8 +570,14 @@ function navigate(
     !passesThrough(entity, e) &&
     !canCrush(state, entity, e) &&
     !movesApart(x, y, e);
+  const index = spatialIndexFor(state);
+  const unitRadius = DEFINITIONS[entity.kind].radius;
+  const anyNear = (px: number, py: number, check: (e: Entity) => boolean) =>
+    index
+      ? someNearbyUnit(index, px, py, unitRadius, check)
+      : state.entities.some(check);
   const canOccupy = (x: number, y: number): boolean =>
-    standable(x, y) && !state.entities.some((e) => blocks(x, y, e));
+    standable(x, y) && !anyNear(x, y, (e) => blocks(x, y, e));
   // A unit already overlapping another (a Harvester that stopped while
   // passing its own Sentinel, say) may always step away from it, never
   // deeper; otherwise neither could ever move again.
@@ -579,13 +596,17 @@ function navigate(
     if (
       isHarvester(entity.kind) &&
       route.blockedTicks >= HARVESTER_UNSTICK_TICKS &&
-      state.entities.some(
+      anyNear(
+        entity.x,
+        entity.y,
         (e) =>
           !isHarvester(e.kind) &&
           e.owner === entity.owner &&
           overlaps(entity.x, entity.y, e),
       ) &&
-      !state.entities.some(
+      !anyNear(
+        chosen.x,
+        chosen.y,
         (e) => !isHarvester(e.kind) && overlaps(chosen!.x, chosen!.y, e),
       )
     )
@@ -598,10 +619,7 @@ function navigate(
     // half-turn twin hold the same place on their sides, while their ids
     // can differ in parity, so they step the mirrored way (a half turn
     // keeps left as left; #343).
-    let ordinal = 0;
-    for (const other of state.entities)
-      if (other.owner === entity.owner && other.id < entity.id) ordinal++;
-    const sign = ordinal % 2 === 0 ? 1 : -1;
+    const sign = entityOrdinal(state, entity) % 2 === 0 ? 1 : -1;
     const offsets = [
       [-dy * sign, dx * sign],
       [dy * sign, -dx * sign],
@@ -638,16 +656,18 @@ function navigate(
       const remaining = distance(entity, goal.destination);
       const occupiedArrival =
         remaining <= CROWD_ARRIVAL_DISTANCE &&
-        state.entities.some((e) =>
+        anyNear(goal.destination.x, goal.destination.y, (e) =>
           blocks(goal.destination.x, goal.destination.y, e),
         ) &&
-        state.entities.some(
+        anyNear(
+          step.x,
+          step.y,
           (e) => e.order.type === "idle" && blocks(step.x, step.y, e),
         );
       const stalledArrival =
         remaining <= STALL_REACH &&
         (entity.crowdStall?.replans ?? 0) >= WALLED_IN_REPLANS &&
-        state.entities.some((e) => blocks(step.x, step.y, e));
+        anyNear(step.x, step.y, (e) => blocks(step.x, step.y, e));
       if (occupiedArrival || stalledArrival) {
         route.path = [];
         route.pathGoal = "";
@@ -664,6 +684,7 @@ function navigate(
       entity.hullFacing = entity.facing;
     entity.x = chosen.x;
     entity.y = chosen.y;
+    relocateEntity(state, entity);
     if (DEFINITIONS[entity.kind].setupTicks) entity.movedAt = state.tick;
   }
   if (accepts(entity)) {

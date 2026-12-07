@@ -2,12 +2,16 @@ import { ignite } from "./flame-burn";
 import { smokeBlocks } from "./smoke";
 import type { DamageObserver } from "../entities";
 import {
+  ELEVATION_VALLEY,
+  ELEVATION_RANGE_BONUS,
   TILE,
+  VANTAGE_RANGE_BONUS,
   type Entity,
   type GameState,
   type Point,
   type SniperTargetPriority,
 } from "@bac/shared";
+import { forEachNearbyUnit, spatialIndexFor } from "../spatial-index";
 import { applyDamage, escortTarget } from "../entities";
 import { pinOnHit } from "./pin";
 import {
@@ -33,7 +37,12 @@ import { protectedTunnel } from "../tunnels/protection";
 import { releaseHealPulse, treatWounded } from "./healing";
 import { autoTargetable, orderTargetCheck } from "../target-rules";
 import { explode } from "./splash";
-import { effectiveAttackDamage, effectiveAttackRange } from "../topography";
+import {
+  effectiveAttackDamage,
+  effectiveAttackRange,
+  entityElevation,
+  hasVantageBonus,
+} from "../topography";
 import { spotted } from "./siege";
 import { shotDamage } from "../damage";
 import { weaponCooldown } from "./combat-stim";
@@ -161,20 +170,45 @@ export function nearestEnemy(
     priority !== "nearest" && DEFINITIONS[target.kind].armor === priority
       ? 0
       : 1;
-  return state.entities
-    .filter(
-      (e) =>
-        autoAcquirable(state, entity, e) &&
-        inRange(entity, e, effectiveAttackRange(state, entity, e, range)) &&
-        (!DEFINITIONS[entity.kind].needsSpotter ||
-          spotted(state, entity.owner, e)),
+  const needsSpotter = DEFINITIONS[entity.kind].needsSpotter;
+  let best: Entity | undefined;
+  let bestFavored = 2;
+  let bestDist = Infinity;
+  const consider = (e: Entity) => {
+    if (
+      !autoAcquirable(state, entity, e) ||
+      !inRange(entity, e, effectiveAttackRange(state, entity, e, range)) ||
+      (needsSpotter && !spotted(state, entity.owner, e))
     )
-    .sort(
-      (a, b) =>
-        favored(a) - favored(b) ||
-        distance(a, entity) - distance(b, entity) ||
-        a.id - b.id,
-    )[0];
+      return;
+    const f = favored(e);
+    const d = distance(e, entity);
+    if (
+      !best ||
+      f < bestFavored ||
+      (f === bestFavored &&
+        (d < bestDist || (d === bestDist && e.id < best.id)))
+    ) {
+      best = e;
+      bestFavored = f;
+      bestDist = d;
+    }
+  };
+  const index = spatialIndexFor(state);
+  if (index) {
+    const elevationPad = state.map.elevation
+      ? Math.max(0, entityElevation(state, entity) - ELEVATION_VALLEY) *
+        ELEVATION_RANGE_BONUS
+      : 0;
+    const vantagePad = hasVantageBonus(state, entity) ? VANTAGE_RANGE_BONUS : 0;
+    const maxRange = range + elevationPad + vantagePad;
+    forEachNearbyUnit(index, entity.x, entity.y, maxRange, consider);
+    for (const building of index.buildings) consider(building);
+    for (const flyer of index.airborneUnits) consider(flyer);
+    return best;
+  }
+  for (const e of state.entities) consider(e);
+  return best;
 }
 
 /**
