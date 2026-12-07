@@ -319,6 +319,8 @@ export function restore(snapshot: string): GameState {
   const state = JSON.parse(snapshot) as GameState;
   if (
     state.version !== 1 ||
+    !Array.isArray(state.players) ||
+    state.players.length !== 2 ||
     !Array.isArray(state.entities) ||
     !Array.isArray(state.commands) ||
     !Number.isSafeInteger(state.tick) ||
@@ -598,7 +600,8 @@ export function restore(snapshot: string): GameState {
     if (
       !entity ||
       typeof entity !== "object" ||
-      !Object.hasOwn(DEFINITIONS, entity.kind)
+      !Object.hasOwn(DEFINITIONS, entity.kind) ||
+      (entity.owner !== 0 && entity.owner !== 1)
     )
       throw new Error("Unsupported or invalid snapshot");
     if (Object.hasOwn(entity, "burn")) {
@@ -844,6 +847,8 @@ export function restore(snapshot: string): GameState {
   restoreTunnels(state);
   restoreProductionPrices(state);
   for (const player of state.players) {
+    if (!player || typeof player !== "object")
+      throw new Error("Unsupported or invalid snapshot");
     player.nextBuildTick ??= 0;
     if (!Object.hasOwn(player, "camouflage")) player.camouflage = 0;
     else if (
