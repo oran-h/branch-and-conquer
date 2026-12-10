@@ -4,7 +4,13 @@ Real screenshots of the deployed game, newest first. Each distinct production co
 
 [Play production](https://branch-and-conquer.vercel.app/) · [Repository](https://github.com/oran-h/branch-and-conquer)
 
-368 captured versions · Pages: [1](README.md) · [2](gallery-2.md) · [3](gallery-3.md) · [4](gallery-4.md) · [5](gallery-5.md) · [6](gallery-6.md) · [7](gallery-7.md) · [8](gallery-8.md) · [9](gallery-9.md) · [10](gallery-10.md) · **11** · [12](gallery-12.md) · [13](gallery-13.md) · [14](gallery-14.md) · [15](gallery-15.md) · [16](gallery-16.md) · [17](gallery-17.md) · [18](gallery-18.md) · [19](gallery-19.md)
+369 captured versions · Pages: [1](README.md) · [2](gallery-2.md) · [3](gallery-3.md) · [4](gallery-4.md) · [5](gallery-5.md) · [6](gallery-6.md) · [7](gallery-7.md) · [8](gallery-8.md) · [9](gallery-9.md) · [10](gallery-10.md) · **11** · [12](gallery-12.md) · [13](gallery-13.md) · [14](gallery-14.md) · [15](gallery-15.md) · [16](gallery-16.md) · [17](gallery-17.md) · [18](gallery-18.md) · [19](gallery-19.md)
+
+## 2026-11-25 · e32805e
+
+[Source revision](https://github.com/oran-h/branch-and-conquer/commit/e32805e9cfbf307374c3ea66a7e7c1165b91e921) · [Capture metadata](captures/e32805e9cfbf307374c3ea66a7e7c1165b91e921.json)
+
+![Production game at e32805e](images/e32805e9cfbf307374c3ea66a7e7c1165b91e921.jpg)
 
 ## 2026-11-25 · 7d04127
 
@@ -119,11 +125,5 @@ Real screenshots of the deployed game, newest first. Each distinct production co
 [Source revision](https://github.com/oran-h/branch-and-conquer/commit/c39baede6838daeac815bd9156a22ec7b50ec47f) · [Capture metadata](captures/c39baede6838daeac815bd9156a22ec7b50ec47f.json)
 
 ![Production game at c39baed](images/c39baede6838daeac815bd9156a22ec7b50ec47f.jpg)
-
-## 2026-11-25 · 3835a09
-
-[Source revision](https://github.com/oran-h/branch-and-conquer/commit/3835a093a8b0747bca97e6a1850bc300830b3fc7) · [Capture metadata](captures/3835a093a8b0747bca97e6a1850bc300830b3fc7.json)
-
-![Production game at 3835a09](images/3835a093a8b0747bca97e6a1850bc300830b3fc7.jpg)
 
 Pages: [1](README.md) · [2](gallery-2.md) · [3](gallery-3.md) · [4](gallery-4.md) · [5](gallery-5.md) · [6](gallery-6.md) · [7](gallery-7.md) · [8](gallery-8.md) · [9](gallery-9.md) · [10](gallery-10.md) · **11** · [12](gallery-12.md) · [13](gallery-13.md) · [14](gallery-14.md) · [15](gallery-15.md) · [16](gallery-16.md) · [17](gallery-17.md) · [18](gallery-18.md) · [19](gallery-19.md)
