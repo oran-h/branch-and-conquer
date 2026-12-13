@@ -148,7 +148,7 @@ test("incompatible rules and behavior revisions are refused without deleting the
   });
   for (const [override, reason] of [
     [{ rules: "00000000" }, "different game rules"],
-    [{ behaviorVersion: 1 }, "different version of the game engine"],
+    [{ behaviorVersion: 2 }, "different version of the game engine"],
   ] as const) {
     const edited = JSON.stringify({ ...JSON.parse(current), ...override });
     await page.evaluate(({ key, value }) => localStorage.setItem(key, value), {
@@ -165,7 +165,7 @@ test("incompatible rules and behavior revisions are refused without deleting the
   }
   // Restoring the current envelope still resumes the saved game.
   const envelope = JSON.parse(current);
-  expect(envelope.behaviorVersion).toBe(2);
+  expect(envelope.behaviorVersion).toBe(3);
   await page.evaluate(({ key, value }) => localStorage.setItem(key, value), {
     key: SLOT,
     value: current,

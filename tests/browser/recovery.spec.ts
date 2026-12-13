@@ -190,7 +190,7 @@ test("automatic recovery survives reload, resumes paused, retains manual slots, 
   expect(errors).toEqual([]);
 });
 
-test("a revision-1 recovery checkpoint is refused intact and revision 2 still recovers", async ({
+test("a prior-revision recovery checkpoint is refused intact and the current revision recovers", async ({
   page,
 }, info) => {
   test.setTimeout(TWO_RESTART_BUDGET);
@@ -200,10 +200,10 @@ test("a revision-1 recovery checkpoint is refused intact and revision 2 still re
   const current = (await stored(page))!;
   const entry = JSON.parse(current);
   const envelope = JSON.parse(entry.save);
-  expect(envelope.behaviorVersion).toBe(2);
+  expect(envelope.behaviorVersion).toBe(3);
   const previous = JSON.stringify({
     ...entry,
-    save: JSON.stringify({ ...envelope, behaviorVersion: 1 }),
+    save: JSON.stringify({ ...envelope, behaviorVersion: 2 }),
   });
   const put = (value: string) =>
     page.evaluate(({ key, value }) => localStorage.setItem(key, value), {
