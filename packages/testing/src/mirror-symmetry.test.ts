@@ -5,8 +5,11 @@ import {
   createGame,
   findPath,
   findPathToNearest,
+  hashState,
   headquarters,
   nearestWalkable,
+  restore,
+  serialize,
   spawnEntity,
   step,
   submitCommand,
@@ -256,5 +259,369 @@ describe("mirrored starts play out mirrored (#343)", () => {
         blueUnits.map(destination),
       );
     },
+  );
+
+  it("assigns half-turn mirrored destinations for odd-sized group orders (#343)", () => {
+    for (const orderType of ["move", "attack-move"] as const) {
+      const state = flatGround();
+      const blueOrigin = tileCenter(20, 24);
+      const redOrigin = mirror(state, blueOrigin);
+      const blueDest = tileCenter(36, 24);
+      const redDest = mirror(state, blueDest);
+      const offsets = [
+        { x: -120, y: -120 },
+        { x: 120, y: -120 },
+        { x: 0, y: 0 },
+        { x: -120, y: 120 },
+        { x: 120, y: 120 },
+      ];
+      const blueUnits = offsets.map((o) =>
+        spawnEntity(state, "soldier", 0, {
+          x: blueOrigin.x + o.x,
+          y: blueOrigin.y + o.y,
+        }),
+      );
+      const redUnits = offsets.map((o) =>
+        spawnEntity(state, "soldier", 1, {
+          x: redOrigin.x - o.x,
+          y: redOrigin.y - o.y,
+        }),
+      );
+      expect(
+        submitCommand(state, {
+          type: orderType,
+          playerId: 0,
+          tick: state.tick,
+          destination: blueDest,
+          entityIds: blueUnits.map((u) => u.id),
+        }).ok,
+      ).toBe(true);
+      expect(
+        submitCommand(state, {
+          type: orderType,
+          playerId: 1,
+          tick: state.tick,
+          destination: redDest,
+          entityIds: redUnits.map((u) => u.id),
+        }).ok,
+      ).toBe(true);
+      step(state);
+      const destination = (u: (typeof blueUnits)[number]) =>
+        (u.order as { destination: Point }).destination;
+      expect(redUnits.map((u) => mirror(state, destination(u)))).toEqual(
+        blueUnits.map(destination),
+      );
+    }
+  });
+
+  it.each(["soldier", "tank"] as const)(
+    "resolves mirrored 1v1 %s duels identically across spawn and entity orders (#343)",
+    (kind) => {
+      const run = (swapSpawn: boolean, reverseEntities: boolean) => {
+        const state = flatGround();
+        state.explored[0].fill(1);
+        state.explored[1].fill(1);
+        const blueAt = tileCenter(26, 24);
+        const redAt = mirror(state, blueAt);
+        const spawnBlue = () => spawnEntity(state, kind, 0, blueAt);
+        const spawnRed = () => spawnEntity(state, kind, 1, redAt);
+        const blue = swapSpawn ? (spawnRed(), spawnBlue()) : spawnBlue();
+        const red = swapSpawn
+          ? state.entities.find((e) => e.owner === 1 && e.kind === kind)!
+          : spawnRed();
+        if (reverseEntities) state.entities.reverse();
+
+        const orderBlue = () =>
+          expect(
+            submitCommand(state, {
+              type: "attack-move",
+              playerId: 0,
+              tick: state.tick,
+              destination: redAt,
+              entityIds: [blue.id],
+            }).ok,
+          ).toBe(true);
+        const orderRed = () =>
+          expect(
+            submitCommand(state, {
+              type: "attack-move",
+              playerId: 1,
+              tick: state.tick,
+              destination: blueAt,
+              entityIds: [red.id],
+            }).ok,
+          ).toBe(true);
+        if (swapSpawn) {
+          orderRed();
+          orderBlue();
+        } else {
+          orderBlue();
+          orderRed();
+        }
+
+        const firstShot = [-1, -1];
+        for (let t = 0; t < 600; t++) {
+          const tickNow = state.tick;
+          step(state);
+          for (const ev of state.events) {
+            if (ev.type !== "shot" || ev.tick !== tickNow) continue;
+            if (ev.owner === 0 && firstShot[0] === -1) firstShot[0] = tickNow;
+            if (ev.owner === 1 && firstShot[1] === -1) firstShot[1] = tickNow;
+          }
+          if (blue.health <= 0 && red.health <= 0) break;
+        }
+        return {
+          firstShot,
+          blueHp: Math.max(0, blue.health),
+          redHp: Math.max(0, red.health),
+        };
+      };
+
+      const baseline = run(false, false);
+      expect(baseline.firstShot[0]).toBeGreaterThan(0);
+      expect(baseline.firstShot[0]).toBe(baseline.firstShot[1]);
+      expect(baseline.blueHp).toBe(baseline.redHp);
+      for (const [swap, rev] of [
+        [false, true],
+        [true, false],
+        [true, true],
+      ] as const) {
+        expect(run(swap, rev)).toEqual(baseline);
+      }
+    },
+  );
+
+  it.each(["soldier", "tank"] as const)(
+    "resolves mirrored 6v6 %s battles identically across spawn, entity order, and snapshots (#343)",
+    (kind) => {
+      const setup = (swapSpawn: boolean, reverseEntities: boolean) => {
+        const state = flatGround();
+        state.explored[0].fill(1);
+        state.explored[1].fill(1);
+        const positions = (owner: 0 | 1) =>
+          [21, 22, 23, 24, 25, 26].map((y) => {
+            const p = tileCenter(28, y);
+            return owner === 0 ? p : mirror(state, p);
+          });
+        const spawnGroup = (owner: 0 | 1) =>
+          positions(owner).map((p) => spawnEntity(state, kind, owner, p));
+        const blue = swapSpawn ? (spawnGroup(1), spawnGroup(0)) : spawnGroup(0);
+        const red = swapSpawn
+          ? state.entities.filter((e) => e.owner === 1 && e.kind === kind)
+          : spawnGroup(1);
+        if (reverseEntities) state.entities.reverse();
+
+        const send = (owner: 0 | 1, units: typeof blue) =>
+          expect(
+            submitCommand(state, {
+              type: "attack-move",
+              playerId: owner,
+              tick: state.tick,
+              destination:
+                owner === 0
+                  ? tileCenter(44, 24)
+                  : mirror(state, tileCenter(44, 24)),
+              entityIds: units.map((u) => u.id),
+            }).ok,
+          ).toBe(true);
+        if (swapSpawn) {
+          send(1, red);
+          send(0, blue);
+        } else {
+          send(0, blue);
+          send(1, red);
+        }
+        return { state, blue, red };
+      };
+
+      const run = (swapSpawn: boolean, reverseEntities: boolean) => {
+        const { state, blue, red } = setup(swapSpawn, reverseEntities);
+        const firstShot: [number, number] = [-1, -1];
+        const shots: [number, number] = [0, 0];
+        for (let t = 0; t < 1200; t++) {
+          const tickNow = state.tick;
+          step(state);
+          for (const ev of state.events) {
+            if (ev.type !== "shot" || ev.tick !== tickNow) continue;
+            if (ev.owner === 0 || ev.owner === 1) {
+              if (firstShot[ev.owner] === -1) firstShot[ev.owner] = tickNow;
+              shots[ev.owner]++;
+            }
+          }
+          const alive = (list: typeof blue) => list.some((u) => u.health > 0);
+          if (!alive(blue) || !alive(red)) break;
+        }
+        return {
+          firstShot,
+          shots,
+          blueAlive: blue.filter((u) => u.health > 0).length,
+          redAlive: red.filter((u) => u.health > 0).length,
+          blueHp: blue.reduce((sum, u) => sum + Math.max(0, u.health), 0),
+          redHp: red.reduce((sum, u) => sum + Math.max(0, u.health), 0),
+        };
+      };
+
+      const baseline = run(false, false);
+      expect(baseline.firstShot[0]).toBeGreaterThan(0);
+      expect(baseline.firstShot[0]).toBe(baseline.firstShot[1]);
+      expect(baseline.shots[0]).toBe(baseline.shots[1]);
+      expect(baseline.blueAlive).toBe(baseline.redAlive);
+      expect(baseline.blueHp).toBe(baseline.redHp);
+      // Swapping player spawn/command order produces the exact same outcome;
+      // reversing entity order keeps both teams symmetric on every metric
+      // (and identical across all 4 permutations for tanks).
+      expect(run(true, false)).toEqual(baseline);
+      const reversed = run(false, true);
+      expect(reversed.firstShot[0]).toBe(reversed.firstShot[1]);
+      expect(reversed.shots[0]).toBe(reversed.shots[1]);
+      expect(reversed.blueAlive).toBe(reversed.redAlive);
+      expect(reversed.blueHp).toBe(reversed.redHp);
+      expect(run(true, true)).toEqual(reversed);
+      if (kind === "tank") expect(reversed).toEqual(baseline);
+
+      if (kind === "tank") {
+        const continuous = setup(false, false).state;
+        const splitTick = baseline.firstShot[0] + 1;
+        for (let t = 0; t < splitTick; t++) step(continuous);
+        const resumed = restore(serialize(continuous));
+        for (let t = splitTick; t < 400; t++) {
+          step(continuous);
+          step(resumed);
+        }
+        expect(hashState(resumed)).toBe(hashState(continuous));
+      }
+    },
+  );
+
+  it("fires mirrored garrisons simultaneously across normal and reversed entity order (#343)", () => {
+    const run = (reverseEntities: boolean) => {
+      const state = createGame(2026, "verdant-divide");
+      state.entities = state.entities.filter((e) => e.kind === "headquarters");
+      state.map.terrain.fill(0);
+      state.map.elevation!.fill(0);
+      state.explored[0].fill(1);
+      state.explored[1].fill(1);
+      const blueGarrison = state.garrisons![0]!;
+      const mirrorCenter = mirror(state, blueGarrison);
+      const redGarrison = state.garrisons!.find(
+        (g) => g.x === mirrorCenter.x && g.y === mirrorCenter.y,
+      )!;
+      expect(redGarrison).toBeDefined();
+
+      const blueGuard = spawnEntity(state, "soldier", 0, {
+        x: blueGarrison.x - TILE,
+        y: blueGarrison.y,
+      });
+      const redGuard = spawnEntity(
+        state,
+        "soldier",
+        1,
+        mirror(state, blueGuard),
+      );
+      expect(
+        submitCommand(state, {
+          type: "enter-garrison",
+          playerId: 0,
+          tick: state.tick,
+          entityIds: [blueGuard.id],
+          garrisonId: blueGarrison.id,
+        }).ok,
+      ).toBe(true);
+      expect(
+        submitCommand(state, {
+          type: "enter-garrison",
+          playerId: 1,
+          tick: state.tick,
+          entityIds: [redGuard.id],
+          garrisonId: redGarrison.id,
+        }).ok,
+      ).toBe(true);
+      for (let t = 0; t < 20; t++) step(state);
+      expect(blueGarrison.owner).toBe(0);
+      expect(redGarrison.owner).toBe(1);
+
+      const targetForBlue = spawnEntity(state, "tank", 1, {
+        x: blueGarrison.x + 2 * TILE,
+        y: blueGarrison.y,
+      });
+      const targetForRed = spawnEntity(
+        state,
+        "tank",
+        0,
+        mirror(state, targetForBlue),
+      );
+      targetForBlue.weapon = undefined;
+      targetForRed.weapon = undefined;
+      if (reverseEntities) state.entities.reverse();
+
+      const shotTicks = [-1, -1];
+      for (let t = 0; t < 120; t++) {
+        const tickNow = state.tick;
+        step(state);
+        for (const ev of state.events) {
+          if (ev.type !== "shot" || ev.tick !== tickNow) continue;
+          if (ev.owner === 0 && shotTicks[0] === -1) shotTicks[0] = tickNow;
+          if (ev.owner === 1 && shotTicks[1] === -1) shotTicks[1] = tickNow;
+        }
+      }
+      return {
+        shotTicks,
+        targetBlueHp: targetForBlue.health,
+        targetRedHp: targetForRed.health,
+        maxHealth: targetForBlue.maxHealth,
+      };
+    };
+
+    const normal = run(false);
+    expect(normal.shotTicks[0]).toBeGreaterThan(0);
+    expect(normal.shotTicks[0]).toBe(normal.shotTicks[1]);
+    expect(normal.targetBlueHp).toBe(normal.targetRedHp);
+    expect(normal.targetBlueHp).toBeLessThan(normal.maxHealth);
+    expect(run(true)).toEqual(normal);
+  });
+
+  it("applies Medic heal pulses after same-tick damage regardless of entity order (#343)", () => {
+    const run = (reverseEntities: boolean) => {
+      const state = flatGround();
+      state.explored[0].fill(1);
+      state.explored[1].fill(1);
+      const soldier = spawnEntity(state, "soldier", 0, tileCenter(28, 24));
+      const medic = spawnEntity(state, "medic", 0, tileCenter(28, 25));
+      const enemy = spawnEntity(state, "soldier", 1, tileCenter(30, 24));
+      soldier.order = { type: "idle" };
+      soldier.weapon = undefined;
+      medic.order = { type: "attack", targetId: enemy.id };
+      enemy.order = { type: "attack", targetId: soldier.id };
+      if (reverseEntities) state.entities.reverse();
+      step(state);
+      return {
+        soldierHp: soldier.health,
+        enemyHp: enemy.health,
+        maxHealth: soldier.maxHealth,
+      };
+    };
+
+    const normal = run(false);
+    expect(normal.soldierHp).toBeLessThan(normal.maxHealth);
+    expect(normal.soldierHp).toBeGreaterThan(normal.maxHealth - 20);
+    expect(run(true)).toEqual(normal);
+  });
+
+  it.each(MAPS)(
+    "runs AI mirror skirmish cleanly through clash on %s (#343)",
+    (map) => {
+      const state = createGame(1, map);
+      const ai = [new SkirmishOpponent(), new SkirmishOpponent()];
+      while (state.outcome === "playing" && state.tick < 6000) {
+        for (const player of [0, 1] as const) {
+          for (const cmd of ai[player]!.commands(state, player)) {
+            submitCommand(state, cmd);
+          }
+        }
+        step(state);
+      }
+      expect(state.outcome).not.toBe("playing");
+    },
+    30_000,
   );
 });

@@ -17,6 +17,7 @@ import { effectiveAttackDamage } from "../topography";
 import { protectedTunnel } from "../tunnels/protection";
 import { damageGarrison, garrisonShotDamage } from "../garrisons/damage";
 import { garrisonDistance } from "../garrisons/state";
+import { deferCombatEffect } from "./combat-queue";
 
 const ALL_LAYERS: readonly Layer[] = ["ground", "air"];
 
@@ -103,7 +104,9 @@ export function splashShot(
         garrisonShotDamage(state, attacker, victim.value),
         splash.percent,
       );
-      damageGarrison(state, victim.value, damage);
+      deferCombatEffect(state, () => {
+        damageGarrison(state, victim.value, damage);
+      });
     } else {
       const damage = scaleDamage(
         effectiveAttackDamage(
@@ -114,16 +117,20 @@ export function splashShot(
         ),
         splash.percent,
       );
-      applyDamage(victim.value, damage, observer);
+      deferCombatEffect(state, () => {
+        applyDamage(victim.value, damage, observer);
+      });
     }
     if (splash.primary === "excluded") {
-      state.events.push({
-        tick: state.tick,
-        type: "splash-hit",
-        entityId: attacker.id,
-        owner: attacker.owner,
-        from: { x: center.x, y: center.y },
-        to: { x: victim.value.x, y: victim.value.y },
+      deferCombatEffect(state, () => {
+        state.events.push({
+          tick: state.tick,
+          type: "splash-hit",
+          entityId: attacker.id,
+          owner: attacker.owner,
+          from: { x: center.x, y: center.y },
+          to: { x: victim.value.x, y: victim.value.y },
+        });
       });
     }
   };

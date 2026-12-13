@@ -44,6 +44,14 @@ import { weaponCooldown } from "./combat-stim";
 import { isEntrenched } from "./trenches";
 import { reveal } from "./camouflage";
 import {
+  deferCombatEffect,
+  deferCombatFollowup,
+  frozenTargetPosition,
+  heldInCombat,
+  markCombatHeld,
+  type CombatPhase,
+} from "./combat-queue";
+import {
   attackGarrison,
   nearestEnemyGarrison,
   updateGarrisonAttack,
@@ -171,12 +179,22 @@ export function nearestEnemy(
   const consider = (e: Entity) => {
     if (
       !autoAcquirable(state, entity, e) ||
-      !inRange(entity, e, effectiveAttackRange(state, entity, e, range)) ||
       (needsSpotter && !spotted(state, entity.owner, e))
     )
       return;
+    const pos = frozenTargetPosition(state, e);
+    const frozenTarget =
+      pos.x === e.x && pos.y === e.y ? e : { ...e, x: pos.x, y: pos.y };
+    if (
+      !inRange(
+        entity,
+        frozenTarget,
+        effectiveAttackRange(state, entity, frozenTarget, range),
+      )
+    )
+      return;
     const f = favored(e);
-    const d = distance(e, entity);
+    const d = distance(pos, entity);
     if (
       !best ||
       f < bestFavored ||
@@ -195,7 +213,8 @@ export function nearestEnemy(
         ELEVATION_RANGE_BONUS
       : 0;
     const vantagePad = hasVantageBonus(state, entity) ? VANTAGE_RANGE_BONUS : 0;
-    const maxRange = range + elevationPad + vantagePad;
+    // Pad slightly in case a unit walked just past maxRange before freezing.
+    const maxRange = range + elevationPad + vantagePad + TILE;
     forEachNearbyUnit(index, entity.x, entity.y, maxRange, consider);
     for (const building of index.buildings) consider(building);
     for (const flyer of index.airborneUnits) consider(flyer);
@@ -235,6 +254,7 @@ export function fireShot(
   attacker: Entity,
   target: Entity,
   observer?: DamageObserver,
+  options?: { maskIdentity?: boolean },
 ): void {
   const def = DEFINITIONS[attacker.kind];
   const weapon = def.weapon;
@@ -258,13 +278,16 @@ export function fireShot(
       smokeBlocks(state, attacker, target))
   )
     return;
-  const shield = target.shield;
-  // Firing gives a camouflaged unit away (#321).
-  reveal(attacker);
+  let shieldBefore = 0;
+  deferCombatEffect(state, () => {
+    shieldBefore = target.shield;
+    // Firing gives a camouflaged unit away (#321).
+    reveal(attacker);
+  });
   // A blast with primary included (the Grenadier) hits every enemy around
   // the target once; every other weapon hits its primary target directly.
   const splash = def.splash;
-  if (splash?.primary === "included")
+  if (splash?.primary === "included") {
     splashShot(
       state,
       attacker,
@@ -273,20 +296,20 @@ export function fireShot(
       {},
       observer,
     );
-  else
-    applyDamage(
+  } else {
+    const directDamage = effectiveAttackDamage(
+      state,
+      attacker,
       target,
-      effectiveAttackDamage(
-        state,
-        attacker,
-        target,
-        shotDamage(state, attacker, target, true),
-      ),
-      observer,
+      shotDamage(state, attacker, target, true),
     );
+    deferCombatEffect(state, () => {
+      applyDamage(target, directDamage, observer);
+    });
+  }
   if (attacker.kind === "flame-trooper") {
-    ignite(state, target);
     const aim = Math.atan2(target.y - attacker.y, target.x - attacker.x);
+    const coneHits: { victim: Entity; dmg: number }[] = [];
     for (const victim of state.entities) {
       if (
         victim.id === target.id ||
@@ -301,25 +324,59 @@ export function fireShot(
       const angle = Math.atan2(victim.y - attacker.y, victim.x - attacker.x);
       if (Math.cos(angle - aim) < Math.cos(FLAME_HALF_ANGLE) - Number.EPSILON)
         continue;
-      applyDamage(
+      coneHits.push({
         victim,
-        effectiveAttackDamage(
+        dmg: effectiveAttackDamage(
           state,
           attacker,
           victim,
           shotDamage(state, attacker, victim, true),
         ),
-        observer,
-      );
-      ignite(state, victim);
-      victim.lastAttackerId = attacker.id;
-      victim.lastAttackedTick = state.tick;
+      });
     }
+    deferCombatEffect(state, () => {
+      ignite(state, target);
+      for (const hit of coneHits) {
+        applyDamage(hit.victim, hit.dmg, observer);
+        ignite(state, hit.victim);
+        hit.victim.lastAttackerId = attacker.id;
+        hit.victim.lastAttackedTick = state.tick;
+      }
+    });
   }
-  // An Attack Dog's bite also pins the infantry it hits (#423).
-  pinOnHit(state, attacker, target);
-  target.lastAttackerId = attacker.id;
-  target.lastAttackedTick = state.tick;
+  const maskIdentity = options?.maskIdentity ?? false;
+  const attackerX = attacker.x;
+  const attackerY = attacker.y;
+  const targetX = target.x;
+  const targetY = target.y;
+  deferCombatEffect(state, () => {
+    // An Attack Dog's bite also pins the infantry it hits (#423).
+    pinOnHit(state, attacker, target);
+    target.lastAttackerId = maskIdentity ? null : attacker.id;
+    target.lastAttackedTick = state.tick;
+    if (maskIdentity) {
+      state.events.push({
+        tick: state.tick,
+        type: "shot",
+        entityId: 0,
+        owner: attacker.owner,
+        from: { x: attackerX, y: attackerY },
+        to: { x: targetX, y: targetY },
+      });
+    } else {
+      event(state, "shot", attacker, target, {
+        shooterKind: attacker.kind,
+        targetId: target.id,
+        targetKind: target.kind,
+        shield:
+          shieldBefore === target.shield
+            ? "none"
+            : target.shield > 0
+              ? "absorbed"
+              : "broken",
+      });
+    }
+  });
   const shotsFired = (weaponState.burstShotsFired ?? 0) + 1;
   if (weapon.burst && shotsFired < weapon.burst.shots) {
     weaponState.burstShotsFired = shotsFired;
@@ -328,17 +385,6 @@ export function fireShot(
     delete weaponState.burstShotsFired;
     weaponState.nextAttack = state.tick + weaponCooldown(state, attacker);
   }
-  event(state, "shot", attacker, target, {
-    shooterKind: attacker.kind,
-    targetId: target.id,
-    targetKind: target.kind,
-    shield:
-      shield === target.shield
-        ? "none"
-        : target.shield > 0
-          ? "absorbed"
-          : "broken",
-  });
   // The splash belongs to the main weapon; a secondary anti-air gun's shot
   // at a flyer does not splash.
   if (
@@ -364,14 +410,22 @@ function engage(
   entity: Entity,
   target: Entity,
   observer?: DamageObserver,
+  phase: CombatPhase = "all",
 ): MovementResult {
   const def = DEFINITIONS[entity.kind];
   const { weapon } = def;
   const reload = entity.weapon;
   if (!weapon || !reload) return "unreachable";
+  const targetPoint =
+    phase === "move" ? frozenTargetPosition(state, target) : target;
+  const targetAt =
+    targetPoint === target
+      ? target
+      : { ...target, x: targetPoint.x, y: targetPoint.y };
   // High ground lengthens the reach and low ground shortens it (#225).
-  const range = effectiveAttackRange(state, entity, target, weapon.range);
-  if (inRange(entity, target, range)) {
+  const range = effectiveAttackRange(state, entity, targetAt, weapon.range);
+  if (inRange(entity, targetAt, range)) {
+    if (phase === "move") return "arrived";
     entity.facing = Math.atan2(target.y - entity.y, target.x - entity.x);
     // No spotter, no fire: a weapon that needs a spotter keeps its order
     // but holds fire until its side currently sees the target.
@@ -385,11 +439,15 @@ function engage(
       !smokeBlocks(state, entity, target);
     if (clear && reload.nextAttack <= state.tick) {
       fireShot(state, entity, target, observer);
-      releaseHealPulse(state, entity);
+      deferCombatFollowup(state, () => {
+        releaseHealPulse(state, entity);
+      });
     }
+    if (phase === "fire") markCombatHeld(state, entity.id);
     return "arrived";
   } else {
-    const key = `fire:${target.id}:${Math.floor(target.x / TILE)},${Math.floor(target.y / TILE)}`;
+    if (phase === "fire") return "moving";
+    const key = `fire:${target.id}:${Math.floor(targetAt.x / TILE)},${Math.floor(targetAt.y / TILE)}`;
     return moveIntoArea(
       state,
       entity,
@@ -397,15 +455,15 @@ function engage(
       (point) =>
         inRange(
           point,
-          target,
+          targetAt,
           effectiveAttackRange(
             state,
             { ...point, owner: entity.owner, kind: entity.kind },
-            target,
+            targetAt,
             weapon.range,
           ),
         ),
-      target,
+      targetAt,
     );
   }
 }
@@ -454,7 +512,9 @@ function fireIfInRange(
     isSetUp(state, entity);
   if (clear && reload.nextAttack <= state.tick) {
     fireShot(state, entity, target, observer);
-    releaseHealPulse(state, entity);
+    deferCombatFollowup(state, () => {
+      releaseHealPulse(state, entity);
+    });
   }
   return true;
 }
@@ -470,32 +530,44 @@ export function holdAndFire(
   state: GameState,
   entity: Entity,
   observer?: DamageObserver,
+  phase: CombatPhase = "all",
 ): void {
   if (entity.ambush) return;
   const def = DEFINITIONS[entity.kind];
   const weapon = def.weapon;
   if (!weapon || !entity.weapon) return;
-  if (def.prioritizesAirThreats) {
-    const threat = nearestAirThreat(state, entity);
-    if (threat && fireIfInRange(state, entity, threat, observer)) return;
+  if (phase !== "move") {
+    if (def.prioritizesAirThreats) {
+      const threat = nearestAirThreat(state, entity);
+      if (threat && fireIfInRange(state, entity, threat, observer)) {
+        if (phase === "fire") markCombatHeld(state, entity.id);
+        return;
+      }
+    }
+    const inReach = nearestEnemy(state, entity, weapon.range);
+    if (inReach && fireIfInRange(state, entity, inReach, observer)) {
+      if (phase === "fire") markCombatHeld(state, entity.id);
+      return;
+    }
   }
-  const inReach = nearestEnemy(state, entity, weapon.range);
-  if (inReach && fireIfInRange(state, entity, inReach, observer)) return;
-  treatWounded(state, entity);
+  if (phase !== "fire") treatWounded(state, entity);
 }
 
 export function updateCombatUnit(
   state: GameState,
   entity: Entity,
   observer?: DamageObserver,
+  phase: CombatPhase = "all",
 ): void {
   if (entity.ambush) return;
+  if (phase === "move" && heldInCombat(state, entity.id)) return;
   if (entity.order.type === "attack-garrison")
-    return updateGarrisonAttack(state, entity, observer);
+    return updateGarrisonAttack(state, entity, observer, phase);
   const def = DEFINITIONS[entity.kind];
   const weapon = def.weapon;
   if (!weapon || !entity.weapon) return;
   if (
+    phase !== "move" &&
     def.firesWhileMoving &&
     entity.order.type === "move" &&
     entity.weapon.nextAttack <= state.tick &&
@@ -505,7 +577,7 @@ export function updateCombatUnit(
     if (target) fireShot(state, entity, target, observer);
   }
   if (entity.order.type === "hold-position")
-    return holdAndFire(state, entity, observer);
+    return holdAndFire(state, entity, observer, phase);
   // An air duel comes first (#328): a unit with `prioritizesAirThreats`
   // fights an enemy flyer that can shoot it, whatever its order, except a
   // plain move (so a player can still pull it out). Its order is left as it
@@ -513,7 +585,7 @@ export function updateCombatUnit(
   if (def.prioritizesAirThreats && entity.order.type !== "move") {
     const threat = nearestAirThreat(state, entity);
     if (threat) {
-      engage(state, entity, threat, observer);
+      engage(state, entity, threat, observer, phase);
       return;
     }
   }
@@ -521,12 +593,12 @@ export function updateCombatUnit(
   if (entity.order.type === "escort") {
     const harvester = escortTarget(state, entity.owner, entity.order.targetId);
     if (!harvester) {
-      setOrder(entity, { type: "idle" });
+      if (phase !== "fire") setOrder(entity, { type: "idle" });
       return;
     }
     // Leave room to turn at the deposit and headquarters. Regroup before firing.
     if (distance(entity, harvester) > 2 * TILE) {
-      move(state, entity, harvester);
+      if (phase !== "fire") move(state, entity, harvester);
       return;
     }
     target = nearestEnemy(state, entity, weapon.range);
@@ -545,7 +617,7 @@ export function updateCombatUnit(
         canObserve(state, entity.owner, e) &&
         orderTargetCheck(entity.kind, e.kind).ok,
     );
-    if (!target) setOrder(entity, { type: "idle" });
+    if (!target && phase !== "fire") setOrder(entity, { type: "idle" });
   } else if (entity.order.type === "idle") {
     // Idle target priority:
     // 1. In-range enemy (ordinary auto-acquisition)
@@ -605,17 +677,18 @@ export function updateCombatUnit(
     entity.order.type !== "attack"
   ) {
     const shell = nearestEnemyGarrison(state, entity, weapon.range);
-    if (shell && attackGarrison(state, entity, shell, observer)) return;
+    if (shell && attackGarrison(state, entity, shell, observer, phase)) return;
     if (state.pontoons?.length) {
       const pontoonTarget = nearestEnemyPontoon(state, entity, weapon.range);
       if (
         pontoonTarget &&
-        attackPontoon(state, entity, pontoonTarget, observer)
+        attackPontoon(state, entity, pontoonTarget, observer, phase)
       )
         return;
     }
   }
-  const approach = target && engage(state, entity, target, observer);
+  const approach = target && engage(state, entity, target, observer, phase);
+  if (phase === "fire") return;
   if (target && approach === "unreachable") {
     // Like a move to an unreachable spot, an attack order on a target no
     // route can bring into range ends instead of waiting forever.

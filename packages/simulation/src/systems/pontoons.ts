@@ -35,6 +35,11 @@ import { autoTargetable } from "../target-rules";
 import { move, moveIntoArea } from "./movement";
 import { spottedPoint } from "./siege";
 import { smokeBlocksPoint } from "./smoke";
+import {
+  deferCombatEffect,
+  markCombatHeld,
+  type CombatPhase,
+} from "./combat-queue";
 import { hasTrench } from "./trenches";
 import { pontoonBankPassable } from "./pontoon-bank";
 import {
@@ -596,6 +601,7 @@ export function attackPontoon(
   entity: Entity,
   target: { pontoon: PontoonBridge; point: Point },
   observer?: DamageObserver,
+  phase: CombatPhase = "all",
 ): boolean {
   const weapon = DEFINITIONS[entity.kind].weapon;
   const reload = entity.weapon;
@@ -611,6 +617,8 @@ export function attackPontoon(
     effectiveAttackRange(state, entity, target.point, weapon.range) + TILE / 2
   )
     return false;
+  if (phase === "fire") markCombatHeld(state, entity.id);
+  if (phase === "move") return true;
   entity.facing = Math.atan2(
     target.point.y - entity.y,
     target.point.x - entity.x,
@@ -629,16 +637,22 @@ export function attackPontoon(
       target.point,
       Math.max(1, Math.floor((weaponDamage(state, entity) * mult + 50) / 100)),
     );
-    damagePontoon(state, target.pontoon, dmg, observer);
-    reload.nextAttack = state.tick + weapon.cooldown;
-    state.events.push({
-      tick: state.tick,
-      type: "shot",
-      entityId: entity.id,
-      owner: entity.owner,
-      from: { x: entity.x, y: entity.y },
-      to: target.point,
+    const ex = entity.x;
+    const ey = entity.y;
+    const tx = target.point.x;
+    const ty = target.point.y;
+    deferCombatEffect(state, () => {
+      damagePontoon(state, target.pontoon, dmg, observer);
+      state.events.push({
+        tick: state.tick,
+        type: "shot",
+        entityId: entity.id,
+        owner: entity.owner,
+        from: { x: ex, y: ey },
+        to: { x: tx, y: ty },
+      });
     });
+    reload.nextAttack = state.tick + weapon.cooldown;
   }
   return true;
 }

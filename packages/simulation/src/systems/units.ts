@@ -20,6 +20,7 @@ import { approachTransport } from "./passengers";
 import { approachRepairDepot } from "./repair-depot";
 import { approachGarrison } from "../garrisons/entry";
 import { updateScout } from "./scout";
+import type { CombatPhase } from "./combat-queue";
 function updateHarvester(
   state: GameState,
   entity: Entity,
@@ -55,7 +56,8 @@ const behaviors: Record<
   (typeof DEFINITIONS)[keyof typeof DEFINITIONS]["behavior"],
   UnitSystem
 > = {
-  combat: updateCombatUnit,
+  combat: (state, entity, observer) =>
+    updateCombatUnit(state, entity, observer),
   scout: updateScout,
   harvest: updateHarvester,
   stationary: updateStationary,
@@ -74,29 +76,40 @@ export function updateUnit(
   entity: Entity,
   observer?: DamageObserver,
   territory?: TerritoryRules,
+  phase: CombatPhase = "all",
 ): void {
   if (entity.order.type === "enter-garrison")
-    return approachGarrison(state, entity);
+    return phase === "fire" ? undefined : approachGarrison(state, entity);
   // An Engineer (#142) captures an enemy building on arrival.
-  if (entity.order.type === "capture") return approachCapture(state, entity);
+  if (entity.order.type === "capture")
+    return phase === "fire" ? undefined : approachCapture(state, entity);
   // A Thief (#830) steals credits on arrival at an enemy Refinery.
   if (entity.order.type === "infiltrate")
-    return approachInfiltration(state, entity);
+    return phase === "fire" ? undefined : approachInfiltration(state, entity);
   if (entity.order.type === "board-cable-car")
-    return approachCableCar(state, entity);
+    return phase === "fire" ? undefined : approachCableCar(state, entity);
   // A Sentinel walking to a Troop Transport (#392) boards it on arrival.
   if (entity.order.type === "board-transport")
-    return approachTransport(state, entity);
-  // A damaged vehicle driving to a Repair Depot (#747) enters on arrival.
+    return phase === "fire" ? undefined : approachTransport(state, entity);
+  // A damaged vehicle driving to a Repair Depot (#747) enters on arrival and
+  // fires while waiting beside a busy bay during the combat fire phase.
   if (entity.order.type === "enter-repair-depot")
-    return approachRepairDepot(state, entity, observer);
-  // A UAV (#589) has its own flight, loiter and munitions rules.
-  if (entity.uav) return updateUav(state, entity, observer);
+    return approachRepairDepot(state, entity, observer, phase);
+  // A UAV (#589) has its own flight, loiter and munitions rules; attack orders
+  // fire in the combat phase and fly in the movement phase.
+  if (entity.uav) return updateUav(state, entity, observer, phase);
+  const behavior = DEFINITIONS[entity.kind].behavior;
+  if (phase === "fire") {
+    if (behavior === "defense") return updateDefense(state, entity, observer);
+    if (behavior === "combat")
+      return updateCombatUnit(state, entity, observer, "fire");
+    return;
+  }
+  if (phase === "move") {
+    if (behavior === "defense") return;
+    if (behavior === "combat")
+      return updateCombatUnit(state, entity, observer, "move");
+  }
   // Only the harvester behaviour reads the territory rules (#365).
-  behaviors[DEFINITIONS[entity.kind].behavior](
-    state,
-    entity,
-    observer,
-    territory,
-  );
+  behaviors[behavior](state, entity, observer, territory);
 }
