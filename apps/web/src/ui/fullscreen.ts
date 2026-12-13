@@ -1,8 +1,16 @@
 /** Full screen toggle for the whole game page (menu, battlefield and panels). */
 
 const BUTTON_CLASS = "fullscreen-toggle";
+const ICON_CLASS = "fullscreen-icon";
 
-export function fullscreenButton(id: string, className: string): string {
+export function fullscreenButton(
+  id: string,
+  className: string,
+  options?: { icon?: boolean },
+): string {
+  if (options?.icon) {
+    return `<button id="${id}" class="${className} ${BUTTON_CLASS} ${ICON_CLASS}" type="button" aria-pressed="false" aria-label="Full screen" title="Full screen">⛶</button>`;
+  }
   return `<button id="${id}" class="${className} ${BUTTON_CLASS}" type="button" aria-pressed="false">Full screen</button>`;
 }
 
@@ -22,11 +30,17 @@ export async function toggleFullscreen(): Promise<void> {
 
 function updateButtons(): void {
   const active = isFullscreen();
+  const label = active ? "Exit full screen" : "Full screen";
   for (const button of document.querySelectorAll<HTMLButtonElement>(
     `.${BUTTON_CLASS}`,
   )) {
-    button.textContent = active ? "Exit full screen" : "Full screen";
     button.setAttribute("aria-pressed", String(active));
+    if (button.classList.contains(ICON_CLASS)) {
+      button.setAttribute("aria-label", label);
+      button.title = label;
+    } else {
+      button.textContent = label;
+    }
   }
 }
 

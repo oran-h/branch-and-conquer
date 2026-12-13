@@ -8,8 +8,15 @@ import {
 import { FOOTPRINT, tileCenter } from "@bac/content";
 import { event } from "../events";
 import { findPathTo, walkable } from "../pathfinding";
-import { move, occupiedTiles } from "./movement";
+import { move, moveIntoArea, occupiedTiles } from "./movement";
 import { carriedCreditValue } from "./harvesting";
+import {
+  claimedParkedTiles,
+  claimedUnloadTiles,
+  harvesterBodiesOverlap,
+  stackedParkedBody,
+  tileIndex,
+} from "./harvester-slots";
 
 type HarvestOrder = Extract<Order, { type: "harvest" | "return-cargo" }>;
 type Depot = Entity & { kind: "headquarters" | "refinery" | "port" };
@@ -22,9 +29,55 @@ function canDeliver(point: Point, depot: Depot): boolean {
   return Math.hypot(Math.max(0, dx - edge), Math.max(0, dy - edge)) <= TILE;
 }
 
+function ownerDepots(state: GameState, owner: Entity["owner"]): Depot[] {
+  return state.entities.filter(
+    (candidate): candidate is Depot =>
+      (candidate.kind === "headquarters" ||
+        candidate.kind === "refinery" ||
+        (state.mode === "naval" && candidate.kind === "port")) &&
+      candidate.owner === owner &&
+      candidate.health > 0 &&
+      candidate.construction === 0,
+  );
+}
+
+/**
+ * After a depleted-field unload, walk the higher-id parked Harvester off a
+ * body-overlapping apron nest onto a free delivery stand (#908). Immediate
+ * credit delivery stays unchanged; when no free stand exists the search stops
+ * without thrashing. Movers still pass through (#226).
+ */
+export function separateParkedUnload(state: GameState, entity: Entity): void {
+  const stacked = stackedParkedBody(state, entity);
+  const route = entity.movement;
+  if (!stacked) {
+    // Nest cleared: drop a leftover separation path so the stand counts as
+    // parked again for later claims.
+    if (route?.pathGoal.startsWith("unload-sep:")) {
+      route.path = [];
+      route.pathGoal = "";
+      route.blockedTicks = 0;
+    }
+    return;
+  }
+  const depots = ownerDepots(state, entity.owner);
+  if (!depots.length) return;
+  const reserved = claimedUnloadTiles(state, entity);
+  const parked = claimedParkedTiles(state, entity);
+  moveIntoArea(state, entity, `unload-sep:${stacked.id}`, (point: Point) => {
+    if (!depots.some((depot) => canDeliver(point, depot))) return false;
+    const index = tileIndex(state, point);
+    if (reserved.has(index) || parked.has(index)) return false;
+    return !harvesterBodiesOverlap({ kind: entity.kind, ...point }, stacked);
+  });
+}
+
 /**
  * Search once for the closest unloading tile by path distance. Equal paths
  * follow the navigation neighbor order. If depots share a tile, lowest ID wins.
+ * Friendly Harvester stands and committed delivery destinations are avoided so
+ * several units do not park on one apron tile (#908); when every free goal is
+ * unreachable the search falls back to any unload tile so delivery continues.
  */
 function planDelivery(
   state: GameState,
@@ -51,21 +104,19 @@ function planDelivery(
           goals.set(index, depot);
       }
   }
-  const indexOf = (point: Point) =>
-    Math.floor(point.y / TILE) * width + Math.floor(point.x / TILE);
+  const indexOf = (point: Point) => tileIndex(state, point);
   const isGoal = (point: Point) => goals.has(indexOf(point));
-  const occupied =
+  const reserved = claimedUnloadTiles(state, entity);
+  const traffic =
     route.blockedTicks >= 20 ? occupiedTiles(state, entity) : new Set<number>();
-  const path =
-    occupied.size > 0
-      ? findPathTo(
-          state,
-          entity,
-          (point) => isGoal(point) && !occupied.has(indexOf(point)),
-          occupied,
-        )
-      : [];
-  route.path = path.length > 0 ? path : findPathTo(state, entity, isGoal);
+  const freeGoal = (point: Point) =>
+    isGoal(point) &&
+    !reserved.has(indexOf(point)) &&
+    !traffic.has(indexOf(point));
+  let path = findPathTo(state, entity, freeGoal, traffic);
+  if (!path.length) path = findPathTo(state, entity, isGoal, traffic);
+  if (!path.length) path = findPathTo(state, entity, isGoal);
+  route.path = path;
   route.blockedTicks = 0;
   const destination = route.path.at(-1);
   if (!destination) return;
@@ -82,15 +133,7 @@ export function deliverCargo(
 ): boolean {
   const route = entity.movement;
   if (!route) return false;
-  const depots = state.entities.filter(
-    (candidate): candidate is Depot =>
-      (candidate.kind === "headquarters" ||
-        candidate.kind === "refinery" ||
-        (state.mode === "naval" && candidate.kind === "port")) &&
-      candidate.owner === entity.owner &&
-      candidate.health > 0 &&
-      candidate.construction === 0,
-  );
+  const depots = ownerDepots(state, entity.owner);
   let depot = depots.find(
     (candidate) => candidate.id === order.delivery?.buildingId,
   );

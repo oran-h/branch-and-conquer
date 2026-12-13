@@ -70,3 +70,83 @@ describe("view bookmark (#130)", () => {
     expect(restoredZoom(2, 0.42, 1.6)).toBe(1.6);
   });
 });
+
+describe("alert jumps keep the view before the first U (#641)", () => {
+  const army: CameraView = { center: { x: 400, y: 400 }, zoom: 1.2 };
+  const alertA: CameraView = { center: { x: 1500, y: 300 }, zoom: 1.2 };
+  const alertB: CameraView = { center: { x: 2600, y: 900 }, zoom: 1.2 };
+
+  it("U, a newer alert, U, B returns to the original view and zoom", () => {
+    const bookmark = new ViewBookmark();
+    expect(bookmark.recordAlertJump(army, alertA)).toBe(true);
+    // The camera has not moved since the first U: B still offers the army.
+    expect(bookmark.recordAlertJump(alertA, alertB)).toBe(true);
+    expect(bookmark.take()).toEqual(army);
+    expect(bookmark.take()).toBeNull();
+  });
+
+  it("a third alert in the same run still returns to the original view", () => {
+    const bookmark = new ViewBookmark();
+    const alertC: CameraView = { center: { x: 300, y: 1800 }, zoom: 1.2 };
+    bookmark.recordAlertJump(army, alertA);
+    bookmark.recordAlertJump(alertA, alertB);
+    bookmark.recordAlertJump(alertB, alertC);
+    expect(bookmark.take()).toEqual(army);
+  });
+
+  it("U again at the same alert moves nothing and keeps the original view", () => {
+    const bookmark = new ViewBookmark();
+    bookmark.recordAlertJump(army, alertA);
+    expect(bookmark.recordAlertJump(alertA, alertA)).toBe(false);
+    expect(bookmark.recordAlertJump(alertA, alertB)).toBe(true);
+    expect(bookmark.take()).toEqual(army);
+  });
+
+  it("panning or zooming after U makes the next U save the new view", () => {
+    const bookmark = new ViewBookmark();
+    bookmark.recordAlertJump(army, alertA);
+    const panned: CameraView = { center: { x: 1700, y: 350 }, zoom: 1.2 };
+    expect(bookmark.recordAlertJump(panned, alertB)).toBe(true);
+    expect(bookmark.take()).toEqual(panned);
+
+    bookmark.recordAlertJump(army, alertA);
+    const zoomed: CameraView = { center: alertA.center, zoom: 1.5 };
+    bookmark.recordAlertJump(zoomed, alertB);
+    expect(bookmark.take()).toEqual(zoomed);
+  });
+
+  it("another jump between two U presses ends the run, as before", () => {
+    const bookmark = new ViewBookmark();
+    bookmark.recordAlertJump(army, alertA);
+    // H, a feed line, a flag or a group jump saves the alert view, as today.
+    expect(bookmark.recordJump(alertA, home)).toBe(true);
+    bookmark.recordAlertJump(home, alertB);
+    expect(bookmark.take()).toEqual(home);
+  });
+
+  it("B ends the run: the next U saves the view B returned to", () => {
+    const bookmark = new ViewBookmark();
+    bookmark.recordAlertJump(army, alertA);
+    expect(bookmark.take()).toEqual(army);
+    // B put the camera back on the army, and no alert run is in progress.
+    bookmark.recordAlertJump(army, alertB);
+    bookmark.recordAlertJump(alertB, alertA);
+    expect(bookmark.take()).toEqual(army);
+    // A restart clears both the bookmark and the run.
+    bookmark.recordAlertJump(army, alertA);
+    bookmark.clear();
+    expect(bookmark.recordAlertJump(alertA, alertB)).toBe(true);
+    expect(bookmark.take()).toEqual(alertA);
+  });
+
+  it("stores copies, so later camera changes cannot alter the run", () => {
+    const bookmark = new ViewBookmark();
+    const before = { center: { x: 10, y: 20 }, zoom: 1 };
+    const landing = { center: { x: 900, y: 20 }, zoom: 1 };
+    bookmark.recordAlertJump(before, landing);
+    landing.center.x = 950;
+    // The camera really moved after U, so this U is a new run.
+    bookmark.recordAlertJump(landing, alertB);
+    expect(bookmark.take()).toEqual({ center: { x: 950, y: 20 }, zoom: 1 });
+  });
+});

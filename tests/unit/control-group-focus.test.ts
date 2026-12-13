@@ -8,9 +8,13 @@ import {
 import {
   assignControlGroup,
   clearControlGroups,
+  controlGroupMembers,
+  controlGroupSummaries,
+  exportControlGroups,
   forgetGroupPress,
   keyResetsGroupPress,
   recallControlGroup,
+  restoreControlGroups,
 } from "../../apps/web/src/input/control-groups";
 import { view } from "../../apps/web/src/game/session";
 
@@ -174,5 +178,78 @@ describe("keys between two recalls of a group (#438)", () => {
     };
     expect(activate(1000)).toBeUndefined();
     expect(activate(1200)).toBeDefined();
+  });
+});
+
+describe("saving and restoring control groups (#852)", () => {
+  function setupMatch() {
+    clearControlGroups();
+    view.state = createGame();
+    view.started = true;
+    view.paused = false;
+    const blue = view.state.entities.filter((e) => e.owner === 0);
+    const soldiers = blue.filter((e) => e.kind === "soldier").map((e) => e.id);
+    const hq = blue.find((e) => e.kind === "headquarters")!.id;
+    const enemy = view.state.entities.find((e) => e.owner === 1)!.id;
+    return { soldiers, hq, enemy };
+  }
+
+  it("exports non-empty groups across slots and keeps shared units in each group", () => {
+    const { soldiers, hq } = setupMatch();
+    const [s1, s2] = soldiers as [number, number, number];
+    expect(exportControlGroups()).toBeUndefined();
+
+    view.selected = [s1, s2];
+    assignControlGroup(1);
+    view.selected = [s1, hq];
+    assignControlGroup(2);
+    view.selected = [];
+
+    const exported = exportControlGroups();
+    expect(exported).toEqual({
+      1: [s1, s2],
+      2: [s1, hq],
+    });
+  });
+
+  it("filters duplicates, invalid, missing, foreign and dead IDs on restore without cross-slot deduplication", () => {
+    const { soldiers, hq, enemy } = setupMatch();
+    const [s1, s2, deadSoldier] = soldiers as [number, number, number];
+    view.state.entities.find((e) => e.id === deadSoldier)!.health = 0;
+
+    restoreControlGroups({
+      1: [s1, s1, -3, 0, 1.5, 999999, enemy, deadSoldier, s2],
+      2: [s1, hq],
+      4: [deadSoldier, enemy, 999999],
+    });
+
+    expect(controlGroupMembers(1).map((e) => e.id)).toEqual([s1, s2]);
+    expect(controlGroupMembers(2).map((e) => e.id)).toEqual([s1, hq]);
+    expect(controlGroupMembers(4)).toEqual([]);
+    expect(controlGroupSummaries().map((g) => [g.slot, g.count])).toEqual([
+      [1, 2],
+      [2, 2],
+    ]);
+
+    // Clearing for a new match removes all restored groups.
+    clearControlGroups();
+    expect(exportControlGroups()).toBeUndefined();
+    expect(controlGroupSummaries()).toEqual([]);
+  });
+
+  it("clears transient double-press timing when restoring groups", () => {
+    const { soldiers } = setupMatch();
+    view.selected = soldiers;
+    assignControlGroup(1);
+    view.selected = [];
+
+    // First press before save/restore must not pair with the first press after load.
+    expect(recallControlGroup(1, 1000)).toBeUndefined();
+    const saved = exportControlGroups();
+
+    restoreControlGroups(saved);
+    expect(recallControlGroup(1, 1100)).toBeUndefined();
+    expect(view.selected).toEqual(soldiers);
+    expect(recallControlGroup(1, 1200)).toBeDefined();
   });
 });

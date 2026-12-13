@@ -10,6 +10,7 @@ import { lineDeployPhase } from "../input/line-deploy";
 import { planningRecon, reconWaypoints } from "../input/recon";
 import { $ } from "./dom";
 import { placingTunnel } from "../input/tunnels";
+import { unarmedUnitHint } from "./unarmed-unit-hint";
 
 export function bindControlHint(): void {
   const toggle = $("toggle-control-hint");
@@ -109,6 +110,8 @@ function nextAction(
     return "Right-click crystals to harvest or ground to move.";
   if (selected.some((e) => e.kind === "bulldozer"))
     return "Right-click a rock obstacle to clear it, or press C to target.";
+  const unarmed = unarmedUnitHint(selected);
+  if (unarmed) return unarmed;
   return "Click a unit to select it. Shift-click to add or remove individual units; drag to select a group.";
 }
 

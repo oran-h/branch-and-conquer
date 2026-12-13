@@ -12,6 +12,11 @@ vi.mock("../../../apps/web/src/audio", () => ({ sound: vi.fn() }));
 vi.mock("../../../apps/web/src/soundscape/weapon-player", () => ({
   playFiringSound: vi.fn(),
 }));
+vi.mock("../../../apps/web/src/soundscape/world-combat", () => ({
+  playDestructionSound: vi.fn(),
+  playImpactSound: vi.fn(),
+  playStormSound: vi.fn(),
+}));
 vi.mock("../../../apps/web/src/game/session", () => ({
   view: { started: true, paused: false, state: { outcome: "playing" } },
 }));
@@ -282,7 +287,7 @@ describe("match event audio and combat firing effects", () => {
       gHeavy as unknown as Parameters<EffectsRenderer["render"]>[1],
     );
     expect(sound).not.toHaveBeenCalled();
-    expect(playFiringSound).toHaveBeenCalledWith("turret");
+    expect(playFiringSound).toHaveBeenCalledWith("turret", expect.any(Object));
     // The heavy trail carries the shooter's side colour (#493) with a bright core and impact flash.
     expect(gHeavy.lineStyle).toHaveBeenCalledWith(4, TEAM_SHOT[0], 0.6);
     expect(gHeavy.lineStyle).toHaveBeenCalledWith(1.8, 0xfffbe8, 1);

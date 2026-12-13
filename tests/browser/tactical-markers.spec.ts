@@ -274,11 +274,29 @@ test("flag buttons jump to the marker by mouse and keyboard", async ({
   await page.screenshot({ path: test.info().outputPath("flag-jump.png") });
 
   await page.getByRole("button", { name: "Remove tactical marker 1" }).click();
-  await expect(secondFlag).toHaveCount(0);
+  await expect(flag).toHaveCount(0);
+  await expect(secondFlag).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Remove tactical marker 2" }),
+  ).toBeVisible();
   await expect(page.locator("#tactical-marker-count")).toHaveText("1 / 5");
   await expect.poll(hqX).toBeCloseTo(secondView, 0);
   await page.keyboard.press("b");
   await expect.poll(hqX).toBeCloseTo(before, 0);
-  await flag.click();
+  await secondFlag.click();
+  await expect.poll(hqX).toBeCloseTo(secondView, 0);
+
+  // Placing a new flag reuses the lowest free slot (1) without renaming Flag 2.
+  await page.keyboard.press("b");
+  await expect.poll(hqX).toBeCloseTo(before, 0);
+  await place.click();
+  await page.mouse.click(
+    field.x + field.width * 0.8,
+    field.y + field.height * 0.48,
+  );
+  await expect(flag).toBeVisible();
+  await expect(secondFlag).toBeVisible();
+  await expect(page.locator("#tactical-marker-count")).toHaveText("2 / 5");
+  await secondFlag.click();
   await expect.poll(hqX).toBeCloseTo(secondView, 0);
 });

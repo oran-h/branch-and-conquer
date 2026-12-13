@@ -365,23 +365,25 @@ describe("Randomly Generated Map (#299)", () => {
       return structuredClone(announced);
     };
 
+    // Pick a deterministic seed with a mid-band rock that expands eligible
+    // sites; red clears blue's rock mirrored by the half turn.
+    const targetRockForOwner = (owner: PlayerId) => {
+      const probe = createGame(424242, "random");
+      const blueRock = findSupplyExpandingRock(probe);
+      return owner === 0
+        ? blueRock
+        : {
+            rockX: probe.map.width - 1 - blueRock.rockX,
+            rockY: probe.map.height - 1 - blueRock.rockY,
+            adjX: probe.map.width - 1 - blueRock.adjX,
+            adjY: probe.map.height - 1 - blueRock.adjY,
+          };
+    };
+
     it.each([0, 1] as const)(
-      "stay serializable when owner %i clears a supply-expanding rock",
+      "stay serializable when owner %i clears a supply-expanding rock before the first crate",
       (owner: PlayerId) => {
-        // Pick a deterministic seed with a mid-band rock that expands eligible
-        // sites; red clears blue's rock mirrored by the half turn.
-        const probe = createGame(424242, "random");
-        const blueRock = findSupplyExpandingRock(probe);
-        const target =
-          owner === 0
-            ? blueRock
-            : {
-                rockX: probe.map.width - 1 - blueRock.rockX,
-                rockY: probe.map.height - 1 - blueRock.rockY,
-                adjX: probe.map.width - 1 - blueRock.adjX,
-                adjY: probe.map.height - 1 - blueRock.adjY,
-              };
-        // A) Clear with no active crate -> restore -> continue through drop 0 and drop 1.
+        const target = targetRockForOwner(owner);
         const beforeCrate = createGame(424242, "random");
         expect(beforeCrate.supplyDrop).toBeNull();
         clearRockLegally(beforeCrate, owner, target);
@@ -405,9 +407,13 @@ describe("Randomly Generated Map (#299)", () => {
           expect(hashState(restoredBefore)).toBe(hashState(beforeCrate));
         }
         expect(beforeCrate.supplyDrop).not.toBeNull();
+      },
+    );
 
-        // B) Clear while region-indexed crate (drop 1) is announced -> restore while
-        // announced -> continue to landed -> restore while landed -> continue to drop 2.
+    it.each([0, 1] as const)(
+      "stay serializable when owner %i clears a supply-expanding rock while drop 1 is announced",
+      (owner: PlayerId) => {
+        const target = targetRockForOwner(owner);
         const duringCrate = matchAtSecondAnnounce();
         expect(duringCrate.supplyDrop).not.toBeNull();
         expect(duringCrate.tick).toBeLessThan(duringCrate.supplyDrop!.landTick);

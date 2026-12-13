@@ -1,5 +1,11 @@
 import { DEFAULT_BATTLEFIELD, NAVAL_BATTLEFIELD } from "@bac/content";
-import type { BattlefieldId, Difficulty, GameMode } from "@bac/shared";
+import {
+  isDifficulty,
+  type BattlefieldId,
+  type Difficulty,
+  type GameMode,
+  type SandboxOpponentSetting,
+} from "@bac/shared";
 import {
   compatibleBattlefields,
   getBattlefieldMeta,
@@ -40,6 +46,15 @@ export const GAME_MODES: readonly ModeMeta[] = [
     summary: "Island channels · Build coastal Ports and Gunboat fleets.",
     ctaLabel: "Start naval warfare",
   },
+  {
+    id: "sandbox",
+    name: "Sandbox",
+    shortName: "Sandbox",
+    icon: "◈",
+    summary:
+      "Practice freely · Unlimited credits and an opponent you control. Not recorded.",
+    ctaLabel: "Start sandbox",
+  },
 ];
 
 export function getModeMeta(mode: GameMode): ModeMeta {
@@ -57,6 +72,8 @@ export class GameSetupState {
   lastLandBattlefield: BattlefieldId = DEFAULT_BATTLEFIELD;
   difficulty: Difficulty;
   seed: number;
+  /** How red starts in a Sandbox (#725); Passive by default. */
+  sandboxOpponent: SandboxOpponentSetting = "passive";
 
   constructor(initialDifficulty: Difficulty, initialSeed: number) {
     this.difficulty = initialDifficulty;
@@ -97,6 +114,11 @@ export class GameSetupState {
     this.difficulty = next;
   }
 
+  setSandboxOpponent(next: SandboxOpponentSetting): void {
+    this.sandboxOpponent = next;
+    if (isDifficulty(next)) this.difficulty = next;
+  }
+
   setSeed(next: number): void {
     this.seed = next >>> 0;
   }
@@ -105,11 +127,38 @@ export class GameSetupState {
     return isFixedBattlefieldMode(this.mode);
   }
 
+  /**
+   * Whether the Skirmish opening choice configures the match. A Sandbox
+   * always starts from the Standard opening, so the menu hides the choice
+   * there and keeps the stored pick for a return to Skirmish.
+   */
+  openingApplies(): boolean {
+    return this.mode !== "sandbox";
+  }
+
+  /**
+   * Whether the fog-of-war choice (#358) configures the match. A Sandbox
+   * keeps the Classic shroud so its one-way Reveal map shows enemies, so the
+   * menu hides the choice there and keeps it for the other modes.
+   */
+  sightApplies(): boolean {
+    return this.mode !== "sandbox";
+  }
+
   difficultyApplies(): boolean {
     return this.mode !== "survival";
   }
 
   difficultyDescription(): string {
+    if (this.mode === "sandbox") {
+      return {
+        off: "No red base · Red units you place hold position.",
+        passive: "Red's base and units defend in place, never move.",
+        normal:
+          "The ordinary Normal opponent · change it any time in the match.",
+        hard: "The ordinary Hard opponent · change it any time in the match.",
+      }[this.sandboxOpponent];
+    }
     if (this.mode === "survival") {
       return "Fixed 3-wave schedule — difficulty applies to Skirmish and Naval Warfare.";
     }
@@ -134,11 +183,13 @@ export class GameSetupState {
         ? `Random #${this.seed}`
         : getBattlefieldMeta(this.battlefield).name;
     const diffLabel =
-      this.mode === "survival"
-        ? "3 Waves"
-        : this.difficulty === "hard"
-          ? "Hard"
-          : "Normal";
+      this.mode === "sandbox"
+        ? `Opponent ${this.sandboxOpponent.charAt(0).toUpperCase()}${this.sandboxOpponent.slice(1)}`
+        : this.mode === "survival"
+          ? "3 Waves"
+          : this.difficulty === "hard"
+            ? "Hard"
+            : "Normal";
     return `${modeLabel} · ${mapLabel} · ${diffLabel}`;
   }
 }

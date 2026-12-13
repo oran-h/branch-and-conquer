@@ -23,6 +23,7 @@ import { activeHitFlashes, hitFlashTint } from "./hit-flash";
 import { sentinelFrame, type PreviousPosition } from "./sentinel-stride";
 import { HarvesterCargo } from "./harvester-cargo";
 import { drawHealAura, drawHealerBadge } from "./heal-aura";
+import { drawStimGlow } from "./combat-stim";
 import { drawBattlefieldTeamMarker } from "./team-markers";
 import { settings } from "../settings";
 import { orient } from "./orientation";
@@ -326,6 +327,7 @@ export class EntityRenderer {
       const radius = PRESENTATION[entity.kind].selectionRadius;
       // A baked sprite is anchored at its position; flat sprites are centered on it.
       const ringY = sheet ? renderY : renderY + radius * 0.35;
+      drawStimGlow(ground, state, entity, x, ringY, time, reduced);
       if (lift > 0) {
         // The ground shadow shows where the flyer really is.
         g.fillStyle(0x06100e, 0.5);

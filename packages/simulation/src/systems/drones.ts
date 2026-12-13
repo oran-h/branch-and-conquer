@@ -23,6 +23,7 @@ import {
   tileCenter,
 } from "@bac/content";
 import { applyDamage } from "../entities";
+import { playerSlot } from "../geometry";
 import { garrisonCovers } from "../garrisons/state";
 import { damageGarrison } from "../garrisons/damage";
 import { occupiesTile } from "../buildings/occupancy";
@@ -31,6 +32,7 @@ import { validStrikeTile } from "./airstrikes";
 import { isExplored, isVisible } from "./vision";
 import { reveal } from "./camouflage";
 import { protectedTunnel } from "../tunnels/protection";
+import { weaponCooldown } from "./combat-stim";
 import { isSetUp } from "./combat";
 
 /**
@@ -145,7 +147,7 @@ function renewStock(state: GameState): void {
  */
 function droneVision(state: GameState, drone: DroneFlight): void {
   const { width, height } = state.map;
-  const explored = state.explored[drone.owner];
+  const explored = playerSlot(state.explored, drone.owner);
   const reach = DRONE_VISION * DRONE_VISION;
   const left = Math.max(0, Math.floor((drone.x - DRONE_VISION) / TILE)),
     right = Math.min(width - 1, Math.floor((drone.x + DRONE_VISION) / TILE)),
@@ -298,8 +300,7 @@ export function resolveDrones(
       entity.facing = Math.atan2(dy, dx);
       // Firing at a drone gives a camouflaged unit away, like any shot (#321).
       reveal(entity);
-      entity.weapon!.nextAttack =
-        state.tick + DEFINITIONS[entity.kind].weapon!.cooldown;
+      entity.weapon!.nextAttack = state.tick + weaponCooldown(state, entity);
       drone.health -= weaponDamage(state, entity);
       state.events.push({
         tick: state.tick,

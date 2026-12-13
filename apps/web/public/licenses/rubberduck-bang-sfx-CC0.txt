@@ -1,0 +1,7 @@
+﻿25 CC0 bang / firework SFX
+Author: rubberduck
+Source: https://opengameart.org/content/25-cc0-bang-firework-sfx
+License: CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/)
+
+Selected files were renamed for Branch & Conquer combat families.
+No Command & Conquer / Red Alert assets are included.

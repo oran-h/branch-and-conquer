@@ -6,12 +6,13 @@ import { CAMOUFLAGE_SHORTCUT } from "../input/action-shortcuts";
 import { issue, view } from "../game/session";
 import { $ } from "./dom";
 import { keyShortcuts } from "./key-hint";
+import { CAMOUFLAGE_ART, orderHotkey, orderSymbol } from "./order-art";
 
-/** A small leaf, the camouflage icon beside the side's stock (#321). */
+/** A small leaf, kept beside the stock count in the tile footer (#321). */
 const LEAF = `<svg class="camouflage-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 14C2 7 6 2 14 2c0 8-5 12-12 12Z" fill="currentColor"/><path d="M3 13 11 5" stroke="#1d2b22" stroke-width="1.4" fill="none"/></svg>`;
 
 export function camouflageButton(): string {
-  return `<button id="camouflage" type="button"${keyShortcuts(CAMOUFLAGE_SHORTCUT)} hidden disabled><span>Camouflage <kbd>${CAMOUFLAGE_SHORTCUT}</kbd></span><span id="camouflage-stock">${LEAF}<span id="camouflage-count">×0</span></span></button>`;
+  return `<button id="camouflage" class="production-button order-tile" type="button"${keyShortcuts(CAMOUFLAGE_SHORTCUT)} hidden disabled>${orderHotkey(CAMOUFLAGE_SHORTCUT)}${orderSymbol(CAMOUFLAGE_ART)}<strong>Camouflage</strong><span class="unit-meta"><span id="camouflage-stock" class="unit-cost">${LEAF}<span id="camouflage-count">×0</span></span><span class="unit-time">Hide</span></span></button>`;
 }
 
 /** The player's selected Sentinels, the units camouflage applies to. */

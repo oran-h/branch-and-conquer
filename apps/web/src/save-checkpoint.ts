@@ -1,5 +1,11 @@
 import type { GameState } from "@bac/shared";
-import { SAVE_KEY, canSave, saveGame, type SaveStore } from "./saved-game";
+import {
+  SAVE_KEY,
+  canSave,
+  saveGame,
+  type SaveStore,
+  type SavedControlGroups,
+} from "./saved-game";
 
 /**
  * Save without leaving (#722): stores the match in a slot and keeps playing.
@@ -12,8 +18,9 @@ export function saveCheckpoint(
   practice: boolean,
   store: SaveStore | undefined,
   now: number = Date.now(),
+  controlGroups?: SavedControlGroups,
 ): { ok: true; contents: string; tick: number } | { ok: false } {
-  if (!canSave(state, practice) || !saveGame(state, store, now))
+  if (!canSave(state, practice) || !saveGame(state, store, now, controlGroups))
     return { ok: false };
   try {
     const contents = store?.getItem(SAVE_KEY);

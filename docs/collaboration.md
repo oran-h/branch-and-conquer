@@ -1,6 +1,6 @@
 # Working together
 
-About 70 students will develop this game together. Every part of the game is open to improvement. Coordinate changes through issues and PRs, divide large ideas into reviewable steps, and keep the combined result fun and reliable.
+Many contributors develop this game together. Every part of the game is open to improvement. Coordinate changes through issues and PRs, divide large ideas into reviewable steps, and keep the combined result fun and reliable.
 
 Follow [CONTRIBUTING](../CONTRIBUTING.md) for reporting findings, recording claims, coordinating dependencies, and responding to PR reviews.
 
@@ -36,12 +36,12 @@ Check related issues and open PRs before changing a shared type or behavior. Lin
 
 Keep source files focused on one responsibility. Use classes, interfaces, composition, or inheritance where they make that responsibility clearer. Split a growing controller or system when unrelated work starts accumulating there. File boundaries help parallel work; avoid creating empty layers just to increase the file count.
 
-Shared files have shared ownership. Anyone can improve them through the review process. Keep unrelated formatting and rewrites out of a feature PR so classmates can merge and review it more easily. Resolve conflicts by preserving both features' intended behavior and rerunning their scenarios.
+Shared files have shared ownership. Anyone can improve them through the review process. Keep unrelated formatting and rewrites out of a feature PR so other contributors can merge and review it more easily. Resolve conflicts by preserving both features' intended behavior and rerunning their scenarios.
 
 ## Keep the combined game reliable
 
-Test how your feature interacts with existing systems, including classmates' recent changes. Repairs and regression tests are valuable contributions. Reproduce suspected bugs before treating them as established defects.
+Test how your feature interacts with existing systems, including other contributors' recent changes. Repairs and regression tests are valuable contributions. Reproduce suspected bugs before treating them as established defects.
 
 Add scenarios near the subsystem they exercise, and put larger integration scenarios in a separate descriptive test file. Run the full checks before review. Play the affected behavior and a complete match when a change can affect the economy, combat, navigation, or outcomes.
 
-Explain the resulting gameplay and the evidence supporting it. The aim is a game the class can enjoy and show to others, supported by code that the next contributor can confidently change.
+Explain the resulting gameplay and the evidence supporting it. The aim is a game players can enjoy and show to others, supported by code that the next contributor can confidently change.

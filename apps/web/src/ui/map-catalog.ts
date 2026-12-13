@@ -26,7 +26,7 @@ export const BATTLEFIELD_CATALOG: readonly BattlefieldMeta[] = [
     name: BATTLEFIELDS["verdant-divide"].name,
     feature: "Vantage Points",
     summary: "Bridged river valley with flanking roads and hilltop beacons.",
-    modes: ["skirmish", "survival"],
+    modes: ["skirmish", "survival", "sandbox"],
     previewImage: verdantDividePreview,
   },
   {
@@ -34,7 +34,7 @@ export const BATTLEFIELD_CATALOG: readonly BattlefieldMeta[] = [
     name: BATTLEFIELDS["copper-spring"].name,
     feature: "Central Lake",
     summary: "Permanent copper cliffs framing north and south choke shelves.",
-    modes: ["skirmish", "survival"],
+    modes: ["skirmish", "survival", "sandbox"],
     previewImage: copperSpringPreview,
   },
   {
@@ -42,7 +42,7 @@ export const BATTLEFIELD_CATALOG: readonly BattlefieldMeta[] = [
     name: BATTLEFIELDS["alpine-spring"].name,
     feature: "Cable Car",
     summary: "Snowy mountain pass with a cable car crossing for infantry.",
-    modes: ["skirmish", "survival"],
+    modes: ["skirmish", "survival", "sandbox"],
     previewImage: alpineSpringPreview,
   },
   {
@@ -50,7 +50,7 @@ export const BATTLEFIELD_CATALOG: readonly BattlefieldMeta[] = [
     name: BATTLEFIELDS.random.name,
     feature: "Procedural Seed",
     summary: "Symmetrical generated battlefield — customize or roll any seed.",
-    modes: ["skirmish", "survival"],
+    modes: ["skirmish", "survival", "sandbox"],
     procedural: true,
   },
   {

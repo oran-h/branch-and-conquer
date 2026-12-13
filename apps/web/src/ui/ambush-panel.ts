@@ -9,9 +9,10 @@ import {
   toggleAmbush,
 } from "../input/ambush";
 import { $ } from "./dom";
+import { AMBUSH_ART, CANCEL_AMBUSH_ART, orderSymbol } from "./order-art";
 
 export function ambushButtons(): string {
-  return `<button id="set-ambush" aria-pressed="false" hidden><span>Set ambush</span><span aria-hidden="true">⌖</span></button><button id="cancel-ambush" hidden>Cancel ambush</button>`;
+  return `<button id="set-ambush" class="production-button order-tile" type="button" aria-pressed="false" hidden>${orderSymbol(AMBUSH_ART)}<strong>Set ambush</strong><span class="unit-meta"><span class="unit-time">Trap</span></span></button><button id="cancel-ambush" class="production-button order-tile" type="button" hidden>${orderSymbol(CANCEL_AMBUSH_ART)}<strong>Cancel ambush</strong><span class="unit-meta"><span class="unit-time">Stand down</span></span></button>`;
 }
 
 export function bindAmbushButtons(): void {

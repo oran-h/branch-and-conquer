@@ -15,6 +15,7 @@ import { crystalIncome } from "../game/crystal-income";
 import { observed, view } from "../game/session";
 import { EnemyHqMemory, updateEnemyHqStatus } from "./enemy-hq-status";
 import { updateNextStepsPanel } from "./next-steps-panel";
+import { settings } from "../settings";
 import { $ } from "./dom";
 import { formatMatchTime } from "./match-summary";
 import {
@@ -32,6 +33,7 @@ import { selectArmyShortcutAllowed } from "../input/action-shortcuts";
 import { disarmRestart } from "./restart-confirmation";
 import { restartBannerSuppressed } from "./restart-effects";
 import { updateSurvivalHud } from "./survival";
+import { updateSandboxPanel } from "./sandbox-panel";
 import { settleSavedGame } from "./saved-game-ui";
 export class MatchPanel {
   private map: Battlefield | null = null;
@@ -45,6 +47,7 @@ export class MatchPanel {
       const id = state.map.id ?? DEFAULT_BATTLEFIELD;
       // The combat laboratory's open arena is not a battlefield (#629).
       const laboratory = state.mode === "laboratory";
+      const sandbox = state.mode === "sandbox";
       const name = laboratory ? "ARENA" : BATTLEFIELDS[id].name.toUpperCase();
       $("objective-title").textContent =
         state.mode === "naval"
@@ -53,22 +56,29 @@ export class MatchPanel {
             ? "Hold the line."
             : laboratory
               ? "Watch the engagement."
-              : "Break their command.";
-      $("objective-detail").textContent =
+              : sandbox
+                ? "Practice freely."
+                : "Break their command.";
+      const objectiveDetail = $("objective-detail");
+      objectiveDetail.textContent =
         state.mode === "naval"
           ? "Build Ports · Train Gunboats · Destroy red HQ."
           : state.mode === "survival"
             ? "Survive 3 waves · Protect your HQ."
             : laboratory
               ? "Both squads fight on their own · Rerun to compare."
-              : "Destroy red HQ · Protect harvesters.";
+              : sandbox
+                ? "Sandbox · not saved or recorded · settings below."
+                : "Destroy red HQ · Protect harvesters.";
+      objectiveDetail.hidden = !settings().showDetailedObjectives;
       $("operation-map").textContent = name;
       $("map-name").textContent = name;
       $("map-details").textContent =
         id === "random"
           ? `${state.map.width} × ${state.map.height} · SEED ${state.seed} · FOG OF WAR`
-          : `${state.map.width} × ${state.map.height} · ${state.mode === "naval" ? "NAVAL WARFARE" : laboratory ? "COMBAT LABORATORY" : "FOG OF WAR"}`;
+          : `${state.map.width} × ${state.map.height} · ${state.mode === "naval" ? "NAVAL WARFARE" : laboratory ? "COMBAT LABORATORY" : sandbox ? "SANDBOX" : "FOG OF WAR"}`;
     }
+    updateSandboxPanel(state);
     updateIdleHarvestersButton(units);
     const idleCount = idleCombatUnits(state.entities).length;
     $("idle-combat-count").textContent = String(idleCount).padStart(2, "0");
@@ -110,8 +120,10 @@ export class MatchPanel {
       this.weatherPhase = wet;
     }
     const seen = observed();
-    updateEnemyHqStatus(this.enemyHq.next(seen));
-    updateNextStepsPanel(seen);
+    // One remembered HQ status for the header and the checklist (#940).
+    const enemyHq = this.enemyHq.next(seen);
+    updateEnemyHqStatus(enemyHq);
+    updateNextStepsPanel(seen, enemyHq);
     updateSurvivalHud(state);
     // Riders still count against the limit, as production counts them.
     const population =
@@ -134,10 +146,11 @@ export class MatchPanel {
       restartBannerSuppressed();
     $("paused-banner").hidden = bannerHidden;
     if (bannerHidden) disarmRestart();
-    // The tutorial's director lives outside the saved state (#147), and a
-    // laboratory fight is never saved (#629), so neither offers a save
-    // button (#722, #814).
-    const unsaveable = view.practice || state.mode === "laboratory";
+    // The tutorial's director lives outside the saved state (#147), a
+    // laboratory fight is never saved (#629) and a Sandbox is practice only
+    // (#725), so none of them offers a save button (#722, #814).
+    const unsaveable =
+      view.practice || state.mode === "laboratory" || state.mode === "sandbox";
     $("pause-save").hidden = unsaveable;
     $("pause-checkpoint").hidden = unsaveable;
     $("pause").innerHTML = `${paused ? "Resume" : "Pause"} <kbd>SPACE</kbd>`;

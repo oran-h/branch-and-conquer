@@ -48,7 +48,9 @@ vi.mock("../../apps/web/src/diagnostics", () => ({ recordCommand: vi.fn() }));
 const SEED = 2026;
 /** The capture checks itself every 1,200 ticks so a short match has two checks. */
 const CHECK_EVERY = 1200;
-const TICKS = CHECK_EVERY + 300;
+// Cross the second checkpoint, then stop: another 299 AI ticks add no new
+// checkpoint/seek boundary to these replay-engine assertions.
+const TICKS = CHECK_EVERY + 1;
 /** Ticks whose state (after the previous step) the capture remembers. */
 const PROBES = [300, 700, TICKS];
 
@@ -368,6 +370,81 @@ describe("watching a replay through the match loop", () => {
     expect(playback.tick).toBe(300);
     expect(hashState(view.state)).toBe(probes.get(300));
     expect(view.state).toBe(playback.state);
+  });
+
+  test("ten-second skips accumulate pending targets and clamp at both ends", () => {
+    playback.paused = true;
+    playback.speed = 4;
+    playback.skip(10);
+    playback.skip(10);
+    playback.skip(10);
+    expect(playback.seekTarget).toBe(600);
+    run(() => !playback.seeking);
+    expect(playback.tick).toBe(600);
+    playback.skip(-10);
+    run(() => !playback.seeking);
+    expect(playback.tick).toBe(400);
+    expect(playback.paused).toBe(true);
+    expect(playback.speed).toBe(4);
+
+    playback.seek(100);
+    playback.skip(-10);
+    expect(playback.seekTarget).toBe(0);
+    run(() => !playback.seeking);
+    expect(playback.tick).toBe(0);
+    playback.seek(record.endTick - 100);
+    playback.skip(10);
+    expect(playback.seekTarget).toBe(record.endTick);
+    run(() => !playback.seeking);
+    expect(playback.replayer.verified).toBe(true);
+    expect(hashState(view.state)).toBe(record.endHash);
+    playback.skip(-10);
+    run(() => !playback.seeking);
+    expect(playback.tick).toBe(record.endTick - 200);
+    expect(playback.ended).toBe(false);
+  });
+
+  test("boundary skips leave the replay view and verified end untouched", () => {
+    playback.paused = true;
+    const jumped = vi.fn();
+    loop.onReplayJump = jumped;
+    playback.skip(-10);
+    loop.advance(250);
+    expect(playback.tick).toBe(0);
+    expect(jumped).not.toHaveBeenCalled();
+
+    playback.seek(record.endTick);
+    run(() => !playback.seeking);
+    expect(playback.replayer.verified).toBe(true);
+    jumped.mockClear();
+    playback.skip(10);
+    loop.advance(250);
+    expect(playback.tick).toBe(record.endTick);
+    expect(playback.replayer.verified).toBe(true);
+    expect(jumped).not.toHaveBeenCalled();
+  });
+
+  test("opposite pending skips cancel without resetting the current view", () => {
+    playback.paused = true;
+    const jumped = vi.fn();
+    loop.onReplayJump = jumped;
+    playback.skip(10);
+    playback.skip(-10);
+    loop.advance(250);
+    expect(playback.seekTarget).toBeNull();
+    expect(playback.tick).toBe(0);
+    expect(jumped).not.toHaveBeenCalled();
+  });
+
+  test("skipping a playing replay retains playback speed and resumes normally", () => {
+    playback.speed = 2;
+    playback.skip(10);
+    run(() => !playback.seeking);
+    expect(playback.tick).toBe(200);
+    expect(playback.paused).toBe(false);
+    expect(playback.speed).toBe(2);
+    loop.advance(250);
+    expect(playback.tick).toBe(210);
   });
 
   test("seeking to the end verifies the whole record", () => {

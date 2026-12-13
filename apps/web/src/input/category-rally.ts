@@ -47,7 +47,11 @@ export function targetingCategoryRally(): RallyCategory | undefined {
 export function cancelCategoryRally(): void {
   targeting = undefined;
 }
-registerTargeting("category-rally", cancelCategoryRally);
+registerTargeting(
+  "category-rally",
+  cancelCategoryRally,
+  () => targetingCategoryRally() !== undefined,
+);
 
 /** Cancels aiming with a message; true when something was being aimed. */
 export function abandonCategoryRally(): boolean {

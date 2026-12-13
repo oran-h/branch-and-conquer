@@ -14,12 +14,16 @@ const scenario = {
 
 test("reports the first milestones at their actual tick boundaries", () => {
   const report = reportOpening(scenario);
-  expect(reportOpening(scenario)).toEqual(report);
   expect(report).toMatchObject({
     ...scenario,
     endTick: 2400,
     outcome: "playing",
   });
+
+  const checks: {
+    tick: number;
+    reached: (state: ReturnType<typeof createGame>) => boolean;
+  }[] = [];
 
   for (const row of report.players) {
     const player = row.player;
@@ -44,19 +48,40 @@ test("reports the first milestones at their actual tick boundaries", () => {
     ] as const;
     for (const [tick, reached] of milestones) {
       expect(tick).not.toBeNull();
-      const state = createGame(
-        scenario.seed,
-        scenario.battlefield,
-        "skirmish",
-        scenario.difficulty,
-        scenario.opening,
-      );
-      advance(state, tick! - 1, [0, 1]);
-      expect(reached(state)).toBe(false);
-      advance(state, 1, [0, 1]);
-      expect(reached(state)).toBe(true);
+      checks.push({ tick: tick!, reached });
     }
   }
+
+  checks.sort((a, b) => a.tick - b.tick);
+  const state = createGame(
+    scenario.seed,
+    scenario.battlefield,
+    "skirmish",
+    scenario.difficulty,
+    scenario.opening,
+  );
+  for (let i = 0; i < checks.length;) {
+    const tick = checks[i]!.tick;
+    const batch = [];
+    while (i < checks.length && checks[i]!.tick === tick) {
+      batch.push(checks[i]!);
+      i++;
+    }
+    advance(state, tick - 1 - state.tick, [0, 1]);
+    for (const check of batch) expect(check.reached(state)).toBe(false);
+    advance(state, 1, [0, 1]);
+    for (const check of batch) expect(check.reached(state)).toBe(true);
+  }
+});
+
+test("repeats opening milestones deterministically across identical scenarios", () => {
+  // 60 s covers all three opening milestones (~30 s) while keeping replay checks
+  // well inside the 10-second per-test budget (#737).
+  const windowScenario = { ...scenario, seconds: 60 } as const;
+  const first = reportOpening(windowScenario);
+  expect(first.endTick).toBe(1200);
+  expect(first.players.every((p) => p.firstContactTick !== null)).toBe(true);
+  expect(reportOpening(windowScenario)).toEqual(first);
 });
 
 test("a zero-length run preserves opening credits and leaves unreached milestones null", () => {

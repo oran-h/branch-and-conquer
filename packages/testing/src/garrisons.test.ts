@@ -24,7 +24,7 @@ import {
   damageGarrison,
   garrisonShotDamage,
 } from "../../simulation/src/garrisons/damage";
-import { explode } from "../../simulation/src/systems/splash";
+import { splashShot } from "../../simulation/src/systems/splash";
 import { resolveAirstrikes } from "../../simulation/src/systems/airstrikes";
 import { fireShot } from "../../simulation/src/systems/combat";
 
@@ -300,7 +300,12 @@ describe("strongpoint combat and privacy", () => {
         tileCenter(27, 7),
       );
       const damage = garrisonShotDamage(state, enemy, building);
-      explode(state, enemy, building, 2 * TILE);
+      splashShot(state, enemy, building, {
+        radius: 2 * TILE,
+        reach: "body",
+        primary: "included",
+        percent: 100,
+      });
       expect(building.health).toBe(GARRISON.health - damage);
       expect(
         units.every((unit) => unit.health === DEFINITIONS.soldier.health),

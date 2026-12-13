@@ -30,3 +30,30 @@
   width: 4px;
   height: 4px;
 }
+/* New version notice (#816). */
+.version-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  min-width: 0;
+  color: var(--gold-cost);
+}
+.version-notice[hidden] {
+  display: none;
+}
+.version-notice > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.version-notice button {
+  flex-shrink: 0;
+  padding: 3px 8px;
+  color: var(--accent);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  font: inherit;
+  cursor: pointer;
+}

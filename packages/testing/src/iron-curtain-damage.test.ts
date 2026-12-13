@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { airstrikeDuration, tileCenter } from "@bac/content";
 import type { Entity, GameState, PlayerId } from "@bac/shared";
 import { headquarters, step, submitCommand } from "@bac/simulation";
-import { explode } from "../../simulation/src/systems/splash";
+import { splashShot } from "../../simulation/src/systems/splash";
 import {
   OWNERS,
   emptyCurtainGame,
@@ -33,11 +33,16 @@ describe("Iron Curtain against each damage source (#810)", () => {
     const state = emptyCurtainGame();
     const { shielded, exposed } = pair(state, owner);
     const gunner = place(state, "artillery", other(owner), tileCenter(30, 26));
-    explode(
+    splashShot(
       state,
       gunner,
       { x: (shielded.x + exposed.x) / 2, y: shielded.y },
-      1500,
+      {
+        radius: 1500,
+        reach: "body",
+        primary: "included",
+        percent: 100,
+      },
     );
     expect(hurt(shielded)).toBe(false);
     expect(hurt(exposed)).toBe(true);

@@ -13,7 +13,7 @@ const SIZES = [
   {
     width: 1366,
     height: 768,
-    overflowing: ["selection-panel", "production-group-body-infantry"],
+    overflowing: ["production-group-body-infantry"],
   },
   {
     width: 1440,

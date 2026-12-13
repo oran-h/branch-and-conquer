@@ -71,11 +71,11 @@ test("an Almanac opened while the artwork loads fills its portraits when ready",
   await expect(start).toBeEnabled({ timeout: 60000 });
   await expect(shownPortraits(page)).toHaveCount(cards);
   await expect(placeholders(page)).toHaveCount(0);
-  // The Sentinel shows its 96 px 3D sheet frame, not the 64 px painted
-  // fallback that exists before its sheet has loaded.
+  // The Sentinel shows its native 128 px 24° PBR hero cell, not the 64 px
+  // painted fallback that exists before its sheet has loaded.
   await expect(
     dialog(page).locator('canvas[data-portrait="soldier"]'),
-  ).toHaveAttribute("width", "96");
+  ).toHaveAttribute("width", "128");
   await expect(dialog(page).getByRole("status")).toBeHidden();
   await expect(dialog(page)).toBeVisible();
 

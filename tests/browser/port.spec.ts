@@ -254,6 +254,8 @@ test("build a Port on a river bank, train a Gunboat there, and it sails on the w
     `${DEFINITIONS.gunboat.name} X3`,
   );
   await expect(page.locator("#queue-count")).toHaveText("3 / 5");
+  await expect(rows.locator(".queue-order-actions")).toBeHidden();
+  await expect(page.locator("#queue-individual")).toBeHidden();
   await page.keyboard.press("Digit1");
   await expect(rows).toHaveCount(0);
   await page.keyboard.press("Digit2");

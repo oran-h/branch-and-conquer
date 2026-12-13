@@ -150,13 +150,16 @@ describe("tunnel travel and encounters", () => {
     const g = tunnelGame(),
       a = entrant(g, 0, 0),
       b = entrant(g, 1, 1);
+    // Equal full-health Sentinels now kill each other simultaneously (#343),
+    // so give a an HP edge to verify the wounded survivor finishes the trip.
+    b.unit.health = 80;
     expect(submitCommand(g.s, a.command).ok).toBe(true);
     expect(submitCommand(g.s, b.command).ok).toBe(true);
     advance(g.s, 55);
     expect(a.unit.tunnel).toBeDefined();
     expect(b.unit.tunnel).toBeDefined();
     expect(a.unit.health).toBeLessThan(a.unit.maxHealth);
-    expect(b.unit.health).toBeLessThan(b.unit.maxHealth);
+    expect(b.unit.health).toBeLessThan(80);
     expect(
       g.s.events.some((e) => e.type === "shot" && e.tunnelId === g.t.id),
     ).toBe(true);
@@ -168,6 +171,23 @@ describe("tunnel travel and encounters", () => {
     expect(survivors[0]!.tunnel).toBeUndefined();
     expect(survivors[0]!.order.type).toBe("idle");
   });
+
+  it.each([false, true])(
+    "resolves an equal-health underground Sentinel duel as a simultaneous mutual kill (reversed=%s, #343)",
+    (reverseEntities) => {
+      const g = tunnelGame(),
+        a = entrant(g, 0, 0),
+        b = entrant(g, 1, 1);
+      expect(submitCommand(g.s, a.command).ok).toBe(true);
+      expect(submitCommand(g.s, b.command).ok).toBe(true);
+      step(g.s);
+      if (reverseEntities) g.s.entities.reverse();
+      advance(g.s, 150);
+      expect(
+        g.s.entities.filter((e) => e.id === a.unit.id || e.id === b.unit.id),
+      ).toHaveLength(0);
+    },
+  );
 
   it.each([0, 1] as const)(
     "owner %i's researched Sentinel retains its weapon bonus underground across restore",

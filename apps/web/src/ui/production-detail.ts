@@ -1,6 +1,8 @@
 import type { UnitKind } from "@bac/shared";
 import { DEFINITIONS, isUnitKind } from "@bac/content";
 import { $, escapeHtml } from "./dom";
+import { phoneTouchPointer } from "./phone-mode-ui";
+import { settings } from "../settings";
 
 /**
  * The detail line under the production grid: the name and description of
@@ -142,18 +144,42 @@ export function bindProductionDetail(): void {
   // A disabled button receives no pointer events of its own, so the grid
   // watches the pointer and asks which tile lies under it.
   grid.addEventListener("pointermove", (event) => {
+    // Phone mode: a finger is not hovering, and iOS never reports it leaving,
+    // so a tapped tile would stay described. A press shows it, below.
+    if (phoneTouchPointer(event)) return;
     pointed = kindOf(document.elementFromPoint(event.clientX, event.clientY));
     if (movedPointer(pointerAt, event.clientX, event.clientY))
       lastInput = "pointer";
     pointerAt = { x: event.clientX, y: event.clientY };
     updateProductionDetail();
   });
+  grid.addEventListener("pointerdown", (event) => {
+    if (!phoneTouchPointer(event)) return;
+    pointed = kindOf(document.elementFromPoint(event.clientX, event.clientY));
+    lastInput = "pointer";
+    updateProductionDetail();
+  });
+  const releaseTouch = (event: PointerEvent) => {
+    if (!phoneTouchPointer(event)) return;
+    pointed = null;
+    pointerAt = null;
+    updateProductionDetail();
+  };
+  grid.addEventListener("pointerup", releaseTouch);
+  grid.addEventListener("pointercancel", releaseTouch);
   grid.addEventListener("pointerleave", () => {
     pointed = null;
     pointerAt = null;
     updateProductionDetail();
   });
   grid.addEventListener("focusin", (event) => {
+    // Phone mode: a tap focuses the button on some browsers; only keyboard
+    // focus describes a tile.
+    if (
+      settings().phoneMode &&
+      !(event.target as Element).matches(":focus-visible")
+    )
+      return;
     focused = kindOf(event.target as Element);
     lastInput = "focus";
     updateProductionDetail();

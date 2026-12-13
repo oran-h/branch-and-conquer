@@ -20,6 +20,8 @@ export function setOrder(
   delete entity.crowdStall;
   entity.clearProgress = 0;
   delete entity.guardPost;
+  // Any order replacement cancels return-to-post after retaliation (#843).
+  delete entity.retaliationPost;
   if (clearWaypoints) entity.waypoints = [];
 }
 

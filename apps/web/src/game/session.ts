@@ -72,6 +72,24 @@ export function observed(): GameState {
   if (view.state.mode === "laboratory") return spectated(view.state);
   return observe(view.state, 0);
 }
+type RefusalListener = (reason: string) => void;
+const refusalListeners = new Set<RefusalListener>();
+
+/**
+ * Shows why the player's action was refused (a rejected command, or a check
+ * the interface runs before submitting one) and tells listeners such as the
+ * voice announcer.
+ */
+export function refuse(reason: string): void {
+  view.message = reason;
+  for (const listener of refusalListeners) listener(reason);
+}
+
+/** Calls `listener` with every refusal reason; returns an unsubscribe. */
+export function onRefusal(listener: RefusalListener): () => void {
+  refusalListeners.add(listener);
+  return () => refusalListeners.delete(listener);
+}
 
 let openArena: { tiles: number; explored: GameState["explored"] } | null = null;
 /** The state with every arena tile explored by both sides, for drawing only. */
@@ -128,7 +146,7 @@ export function issue(
   const spends = commandCost(view.state, command) > 0;
   const result = submitCommand(view.state, input);
   if (!result.ok) {
-    view.message = result.reason;
+    refuse(result.reason);
     if (!options?.silent) sound("error");
   } else {
     recordCommand(input);

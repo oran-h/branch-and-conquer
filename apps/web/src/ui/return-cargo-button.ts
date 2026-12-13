@@ -3,9 +3,10 @@ import { isHarvester } from "@bac/content";
 import { carriedCreditValue, validateCommand } from "@bac/simulation";
 import { issue, view } from "../game/session";
 import { $ } from "./dom";
+import { orderSymbol, RETURN_CARGO_ART } from "./order-art";
 
 export function returnCargoButton(): string {
-  return `<button id="return-cargo" type="button" hidden disabled><span>Return cargo</span><span id="return-cargo-detail"></span></button>`;
+  return `<button id="return-cargo" class="production-button order-tile" type="button" hidden disabled>${orderSymbol(RETURN_CARGO_ART)}<strong>Return cargo</strong><span class="unit-meta"><span id="return-cargo-detail" class="unit-time"></span></span></button>`;
 }
 
 export function bindReturnCargoButton(): void {

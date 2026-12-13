@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { createGame, observe } from "../../packages/simulation/src";
+import {
+  createGame,
+  headquarters,
+  observe,
+  step as stepGame,
+  submitCommand,
+} from "../../packages/simulation/src";
+import { SCAN_COST, SCAN_TICKS } from "../../packages/content/src";
 import type { Entity, GameState, Production } from "../../packages/shared/src";
 import {
   ARMY_READY,
@@ -10,9 +17,19 @@ import {
   nextSteps,
   type NextStepId,
 } from "../../apps/web/src/game/next-steps";
+import {
+  EnemyHqMemory,
+  enemyHqStatus,
+} from "../../apps/web/src/ui/enemy-hq-status";
+
+/** The checklist for one frame, with no remembered HQ (a single snapshot). */
+function stepsOf(state: GameState): NextStep[] {
+  const seen = observe(state, 0);
+  return nextSteps(seen, enemyHqStatus(seen));
+}
 
 function step(state: GameState, id: NextStepId) {
-  return nextSteps(observe(state, 0)).find((s) => s.id === id)!;
+  return stepsOf(state).find((s) => s.id === id)!;
 }
 
 const own = (state: GameState, kind: string): Entity[] =>
@@ -35,7 +52,7 @@ function armyOf(state: GameState, count: number): Entity[] {
 
 describe("skirmish next steps (#607)", () => {
   it("lists the four steps in match order", () => {
-    const steps = nextSteps(observe(createGame(), 0));
+    const steps = stepsOf(createGame());
     expect(steps.map((s) => s.id)).toEqual([
       "harvesters",
       "credits",
@@ -134,7 +151,7 @@ describe("skirmish next steps (#607)", () => {
   it("only reads the state", () => {
     const state = createGame();
     const before = JSON.stringify(state);
-    nextSteps(observe(state, 0));
+    stepsOf(state);
     expect(JSON.stringify(state)).toBe(before);
   });
 });
@@ -334,5 +351,73 @@ describe("the Attack step stays done once launched (#758 review)", () => {
     expect(
       cue.remember(10, attackOpen()).find((s) => s.id === "attack")!.done,
     ).toBe(false);
+  });
+});
+
+describe("the enemy HQ stays found after a map scan ends (#940)", () => {
+  /** Blue buys a map scan through the ordinary command path. */
+  function scannedGame(): GameState {
+    const state = createGame();
+    state.players[0].credits = SCAN_COST;
+    const result = submitCommand(state, {
+      type: "scan",
+      playerId: 0,
+      tick: state.tick,
+      headquartersId: headquarters(state, 0)!.id,
+    });
+    expect(result.ok).toBe(true);
+    return state;
+  }
+
+  /**
+   * Steps the engine and returns the last frame's checklist, built the way
+   * the match panel builds it: one HQ memory shared with the sidebar header.
+   */
+  function play(state: GameState, ticks: number, memory: EnemyHqMemory) {
+    let steps: NextStep[] = [];
+    for (let i = 0; i < ticks; i++) {
+      stepGame(state);
+      const seen = observe(state, 0);
+      steps = nextSteps(seen, memory.next(seen));
+    }
+    return steps;
+  }
+
+  const byId = (steps: NextStep[], id: NextStepId) =>
+    steps.find((s) => s.id === id)!;
+
+  it("keeps Find the enemy HQ done once the scan ends", () => {
+    const state = scannedGame();
+    const memory = new EnemyHqMemory();
+    expect(byId(play(state, 1, memory), "scout").done).toBe(true);
+
+    const after = play(state, SCAN_TICKS, memory);
+    // The fog really is back: the HQ is no longer in the observation...
+    expect(enemyHqStatus(observe(state, 0)).kind).toBe("unknown");
+    // ...the header remembers it, and the checklist agrees.
+    expect(memory.next(observe(state, 0)).kind).toBe("last-seen");
+    expect(byId(after, "scout")).toMatchObject({
+      done: true,
+      detail: "Enemy HQ located.",
+    });
+    expect(byId(after, "attack").detail).not.toBe("Find the enemy HQ first.");
+  });
+
+  it("still reopens the ongoing chores after the scan", () => {
+    const state = scannedGame();
+    const memory = new EnemyHqMemory();
+    play(state, SCAN_TICKS + 1, memory);
+    // Credits pile up with nothing queued, and a Harvester stands idle.
+    state.players[0].credits = UNSPENT_CREDITS;
+    for (const entity of state.entities)
+      if (entity.owner === 0) entity.queue.length = 0;
+    own(state, "harvester")[0]!.order = { type: "idle" };
+    const seen = observe(state, 0);
+    const steps = nextSteps(seen, memory.next(seen));
+    expect(steps.filter((s) => !s.done).map((s) => s.id)).toEqual([
+      "harvesters",
+      "credits",
+      "attack",
+    ]);
   });
 });

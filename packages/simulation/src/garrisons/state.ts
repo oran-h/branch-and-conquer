@@ -8,9 +8,18 @@ import {
   type Point,
 } from "@bac/shared";
 
+/** A Sandbox (#725) plays on the Skirmish battlefield, strongpoints included. */
+export function hasSkirmishStrongpoints(
+  state: Pick<GameState, "mode" | "map">,
+): boolean {
+  return (
+    (state.mode === undefined || state.mode === "sandbox") &&
+    (state.map.id ?? "verdant-divide") === "verdant-divide"
+  );
+}
+
 export function createGarrisons(state: Readonly<GameState>): Garrison[] {
-  if (state.mode || (state.map.id ?? "verdant-divide") !== "verdant-divide")
-    return [];
+  if (!hasSkirmishStrongpoints(state)) return [];
   return GARRISON_SITES.map((site, index) => ({
     id: index + 1,
     ...tileCenter(site.tileX, site.tileY),

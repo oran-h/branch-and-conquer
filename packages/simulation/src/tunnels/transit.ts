@@ -16,6 +16,7 @@ import {
   tunnelPoint,
 } from "@bac/content";
 import { applyDamage, type DamageObserver } from "../entities";
+import { relocateEntity } from "../spatial-index";
 import { shotDamage } from "../damage";
 import { event } from "../events";
 import { distance } from "../geometry";
@@ -28,7 +29,16 @@ import { tunnelForEntrance } from "./construction";
 import { isGroundUnit } from "../buildings/occupancy";
 import { canTraverseElevation, tileElevation } from "../topography";
 import { canObserve } from "../observation";
+import { weaponCooldown } from "../systems/combat-stim";
 import { reveal } from "../systems/camouflage";
+import {
+  type CombatPhase,
+  deferCombatEffect,
+  deferCombatFollowup,
+  frozenTargetPosition,
+  heldInCombat,
+  markCombatHeld,
+} from "../systems/combat-queue";
 
 export function tunnelOpen(
   state: Readonly<GameState>,
@@ -240,6 +250,7 @@ function exitAt(
       delete e.tunnel;
       e.x = point.x;
       e.y = point.y;
+      relocateEntity(state, e);
       setOrder(e, { type: "idle" });
       return "exited";
     }
@@ -279,8 +290,10 @@ export function updateTunnelUnit(
   state: GameState,
   e: Entity,
   observer?: DamageObserver,
+  phase: CombatPhase = "all",
 ): void {
   if (!e.tunnel) {
+    if (phase === "fire") return;
     if (e.order.type !== "enter-tunnel") return;
     const entrance = state.entities.find(
       (other) =>
@@ -328,47 +341,61 @@ export function updateTunnelUnit(
   if (!t || !tunnelOpen(state, t)) return; // Collapse recovery owns these units.
   const length = tunnelLength(t.route);
   const destination = transit.entry === 0 ? length : 0;
-  if (transit.progress === destination) {
-    const result = exitAt(state, e, t, transit.entry === 0 ? 1 : 0);
-    if (result === "exited") return;
-    if (result === "sealed") {
-      // Both ends sealed: going back would only bounce forever, so come up
-      // near the far end instead (#826). With no free level tile anywhere,
-      // stay and try again next tick.
-      if (endSealed(state, e, t, transit.entry)) {
-        surfaceNear(state, e, t, transit.entry === 0 ? 1 : 0);
+  if (phase !== "fire") {
+    if (phase === "move" && heldInCombat(state, e.id)) return;
+    if (transit.progress === destination) {
+      const result = exitAt(state, e, t, transit.entry === 0 ? 1 : 0);
+      if (result === "exited") return;
+      if (result === "sealed") {
+        // Both ends sealed: going back would only bounce forever, so come up
+        // near the far end instead (#826). With no free level tile anywhere,
+        // stay and try again next tick.
+        if (endSealed(state, e, t, transit.entry)) {
+          surfaceNear(state, e, t, transit.entry === 0 ? 1 : 0);
+          return;
+        }
+        // The far end can never be left, so head back to the other end
+        // instead of waiting underground forever (#826).
+        transit.entry = transit.entry === 0 ? 1 : 0;
         return;
       }
-      // The far end can never be left, so head back to the other end
-      // instead of waiting underground forever (#826).
-      transit.entry = transit.entry === 0 ? 1 : 0;
-      return;
     }
   }
   const def = DEFINITIONS[e.kind];
+  const frozenDistance = (other: Entity) => {
+    const pos = frozenTargetPosition(state, other);
+    return pos.x === other.x && pos.y === other.y
+      ? battleDistance(e, other)
+      : battleDistance(e, { ...other, x: pos.x, y: pos.y });
+  };
   const target = state.entities
     .filter(
       (other) =>
         other.owner !== e.owner &&
         other.health > 0 &&
         other.tunnel?.id === t.id &&
-        battleDistance(e, other) <=
+        frozenDistance(other) <=
           def.weapon!.range + DEFINITIONS[other.kind].radius,
     )
-    .sort(
-      (a, b) => battleDistance(e, a) - battleDistance(e, b) || a.id - b.id,
-    )[0];
+    .sort((a, b) => frozenDistance(a) - frozenDistance(b) || a.id - b.id)[0];
   if (target) {
-    if (e.weapon!.nextAttack <= state.tick) {
+    if (phase !== "move" && e.weapon!.nextAttack <= state.tick) {
       // Firing gives a camouflaged unit away, inside a tunnel too (#321).
-      reveal(e);
-      applyDamage(target, shotDamage(state, e, target, true), observer);
-      e.weapon!.nextAttack = state.tick + def.weapon!.cooldown;
-      event(state, "shot", e, target);
-      releaseHealPulse(state, e);
+      const damage = shotDamage(state, e, target, true);
+      e.weapon!.nextAttack = state.tick + weaponCooldown(state, e);
+      deferCombatEffect(state, () => {
+        reveal(e);
+        applyDamage(target, damage, observer);
+        event(state, "shot", e, target);
+      });
+      deferCombatFollowup(state, () => {
+        releaseHealPulse(state, e);
+      });
+      if (phase === "fire") markCombatHeld(state, e.id);
     }
     return;
   }
+  if (phase === "fire") return;
   treatWounded(state, e);
   const direction = transit.entry === 0 ? 1 : -1;
   let step = Math.min(

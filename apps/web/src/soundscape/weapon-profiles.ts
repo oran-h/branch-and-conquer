@@ -19,15 +19,41 @@ export const WEAPON_PROFILES: Readonly<
   Record<EntityKind, readonly SynthVoice[] | null>
 > = {
   soldier: [crack(2800, 0.07), body(170, 0.06, 0.025)],
+  // Fast mechanical chatter: short cracks with a tight body.
   "machine-gunner": [
-    crack(3000, 0.045, 0.038),
-    { ...crack(2700, 0.04, 0.032), delay: 0.06 },
-    body(190, 0.07, 0.022),
+    crack(3200, 0.032, 0.042),
+    { ...crack(2900, 0.028, 0.034), delay: 0.045 },
+    { ...crack(2600, 0.026, 0.028), delay: 0.09 },
+    body(210, 0.05, 0.018),
   ],
   "shielded-sentinel": [crack(1700, 0.11), body(120, 0.1, 0.035)],
   medic: [crack(4300, 0.035, 0.032), body(360, 0.045, 0.018)],
-  tank: [crack(1100, 0.22, 0.065), body(78, 0.36, 0.075)],
-  artillery: [crack(700, 0.36, 0.075), body(48, 0.65, 0.08)],
+  // Heavy cannon: deep body with a delayed shell thump.
+  tank: [
+    crack(980, 0.24, 0.07),
+    body(58, 0.42, 0.085),
+    {
+      wave: "sawtooth",
+      hz: 42,
+      endHz: 28,
+      duration: 0.28,
+      level: 0.04,
+      delay: 0.04,
+    },
+  ],
+  // Long range boom with trailing rumble.
+  artillery: [
+    crack(620, 0.4, 0.08),
+    body(40, 0.78, 0.09),
+    {
+      wave: "sawtooth",
+      hz: 32,
+      endHz: 18,
+      duration: 0.55,
+      level: 0.045,
+      delay: 0.06,
+    },
+  ],
   turret: [
     crack(3500, 0.05, 0.04),
     { ...crack(3200, 0.045, 0.035), delay: 0.045 },
@@ -42,7 +68,18 @@ export const WEAPON_PROFILES: Readonly<
     { ...crack(4800, 0.03, 0.03), delay: 0.04 },
     body(280, 0.08, 0.02),
   ],
-  "rpg-soldier": [crack(900, 0.35, 0.055), body(95, 0.25, 0.045)],
+  // Rocket whoosh distinct from ballistic cannon fire.
+  "rpg-soldier": [
+    crack(1100, 0.22, 0.045),
+    {
+      wave: "sawtooth",
+      hz: 320,
+      endHz: 90,
+      duration: 0.32,
+      level: 0.04,
+    },
+    body(70, 0.28, 0.05),
+  ],
   // A dog's bite (#423): a short, low snap.
   "attack-dog": [body(240, 0.05, 0.02)],
   "cryo-trooper": [crack(3900, 0.16, 0.03), body(540, 0.12, 0.026)],
@@ -62,6 +99,7 @@ export const WEAPON_PROFILES: Readonly<
   harvester: null,
   "heavy-harvester": null,
   bulldozer: null,
+  "pontoon-bridgelayer": null,
   port: null,
   refinery: null,
   "storm-beacon": null,

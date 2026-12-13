@@ -81,7 +81,8 @@ export function restoreSurvival(state: GameState): void {
   if (
     (raw.mode === undefined ||
       raw.mode === "naval" ||
-      raw.mode === "laboratory") &&
+      raw.mode === "laboratory" ||
+      raw.mode === "sandbox") &&
     raw.survival === undefined
   )
     return;

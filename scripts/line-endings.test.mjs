@@ -23,7 +23,7 @@ const TEXT = [
   "apps/web/src/styles/dialogs.css",
   "docs/architecture.md",
   "scripts/game-history.mjs",
-  ".github/workflows/local-verification.yml",
+  ".github/workflows/merge-lane.yml",
 ];
 
 test("text files are checked out with LF on every OS", () => {

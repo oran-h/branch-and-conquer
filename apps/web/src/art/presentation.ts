@@ -348,6 +348,15 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     symbol: "⛨",
     wreckSmoke: true,
   },
+  "pontoon-bridgelayer": {
+    draw: drawBulldozer,
+    textureSize: 96,
+    displaySize: 56,
+    selectionRadius: 26,
+    hitRadius: 680,
+    symbol: "⊞",
+    wreckSmoke: true,
+  },
   headquarters: {
     draw: drawHeadquarters,
     textureSize: 192,

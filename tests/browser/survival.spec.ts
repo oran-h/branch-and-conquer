@@ -63,7 +63,10 @@ test("Survival starts from the main menu, counts down the waves and ends on the 
   await expect(page.locator("#survival-wave")).toHaveText(/^Wave 1\/3 in /);
   await page.keyboard.press("Space");
   await page.getByRole("button", { name: "Main menu" }).click();
-  await page.getByRole("button", { name: "Start skirmish" }).click();
+  // Leaving an unfinished match asks for confirmation since #744, and the
+  // menu keeps Survival selected, so pick Skirmish explicitly (#870).
+  await page.locator("#leave-match-confirm").click();
+  await startMode(page, "skirmish");
   await expect(hud).toBeHidden();
   await expect(page.locator("#operation-mode")).toHaveText("SKIRMISH");
   expect(

@@ -26,7 +26,7 @@ export function targetingIronCurtain(): boolean {
 export function cancelIronCurtain(): void {
   targetingHQ = undefined;
 }
-registerTargeting("iron-curtain", cancelIronCurtain);
+registerTargeting("iron-curtain", cancelIronCurtain, targetingIronCurtain);
 
 /** While aiming, the tile a click at `world` would target (preview only). */
 export function ironCurtainAim(

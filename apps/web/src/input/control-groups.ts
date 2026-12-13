@@ -1,6 +1,7 @@
 import type { Entity, Point } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
 import { view } from "../game/session";
+import type { SavedControlGroups } from "../saved-game";
 import {
   groupFocus,
   isDoublePress,
@@ -63,9 +64,16 @@ const plural = (count: number, word: string) =>
 
 function ownedEntities(ids: readonly number[]): Entity[] {
   const byId = new Map(view.state.entities.map((e) => [e.id, e]));
-  return ids
-    .map((id) => byId.get(id))
-    .filter((e): e is Entity => !!e && e.owner === 0 && e.health > 0);
+  const seen = new Set<number>();
+  const members: Entity[] = [];
+  for (const id of ids) {
+    if (!Number.isSafeInteger(id) || id < 1 || seen.has(id)) continue;
+    const entity = byId.get(id);
+    if (!entity || entity.owner !== 0 || entity.health <= 0) continue;
+    seen.add(id);
+    members.push(entity);
+  }
+  return members;
 }
 
 /**
@@ -139,6 +147,42 @@ export function recallControlGroup(
 export function clearControlGroups(): void {
   groups.clear();
   forgetGroupPress();
+}
+
+/**
+ * Returns non-empty control-group memberships (living owned entity IDs by
+ * slot) for save metadata, omitting transient double-press timing.
+ */
+export function exportControlGroups(): SavedControlGroups | undefined {
+  const exported: SavedControlGroups = {};
+  let hasGroups = false;
+  for (const slot of CONTROL_GROUP_SLOTS) {
+    const members = controlGroupMembers(slot);
+    if (!members.length) continue;
+    exported[slot] = members.map((e) => e.id);
+    hasGroups = true;
+  }
+  return hasGroups ? exported : undefined;
+}
+
+/**
+ * Rebuilds control groups from saved slot metadata through the living
+ * owned-entity filter, keeping transient double-press timing cleared.
+ */
+export function restoreControlGroups(saved?: SavedControlGroups): void {
+  clearControlGroups();
+  if (!saved) return;
+  for (const slot of CONTROL_GROUP_SLOTS) {
+    const ids = saved[slot];
+    if (!Array.isArray(ids) || !ids.length) continue;
+    const members = ownedEntities(ids);
+    if (members.length) {
+      groups.set(
+        slot,
+        members.map((e) => e.id),
+      );
+    }
+  }
 }
 
 /** Current non-empty groups for the interface, in slot order. */

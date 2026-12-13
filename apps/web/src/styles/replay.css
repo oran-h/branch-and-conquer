@@ -1,8 +1,7 @@
 .replay-bar {
   position: absolute;
   top: 14px;
-  left: 50%;
-  transform: translateX(-50%);
+  right: 14px;
   z-index: 5;
   display: flex;
   flex-wrap: wrap;
@@ -10,7 +9,8 @@
   justify-content: center;
   gap: 8px 12px;
   width: max-content;
-  max-width: calc(100% - 330px);
+  /* Leave the upper-left objective and Events panel readable. */
+  max-width: calc(100% - 280px);
   padding: 8px 14px;
   background: #121d15ed;
   border: 1px solid #b6c99544;

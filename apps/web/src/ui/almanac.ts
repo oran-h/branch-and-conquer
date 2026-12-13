@@ -62,7 +62,7 @@ function fillPortraits(scene: Phaser.Scene): void {
  */
 export function bindAlmanac(battle: BattleScene): void {
   $("menu-almanac").addEventListener("click", () =>
-    openPausingDialog("almanac-dialog"),
+    openPausingDialog("almanac-dialog", $("menu-tools-toggle")),
   );
   const pauseAlmanac = $("pause-almanac");
   pauseAlmanac.addEventListener("click", () =>

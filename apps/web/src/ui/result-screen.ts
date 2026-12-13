@@ -22,7 +22,7 @@ export function resultScreen(): string {
     ({ key, label }) =>
       `<tr><th scope="row">${label}</th><td id="result-you-${key}">0</td><td id="result-red-${key}">0</td></tr>`,
   ).join("");
-  return `<div id="result-screen" class="screen-overlay result-overlay" hidden><section class="start-card result-card"><span id="result-eyebrow" class="eyebrow">SKIRMISH COMPLETE</span><span id="result-kicker" class="eyebrow result-kicker">MISSION ACCOMPLISHED</span><h2 id="result-title" class="result-title">Victory.</h2><p id="result-description"></p><p class="result-time">Match time <strong id="result-time">00:00</strong></p><table class="result-summary"><caption>Match summary</caption><thead><tr><td></td><th scope="col">You (Blue)</th><th scope="col">Red</th></tr></thead><tbody>${rows}</tbody></table><p id="result-tip" class="result-tip" hidden></p>${personalBestsBlock()}<div class="result-actions"><button id="restart" class="primary-button">Play again <span>↗</span></button><button id="inspect-battlefield" class="secondary-button result-menu" type="button">Inspect battlefield</button><button id="result-menu" class="secondary-button result-menu">Main menu</button></div></section></div>${resultAnnouncementRegion()}`;
+  return `<div id="result-screen" class="screen-overlay result-overlay" hidden><section class="start-card result-card"><span id="result-eyebrow" class="eyebrow">SKIRMISH COMPLETE</span><span id="result-kicker" class="eyebrow result-kicker">MISSION ACCOMPLISHED</span><h2 id="result-title" class="result-title">Victory.</h2><p id="result-description"></p><p class="result-time">Match time <strong id="result-time">00:00</strong></p><div class="result-highlights" aria-label="Match highlights"><div class="result-highlight"><strong id="result-highlight-gathered">0</strong><span>Credits gathered</span></div><div class="result-highlight"><strong id="result-highlight-produced">0</strong><span>Units produced</span></div><div class="result-highlight"><strong id="result-highlight-lost">0</strong><span>Lost</span></div></div><details id="result-details" class="result-details"><summary>Match details</summary><table class="result-summary"><caption>Match summary</caption><thead><tr><td></td><th scope="col">You (Blue)</th><th scope="col">Red</th></tr></thead><tbody>${rows}</tbody></table><p id="result-tip" class="result-tip" hidden></p>${personalBestsBlock()}</details><div class="result-actions"><button id="restart" class="primary-button">Play again <span>↗</span></button><button id="inspect-battlefield" class="secondary-button result-menu" type="button">Inspect battlefield</button><button id="result-menu" class="secondary-button result-menu">Main menu</button></div></section></div>${resultAnnouncementRegion()}`;
 }
 
 export function bindResultInspection(): void {
@@ -117,6 +117,7 @@ export function showResult(state: GameState): void {
   for (const row of summary.rows) {
     $(`result-you-${row.key}`).textContent = row.you.toLocaleString();
     $(`result-red-${row.key}`).textContent = row.red.toLocaleString();
+    $(`result-highlight-${row.key}`).textContent = row.you.toLocaleString();
   }
   $("result-bests-title").textContent =
     state.opening && state.opening !== "standard"

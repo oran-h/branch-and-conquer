@@ -31,6 +31,17 @@ async function startPaused(page: Page) {
   await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 0);
   await page.getByRole("button", { name: /^Pause/ }).click();
   await expect(page.locator("#paused-banner")).toBeVisible();
+  // Recovery claims its browser lock asynchronously. Let begin() establish
+  // nextTick before the caller jumps the synthetic checkpoint cadence.
+  const writer = page.locator("#enable-recovery");
+  await expect(writer).toHaveCount(1);
+  await expect
+    .poll(async () => {
+      const locks = await page.evaluate(() => navigator.locks.query());
+      return locks.held?.some((lock) => lock.name === "bac-recovery-owner");
+    })
+    .toBe(true);
+  await expect(writer).toBeHidden();
 }
 
 test("a crash in the match loop holds the match, keeps the checkpoint intact, and resumes from it", async ({

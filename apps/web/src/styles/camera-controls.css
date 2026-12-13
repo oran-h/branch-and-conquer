@@ -33,15 +33,21 @@
   color: #ffffff;
 }
 .camera-controls .fit-map,
-.camera-controls .follow-unit {
+.camera-controls .follow-unit,
+.camera-controls .pan-mode {
   flex: 0 0 auto;
   width: 26px;
   height: 26px;
   padding: 0;
 }
-.camera-controls .follow-unit[aria-pressed="true"] {
+.camera-controls .follow-unit[aria-pressed="true"],
+.camera-controls .pan-mode[aria-pressed="true"] {
   border-color: #b2d897;
   background: #33553e;
+}
+/* A filled palm marks Pan mode as on without relying on colour alone. */
+.camera-controls .pan-mode[aria-pressed="true"] .pan-palm {
+  fill: currentColor;
 }
 .camera-controls output {
   width: 100%;

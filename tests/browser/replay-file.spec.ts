@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
+import { closeAdvancedSetup, openAdvancedSetup } from "./menu-helpers";
 
 // A jump re-runs the match from its start a few milliseconds a frame.
 const SEEK = { timeout: 90_000 };
@@ -24,6 +25,12 @@ const storedRecords = (page: Page) =>
 async function finishedMatch(page: Page): Promise<number> {
   await page.goto("/");
   await page.waitForFunction(() => !!window.__BAC__);
+  await openAdvancedSetup(page);
+  await page
+    .getByRole("group", { name: "Fog of war" })
+    .getByRole("button", { name: "Live sight" })
+    .click();
+  await closeAdvancedSetup(page);
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.locator("#home").click();
   await page.locator("#produce-soldier").click();
@@ -36,7 +43,7 @@ async function finishedMatch(page: Page): Promise<number> {
   return replayTick(page);
 }
 
-test("a finished match downloads as a replay file that opens after a reload (#740)", async ({
+test("a finished Live Sight match downloads as a replay file that opens after a reload", async ({
   page,
 }, info) => {
   test.setTimeout(300_000);
@@ -57,9 +64,10 @@ test("a finished match downloads as a replay file that opens after a reload (#74
   expect(file.suggestedFilename()).toMatch(/\.bacreplay$/);
   const path = info.outputPath("match.bacreplay");
   await file.saveAs(path);
-  expect(JSON.parse(await readFile(path, "utf8")).kind).toBe(
-    "branch-and-conquer-replay",
-  );
+  expect(JSON.parse(await readFile(path, "utf8"))).toMatchObject({
+    kind: "branch-and-conquer-replay",
+    record: { liveSight: true },
+  });
 
   // A fresh page has no recording in memory; the file is the only source.
   await page.reload();
@@ -110,6 +118,9 @@ test("a finished match downloads as a replay file that opens after a reload (#74
   await expect(page.locator("#replay-toggle")).toBeFocused();
   await expect(page.locator(".sidebar")).toHaveJSProperty("inert", true);
   await expect(page.locator("#replay-close")).toHaveText("Main menu");
+  expect(
+    await page.evaluate(() => window.__BAC__!.snapshot().state.liveSight),
+  ).toBe(true);
   await expect(page.locator("#replay-status")).toHaveText(
     "Unverified until it reaches the end of the match.",
   );
@@ -119,8 +130,33 @@ test("a finished match downloads as a replay file that opens after a reload (#74
     path: info.outputPath("replay-from-file.png"),
   });
 
+  // Imported recordings use the same skip controls and preserve pause/speed.
+  const toggle = page.locator("#replay-toggle");
+  await toggle.click();
+  await expect(toggle).toContainText("Play");
+  await expect(toggle).toHaveAttribute("aria-keyshortcuts", "Space");
+  await page.locator("#replay-seek").fill("0");
+  await expect.poll(() => replayTick(page), SEEK).toBe(0);
+  await page.locator('[data-replay-speed="2"]').click();
+  await toggle.focus();
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#replay-back")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#replay-forward")).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect.poll(() => replayTick(page), SEEK).toBe(200);
+  await expect(toggle).toContainText("Play");
+  await page.locator("#replay-forward").click({ clickCount: 3 });
+  await expect.poll(() => replayTick(page), SEEK).toBe(800);
+  await page.locator("#replay-back").click();
+  await expect.poll(() => replayTick(page), SEEK).toBe(600);
+  await expect(page.locator('[data-replay-speed="2"]')).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.screenshot({ path: info.outputPath("imported-replay-skips.png") });
+
   // Played to the end, it matches the recorded match exactly.
-  await page.locator("#replay-toggle").click();
   await page.locator("#replay-seek").fill(String(end));
   await expect.poll(() => replayTick(page), SEEK).toBe(end);
   await expect(page.locator("#replay-status")).toHaveText(

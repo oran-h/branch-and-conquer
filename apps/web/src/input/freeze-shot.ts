@@ -21,7 +21,7 @@ export function cancelFreezeShot(): boolean {
   return true;
 }
 
-registerTargeting("freeze-shot", cancelFreezeShot);
+registerTargeting("freeze-shot", cancelFreezeShot, targetingFreezeShot);
 
 export function toggleFreezeShot(): void {
   if (cancelFreezeShot()) return;
