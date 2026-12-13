@@ -35,6 +35,7 @@ import { rememberTerritory } from "./systems/sight-memory";
 import { updateCamouflage } from "./systems/camouflage";
 import { updateTerritory } from "./systems/territory";
 import { withSpatialIndex } from "./spatial-index";
+import { withCombatPhase } from "./systems/combat-queue";
 import { passageActions, updatePassageMove } from "./systems/passage-move";
 import { resolveCableCar } from "./systems/cable-car";
 import {
@@ -79,26 +80,41 @@ export function step(
     resolveRecons(state);
     resolveAmbushes(state);
     const passages = passageActions(state);
-    const positionsBeforeMovement = crushPositions(state);
-    for (const entity of state.entities)
-      if (
-        entity.kind !== "headquarters" &&
-        entity.kind !== "tunnel-entrance" &&
-        entity.health > 0 &&
-        !isFrozen(state, entity)
-      ) {
-        if (entity.tunnel || entity.order.type === "enter-tunnel")
-          updateTunnelUnit(state, entity, observer);
-        else {
-          const action = passages?.get(entity.id);
-          if (action) updatePassageMove(state, entity, action);
-          else updateUnit(state, entity, observer, territory);
+    withCombatPhase(state, (flushCombat) => {
+      for (const entity of state.entities)
+        if (
+          entity.kind !== "headquarters" &&
+          entity.kind !== "tunnel-entrance" &&
+          entity.health > 0 &&
+          !isFrozen(state, entity) &&
+          !passages?.has(entity.id)
+        ) {
+          if (entity.tunnel) updateTunnelUnit(state, entity, observer, "fire");
+          else if (entity.order.type !== "enter-tunnel")
+            updateUnit(state, entity, observer, territory, "fire");
         }
-      }
-    resolveCrushing(state, positionsBeforeMovement, observer);
-    // After every unit has moved: helicopters keep their distance (#328).
-    separateFlyers(state);
-    fireGarrisons(state, observer);
+      fireGarrisons(state, observer);
+      flushCombat();
+      const positionsBeforeMovement = crushPositions(state);
+      for (const entity of state.entities)
+        if (
+          entity.kind !== "headquarters" &&
+          entity.kind !== "tunnel-entrance" &&
+          entity.health > 0 &&
+          !isFrozen(state, entity)
+        ) {
+          if (entity.tunnel || entity.order.type === "enter-tunnel")
+            updateTunnelUnit(state, entity, observer, "move");
+          else {
+            const action = passages?.get(entity.id);
+            if (action) updatePassageMove(state, entity, action);
+            else updateUnit(state, entity, observer, territory, "move");
+          }
+        }
+      resolveCrushing(state, positionsBeforeMovement, observer);
+      // After every unit has moved: helicopters keep their distance (#328).
+      separateFlyers(state);
+    });
     resolveRepairs(state);
     // Ports repair nearby friendly ships after this tick's fire (#743).
     resolveRepairStations(state);

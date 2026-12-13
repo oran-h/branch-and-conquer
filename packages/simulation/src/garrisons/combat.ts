@@ -23,6 +23,11 @@ import { reconSees } from "../systems/recon";
 import { reveal } from "../systems/camouflage";
 import { damageGarrison, garrisonShotDamage } from "./damage";
 import { garrisonDistance, garrisonOccupants, garrisonOf } from "./state";
+import {
+  deferCombatEffect,
+  markCombatHeld,
+  type CombatPhase,
+} from "../systems/combat-queue";
 
 export function canAttackGarrison(unit: Entity): boolean {
   const def = DEFINITIONS[unit.kind];
@@ -152,6 +157,7 @@ export function attackGarrison(
   unit: Entity,
   building: Garrison,
   observer?: DamageObserver,
+  phase: CombatPhase = "all",
 ): boolean {
   const def = DEFINITIONS[unit.kind];
   const weapon = def.weapon;
@@ -167,6 +173,7 @@ export function attackGarrison(
     return false;
   const range = effectiveAttackRange(state, unit, building, weapon.range);
   if (garrisonDistance(building, unit) > range) {
+    if (phase === "fire") return true;
     return (
       moveIntoArea(
         state,
@@ -177,6 +184,8 @@ export function attackGarrison(
       ) !== "unreachable"
     );
   }
+  if (phase === "fire") markCombatHeld(state, unit.id);
+  if (phase === "move") return true;
   unit.facing = Math.atan2(building.y - unit.y, building.x - unit.x);
   if (
     reload.nextAttack > state.tick ||
@@ -187,12 +196,18 @@ export function attackGarrison(
     (def.needsSpotter && !shellSpotted(state, unit.owner, building))
   )
     return true;
-  reveal(unit);
+  deferCombatEffect(state, () => {
+    reveal(unit);
+  });
   const splash = def.splash;
   if (splash?.primary === "included")
     splashShot(state, unit, building, splash, {}, observer);
-  else
-    damageGarrison(state, building, garrisonShotDamage(state, unit, building));
+  else {
+    const dmg = garrisonShotDamage(state, unit, building);
+    deferCombatEffect(state, () => {
+      damageGarrison(state, building, dmg);
+    });
+  }
   if (splash?.primary === "excluded")
     splashShot(
       state,
@@ -203,13 +218,19 @@ export function attackGarrison(
       observer,
     );
   reload.nextAttack = state.tick + weaponCooldown(state, unit);
-  state.events.push({
-    tick: state.tick,
-    type: "shot",
-    entityId: unit.id,
-    owner: unit.owner,
-    from: { x: unit.x, y: unit.y },
-    to: { x: building.x, y: building.y },
+  const ux = unit.x;
+  const uy = unit.y;
+  const bx = building.x;
+  const by = building.y;
+  deferCombatEffect(state, () => {
+    state.events.push({
+      tick: state.tick,
+      type: "shot",
+      entityId: unit.id,
+      owner: unit.owner,
+      from: { x: ux, y: uy },
+      to: { x: bx, y: by },
+    });
   });
   return true;
 }
@@ -218,11 +239,12 @@ export function updateGarrisonAttack(
   state: GameState,
   unit: Entity,
   observer?: DamageObserver,
+  phase: CombatPhase = "all",
 ): void {
   if (unit.order.type !== "attack-garrison") return;
   const building = garrisonOf(state, unit.order.garrisonId);
-  if (!building || !attackGarrison(state, unit, building, observer))
-    setOrder(unit, { type: "idle" });
+  if (!building || !attackGarrison(state, unit, building, observer, phase))
+    if (phase !== "fire") setOrder(unit, { type: "idle" });
 }
 
 /** Fire from the closest window tile centre, without adding range or a weapon. */
@@ -264,14 +286,8 @@ export function fireGarrisons(
           effectiveAttackRange(state, unit, target, weapon.range),
         )
       ) {
-        const firstEvent = state.events.length;
-        fireShot(state, unit, target, observer);
         // A visible window shot must not reveal a hidden occupant's identity.
-        for (const event of state.events.slice(firstEvent)) {
-          event.entityId = 0;
-          delete event.hit;
-        }
-        target.lastAttackerId = null;
+        fireShot(state, unit, target, observer, { maskIdentity: true });
       }
     }
   }

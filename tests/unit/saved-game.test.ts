@@ -927,7 +927,7 @@ describe("loading refuses what it cannot trust", () => {
   it("accepts the untouched record (control)", () => {
     expect(parseSavedGame(memoryStoreText()).ok).toBe(true);
     expect(SAVE_FORMAT).toBe(1);
-    expect(SAVE_BEHAVIOR_VERSION).toBe(2);
+    expect(SAVE_BEHAVIOR_VERSION).toBe(3);
     expect(SAVE_KEY).toBe("bac-saved-game");
   });
 });
@@ -981,7 +981,7 @@ describe("behavior versioning (#850)", () => {
     if (bumped.ok) throw new Error("Expected bumped revision refusal");
     expect(bumped.reason).not.toContain("damaged");
 
-    for (const version of [0, 1, SAVE_BEHAVIOR_VERSION + 1]) {
+    for (const version of [0, 1, 2, SAVE_BEHAVIOR_VERSION + 1]) {
       const envelope = JSON.parse(original) as Record<string, unknown>;
       envelope.behaviorVersion = version;
       const text = JSON.stringify(envelope);
@@ -1014,7 +1014,7 @@ describe("behavior versioning (#850)", () => {
       expect(saveGame(source, store, 100)).toBe(true);
       const loaded = loadSavedGame(store);
       if (!loaded.ok) throw new Error(loaded.reason);
-      expect(loaded.saved.behaviorVersion).toBe(2);
+      expect(loaded.saved.behaviorVersion).toBe(SAVE_BEHAVIOR_VERSION);
       expect(hashState(loaded.state)).toBe(hashState(source));
       return loaded.state;
     };
