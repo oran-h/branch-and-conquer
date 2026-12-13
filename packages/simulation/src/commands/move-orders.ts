@@ -30,16 +30,23 @@ type MoveCommand = Extract<GameCommand, { type: "move" | "attack-move" }>;
  * because the square grid cuts it into rows. The selection order does not
  * matter.
  */
-function inSlotOrder(units: Entity[], columns: number): Entity[] {
+function inSlotOrder(
+  units: Entity[],
+  columns: number,
+  mirrored: boolean,
+): Entity[] {
+  const flip = mirrored ? -1 : 1;
   const byRow = [...units].sort(
-    (a, b) => a.y - b.y || a.x - b.x || a.id - b.id,
+    (a, b) => flip * (a.y - b.y) || flip * (a.x - b.x) || a.id - b.id,
   );
   const ordered: Entity[] = [];
   for (let start = 0; start < byRow.length; start += columns)
     ordered.push(
       ...byRow
         .slice(start, start + columns)
-        .sort((a, b) => a.x - b.x || a.y - b.y || a.id - b.id),
+        .sort(
+          (a, b) => flip * (a.x - b.x) || flip * (a.y - b.y) || a.id - b.id,
+        ),
     );
   return ordered;
 }
@@ -86,7 +93,9 @@ export function applyMoveOrders(
   const targeted = structureAt(state, center.tileX, center.tileY);
   const blocked = new Map<Entity & { kind: BuildingKind }, Entity[]>();
 
-  inSlotOrder(moving, columns).forEach((unit, index) => {
+  const mirrored = mirroredFor({ owner: command.playerId });
+  const flip = mirrored ? -1 : 1;
+  inSlotOrder(moving, columns, mirrored).forEach((unit, index) => {
     // The formation offset of this unit around the clicked point. Flyers
     // keep FLYER_SPACING apart (see separateFlyers), so their slots are that
     // far apart too: with closer slots the separation would keep pushing
@@ -97,7 +106,8 @@ export function applyMoveOrders(
         0,
         Math.min(
           state.map.width * TILE - 1,
-          command.destination.x + ((index % columns) - (columns - 1) / 2) * gap,
+          command.destination.x +
+            flip * ((index % columns) - (columns - 1) / 2) * gap,
         ),
       ),
       y: Math.max(
@@ -105,7 +115,7 @@ export function applyMoveOrders(
         Math.min(
           state.map.height * TILE - 1,
           command.destination.y +
-            (Math.floor(index / columns) - (columns - 1) / 2) * gap,
+            flip * (Math.floor(index / columns) - (columns - 1) / 2) * gap,
         ),
       ),
     };
