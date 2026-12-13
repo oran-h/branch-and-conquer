@@ -175,6 +175,14 @@ function bodyClear(state: GameState, e: Entity, point: Point): boolean {
   );
 }
 
+function surfaceEntity(state: GameState, e: Entity, point: Point): void {
+  delete e.tunnel;
+  e.x = point.x;
+  e.y = point.y;
+  relocateEntity(state, e);
+  setOrder(e, { type: "idle" });
+}
+
 /**
  * Brings `e` up near `end` when it can't use any exit tile at either end of
  * the tunnel, so it isn't stuck underground refusing orders for the rest of
@@ -218,10 +226,7 @@ function surfaceNear(
         best = point;
       }
     if (best) {
-      delete e.tunnel;
-      e.x = best.x;
-      e.y = best.y;
-      setOrder(e, { type: "idle" });
+      surfaceEntity(state, e, best);
       return true;
     }
   }
@@ -247,11 +252,7 @@ function exitAt(
       standable = true;
       const point = tileCenter(tx + dx, ty + dy);
       if (!bodyClear(state, e, point)) continue;
-      delete e.tunnel;
-      e.x = point.x;
-      e.y = point.y;
-      relocateEntity(state, e);
-      setOrder(e, { type: "idle" });
+      surfaceEntity(state, e, point);
       return "exited";
     }
     if (standable) return "occupied";

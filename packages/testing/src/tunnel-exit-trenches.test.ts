@@ -12,6 +12,7 @@ import {
   restore,
   serialize,
   spawnEntity,
+  step,
   submitCommand,
 } from "@bac/simulation";
 import { advance } from "./index";
@@ -322,6 +323,36 @@ describe("sealed-tunnel fallback keeps bodies apart and stays level (#847)", () 
       expect(a!.tunnel).toBeUndefined();
       expect(b!.tunnel).toBeUndefined();
       expectSpaced(a!, b!);
+    },
+  );
+
+  it.each([0, 1] as const)(
+    "updates player %i's surfaced survivor in the spatial index on the same tick (#826)",
+    (owner) => {
+      const g = tunnelGame(owner, true, 10);
+      const [a] = travelers(g, owner, 1);
+      const enemy: PlayerId = owner === 0 ? 1 : 0;
+      g.s.explored[enemy].fill(1);
+      trenchesAround(g, g.start, enemy, ALL);
+      // Advance deep into the 11-tile tunnel so `a`'s pre-collapse X bucket
+      // is well beyond `nearestEnemy`'s padded lookup reach (5185) from
+      // `guard`, while `surfaceNear` puts `a` at `(g.start.tileX, g.start.tileY + 2 * dir)`
+      // — 3000 units away from `guard`, inside soldier range (3000 + radius).
+      advance(g.s, 100);
+      expect(a!.tunnel).toBeDefined();
+      const dir = owner === 0 ? -1 : 1;
+      const guard = spawnEntity(
+        g.s,
+        "soldier",
+        enemy,
+        tileCenter(g.start.tileX, g.start.tileY + 5 * dir),
+      );
+      guard.order = { type: "hold-position" };
+      expect(Math.abs(a!.x - guard.x)).toBeGreaterThan(6000);
+      g.s.entities.find((e) => e.id === g.t.entrances[1])!.health = 0;
+      step(g.s);
+      expect(a!.tunnel).toBeUndefined();
+      expect(a!.health).toBeLessThan(a!.maxHealth);
     },
   );
 });
