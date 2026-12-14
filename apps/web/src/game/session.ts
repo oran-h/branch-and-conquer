@@ -13,6 +13,8 @@ import { matchSeed } from "./match-seed";
 export interface GameView {
   state: GameState;
   selected: number[];
+  /** Monotonic UI counter incremented only when `selected` changes (#565). */
+  readonly selectionVersion: number;
   inspectingResult: boolean;
   paused: boolean;
   tutorialCompletionHold: boolean;
@@ -39,9 +41,44 @@ export interface GameView {
    */
   resumedFromSave: boolean;
 }
+let selectedIds: number[] = [];
+let selectionVersion = 0;
+
+/**
+ * Replaces the UI selection only when its ordered IDs actually change (#565).
+ * Returns true when `view.selected` changed and `view.selectionVersion` rose.
+ */
+export function setSelection(ids: readonly number[]): boolean {
+  if (
+    ids.length === selectedIds.length &&
+    ids.every((id, index) => id === selectedIds[index])
+  )
+    return false;
+  selectedIds = [...ids];
+  selectionVersion += 1;
+  return true;
+}
+
+/**
+ * Clears the UI selection and unconditionally advances `view.selectionVersion`
+ * so match resets and replay transitions invalidate cached selection state.
+ */
+export function resetSelection(): void {
+  selectedIds = [];
+  selectionVersion += 1;
+}
+
 export const view: GameView = {
   state: createGame(matchSeed()),
-  selected: [],
+  get selected(): number[] {
+    return selectedIds;
+  },
+  set selected(ids: number[]) {
+    setSelection(ids);
+  },
+  get selectionVersion(): number {
+    return selectionVersion;
+  },
   inspectingResult: false,
   paused: false,
   tutorialCompletionHold: false,
