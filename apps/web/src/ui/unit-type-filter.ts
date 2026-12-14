@@ -1,5 +1,5 @@
 import { DEFINITIONS } from "@bac/content";
-import { view } from "../game/session";
+import { setSelection, view } from "../game/session";
 import { UnitTypeSelection } from "../input/unit-type-selection";
 import { $, escapeHtml } from "./dom";
 
@@ -80,6 +80,6 @@ export function bindUnitTypeFilter(): void {
             view.state.cableCar?.journey?.passengers,
           )
         : null;
-    if (next) view.selected = next;
+    if (next) setSelection(next);
   });
 }

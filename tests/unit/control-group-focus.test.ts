@@ -19,9 +19,21 @@ import {
 import { view } from "../../apps/web/src/game/session";
 
 vi.mock("../../apps/web/src/audio", () => ({ sound: vi.fn() }));
-vi.mock("../../apps/web/src/game/session", () => ({
-  view: { selected: [], started: true, paused: false, message: "" },
-}));
+vi.mock("../../apps/web/src/game/session", () => {
+  const mockView = {
+    selected: [] as number[],
+    started: true,
+    paused: false,
+    message: "",
+  };
+  return {
+    view: mockView,
+    setSelection: (ids: readonly number[]) => {
+      mockView.selected = [...ids];
+      return true;
+    },
+  };
+});
 
 describe("double press of a control group (#438)", () => {
   const first = { slot: 3, at: 1000 };

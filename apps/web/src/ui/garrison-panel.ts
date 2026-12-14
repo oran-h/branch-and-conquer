@@ -1,6 +1,6 @@
 import { GARRISON } from "@bac/content";
 import { garrisonOf, validateCommand } from "@bac/simulation";
-import { issue, observed, view } from "../game/session";
+import { issue, observed, setSelection, view } from "../game/session";
 import { selectedGarrisonId } from "../input/garrison";
 import { $ } from "./dom";
 import { drawStrongpointPortrait } from "../art/strongpoint";
@@ -24,7 +24,7 @@ function controls(): HTMLElement {
         garrisonId: id,
       })
     )
-      view.selected = [];
+      setSelection([]);
   });
   $("garrison-exit").addEventListener("click", () => {
     const id = selectedGarrisonId();
