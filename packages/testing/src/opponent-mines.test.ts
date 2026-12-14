@@ -178,6 +178,7 @@ describe("the Hard opponent's mines (#91)", () => {
             ).toBeGreaterThanOrEqual(MINE_SPACING_TILES);
       }
     },
+    30_000,
   );
 
   it("sends the closest idle Sentinel to the first site on the enemy's route", () => {

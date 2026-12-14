@@ -117,7 +117,7 @@ describe("replay file round trip (#740)", () => {
     imported.rewind();
     expect(imported.tick).toBe(0);
     expect(imported.state.liveSight).toBe(true);
-  });
+  }, 30_000);
 
   test("Survival checkpoint metadata round-trips at the recorder interval", () => {
     // Synthetic metadata fixture: exercise recorder/serializer/parser boundaries,

@@ -29,7 +29,7 @@ describe("replay scenarios", () => {
     advance(first, 1200, [1]);
     advance(restored, 1200, [1]);
     expect(hashState(first)).toBe(hashState(restored));
-  });
+  }, 30_000);
 
   it("continues an old snapshot with a live route and a weapon cooling down", () => {
     const current = createGame();

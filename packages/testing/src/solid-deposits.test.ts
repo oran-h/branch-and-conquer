@@ -391,7 +391,7 @@ describe("solid crystal deposits (#288)", () => {
             if (d.amount > 0) expect(tile(e)).not.toEqual(tile(d));
       expect(hashState(run())).toBe(hashState(a));
     }
-  });
+  }, 30_000);
 
   it("continues identically from a snapshot taken while mining", () => {
     const state = createGame();

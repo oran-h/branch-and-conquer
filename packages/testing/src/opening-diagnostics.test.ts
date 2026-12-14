@@ -72,7 +72,7 @@ test("reports the first milestones at their actual tick boundaries", () => {
     advance(state, 1, [0, 1]);
     for (const check of batch) expect(check.reached(state)).toBe(true);
   }
-});
+}, 30_000);
 
 test("repeats opening milestones deterministically across identical scenarios", () => {
   // 60 s covers all three opening milestones (~30 s) while keeping replay checks

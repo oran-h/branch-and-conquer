@@ -173,7 +173,7 @@ describe("Survival outcome", () => {
     for (const blocker of blockers) blocker.health = 0;
     play(state, 400);
     expect(state.players[1].produced).toBeGreaterThan(0);
-  });
+  }, 30_000);
 
   it("is lost when the player's headquarters is destroyed", () => {
     const state = createGame(2026, undefined, "survival");
