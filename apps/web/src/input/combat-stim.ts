@@ -25,12 +25,9 @@ export interface ChipRect {
   height: number;
 }
 
-let shownFor = "";
+let shownForVersion = -1;
 let open = false;
 let rect: ChipRect | null = null;
-
-const selectionKey = (ids: readonly number[]) =>
-  [...ids].sort((a, b) => a - b).join(",");
 
 /** The player's own selected units, the ones a boost is offered for. */
 function squad(state: Readonly<GameState>): Entity[] {
@@ -69,9 +66,8 @@ export function stimSecondsLeft(
 export function refreshStimButton(state: Readonly<GameState> = view.state): {
   open: boolean;
 } {
-  const key = selectionKey(view.selected);
-  if (key !== shownFor) {
-    shownFor = key;
+  if (view.selectionVersion !== shownForVersion) {
+    shownForVersion = view.selectionVersion;
     open = stimOffer(state).count > 0;
   }
   if (open && stimOffer(state).count === 0) open = false;

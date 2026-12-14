@@ -4,12 +4,12 @@ import { observed, view } from "../game/session";
 
 let selected: number | null = null;
 let map = view.state.map;
-let sourceSelection = "";
+let sourceVersion = -1;
 
 export function selectedGarrisonId(): number | null {
   if (
     map !== view.state.map ||
-    (view.selected.length && view.selected.join(",") !== sourceSelection)
+    (view.selected.length && view.selectionVersion !== sourceVersion)
   )
     selected = null;
   if (selected !== null && !garrisonOf(observed(), selected)) selected = null;
@@ -26,7 +26,7 @@ export function selectGarrisonAt(point: Point): boolean {
   selected = building?.id ?? null;
   if (!building) return false;
   map = view.state.map;
-  sourceSelection = view.selected.join(",");
+  sourceVersion = view.selectionVersion;
   return true;
 }
 

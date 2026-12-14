@@ -1,7 +1,7 @@
 import type { Entity } from "@bac/shared";
 import { canMove } from "@bac/content";
 import { canHoldPosition, headquarters } from "@bac/simulation";
-import { view, issue } from "../game/session";
+import { view, issue, setSelection } from "../game/session";
 import { idleCombatUnits } from "./idle-combat-units";
 import { actionableCombatUnits, damagedCombatUnits } from "./combat-selection";
 export function stopSelected(): void {
@@ -33,21 +33,21 @@ export function selectedUnits(): Entity[] {
 }
 
 export function selectArmy(): void {
-  view.selected = actionableCombatUnits(view.state.entities).map((e) => e.id);
+  setSelection(actionableCombatUnits(view.state.entities).map((e) => e.id));
 }
 export function selectDamagedCombatUnits(): boolean {
   const ids = damagedCombatUnits(view.state.entities).map((e) => e.id);
   if (ids.length === 0) return false;
-  view.selected = ids;
+  setSelection(ids);
   return true;
 }
 export function selectIdleCombatUnits(): void {
   const ids = idleCombatUnits(view.state.entities).map((unit) => unit.id);
   if (ids.length === 0) return;
-  view.selected = ids;
+  setSelection(ids);
 }
 
 export function selectHeadquarters(): void {
   const hq = headquarters(view.state, 0);
-  view.selected = hq ? [hq.id] : [];
+  setSelection(hq ? [hq.id] : []);
 }
