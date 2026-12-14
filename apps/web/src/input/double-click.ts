@@ -12,37 +12,33 @@ export interface UnitClick {
   readonly id: number;
   /** When it was clicked, in milliseconds. */
   readonly time: number;
-  /** The selection that click produced, as a copy. */
-  readonly selected: readonly number[];
+  /** The `view.selectionVersion` produced by that click (#565). */
+  readonly selectionVersion: number;
 }
 
-/** Remembers a unit click together with the selection it produced. */
+/** Remembers a unit click together with the selection version it produced. */
 export function rememberUnitClick(
   id: number,
   time: number,
-  selected: readonly number[],
+  selectionVersion: number,
 ): UnitClick {
-  return { id, time, selected: [...selected] };
+  return { id, time, selectionVersion };
 }
 
 /**
  * Whether a click on `id` completes a double-click.
  *
- * The first click only counts while its selection is still in place. Escape,
- * a control group, Select army and similar changes replace the selection
- * without a click, so they end the double-click without every one of them
- * having to reset the memory (#527).
+ * The first click only counts while its selection version is still current.
+ * Escape, a control group, Select army, unit death, or clear-and-restore all
+ * advance `view.selectionVersion`, ending the double-click automatically (#565).
  */
 export function completesDoubleClick(
   previous: UnitClick | null,
   id: number,
   time: number,
-  selected: readonly number[],
+  selectionVersion: number,
 ): boolean {
   if (previous === null || previous.id !== id) return false;
   if (time - previous.time > DOUBLE_CLICK_MS) return false;
-  return (
-    previous.selected.length === selected.length &&
-    previous.selected.every((selectedId, i) => selectedId === selected[i])
-  );
+  return previous.selectionVersion === selectionVersion;
 }

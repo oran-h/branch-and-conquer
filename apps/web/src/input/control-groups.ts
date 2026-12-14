@@ -1,6 +1,6 @@
 import type { Entity, Point } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
-import { view } from "../game/session";
+import { setSelection, view } from "../game/session";
 import type { SavedControlGroups } from "../saved-game";
 import {
   groupFocus,
@@ -138,7 +138,7 @@ export function recallControlGroup(
     view.message = `Group ${slot} is empty. Select units and press Shift+${slot} to set it.`;
     return undefined;
   }
-  view.selected = members.map((e) => e.id);
+  setSelection(members.map((e) => e.id));
   view.message = `Group ${slot} selected: ${plural(members.length, "unit")}.`;
   return double ? groupFocus(members) : undefined;
 }

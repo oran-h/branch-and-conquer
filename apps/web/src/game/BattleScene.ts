@@ -30,7 +30,7 @@ import { usesArrowKeys } from "../input/focused-control";
 import { sound } from "../audio";
 import { MatchAudio } from "../soundscape/match-audio";
 import { MatchLoop, type StepResult } from "./MatchLoop";
-import { view } from "./session";
+import { resetSelection, view } from "./session";
 import { tacticalMarkers } from "./tactical-markers";
 import { matchSeed } from "./match-seed";
 import { GAME_SPEED_FACTORS, settings } from "../settings";
@@ -151,7 +151,7 @@ export class BattleScene extends Phaser.Scene {
     view.replay?.seek(tick);
   }
   private enterOrLeaveReplay(message: string): void {
-    view.selected = [];
+    resetSelection();
     clearControlGroups();
     resetUnitTypeFilter();
     view.attackMode = false;
@@ -418,7 +418,7 @@ export class BattleScene extends Phaser.Scene {
                 this.mode === "skirmish" ? opening : "standard",
                 liveSight,
               ));
-    view.selected = [];
+    resetSelection();
     tacticalMarkers.reset();
     clearControlGroups();
     view.paused = false;

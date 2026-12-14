@@ -33,7 +33,7 @@ import {
   placingTunnel,
   updateTunnelHover,
 } from "./tunnels";
-import { view, observed, togglePause } from "../game/session";
+import { view, observed, setSelection, togglePause } from "../game/session";
 import { isRestartEffectPending } from "../ui/restart-effects";
 import { tacticalMarkers } from "../game/tactical-markers";
 import { onSilhouette } from "../art/units3d";
@@ -455,11 +455,7 @@ export class BattlefieldInput {
         view.message = "Pan mode off.";
         return;
       }
-      view.selected = [];
-      // The selection is compared by content, which cannot tell "cleared and
-      // restored" from "never cleared" (for example Escape, then recalling a
-      // one-unit control group). Escape ends the gesture explicitly.
-      this.lastUnitClick = null;
+      setSelection([]);
       this.unitSwitcher.reset();
       resetUnitTypeFilter();
     });
@@ -707,7 +703,7 @@ export class BattlefieldInput {
       direction,
     );
     if (!next) return;
-    view.selected = [next.entity.id];
+    setSelection([next.entity.id]);
     this.lastUnitClick = null;
     if (!next.visible) this.camera.centerOnWorld(next.entity);
   }
@@ -1006,14 +1002,14 @@ export class BattlefieldInput {
           return !!body && contains(body.x, body.y);
         })
         .map((e) => e.id);
-      if (!p.event.shiftKey) view.selected = ids;
+      if (!p.event.shiftKey) setSelection(ids);
       else if (ids.length) {
         // A Scout selected directly stays independent when building a squad.
         const retained = view.selected.filter(
           (id) =>
             view.state.entities.find((e) => e.id === id)?.kind !== "scout",
         );
-        view.selected = [...new Set([...retained, ...ids])];
+        setSelection([...new Set([...retained, ...ids])]);
       }
       this.box = null;
       return;
@@ -1041,7 +1037,12 @@ export class BattlefieldInput {
         const isDoubleClick =
           isUnit(target) &&
           !p.event.shiftKey &&
-          completesDoubleClick(previousClick, target.id, now, view.selected);
+          completesDoubleClick(
+            previousClick,
+            target.id,
+            now,
+            view.selectionVersion,
+          );
         if (isDoubleClick) {
           const camView = this.scene.cameras.main.worldView;
           const visibleIds = view.state.entities
@@ -1056,25 +1057,29 @@ export class BattlefieldInput {
                 e.y * scale <= camView.bottom,
             )
             .map((e) => e.id);
-          view.selected = p.event.shiftKey
-            ? [...new Set([...view.selected, ...visibleIds])]
-            : visibleIds.length
-              ? visibleIds
-              : [target.id];
+          setSelection(
+            p.event.shiftKey
+              ? [...new Set([...view.selected, ...visibleIds])]
+              : visibleIds.length
+                ? visibleIds
+                : [target.id],
+          );
         } else {
-          view.selected = p.event.shiftKey
-            ? isUnit(target)
-              ? toggleSelectedUnit(view.selected, target.id)
-              : [...new Set([...view.selected, target.id])]
-            : [target.id];
+          setSelection(
+            p.event.shiftKey
+              ? isUnit(target)
+                ? toggleSelectedUnit(view.selected, target.id)
+                : [...new Set([...view.selected, target.id])]
+              : [target.id],
+          );
           this.lastUnitClick =
             isUnit(target) && !p.event.shiftKey
-              ? rememberUnitClick(target.id, now, view.selected)
+              ? rememberUnitClick(target.id, now, view.selectionVersion)
               : null;
         }
         sound("order");
       } else {
-        view.selected = [];
+        setSelection([]);
       }
       return;
     }
