@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openMoreOrders } from "./menu-helpers";
 import type * as Session from "../../apps/web/src/game/session";
 
 // Camouflage (#321): the V key and the button hide selected Sentinels, the
@@ -83,6 +84,7 @@ test("V and the Camouflage button hide selected Sentinels and show the stock", a
 
   // Paused: visible with the stock, but disabled with the reason.
   await prepare(page, 2, [first!.id]);
+  await openMoreOrders(page);
   await expect(button).toBeVisible();
   await expect(button.locator("kbd")).toHaveText("V");
   await expect(count).toHaveText("×2");

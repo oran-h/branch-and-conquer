@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { selectBattlefield } from "./menu-helpers";
+import { openResultDetails, selectBattlefield } from "./menu-helpers";
 import { TWO_RESTART_BUDGET } from "./keyboard-match";
 import type { Point } from "../../packages/shared/src";
 import {
@@ -542,6 +542,7 @@ test("keeps tutorial-origin results out of personal bests; a fresh skirmish reco
       window.__BAC__!.advance(5);
     });
     await expect(page.locator("#result-screen")).toBeVisible();
+    await openResultDetails(page);
   };
   const finishTutorial = () =>
     page.evaluate(async () => {

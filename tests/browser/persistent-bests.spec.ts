@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openResultDetails } from "./menu-helpers";
 
 // #779: a personal best and "Matches played" outlive the list of the newest
 // 20 matches, and a ruleset whose totals were dropped never reads as
@@ -33,6 +34,7 @@ async function victory(page: Page, ticks: number) {
   const end = await page.evaluate(() => window.__BAC__!.advance(1));
   expect(end.outcome).toBe("blue");
   await expect(page.locator("#result-screen")).toBeVisible();
+  await openResultDetails(page);
   return page.evaluate(() => window.__BAC__!.snapshot().state.tick);
 }
 

@@ -1,4 +1,5 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { openMoreOrders } from "./menu-helpers";
 
 async function tilePoint(page: Page, x: number, y: number, reference: number) {
   return page.evaluate(
@@ -153,6 +154,7 @@ test("native squad ambush targeting, hold, cancel, movement, saved trigger and r
   await capture(page, info, "ambush-continued.png");
   await sessionAction(page, "save");
   await resume(page);
+  await openMoreOrders(page);
   await page.locator("#cancel-ambush").click();
   await pause(page);
   await advance(page, 1);

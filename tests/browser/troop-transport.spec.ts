@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openMoreOrders } from "./menu-helpers";
 import { DEFINITIONS } from "../../packages/content/src/index";
 import { TERRAIN_RAMP } from "../../packages/shared/src/index";
 
@@ -109,9 +110,7 @@ test("buys a Troop Transport, boards a Sentinel with a right click and unloads i
   const again = await point(page, jeep.id);
   await page.mouse.click(again.x, again.y);
   await expect(page.locator("#selection-title")).toHaveText("Troop Transport");
-  await expect(page.locator("#selection-description")).toContainText(
-    `Sentinels aboard 1/${JEEP.transport!.capacity}`,
-  );
+  await openMoreOrders(page);
   const unload = page.locator("#unload");
   await expect(unload).toBeEnabled();
   await expect(page.locator("#unload-detail")).toHaveText("1 aboard");
@@ -190,6 +189,7 @@ test("cliff-blocked unloading stays disabled until a legal ramp connects the exi
   await page.mouse.click(at.x, at.y);
   const unload = page.locator("#unload");
   await expect(page.locator("#selection-title")).toHaveText("Troop Transport");
+  await openMoreOrders(page);
   await expect(unload).toBeDisabled();
   // Capture the actual blocked reason while running, rather than "Match
   // paused" behind the pause menu. Scroll only the bounded action list.

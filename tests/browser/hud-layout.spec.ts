@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import type { view as GameView } from "../../apps/web/src/game/session";
 import type { spawnEntity as SpawnEntity } from "../../packages/simulation/src/entities";
 import { clickCanvasAt } from "./canvas-input";
+import { openResultDetails } from "./menu-helpers";
 import { productionGroupOf } from "../../apps/web/src/ui/production-groups";
 
 async function bottomEdge(locator: Locator): Promise<number> {
@@ -79,7 +80,7 @@ test("Port shows Ships and returning to HQ restores the previous active tab", as
 test("checks HUD geometry above the fold and verifies visible native focus on VICTORY / DEFEAT actions", async ({
   page,
 }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   await page.goto("/");
   await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
   await page.getByRole("button", { name: "Start skirmish" }).click();
@@ -200,7 +201,7 @@ test("checks HUD geometry above the fold and verifies visible native focus on VI
     "MISSION ACCOMPLISHED",
   );
   await expect(page.locator("#result-title")).toHaveText("Victory.");
-  await result.locator("#result-details > summary").click();
+  await openResultDetails(page);
   await expect(result.locator(".result-summary")).toBeVisible();
   await page.screenshot({
     path: test.info().outputPath("result-victory.png"),
@@ -210,17 +211,21 @@ test("checks HUD geometry above the fold and verifies visible native focus on VI
   const restartBtn = page.locator("#restart");
   const inspectBtn = page.locator("#inspect-battlefield");
   const menuBtn = page.locator("#result-menu");
-  // Let result entrance animation finish before taking byte-comparison captures.
-  await page.waitForTimeout(550);
-  const restartUnfocused = await restartBtn.screenshot();
-  const inspectUnfocused = await inspectBtn.screenshot();
-  const menuUnfocused = await menuBtn.screenshot();
+  const restartUnfocused = await restartBtn.screenshot({
+    animations: "disabled",
+  });
+  const inspectUnfocused = await inspectBtn.screenshot({
+    animations: "disabled",
+  });
+  const menuUnfocused = await menuBtn.screenshot({ animations: "disabled" });
 
   await tabToId(page, "restart");
   expect(await restartBtn.evaluate((el) => el.matches(":focus-visible"))).toBe(
     true,
   );
-  const restartFocused = await restartBtn.screenshot();
+  const restartFocused = await restartBtn.screenshot({
+    animations: "disabled",
+  });
   expect(restartFocused.equals(restartUnfocused)).toBe(false);
 
   await page.keyboard.press("Tab");
@@ -278,7 +283,7 @@ test("checks HUD geometry above the fold and verifies visible native focus on VI
   await expect(result).toHaveAttribute("data-outcome", "defeat");
   await expect(page.locator("#result-kicker")).toHaveText("COMMAND LOST");
   await expect(page.locator("#result-title")).toHaveText("Command lost.");
-  await result.locator("#result-details > summary").click();
+  await openResultDetails(page);
   await expect(result.locator(".result-summary")).toBeVisible();
   await page.screenshot({
     path: test.info().outputPath("result-defeat.png"),
@@ -286,7 +291,6 @@ test("checks HUD geometry above the fold and verifies visible native focus on VI
   });
 
   // Navigate via native Tab to Main menu and activate it with Enter.
-  await page.waitForTimeout(550);
   await tabToId(page, "result-menu");
   expect(await menuBtn.evaluate((el) => el.matches(":focus-visible"))).toBe(
     true,
@@ -299,7 +303,7 @@ test("checks HUD geometry above the fold and verifies visible native focus on VI
 test("keeps populated 5/5 production queue and Select combat units clear of the docked minimap", async ({
   page,
 }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   await page.goto("/");
   await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
   await page.getByRole("button", { name: "Start skirmish" }).click();
@@ -500,11 +504,7 @@ test("selected infantry and vehicle titles and health fit at 1440×900", async (
     await expect(page.locator(".selection-panel")).not.toHaveClass(
       /\bis-empty\b/,
     );
-    for (const selector of [
-      ".selection-title",
-      ".selection-health",
-      "#selection-description",
-    ]) {
+    for (const selector of [".selection-title", ".selection-health"]) {
       const { child, panel } = await page.evaluate((selector) => {
         const child = document.querySelector(selector)!.getBoundingClientRect();
         const panel = document

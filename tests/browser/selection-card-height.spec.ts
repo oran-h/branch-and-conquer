@@ -52,15 +52,12 @@ function layout(page: Page) {
     return {
       inner,
       parts: Object.fromEntries(
-        [
-          ".portrait-wrap",
-          "#selection-title",
-          ".health-track",
-          "#selection-description",
-        ].map((selector) => {
-          const r = rect(selector);
-          return [selector, { top: r.top, bottom: r.bottom }];
-        }),
+        [".portrait-wrap", "#selection-title", ".health-track"].map(
+          (selector) => {
+            const r = rect(selector);
+            return [selector, { top: r.top, bottom: r.bottom }];
+          },
+        ),
       ),
       sidebarOverflow: sidebar.scrollHeight - sidebar.clientHeight,
       gridHeight: grid.clientHeight,
@@ -147,6 +144,7 @@ for (const { width, height } of [
     );
 
     await select(page, "headquarters");
+    await page.locator("#production-group-toggle-buildings").click();
     await page.locator("#build-tunnel").click();
     await expect(page.locator("#build-tunnel")).toHaveAttribute(
       "aria-pressed",

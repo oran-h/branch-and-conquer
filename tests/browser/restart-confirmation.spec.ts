@@ -10,6 +10,7 @@ import {
   ui,
   viewFlags,
 } from "./keyboard-match";
+import { clickMenuUtility } from "./menu-helpers";
 
 /**
  * The pause banner's Restart skirmish needs a second, deliberate activation
@@ -458,7 +459,7 @@ test("armed tutorial pause does not offer Restart Nuke, Lava or Tsunami", async 
   page,
 }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Learn to play" }).click();
+  await clickMenuUtility(page, "help", "start-tutorial");
   await page.keyboard.press("Space");
   await expect(banner(page)).toBeVisible();
   await restart(page).click();
