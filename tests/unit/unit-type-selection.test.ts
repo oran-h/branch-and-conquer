@@ -177,4 +177,22 @@ describe("mixed unit type selection", () => {
     expect(filter.filtering).toBe(true);
     expect(filter.restore([hq], [])).toEqual([hq.id]);
   });
+
+  it("clears stored selection on reset even after total loss of the filtered kind", () => {
+    const { mixed, ids } = squad();
+    const filter = new UnitTypeSelection();
+    filter.filter("tank", mixed, ids);
+
+    const survivors = mixed.filter(({ id }) => id !== ids[1]);
+    filter.sync(survivors, []);
+    expect(filter.filtering).toBe(true);
+
+    filter.reset();
+
+    const fresh = createGame();
+    filter.sync(fresh.entities, []);
+    expect(filter.filtering).toBe(false);
+    expect(filter.selectedKind).toBeNull();
+    expect(filter.restore(fresh.entities, [])).toBeNull();
+  });
 });

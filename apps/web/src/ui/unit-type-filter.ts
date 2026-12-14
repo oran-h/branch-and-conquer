@@ -4,7 +4,13 @@ import { UnitTypeSelection } from "../input/unit-type-selection";
 import { $, escapeHtml } from "./dom";
 
 const selection = new UnitTypeSelection();
-let lastGroupSignature = "";
+let lastGroupSignature: string | null = null;
+
+/** Clears active type-filter state on match reset, replay, or Escape. */
+export function resetUnitTypeFilter(): void {
+  selection.reset();
+  lastGroupSignature = null;
+}
 
 export function updateUnitTypeFilter(): void {
   const element = $("unit-type-filter");
@@ -17,7 +23,8 @@ export function updateUnitTypeFilter(): void {
   element.hidden =
     (groups.length < 2 && !selection.filtering) ||
     !view.started ||
-    view.state.outcome !== "playing";
+    view.state.outcome !== "playing" ||
+    !!view.replay;
   if (element.hidden) return;
 
   const signature = groups
@@ -51,7 +58,13 @@ export function bindUnitTypeFilter(): void {
     const button = (event.target as Element).closest<HTMLButtonElement>(
       "button",
     );
-    if (!button || !view.started || view.state.outcome !== "playing") return;
+    if (
+      !button ||
+      !view.started ||
+      view.state.outcome !== "playing" ||
+      view.replay
+    )
+      return;
     const next = button.dataset.restoreSelection
       ? selection.restore(
           view.state.entities,

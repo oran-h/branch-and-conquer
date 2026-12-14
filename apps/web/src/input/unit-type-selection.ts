@@ -47,7 +47,8 @@ export class UnitTypeSelection {
     );
   }
 
-  private reset(): void {
+  /** Clears any active filter and stored original squad selection. */
+  reset(): void {
     this.originalIds = null;
     this.appliedIds = [];
     this.activeKind = null;

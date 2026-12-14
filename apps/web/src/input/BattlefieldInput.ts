@@ -90,6 +90,7 @@ import {
   targetingIronCurtain,
 } from "./iron-curtain";
 import { useCamouflage } from "../ui/camouflage-button";
+import { resetUnitTypeFilter } from "../ui/unit-type-filter";
 import {
   assignControlGroup,
   controlGroupSlot,
@@ -460,6 +461,7 @@ export class BattlefieldInput {
       // one-unit control group). Escape ends the gesture explicitly.
       this.lastUnitClick = null;
       this.unitSwitcher.reset();
+      resetUnitTypeFilter();
     });
     this.scene.input.keyboard!.on("keydown", (event: KeyboardEvent) =>
       this.controlGroupKey(event),
