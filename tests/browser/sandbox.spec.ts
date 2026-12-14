@@ -63,7 +63,7 @@ test("Sandbox starts from the menu and its panel changes the opponent, credits a
   expect(begun.mode).toBe("sandbox");
   expect(begun.sandbox!.opponent).toBe("passive");
   await page.screenshot({
-    path: `output/playwright/sandbox-start-${info.project.name}.png`,
+    path: info.outputPath(`sandbox-start-${info.project.name}.png`),
   });
 
   await page.locator("#sandbox-opponent-hard").click();
@@ -88,7 +88,7 @@ test("Sandbox starts from the menu and its panel changes the opponent, credits a
   expect(changed.explored[0].every((tile) => tile === 1)).toBe(true);
   await page.locator("#sandbox-opponent-passive").click();
   await page.screenshot({
-    path: `output/playwright/sandbox-changed-${info.project.name}.png`,
+    path: info.outputPath(`sandbox-changed-${info.project.name}.png`),
   });
 
   // The practice match is never stored as a save, record or replay.

@@ -1,5 +1,4 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
-import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import {
   aircraftColumn,
@@ -238,7 +237,6 @@ async function crop(
   name: string,
   around: ScreenPoint,
 ) {
-  await mkdir("output/playwright", { recursive: true });
   // Keep the pause banner out of the captured picture.
   await page.addStyleTag({ content: "#paused-banner{visibility:hidden}" });
   const size = page.viewportSize()!;
@@ -247,7 +245,9 @@ async function crop(
   const x = Math.max(0, Math.min(size.width - width, around.x - width / 2));
   const y = Math.max(0, Math.min(size.height - height, around.y - height / 2));
   await page.screenshot({
-    path: `output/playwright/iron-dome-staged-${name}-${testInfo.project.name}.png`,
+    path: testInfo.outputPath(
+      `iron-dome-staged-${name}-${testInfo.project.name}.png`,
+    ),
     clip: { x, y, width, height },
   });
 }

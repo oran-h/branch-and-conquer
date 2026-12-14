@@ -1,5 +1,4 @@
 import { expect, test, type Page } from "@playwright/test";
-import { mkdir } from "node:fs/promises";
 import { exploreBattlefield } from "./fog";
 
 type Entity = {
@@ -159,9 +158,8 @@ test("produces a Machine Gunner that holds fire while setting up, then fires", a
   // of the centre of the view.
   await page.getByRole("button", { name: /^Resume/ }).click();
   await look(page, { x: gunner.x + 2500, y: gunner.y - 1500 });
-  await mkdir("output/playwright", { recursive: true });
   await page.screenshot({
-    path: `output/playwright/machine-gunner-${testInfo.project.name}.png`,
+    path: testInfo.outputPath(`machine-gunner-${testInfo.project.name}.png`),
   });
   expect(errors).toEqual([]);
 });

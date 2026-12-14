@@ -60,7 +60,7 @@ test("craters and wrecks appear only on explored ground, under units, and cannot
   });
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());
   await page.screenshot({
-    path: `output/playwright/scenery-normal-${info.project.name}.png`,
+    path: info.outputPath(`scenery-normal-${info.project.name}.png`),
   });
 
   // Clicking a wreck selects nothing: it is ground, not a piece.
@@ -77,7 +77,7 @@ test("craters and wrecks appear only on explored ground, under units, and cannot
   await page.getByRole("button", { name: "Fit map" }).click();
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());
   await page.screenshot({
-    path: `output/playwright/scenery-overview-${info.project.name}.png`,
+    path: info.outputPath(`scenery-overview-${info.project.name}.png`),
   });
   expect(errors).toEqual([]);
 });
