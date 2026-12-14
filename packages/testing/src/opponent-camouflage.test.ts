@@ -62,12 +62,15 @@ const match = (battlefield: BattlefieldId, difficulty: Difficulty) =>
   createGame(2026, battlefield, "skirmish", difficulty);
 
 describe("the opponent's camouflage in a match (#600)", () => {
-  it("is Hard only: on Verdant Divide Hard gathers and spends it, Normal never does", () => {
+  it("gathers and spends camouflage on Hard on Verdant Divide", () => {
     expect(DIFFICULTY_PROFILES.hard.useCamouflage).toBe(true);
-    expect(DIFFICULTY_PROFILES.normal.useCamouflage).toBe(false);
     const hard = play(match("verdant-divide", "hard"), 1, 3000);
     expect(hard.peak).toBeGreaterThan(0);
     expect(hard.commands.some((c) => c.type === "camouflage")).toBe(true);
+  });
+
+  it("never gathers or spends camouflage on Normal on Verdant Divide", () => {
+    expect(DIFFICULTY_PROFILES.normal.useCamouflage).toBe(false);
     const normal = match("verdant-divide", "normal");
     const played = play(normal, 1, 3000);
     expect(played.peak).toBe(0);

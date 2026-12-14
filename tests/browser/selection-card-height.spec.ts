@@ -415,3 +415,76 @@ for (const { width, height } of [
       "Your forces",
     );
   });
+
+for (const { width, height } of [
+  { width: 1366, height: 768 },
+  { width: 1280, height: 720 },
+  { width: 1536, height: 730 },
+  { width: 1440, height: 900 },
+  { width: 1920, height: 1080 },
+])
+  test(`keeps the collapsed production tabs reachable under a full More orders tray at ${width}×${height} (#942)`, async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== "desktop", "Sizes are set by the test");
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
+    await page.getByRole("button", { name: /^Start skirmish/ }).click();
+    await page.waitForFunction(
+      () =>
+        window.__BAC__!.viewDrawn() &&
+        window.__BAC__!.snapshot().state.tick > 2,
+    );
+
+    // A single Sentinel has the longest tray: Mine, Camouflage, Dig, Fill,
+    // Sell and Ambush on top of Stop, Hold and Deploy Line.
+    await select(page, "soldier");
+    await page.locator("#more-orders-toggle").click();
+    await expect(page.locator("#dig-trench")).toBeVisible();
+
+    const check = await page.evaluate(() => {
+      const sidebar = document.querySelector<HTMLElement>(".sidebar")!;
+      const panel = document.querySelector<HTMLElement>(".production-panel")!;
+      const grid = document.querySelector<HTMLElement>(".more-orders-grid")!;
+      const toggles = [
+        ...document.querySelectorAll<HTMLElement>(".production-group-toggle"),
+      ].filter((toggle) => toggle.offsetParent !== null);
+      const unobscured = toggles.every((toggle) => {
+        const box = toggle.getBoundingClientRect();
+        const hit = document.elementFromPoint(
+          box.left + box.width / 2,
+          box.top + box.height / 2,
+        );
+        return hit !== null && toggle.contains(hit);
+      });
+      const panelBottom = panel.getBoundingClientRect().bottom;
+      return {
+        tabs: toggles.length,
+        unobscured,
+        insidePanel: toggles.every(
+          (toggle) =>
+            toggle.getBoundingClientRect().bottom <= panelBottom + 0.5,
+        ),
+        gridScroll: grid.scrollHeight - grid.clientHeight,
+        sidebarOverflow: sidebar.scrollHeight - sidebar.clientHeight,
+      };
+    });
+    await page.screenshot({
+      path: info.outputPath(`more-orders-tabs-single-${width}x${height}.png`),
+      animations: "disabled",
+    });
+    expect(check.tabs).toBeGreaterThan(0);
+    expect(check.unobscured, "every tab can be clicked").toBe(true);
+    expect(check.insidePanel, "tabs sit inside the production panel").toBe(
+      true,
+    );
+    expect(check.gridScroll, "tray has no inner scrollbar").toBeLessThanOrEqual(
+      1,
+    );
+    expect(
+      check.sidebarOverflow,
+      "sidebar does not scroll",
+    ).toBeLessThanOrEqual(0);
+  });

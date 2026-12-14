@@ -3,44 +3,73 @@ import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 
 /**
- * Long-lived caching for content-hashed assets (#809). Cloudflare Workers
- * static assets apply `apps/web/public/_headers`, which Vite copies into the
- * build output unchanged.
+ * Long-lived caching for content-hashed assets (#809) and global security
+ * headers in root `vercel.json`.
  */
-const publicDir = fileURLToPath(
-  new URL("../../apps/web/public/", import.meta.url),
-);
+const rootDir = fileURLToPath(new URL("../../", import.meta.url));
+const publicDir = `${rootDir}apps/web/public/`;
 
-/** `_headers` rules: a path pattern followed by indented `Name: value` lines. */
-function rules(text: string): Map<string, Map<string, string>> {
-  const parsed = new Map<string, Map<string, string>>();
-  let current: Map<string, string> | null = null;
-  for (const line of text.split("\n")) {
-    if (!line.trim() || line.trimStart().startsWith("#")) continue;
-    if (!/^\s/.test(line)) {
-      current = new Map();
-      parsed.set(line.trim(), current);
-      continue;
-    }
-    const at = line.indexOf(":");
-    expect(current, `header outside a rule: ${line}`).not.toBeNull();
-    current!.set(
-      line.slice(0, at).trim().toLowerCase(),
-      line.slice(at + 1).trim(),
-    );
-  }
-  return parsed;
+type HeaderRule = {
+  source?: string;
+  headers?: Array<{ key?: string; value?: string }>;
+};
+
+function readVercelRules(): HeaderRule[] {
+  const vercelJson = JSON.parse(
+    readFileSync(`${rootDir}vercel.json`, "utf8"),
+  ) as {
+    headers?: HeaderRule[];
+  };
+  return vercelJson.headers ?? [];
 }
 
 test("only the content-hashed /assets/ files are cached long-term", () => {
-  const parsed = rules(readFileSync(`${publicDir}_headers`, "utf8"));
-  // Exactly one rule, so index.html, build-info.json and the unhashed public
-  // files keep the default revalidating headers and new builds are seen.
-  expect([...parsed.keys()]).toEqual(["/assets/*"]);
-  const cache = parsed.get("/assets/*")!.get("cache-control") ?? "";
-  expect(cache.split(/,\s*/).sort()).toEqual(
+  const rules = readVercelRules();
+  const cacheRules = rules.filter((rule) =>
+    (rule.headers ?? []).some(
+      (header) => header.key?.toLowerCase() === "cache-control",
+    ),
+  );
+  expect(cacheRules.map((rule) => rule.source)).toEqual(["/assets/(.*)"]);
+  const cacheHeader = (cacheRules[0]?.headers ?? []).find(
+    (header) => header.key?.toLowerCase() === "cache-control",
+  );
+  expect((cacheHeader?.value ?? "").split(/,\s*/).sort()).toEqual(
     ["immutable", "max-age=31536000", "public"].sort(),
   );
+  expect(existsSync(`${publicDir}_headers`)).toBe(false);
+});
+
+test("all routes send Baseline CSP and security headers without unsafe directives", () => {
+  const rules = readVercelRules();
+  expect(rules.map((rule) => rule.source)).toEqual(["/assets/(.*)", "/(.*)"]);
+  const globalHeaders = new Map(
+    (rules[1]?.headers ?? []).map((h) => [
+      String(h.key ?? "").toLowerCase(),
+      String(h.value ?? ""),
+    ]),
+  );
+  expect(globalHeaders.has("cache-control")).toBe(false);
+  expect(globalHeaders.get("x-content-type-options")).toBe("nosniff");
+  expect(globalHeaders.get("x-frame-options")).toBe("DENY");
+  expect(globalHeaders.get("referrer-policy")).toBe(
+    "strict-origin-when-cross-origin",
+  );
+  expect(globalHeaders.get("permissions-policy")).toContain("camera=()");
+
+  const csp = globalHeaders.get("content-security-policy") ?? "";
+  for (const directive of [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self'",
+    "font-src 'self'",
+    "object-src 'none'",
+    "frame-ancestors 'none'",
+  ]) {
+    expect(csp).toContain(directive);
+  }
+  // Disallow any 'unsafe-*' CSP directive (inline styles/scripts or dynamic evaluation).
+  expect(csp).not.toContain("'unsafe-");
 });
 
 test("nothing unhashed can land under /assets/", () => {
@@ -49,10 +78,7 @@ test("nothing unhashed can land under /assets/", () => {
   expect(existsSync(`${publicDir}assets`)).toBe(false);
   // Vite's default output names carry a content hash; an override in the web
   // app's config could drop it.
-  const config = readFileSync(
-    fileURLToPath(new URL("../../apps/web/vite.config.ts", import.meta.url)),
-    "utf8",
-  );
+  const config = readFileSync(`${rootDir}apps/web/vite.config.ts`, "utf8");
   for (const option of ["assetFileNames", "entryFileNames", "chunkFileNames"])
     expect(config).not.toContain(option);
 });

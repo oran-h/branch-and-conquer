@@ -32,7 +32,7 @@ export function updateDefense(
   );
   if (!target) {
     const shell = nearestEnemyGarrison(state, building, weapon.range);
-    if (shell) attackGarrison(state, building, shell, observer);
+    if (shell) attackGarrison(state, building, shell, observer, "fire");
     return;
   }
   if (

@@ -34,7 +34,9 @@ export const SAVE_FORMAT = 1;
  * `rulesFingerprint()` content data; keep UI fixes, compatible bug fixes, and
  * narrow explicit migrations (`savedRulesMatch`, `restore`) compatible.
  */
-export const SAVE_BEHAVIOR_VERSION = 1;
+// #843 changes where idle combat units end a retaliation; #343 runs
+// same-tick combat simultaneously across a deferred fire phase before moving.
+export const SAVE_BEHAVIOR_VERSION = 3;
 /** Longest accepted slot text, in characters (browser quotas are about 5M). */
 export const MAX_SAVE_CHARS = 3_000_000;
 /**

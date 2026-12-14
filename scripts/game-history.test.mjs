@@ -26,6 +26,15 @@ test("archive refuses mismatched or preview evidence", () => {
   );
 });
 
+test("accepts captures from the live Vercel site and the legacy Cloudflare site", () => {
+  const vercel = {
+    ...capture,
+    productionUrl: "https://branch-and-conquer.vercel.app/",
+  };
+  assert.equal(addCapture([], vercel, image).length, 1);
+  assert.equal(addCapture([], capture, image).length, 1);
+});
+
 test("duplicate builds retain original evidence and new builds are ordered", () => {
   const first = addCapture([], capture, image);
   assert.equal(
@@ -57,6 +66,9 @@ test("all versions have reachable gallery pages and source/evidence links", () =
   assert.match(files.get("gallery-3.md"), /README.md/);
   const pages = [...files.entries()].filter(([path]) => path.endsWith(".md"));
   assert.equal(pages.length, 3);
+  assert.deepEqual(JSON.parse(files.get("vercel.json")), {
+    git: { deploymentEnabled: { "game-history": false } },
+  });
   for (const entry of entries) {
     const matches = pages.filter(([, text]) =>
       text.includes(`images/${entry.revision}.jpg`),

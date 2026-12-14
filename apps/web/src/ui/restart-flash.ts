@@ -98,7 +98,7 @@ function completeFadeIn(runId: number, overlay: HTMLElement): void {
   beginFadeOut(runId, overlay);
 }
 
-/** Restart only after compositor reports a visible opacity sample (dk8827 P2). */
+/** Restart only after compositor reports a visible opacity sample. */
 function finishFadeInAfterVisible(runId: number, overlay: HTMLElement): void {
   if (!pending || pending.id !== runId || pending.fadeInDone) return;
   const deadline = performance.now() + 2_000;

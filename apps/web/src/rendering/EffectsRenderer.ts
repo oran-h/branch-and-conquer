@@ -33,7 +33,6 @@ import {
   isHiddenTarget,
 } from "./combat-vfx";
 import { TEAM_SHOT } from "./team-shot";
-import { SPLASH } from "@bac/content";
 
 const SHOT_LIFETIME = 8;
 /** Ticks a rifle tracer stays on screen (#493): long enough to follow. */
@@ -370,7 +369,7 @@ export class EffectsRenderer {
             { x: fromX, y: fromY },
             { x, y },
             age,
-            (SPLASH[shooter]?.radius ?? 0) * scale,
+            (DEFINITIONS[shooter]?.splash?.radius ?? 0) * scale,
             event.owner,
             reduced,
           );

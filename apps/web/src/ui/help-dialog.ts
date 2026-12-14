@@ -165,7 +165,7 @@ export function helpDialog(): string {
       <dt>Headquarters + right click</dt><dd>Set the rally point where new combat units gather</dd>
       <dt>Infantry rally / Vehicle rally</dt><dd>With the headquarters selected, click a button, then explored ground or the minimap: new infantry, or new Tanks, Artillery and Flak Trucks, gather there instead of at the rally point. Clear sends them back to it. Aircraft keep the rally point. Escape or right click cancels</dd>
       <dt>E, then click</dt><dd>Attack move: advance and engage enemies en route</dd>
-      <dt>Patrol, then click</dt><dd>Combat units repeat a route from their starting tile. In a group, units already on the destination hold position. Combat takes priority, so Artillery can stay put while it has a target. Stop or give a new order to end the patrol. An obstructed endpoint ends a ground unit's patrol; an Attack Helicopter patrols over anything.</dd>
+      <dt>P or Patrol, then click</dt><dd>Combat units repeat a route from their starting tile. In a group, units already on the destination hold position. Combat takes priority, so Artillery can stay put while it has a target. Stop or give a new order to end the patrol. An obstructed endpoint ends a ground unit's patrol; an Attack Helicopter patrols over anything.</dd>
       <dt>X</dt><dd>Stop selected units</dd>
       <dt>Fall back</dt><dd>Order selected ground combat units to move toward your headquarters. Each gets its own reachable destination up to eight tiles away. Units without an open destination keep their current orders. Units can still queue up in narrow passages.</dd>
       <dt>Shift + X</dt><dd>Hold position: selected combat units stay anchored and fire only at enemies within range without chasing</dd>
@@ -175,7 +175,7 @@ export function helpDialog(): string {
       <dt>1–9 twice quickly</dt><dd>Select a control group and centre the camera on it (B goes back); double-clicking its button in the group bar does the same</dd>
       <dt>WASD / arrows</dt><dd>Pan the camera</dd>
       <dt>Middle drag / Alt + drag / Pan mode</dt><dd>Drag the battlefield to pan the camera; on a trackpad, hold Alt (Option on a Mac) and drag, or toggle the hand button in the camera controls to drag with the left button (Esc exits). It never selects or orders anything</dd>
-      <dt>Click / drag minimap</dt><dd>Move the camera across the battlefield. While Attack move or Patrol is armed, a click sets its destination instead</dd>
+      <dt>Click / drag minimap</dt><dd>Move the camera across the battlefield. While Attack move (E) or Patrol (P) is armed, a click sets its destination instead</dd>
       <dt>Double-click minimap</dt><dd>Move the camera there and zoom in to a close-up (never zooms out)</dd>
       ${tacticalFlagsManualEntry()}
       <dt>Right click minimap</dt><dd>Order selected units (or set rally point) without moving the camera</dd>
@@ -191,7 +191,7 @@ export function helpDialog(): string {
       </dl>
     </section>
     <p>Your harvester collects crystals automatically and delivers them to the nearest reachable friendly headquarters or completed Refinery. Spend credits on more harvesters and troops; every unit you can train is listed above. Tanks cost more and take longer to build, but hit far harder. Rifles deal only half damage to a Tank’s heavy armor, while cannons deal extra; the Almanac lists each piece’s weapon and armor.</p>
-    <p>Production is available from the command panel. The computer uses the same economy and unit rules. Destroy its headquarters to win.</p><p><strong>Survival</strong> (main menu): red has only its headquarters and no harvester. After one minute to build up, a wave arrives every minute: red is credited exactly that wave's price and produces it through the normal rules, then sends it at your headquarters. The top bar counts down to the next wave. Survive all three waves to win; in Survival the red headquarters cannot be destroyed.</p><p>Attach the diagnostic JSON to a bug report when useful. It contains game state, recent orders, and browser information. Review it before sharing.</p>
+    <p>Production is available from the command panel. The computer uses the same economy and unit rules. Destroy its headquarters to win.</p><p><strong>Survival</strong> (main menu): red has only its headquarters and no harvester. After one minute to build up, a wave arrives every minute: red is credited exactly that wave's price and produces it through the normal rules, then sends it at your headquarters. The top bar counts down to the next wave; in the last 30 seconds it also names the wave's broad approach (for example "· North-east approach") and the minimap shows a matching arrow where the waves set out. That is the direction of travel from the map layout, not a promised route. Survive all three waves to win; in Survival the red headquarters cannot be destroyed.</p><p>Attach the diagnostic JSON to a bug report when useful. It contains game state, recent orders, and browser information. Review it before sharing.</p>
   </dialog>`;
 }
 

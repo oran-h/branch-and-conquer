@@ -114,6 +114,20 @@ export function nearestWalkable(
   mirrored = false,
 ): Point | null {
   const { domain, mover } = resolveTarget(target);
+  return nearestWalkableWith(
+    state,
+    (nx, ny) => canStand(state, domain, nx, ny, mover),
+    point,
+    mirrored,
+  );
+}
+
+function nearestWalkableWith(
+  state: GameState,
+  passable: Passable,
+  point: Point,
+  mirrored: boolean,
+): Point | null {
   const flip = mirrored ? -1 : 1;
   const x = Math.max(
     0,
@@ -136,10 +150,7 @@ export function nearestWalkable(
         const dx = flip * sx,
           dy = flip * sy;
         const distSq = dx * dx + dy * dy;
-        if (
-          distSq < bestDistSq &&
-          canStand(state, domain, x + dx, y + dy, mover)
-        ) {
+        if (distSq < bestDistSq && passable(x + dx, y + dy)) {
           bestDistSq = distSq;
           best = tileCenter(x + dx, y + dy);
         }
@@ -180,19 +191,26 @@ const directions = [
 ] as const;
 
 /** Reusable scratch buffers, so a search allocates nothing per call (#137). */
+const MAX_STAMP = 0xffff_ffff;
 let scratchLen = 0;
-let blockedBuf = new Uint8Array(0);
+let blockedStamp = 0;
+let searchStamp = 0;
+let blockedBuf = new Uint32Array(0);
 let parentsBuf = new Int32Array(0);
 let costBuf = new Int32Array(0);
-let closedBuf = new Uint8Array(0);
+let visitStampBuf = new Uint32Array(0);
+let closedStampBuf = new Uint32Array(0);
 
 function ensureScratch(len: number) {
   if (len <= scratchLen) return;
   scratchLen = len;
-  blockedBuf = new Uint8Array(len);
+  blockedBuf = new Uint32Array(len);
   parentsBuf = new Int32Array(len);
   costBuf = new Int32Array(len);
-  closedBuf = new Uint8Array(len);
+  visitStampBuf = new Uint32Array(len);
+  closedStampBuf = new Uint32Array(len);
+  blockedStamp = 0;
+  searchStamp = 0;
 }
 
 /**
@@ -234,8 +252,23 @@ class OpenTiles {
     );
   }
   private swap(i: number, j: number): void {
-    for (const list of [this.f, this.h, this.tile])
-      [list[i], list[j]] = [list[j]!, list[i]!];
+    const f = this.f,
+      h = this.h,
+      tile = this.tile;
+    const fi = f[i]!,
+      hi = h[i]!,
+      ti = tile[i]!;
+    f[i] = f[j]!;
+    h[i] = h[j]!;
+    tile[i] = tile[j]!;
+    f[j] = fi;
+    h[j] = hi;
+    tile[j] = ti;
+  }
+  reset(): void {
+    this.f.length = 0;
+    this.h.length = 0;
+    this.tile.length = 0;
   }
   push(f: number, h: number, tile: number): void {
     this.f.push(f);
@@ -318,7 +351,12 @@ function pathToPoint(
   target: Domain | Pick<Entity, "kind" | "owner">,
 ): Point[] {
   const { domain } = resolveTarget(target);
-  const goal = nearestWalkable(state, destination, target, mirroredFor(from));
+  const goal = nearestWalkableWith(
+    state,
+    passable,
+    destination,
+    mirroredFor(from),
+  );
   if (!goal) return [];
   const { width } = state.map;
   const endX = Math.floor(goal.x / TILE),
@@ -419,9 +457,15 @@ function obstacleGrid(
   const { width, height, terrain } = state.map;
   const total = width * height;
   ensureScratch(total);
-  // Building footprints, marked once: the same tiles `walkable` refuses.
+  if (blockedStamp >= MAX_STAMP) {
+    blockedBuf.fill(0);
+    blockedStamp = 1;
+  } else {
+    blockedStamp++;
+  }
+  const stamp = blockedStamp;
+  // Building footprints, marked once with a monotonic stamp: the same tiles `walkable` refuses.
   const blocked = blockedBuf;
-  blocked.fill(0, 0, total);
   for (const entity of state.entities) {
     if (!isBuilding(entity)) continue;
     const { tileX, tileY } = tileOf(entity);
@@ -436,7 +480,7 @@ function obstacleGrid(
         bx <= Math.min(width - 1, tileX + half);
         bx++
       )
-        blocked[by * width + bx] = 1;
+        blocked[by * width + bx] = stamp;
   }
   for (const building of state.garrisons ?? []) {
     if (building.health <= 0) continue;
@@ -444,14 +488,14 @@ function obstacleGrid(
       y = Math.floor(building.y / TILE);
     for (let dy = -GARRISON.halfTiles; dy <= GARRISON.halfTiles; dy++)
       for (let dx = -GARRISON.halfTiles; dx <= GARRISON.halfTiles; dx++)
-        blocked[(y + dy) * width + x + dx] = 1;
+        blocked[(y + dy) * width + x + dx] = stamp;
   }
   for (const trench of state.trenches) {
     if (
       domain !== "water" &&
       (!mover || !canEnterTrench(state, mover, trench.tileX, trench.tileY))
     )
-      blocked[trench.tileY * width + trench.tileX] = 1;
+      blocked[trench.tileY * width + trench.tileX] = stamp;
   }
   // Deposits with crystals left, as `canStand` refuses them (#288).
   if (domain !== "water")
@@ -459,18 +503,24 @@ function obstacleGrid(
       if (deposit.amount <= 0) continue;
       const { tileX, tileY } = tileOf(deposit);
       if (tileX >= 0 && tileY >= 0 && tileX < width && tileY < height)
-        blocked[tileY * width + tileX] = 1;
+        blocked[tileY * width + tileX] = stamp;
     }
   return (x: number, y: number): boolean => {
     if (x < 0 || y < 0 || x >= width || y >= height) return false;
     const i = y * width + x;
-    if (blocked[i] !== 0) return false;
+    if (blocked[i] === stamp) return false;
     if (state.pontoons?.length && activePontoonAt(state, x, y)) {
       return domain !== "water";
     }
     return enterable(terrain[i], domain);
   };
 }
+
+const openPool: [OpenTiles, OpenTiles] = [
+  new OpenTiles(false),
+  new OpenTiles(true),
+];
+const openPoolActive: [boolean, boolean] = [false, false];
 
 function searchPath(
   state: GameState,
@@ -493,73 +543,100 @@ function searchPath(
     return best;
   };
   const total = width * height;
-  const cost = costBuf.fill(-1, 0, total);
-  const parents = parentsBuf.fill(-1, 0, total);
-  const done = closedBuf.fill(0, 0, total);
-  const mirrored = mirroredFor(from);
-  const frontier = new OpenTiles(mirrored);
-  cost[start] = 0;
-  frontier.push(heuristic(start % width, Math.floor(start / width)), 0, start);
-  while (frontier.size) {
-    const current = frontier.pop();
-    if (done[current]) continue;
-    done[current] = 1;
-    if (
-      (current !== start ||
-        passable(start % width, Math.floor(start / width))) &&
-      accepts(current)
-    ) {
-      if (current === start)
-        return [tileCenter(start % width, Math.floor(start / width))];
-      const path: Point[] = [];
-      for (let cursor = current; cursor !== start; cursor = parents[cursor]!)
-        path.push(tileCenter(cursor % width, Math.floor(cursor / width)));
-      return path.reverse();
-    }
-    const x = current % width,
-      y = Math.floor(current / width);
-    const fromCost =
-      domain === "ground" ? terrainCost(terrain[current] ?? 0) : TRAVEL_SCALE;
-    for (const [dx, dy] of directions) {
-      const nx = x + dx,
-        ny = y + dy,
-        next = ny * width + nx;
-      if (!passable(nx, ny) || done[next]) continue;
-      const diagonal = dx !== 0 && dy !== 0;
-      // No squeezing past a corner: both tiles beside a diagonal step must be
-      // open, and when replanning around units, not occupied either.
-      if (
-        diagonal &&
-        (!passable(x + dx, y) ||
-          !passable(x, y + dy) ||
-          occupied.has(y * width + x + dx) ||
-          occupied.has((y + dy) * width + x))
-      )
-        continue;
-      if (domain === "ground" && !canTraverseElevation(state, x, y, nx, ny))
-        continue;
-      if (
-        diagonal &&
-        domain === "ground" &&
-        (!canTraverseElevation(state, x, y, nx, y) ||
-          !canTraverseElevation(state, nx, y, nx, ny) ||
-          !canTraverseElevation(state, x, y, x, ny) ||
-          !canTraverseElevation(state, x, ny, nx, ny))
-      )
-        continue;
-      if (occupied.has(next) && !goals.includes(next)) continue;
-      const toCost =
-        domain === "ground" ? terrainCost(terrain[next] ?? 0) : TRAVEL_SCALE;
-      const step =
-        cost[current]! + (diagonal ? DIAGONAL : STRAIGHT) * (fromCost + toCost);
-      if (cost[next] !== -1 && cost[next]! <= step) continue;
-      cost[next] = step;
-      parents[next] = current;
-      const h = heuristic(nx, ny);
-      frontier.push(step + h, h, next);
-    }
+  ensureScratch(total);
+  if (searchStamp >= MAX_STAMP) {
+    visitStampBuf.fill(0);
+    closedStampBuf.fill(0);
+    searchStamp = 1;
+  } else {
+    searchStamp++;
   }
-  return [];
+  const stamp = searchStamp;
+  const cost = costBuf;
+  const parents = parentsBuf;
+  const visitStamp = visitStampBuf;
+  const closedStamp = closedStampBuf;
+  const mirrored = mirroredFor(from);
+  const poolIndex = mirrored ? 1 : 0;
+  const pooled = !openPoolActive[poolIndex];
+  const frontier = pooled ? openPool[poolIndex] : new OpenTiles(mirrored);
+  if (pooled) {
+    openPoolActive[poolIndex] = true;
+    frontier.reset();
+  }
+  try {
+    visitStamp[start] = stamp;
+    cost[start] = 0;
+    frontier.push(
+      heuristic(start % width, Math.floor(start / width)),
+      0,
+      start,
+    );
+    while (frontier.size) {
+      const current = frontier.pop();
+      if (closedStamp[current] === stamp) continue;
+      closedStamp[current] = stamp;
+      if (
+        (current !== start ||
+          passable(start % width, Math.floor(start / width))) &&
+        accepts(current)
+      ) {
+        if (current === start)
+          return [tileCenter(start % width, Math.floor(start / width))];
+        const path: Point[] = [];
+        for (let cursor = current; cursor !== start; cursor = parents[cursor]!)
+          path.push(tileCenter(cursor % width, Math.floor(cursor / width)));
+        return path.reverse();
+      }
+      const x = current % width,
+        y = Math.floor(current / width);
+      const fromCost =
+        domain === "ground" ? terrainCost(terrain[current] ?? 0) : TRAVEL_SCALE;
+      for (const [dx, dy] of directions) {
+        const nx = x + dx,
+          ny = y + dy,
+          next = ny * width + nx;
+        if (!passable(nx, ny) || closedStamp[next] === stamp) continue;
+        const diagonal = dx !== 0 && dy !== 0;
+        // No squeezing past a corner: both tiles beside a diagonal step must be
+        // open, and when replanning around units, not occupied either.
+        if (
+          diagonal &&
+          (!passable(x + dx, y) ||
+            !passable(x, y + dy) ||
+            occupied.has(y * width + x + dx) ||
+            occupied.has((y + dy) * width + x))
+        )
+          continue;
+        if (domain === "ground" && !canTraverseElevation(state, x, y, nx, ny))
+          continue;
+        if (
+          diagonal &&
+          domain === "ground" &&
+          (!canTraverseElevation(state, x, y, nx, y) ||
+            !canTraverseElevation(state, nx, y, nx, ny) ||
+            !canTraverseElevation(state, x, y, x, ny) ||
+            !canTraverseElevation(state, x, ny, nx, ny))
+        )
+          continue;
+        if (occupied.has(next) && !goals.includes(next)) continue;
+        const toCost =
+          domain === "ground" ? terrainCost(terrain[next] ?? 0) : TRAVEL_SCALE;
+        const step =
+          cost[current]! +
+          (diagonal ? DIAGONAL : STRAIGHT) * (fromCost + toCost);
+        if (visitStamp[next] === stamp && cost[next]! <= step) continue;
+        visitStamp[next] = stamp;
+        cost[next] = step;
+        parents[next] = current;
+        const h = heuristic(nx, ny);
+        frontier.push(step + h, h, next);
+      }
+    }
+    return [];
+  } finally {
+    if (pooled) openPoolActive[poolIndex] = false;
+  }
 }
 
 /**

@@ -6,7 +6,7 @@ export {
   headquarters,
   closestDeposit,
 } from "./entities";
-export { distance, other } from "./geometry";
+export { distance, other, playerSlot } from "./geometry";
 export { submitCommand, validateCommand } from "./commands/validation";
 export {
   isStimmed,

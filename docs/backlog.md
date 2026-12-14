@@ -1,6 +1,6 @@
 # Development directions
 
-The class decides how Branch & Conquer develops. You can add anything that makes it an amazing game with as few bugs as possible, including ideas beyond this list and changes to existing systems. These directions are suggestions to help you explore. Check GitHub issues and open PRs to coordinate scope, dependencies, and claims.
+The community and maintainers shape how Branch & Conquer develops. You can add anything that makes it an amazing game with as few bugs as possible, including ideas beyond this list and changes to existing systems. These directions are suggestions to help you explore. Check GitHub issues and open PRs to coordinate scope, dependencies, and claims.
 
 ## Bases and economy
 
@@ -36,4 +36,4 @@ The class decides how Branch & Conquer develops. You can add anything that makes
 
 Reproduce defects, improve performance, refactor awkward contracts, or connect features that were developed independently. After a feature merges, look for useful interactions with other contributors' work. A concrete repair or integration can make a substantial contribution.
 
-An implementation issue should establish the objective, why it matters, dependencies, acceptance criteria, validation approach, and any maintainer decision needed. Keep unverified problems framed as investigations until you can reproduce them. Follow [the claim process](../CONTRIBUTING.md#1-claim-and-coordinate): check ownership, assign yourself to available work, and comment with scope, completion criteria, and validation. Discuss decisions affecting others before coding; this document does not reserve a task for anyone.
+An implementation issue should establish the objective, why it matters, dependencies, acceptance criteria, validation approach, and any maintainer decision needed. Keep unverified problems framed as investigations until you can reproduce them. Follow [the claim process](../CONTRIBUTING.md#1-claim-and-coordinate): check ownership and comment with scope, completion criteria, and validation. Discuss decisions affecting others before coding; this document does not reserve a task for anyone.

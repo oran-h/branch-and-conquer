@@ -63,7 +63,7 @@ import {
   targetingAmbush,
   updateAmbushHover,
 } from "./ambush";
-import { handlePatrolClick } from "./patrol";
+import { handlePatrolClick, patrolFromShortcut } from "./patrol";
 import { applyWheel } from "../camera/wheel-zoom";
 import { exitPanMode, onPanModeExit, panModeActive } from "./pan-mode";
 import {
@@ -297,6 +297,13 @@ export class BattlefieldInput {
       if (event.repeat || !this.firstDelivery(event)) return;
       if (view.state.outcome === "playing") toggleAttackMove();
     });
+    this.scene.input.keyboard!.on("keydown-P", (event: KeyboardEvent) => {
+      if (isTextEntryTarget(event.target)) return;
+      // Leave Ctrl/Cmd/Alt + P (print) to the browser.
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.repeat || !this.firstDelivery(event)) return;
+      patrolFromShortcut();
+    });
     this.scene.input.keyboard!.on("keydown-X", (event: KeyboardEvent) => {
       if (isTextEntryTarget(event.target)) return;
       if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -310,8 +317,9 @@ export class BattlefieldInput {
     });
     this.scene.input.keyboard!.on("keydown-L", (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
-      if ((event.target as HTMLElement)?.closest?.("dialog,input,textarea"))
-        return;
+      // The same rule as the other letter keys (#620, #959): a focused
+      // dropdown or text field keeps its own keys.
+      if (isTextEntryTarget(event.target)) return;
       if (event.repeat || !this.firstDelivery(event)) return;
       if (view.state.outcome === "playing") toggleLineDeploy();
     });

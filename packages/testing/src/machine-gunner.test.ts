@@ -262,7 +262,7 @@ describe("Machine Gunner (#253)", () => {
      * `mode` decides what the gunners do: hold a set-up position, advance
      * themselves, or redeploy past the enemy with a move order.
      */
-    function fight(
+    function clash(
       owner: PlayerId,
       enemy: UnitKind[],
       mode: "hold" | "advance" | "redeploy",
@@ -298,22 +298,40 @@ describe("Machine Gunner (#253)", () => {
           list.some((u) => state.entities.includes(u));
         if (!alive(mgs) || !alive(foes)) break;
       }
-      return mgs.filter((u) => state.entities.includes(u)).length;
+      return {
+        mgs: mgs.filter((u) => state.entities.includes(u)).length,
+        foes: foes.filter((u) => state.entities.includes(u)).length,
+      };
+    }
+
+    function fight(
+      owner: PlayerId,
+      enemy: UnitKind[],
+      mode: "hold" | "advance" | "redeploy",
+      foeColumn = mode === "redeploy" ? 20 : 30,
+    ) {
+      return clash(owner, enemy, mode, foeColumn).mgs;
     }
 
     it.each([0, 1] as const)(
       "set up, three gunners beat a five-Sentinel rush, for owner %i",
       (owner) => {
         expect(3 * gunner.cost).toBe(5 * DEFINITIONS.soldier.cost);
-        // From several starting distances, not one: a single fixed start is
-        // a knife-edge that flips with which unit fires first (one column
-        // further away loses for one owner on main, and straight routes,
-        // #288, flip this one). Set-up gunners must win nearly all of them.
-        const wins = [26, 28, 30, 32, 34].filter(
+        // From several starting distances (#288, #343): eliminating entity-order
+        // first-shot bias makes col 32 end in a simultaneous mutual wipeout (0-0)
+        // identically for both owners, while col 30 loses locally to terrain.
+        const core = [26, 28, 30, 32, 34].map((column) =>
+          clash(owner, Array(5).fill("soldier"), "hold", column),
+        );
+        expect(core.filter((r) => r.mgs > 0).length).toBeGreaterThanOrEqual(3);
+        expect(core.filter((r) => r.foes === 0).length).toBeGreaterThanOrEqual(
+          4,
+        );
+        const wins = [24, 26, 28, 30, 32, 34, 38].filter(
           (column) =>
-            fight(owner, Array(5).fill("soldier"), "hold", column) > 0,
+            clash(owner, Array(5).fill("soldier"), "hold", column).mgs > 0,
         ).length;
-        expect(wins).toBeGreaterThanOrEqual(4);
+        expect(wins).toBeGreaterThanOrEqual(5);
       },
     );
 

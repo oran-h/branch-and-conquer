@@ -53,6 +53,8 @@ export function setMoreOrdersOpen(open: boolean): void {
   } else if (!open && wasOpen) {
     const id = collapsedTabId;
     collapsedTabId = null;
+    // Always leave the collapsed state, even when no tab was remembered.
+    delete grid.dataset.collapsed;
     // A tab the player picked meanwhile wins over the remembered one.
     if (!id || activeProductionToggle(grid)) return;
     const previous = document.getElementById(id) as HTMLButtonElement | null;
@@ -114,15 +116,12 @@ export function bindMoreOrders(): void {
     setMoreOrdersOpen(panel.hidden);
   });
   $("more-orders-close").addEventListener("click", closeMoreOrders);
-  // Any tab opening while the tray is out (a click, arrow keys, a shortcut)
-  // means the player wants production back, so the tray steps aside.
-  new MutationObserver(() => {
-    if (!panel.hidden && activeProductionToggle($("production-grid")))
+  // Picking a production tab while the tray is out means the player wants
+  // production back, so the tray steps aside. Runs only on a tab click.
+  $("production-grid").addEventListener("click", (event) => {
+    if (panel.hidden) return;
+    if ((event.target as Element).closest(".production-group-toggle"))
       closeMoreOrders();
-  }).observe($("production-grid"), {
-    attributes: true,
-    attributeFilter: ["aria-expanded"],
-    subtree: true,
   });
   // Capture phase mirrors sell/restart: claim Escape before it bubbles away.
   document.addEventListener(
@@ -145,7 +144,7 @@ export function bindMoreOrders(): void {
 
 /** Primary combat orders in the selection card (Attack move / Patrol / Fall back). */
 export function primaryOrdersMarkup(): string {
-  return `<div class="primary-unit-orders"><button id="attack-move" class="production-button order-tile" type="button"${keyShortcuts("E")}>${orderHotkey("E")}${orderSymbol(ATTACK_MOVE_ART)}<strong>Attack move</strong><span class="unit-meta" aria-hidden="true"><span class="unit-time">Engage</span></span></button><button id="patrol" class="production-button order-tile" type="button" aria-pressed="false">${orderSymbol(PATROL_ART)}<strong>Patrol</strong><span class="unit-meta" aria-hidden="true"><span class="unit-time">Loop</span></span></button><button id="fall-back" class="production-button order-tile" type="button" disabled>${orderSymbol(FALL_BACK_ART)}<strong>Fall back</strong><span class="unit-meta" aria-hidden="true"><span class="unit-time">Retreat</span></span></button></div>`;
+  return `<div class="primary-unit-orders"><button id="attack-move" class="production-button order-tile" type="button"${keyShortcuts("E")}>${orderHotkey("E")}${orderSymbol(ATTACK_MOVE_ART)}<strong>Attack move</strong><span class="unit-meta" aria-hidden="true"><span class="unit-time">Engage</span></span></button><button id="patrol" class="production-button order-tile" type="button" aria-pressed="false"${keyShortcuts("P")}>${orderHotkey("P")}${orderSymbol(PATROL_ART)}<strong>Patrol</strong><span class="unit-meta" aria-hidden="true"><span class="unit-time">Loop</span></span></button><button id="fall-back" class="production-button order-tile" type="button" disabled>${orderSymbol(FALL_BACK_ART)}<strong>Fall back</strong><span class="unit-meta" aria-hidden="true"><span class="unit-time">Retreat</span></span></button></div>`;
 }
 
 /** Production-style order tiles for the secondary tray under the selection card. */

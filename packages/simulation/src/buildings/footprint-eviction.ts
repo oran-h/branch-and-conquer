@@ -3,6 +3,7 @@ import type { Entity, GameState, Point } from "@bac/shared";
 import { distance } from "../geometry";
 import { canStand, mirroredFor } from "../pathfinding";
 import { tileElevation } from "../topography";
+import { relocateEntity } from "../spatial-index";
 import { isGroundUnit, tileOf } from "./occupancy";
 
 type Tile = { tileX: number; tileY: number };
@@ -32,6 +33,7 @@ export function evictFromFootprint(state: GameState, tiles: Tile[]): void {
     if (!spot) continue;
     unit.x = spot.x;
     unit.y = spot.y;
+    relocateEntity(state, unit);
     // A weapon that needs setting up (#253) sets up again after being moved.
     if (DEFINITIONS[unit.kind].setupTicks) unit.movedAt = state.tick;
     if (unit.movement) {

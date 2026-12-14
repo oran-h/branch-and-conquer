@@ -19,6 +19,14 @@ const selected = (page: Page) =>
 const commandCount = async (page: Page, type: string) =>
   (await acceptedCommands(page)).filter((t) => t === type).length;
 
+/** Deploy Line's targeting phase: "idle" unless L or a right-drag armed it. */
+const lineDeployPhase = (page: Page) =>
+  page.evaluate(async () => {
+    const module = "/src/input/line-deploy.ts";
+    const { lineDeployPhase } = await import(/* @vite-ignore */ module);
+    return lineDeployPhase() as string;
+  });
+
 /** Opens Event history and gives its Show dropdown keyboard focus. */
 async function focusHistoryFilter(page: Page) {
   await page.locator("#event-history-toggle").click();
@@ -59,6 +67,8 @@ test("battlefield shortcuts leave a focused dropdown its keys (#620)", async ({
   await page.keyboard.press("Shift+Digit2");
   await page.keyboard.press("KeyX");
   await page.keyboard.press("Shift+KeyX");
+  // L leaves Deploy Line unarmed (no option starts with L, so the filter keeps its value).
+  await page.keyboard.press("KeyL");
   // Give a wrongly handled press a frame to land before reading the result.
   await page.evaluate(
     () => new Promise((resolve) => requestAnimationFrame(resolve)),
@@ -66,6 +76,8 @@ test("battlefield shortcuts leave a focused dropdown its keys (#620)", async ({
   expect(await selected(page)).toEqual(army);
   expect(await commandCount(page, "stop")).toBe(stops);
   expect(await commandCount(page, "hold-position")).toBe(holds);
+  expect(await lineDeployPhase(page)).toBe("idle");
+  await expect(filter).toHaveValue("economy");
   await expect(filter).toBeFocused();
 
   // Back on the battlefield, the same keys work as before.
@@ -77,6 +89,11 @@ test("battlefield shortcuts leave a focused dropdown its keys (#620)", async ({
   await page.keyboard.press("KeyE");
   await expect.poll(async () => (await viewFlags(page)).attackMode).toBe(true);
   await page.keyboard.press("Escape");
+  // L arms Deploy Line on the battlefield, and a second press cancels it.
+  await page.keyboard.press("KeyL");
+  await expect.poll(() => lineDeployPhase(page)).toBe("armed");
+  await page.keyboard.press("KeyL");
+  await expect.poll(() => lineDeployPhase(page)).toBe("idle");
   // Group 2 still holds the headquarters, not the army.
   await page.keyboard.press("Digit2");
   await expect.poll(() => selected(page)).toEqual(headquarters);

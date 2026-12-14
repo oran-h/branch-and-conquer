@@ -17,6 +17,7 @@ import { captureBuildings } from "./capture";
 import { isExplored } from "./vision";
 import { isCamouflaged } from "./camouflage";
 import { canTraverseElevation } from "../topography";
+import { playerSlot } from "../geometry";
 
 /** Each player's headquarters tile, or undefined when either is missing. */
 function hqTiles(
@@ -185,7 +186,7 @@ function presence(
       continue;
     const reach = source.radiusTiles * TILE,
       limit = reach * reach;
-    const tiles = weights[entity.owner];
+    const tiles = playerSlot(weights, entity.owner);
     if (stamp === 255) {
       seen.fill(0);
       stamp = 1;

@@ -5,6 +5,7 @@ import type { DamageObserver } from "../entities";
 import { headquarters } from "../entities";
 import { advanceMoveOrder, setOrder } from "../orders";
 import { updateCombatUnit } from "./combat";
+import { type CombatPhase, heldInCombat, markCombatHeld } from "./combat-queue";
 import { fly } from "./flight";
 import { advancePatrol } from "./patrol";
 
@@ -77,6 +78,7 @@ export function updateUav(
   state: GameState,
   entity: Entity,
   observer?: DamageObserver,
+  phase: CombatPhase = "all",
 ): void {
   const uav = entity.uav!;
   // A new order before the rearm begins calls a UAV that still has
@@ -88,6 +90,21 @@ export function updateUav(
     entity.order.type !== "idle"
   )
     uav.returning = false;
+  if (phase === "fire") {
+    if (uav.returning) return;
+    const order = entity.order;
+    if (order.type !== "attack" && order.type !== "attack-garrison") return;
+    if (uav.munitions <= 0) return;
+    const before = entity.weapon!.nextAttack;
+    updateCombatUnit(state, entity, observer, "fire");
+    if (entity.weapon!.nextAttack !== before) {
+      uav.munitions--;
+      if (uav.munitions === 0) startRearm(entity);
+      markCombatHeld(state, entity.id);
+    }
+    return;
+  }
+  if (phase === "move" && heldInCombat(state, entity.id)) return;
   if (uav.returning) {
     flyHome(state, entity);
     return;
@@ -100,8 +117,8 @@ export function updateUav(
     }
     const before = entity.weapon!.nextAttack;
     // The ordinary combat rules close in on the target and fire at it.
-    updateCombatUnit(state, entity, observer);
-    if (entity.weapon!.nextAttack !== before) {
+    updateCombatUnit(state, entity, observer, phase);
+    if (phase === "all" && entity.weapon!.nextAttack !== before) {
       uav.munitions--;
       if (uav.munitions === 0) startRearm(entity);
     }
