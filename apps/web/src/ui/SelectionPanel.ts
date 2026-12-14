@@ -66,6 +66,7 @@ import { targetingIronCurtain } from "../input/iron-curtain";
 import { updateScanButton } from "./scan-button";
 import { updateDamageStat } from "./selection-damage";
 import { updateClassesStat } from "./selection-classes";
+import { updateUnitTypeFilter } from "./unit-type-filter";
 import { visualUpgradeFor } from "../rendering/upgrade-look";
 export class SelectionPanel {
   private portraitKey = "";
@@ -284,6 +285,7 @@ export class SelectionPanel {
     updateResearchButton();
     updateDamageStat(selected);
     updateClassesStat(selected);
+    updateUnitTypeFilter();
     const extended = settings().showExtendedUnitDetails;
     $("selection-description").hidden = !extended;
     if (!extended) {

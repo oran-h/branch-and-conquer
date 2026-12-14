@@ -48,6 +48,7 @@ import {
   resetEventFeedDisclosure,
   resetEventHistoryFilter,
 } from "../ui/event-feed-panel";
+import { resetUnitTypeFilter } from "../ui/unit-type-filter";
 import type { BattlefieldId, Point } from "@bac/shared";
 export class BattleScene extends Phaser.Scene {
   private markReady!: () => void;
@@ -152,6 +153,7 @@ export class BattleScene extends Phaser.Scene {
   private enterOrLeaveReplay(message: string): void {
     view.selected = [];
     clearControlGroups();
+    resetUnitTypeFilter();
     view.attackMode = false;
     view.patrolMode = false;
     view.inspectingResult = false;
@@ -426,6 +428,7 @@ export class BattleScene extends Phaser.Scene {
     this.loop.reset(this.mode === "tutorial" ? new Tutorial(view.state) : null);
     resetEventFeedDisclosure();
     resetEventHistoryFilter();
+    resetUnitTypeFilter();
     resetDiagnostics();
     this.controls.reset();
     this.battlefieldRenderer.reset();
