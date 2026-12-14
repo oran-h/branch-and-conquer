@@ -229,6 +229,24 @@
   .more-orders-grid .order-tile {
     height: 52px;
   }
+  .unit-type-filter {
+    margin: 3px 0 1px;
+    padding: 4px 5px;
+  }
+  .unit-type-filter-title {
+    margin-bottom: 3px;
+  }
+  .unit-type-filter-actions {
+    max-height: 52px;
+  }
+  .unit-type-filter-actions button,
+  .unit-type-restore {
+    padding: 3px 6px;
+    font-size: 10px;
+  }
+  .unit-type-restore {
+    margin-top: 3px;
+  }
   .production-panel {
     margin-top: 4px;
     padding-top: 4px;

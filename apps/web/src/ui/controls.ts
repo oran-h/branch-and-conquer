@@ -112,7 +112,7 @@ export function bindControls(battle: BattleScene): void {
   bindSandboxPanel();
   bindIdleHarvestersButton(() => battle.camera);
   bindEventFeed(() => battle.camera);
-    bindUnitTypeFilter();
+  bindUnitTypeFilter();
   bindMoreOrders();
   bindResultInspection();
   bindReplay(battle, () => returnToMenu(battle));

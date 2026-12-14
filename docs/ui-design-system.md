@@ -103,6 +103,7 @@ Before creating new markup or CSS, reuse these existing building blocks:
 If a new component is required, build it using the tokens in `apps/web/src/styles/base.css` and document it here.
 
 - `apps/web/src/ui/laboratory.ts` + `styles/laboratory.css` — combat laboratory squad picker: a `<dialog>` with two recessed `.laboratory-side` columns (blue/red), removable `.laboratory-squad` chips and `.small-button` add buttons with `--gold-cost` prices; single primary `Fight` CTA.
+- `apps/web/src/ui/unit-type-filter.ts` — `#unit-type-filter` / `.unit-type-filter` inside the selection card (`command-panel.css` + `responsive.css`): recessed type-count chip strip (`.unit-type-filter-actions` with bounded scroll and `.unit-type-restore`) shown only for mixed multi-type squads (`--surface-recessed`, `--surface-card`, `--accent-active`).
 
 ## 7. Verification & Visual Review
 
