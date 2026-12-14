@@ -4,7 +4,13 @@ Real screenshots of the deployed game, newest first. Each distinct production co
 
 [Play production](https://branch-and-conquer.vercel.app/) · [Repository](https://github.com/oran-h/branch-and-conquer)
 
-372 captured versions · Pages: **1** · [2](gallery-2.md) · [3](gallery-3.md) · [4](gallery-4.md) · [5](gallery-5.md) · [6](gallery-6.md) · [7](gallery-7.md) · [8](gallery-8.md) · [9](gallery-9.md) · [10](gallery-10.md) · [11](gallery-11.md) · [12](gallery-12.md) · [13](gallery-13.md) · [14](gallery-14.md) · [15](gallery-15.md) · [16](gallery-16.md) · [17](gallery-17.md) · [18](gallery-18.md) · [19](gallery-19.md)
+373 captured versions · Pages: **1** · [2](gallery-2.md) · [3](gallery-3.md) · [4](gallery-4.md) · [5](gallery-5.md) · [6](gallery-6.md) · [7](gallery-7.md) · [8](gallery-8.md) · [9](gallery-9.md) · [10](gallery-10.md) · [11](gallery-11.md) · [12](gallery-12.md) · [13](gallery-13.md) · [14](gallery-14.md) · [15](gallery-15.md) · [16](gallery-16.md) · [17](gallery-17.md) · [18](gallery-18.md) · [19](gallery-19.md)
+
+## 2026-12-14 · 2bb7ddb
+
+[Source revision](https://github.com/oran-h/branch-and-conquer/commit/2bb7ddb35af2bd81196ee947075721932cbdb5bc) · [Deployment checks](https://github.com/oran-h/branch-and-conquer/actions/runs/49403346179) · [Capture metadata](captures/2bb7ddb35af2bd81196ee947075721932cbdb5bc.json)
+
+![Production game at 2bb7ddb](images/2bb7ddb35af2bd81196ee947075721932cbdb5bc.jpg)
 
 ## 2026-12-14 · d54ef40
 
@@ -119,11 +125,5 @@ Real screenshots of the deployed game, newest first. Each distinct production co
 [Source revision](https://github.com/oran-h/branch-and-conquer/commit/654e353b0ecc71ed93547d98372839b548841482) · [Capture metadata](captures/654e353b0ecc71ed93547d98372839b548841482.json)
 
 ![Production game at 654e353](images/654e353b0ecc71ed93547d98372839b548841482.jpg)
-
-## 2026-12-01 · beb5950
-
-[Source revision](https://github.com/oran-h/branch-and-conquer/commit/beb59502cefa0b41be15fb637cf61b0506d65849) · [Capture metadata](captures/beb59502cefa0b41be15fb637cf61b0506d65849.json)
-
-![Production game at beb5950](images/beb59502cefa0b41be15fb637cf61b0506d65849.jpg)
 
 Pages: **1** · [2](gallery-2.md) · [3](gallery-3.md) · [4](gallery-4.md) · [5](gallery-5.md) · [6](gallery-6.md) · [7](gallery-7.md) · [8](gallery-8.md) · [9](gallery-9.md) · [10](gallery-10.md) · [11](gallery-11.md) · [12](gallery-12.md) · [13](gallery-13.md) · [14](gallery-14.md) · [15](gallery-15.md) · [16](gallery-16.md) · [17](gallery-17.md) · [18](gallery-18.md) · [19](gallery-19.md)
