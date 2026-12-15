@@ -1,5 +1,5 @@
-import { mkdir } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
+import { exploreBattlefield } from "./fog";
 
 const READY_TITLE =
   "Sentinels and Shielded Sentinels deal +3 damage per shot (13 → 16). Researches in 30 s alongside production. Bought once; no refund.";
@@ -64,10 +64,11 @@ test("researches Sentinel Weapons from headquarters alongside production and upg
   await expect(damageValue).toHaveText("13 / shot before armor");
   await expect(research).toBeHidden();
 
-  // Headquarters offers the upgrade with its price and explanation.
+  // Upgrades tab offers the upgrade with its price and explanation.
   await clickEntity(page, hqId);
   await expect(page.locator("#selection-title")).toHaveText(/Headquarters/);
   await expect(damageValue).toHaveText("No attack");
+  await page.locator("#production-group-toggle-upgrades").click();
   await expect(research).toBeVisible();
   await expect(research).toBeEnabled();
   await expect(status).toHaveText("◆ 150");
@@ -100,16 +101,17 @@ test("researches Sentinel Weapons from headquarters alongside production and upg
     "title",
     "Research is already underway.",
   );
-  await mkdir("output/playwright", { recursive: true });
   await page.screenshot({
-    path: `output/playwright/research-underway-${testInfo.project.name}.png`,
+    path: testInfo.outputPath(`research-underway-${testInfo.project.name}.png`),
   });
 
   // Production stays available while research runs.
   await page.getByRole("button", { name: /^Resume/ }).click();
   await expect(page.locator("#paused-banner")).toBeHidden();
   const beforeProduce = await state(page);
+  await page.locator("#production-group-toggle-infantry").click();
   await page.locator("#produce-soldier").click();
+  await page.locator("#production-group-toggle-upgrades").click();
   await page.getByRole("button", { name: /^Pause/ }).click();
   // The click may land before the next tick; apply the pending command.
   if ((await state(page)).commands.some((c) => c.type === "produce"))
@@ -151,7 +153,7 @@ test("researches Sentinel Weapons from headquarters alongside production and upg
   expect(done.players[0].upgrades).toEqual({ "sentinel-weapons": readyTick });
   expect(done.players[1].upgrades).toEqual({});
   await page.screenshot({
-    path: `output/playwright/research-complete-${testInfo.project.name}.png`,
+    path: testInfo.outputPath(`research-complete-${testInfo.project.name}.png`),
   });
 
   // Existing and newly trained Sentinels now show the upgraded damage.
@@ -173,10 +175,11 @@ test("researches Sentinel Weapons from headquarters alongside production and upg
   }
   await page.getByRole("button", { name: /^Pause/ }).click();
   await page.screenshot({
-    path: `output/playwright/research-damage-${testInfo.project.name}.png`,
+    path: testInfo.outputPath(`research-damage-${testInfo.project.name}.png`),
   });
 
-  // Damage is shown for own units only.
+  // Stage an observed enemy so this checks damage visibility, independent of scouting.
+  await exploreBattlefield(page);
   await selectIds(page, [enemySoldierId]);
   await expect(page.locator("#selection-title")).toContainText("Sentinel");
   await expect(damage).toBeHidden();
@@ -230,10 +233,13 @@ test("explains that Sentinel Weapons is unaffordable and lists it in the Field m
   expect(credits).toBe(360);
 
   await clickEntity(page, hqId);
-  const research = page.getByRole("button", { name: /Sentinel Weapons/ });
+  await page.locator("#production-group-toggle-upgrades").click();
+  const research = page.locator("#research-sentinel-weapons");
   await expect(research).toBeEnabled();
+  await page.locator("#production-group-toggle-infantry").click();
   for (let i = 0; i < 3; i++) await page.locator("#produce-soldier").click();
   await expect(page.locator("#credits")).toHaveText(String(credits - 270));
+  await page.locator("#production-group-toggle-upgrades").click();
   await expect(research).toBeVisible();
   await expect(research).toBeDisabled();
   await expect(research).toHaveAttribute("title", "Not enough credits.");

@@ -1,5 +1,6 @@
 import { TICKS_PER_SECOND, type GameState } from "@bac/shared";
 import { SUPPLY_DROP } from "@bac/content";
+import { supplyDropKind } from "@bac/simulation";
 import {
   supplyDropOutcomes,
   supplyOutcomeText,
@@ -21,7 +22,7 @@ const clock = (ticks: number): string => {
  * state and its countdown, so the state reads without colour; `data-state`
  * is `announced`, `neutral`, `contested`, `blue`, `red` or empty when there
  * is no crate. It reads Blue's observation (`observe(state, 0)`), so a hold
- * on a crate tile Blue has not explored reads as open.
+ * on a crate tile Blue does not see reads as open.
  *
  * Screen readers hear each state change once, including the time at that
  * moment. The countdown then refreshes every second while the region is
@@ -42,26 +43,30 @@ export class SupplyDropAlert {
       return;
     }
     const display = supplyDropDisplay(state);
+    // A healing crate (#421) is named as such from its announcement on.
+    const healing =
+      !!state.supplyDrop && supplyDropKind(state.supplyDrop) === "healing";
+    const crate = healing ? "Healing crate" : "Supply crate";
     switch (display.kind) {
       case "announced":
         this.show(
           "announced",
           "announced",
-          `Supply drop in ${clock(display.ticksRemaining)}`,
+          `${healing ? "Healing" : "Supply"} drop in ${clock(display.ticksRemaining)}`,
         );
         return;
       case "neutral":
         this.show(
           "neutral",
           "landed",
-          `Supply crate open · expires ${clock(display.ticksRemaining)}`,
+          `${crate} open · expires ${clock(display.ticksRemaining)}`,
         );
         return;
       case "contested":
         this.show(
           "contested",
           "landed",
-          `Supply crate contested · expires ${clock(display.ticksRemaining)}`,
+          `${crate} contested · expires ${clock(display.ticksRemaining)}`,
         );
         return;
       case "held": {
@@ -71,7 +76,7 @@ export class SupplyDropAlert {
         this.show(
           TEAM_STATES[display.holder],
           "landed",
-          `${TEAM_NAMES[display.holder]} holding the crate · ${seconds} s`,
+          `${TEAM_NAMES[display.holder]} holding the ${healing ? "healing " : ""}crate · ${seconds} s`,
         );
         return;
       }

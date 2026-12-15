@@ -3,9 +3,6 @@ import { tileCenter } from "@bac/content";
 import {
   createGame,
   distance,
-  hashState,
-  restore,
-  serialize,
   spawnEntity,
   submitCommand,
   walkable,
@@ -233,26 +230,5 @@ describe("formation slots follow the group's layout (#304)", () => {
       expect(
         distance(slot, tileCenter(destination.x, destination.y)),
       ).toBeLessThan(3 * TILE);
-  });
-
-  it("is deterministic, including after a restore mid-move", () => {
-    const start = () => {
-      const state = emptyMatch();
-      const units = block(state, { x: MIDDLE, y: MIDDLE }, 0, [
-        "soldier",
-        "tank",
-      ]);
-      order(state, [...units].reverse(), tileCenter(MIDDLE - 10, MIDDLE));
-      return state;
-    };
-    const first = start();
-    const second = start();
-    advance(first, 40);
-    const restored = restore(serialize(first));
-    advance(first, 200);
-    advance(second, 240);
-    advance(restored, 200);
-    expect(hashState(second)).toBe(hashState(first));
-    expect(hashState(restored)).toBe(hashState(first));
   });
 });

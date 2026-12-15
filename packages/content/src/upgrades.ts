@@ -14,6 +14,7 @@ export interface UpgradeDefinition {
   appliesTo: readonly EntityKind[];
   /** Headquarters job duration as a percentage of its base time. */
   productionDurationPercent?: number;
+  headquartersHealthBonus?: number;
 }
 
 export const UPGRADES: Readonly<Record<UpgradeKind, UpgradeDefinition>> =
@@ -26,6 +27,16 @@ export const UPGRADES: Readonly<Record<UpgradeKind, UpgradeDefinition>> =
       researchTicks: 600,
       damageBonus: 3,
       appliesTo: Object.freeze(["soldier", "shielded-sentinel"] as const),
+    }),
+    fortification: Object.freeze({
+      name: "Fortification",
+      description:
+        "Headquarters gains 600 maximum and current health once, preserving missing health",
+      cost: 300,
+      researchTicks: 600,
+      damageBonus: 0,
+      appliesTo: Object.freeze([]),
+      headquartersHealthBonus: 600,
     }),
     "production-efficiency": Object.freeze({
       name: "Production Efficiency",

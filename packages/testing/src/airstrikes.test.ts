@@ -109,6 +109,30 @@ describe("headquarters airstrikes", () => {
     },
   );
 
+  it("applies a strike queued on the current tick on the next step, from that tick", () => {
+    // Moved from airstrike.spec.ts: a strike accepted while the game stands
+    // still (paused) waits as a pending command, then the next step flies it
+    // from the tick it was queued, charged once.
+    const state = battlefield();
+    advance(state, 40);
+    const tick = state.tick;
+    const credits = state.players[0].credits - state.players[0].gathered;
+    expect(submitCommand(state, order(state, 20, 8)).ok).toBe(true);
+    expect(state.tick).toBe(tick);
+    expect(state.airstrikes).toEqual([]);
+    expect(state.commands.filter((c) => c.type === "airstrike")).toHaveLength(
+      1,
+    );
+    step(state);
+    expect(state.airstrikes).toEqual([
+      { owner: 0, headquartersId: 1, tileX: 20, tileY: 8, startTick: tick },
+    ]);
+    expect(state.commands.filter((c) => c.type === "airstrike")).toEqual([]);
+    expect(state.players[0].credits - state.players[0].gathered).toBe(
+      credits - AIRSTRIKE_COST,
+    );
+  });
+
   it("charges once per pass, allows the other team to fly, then releases the slot", () => {
     const state = battlefield();
     for (const owner of [0, 1] as const) {

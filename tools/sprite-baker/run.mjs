@@ -9,7 +9,8 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
 import { createServer } from "vite";
 import { decodePng, encodePng } from "./png.mjs";
-import { MODELS, SHEETS, modelFile } from "./sheets.js";
+import { MODELS, modelFile } from "./sheets.js";
+import { selectLegacySheets } from "./selection.mjs";
 
 /**
  * --check allows small differences because software rendering is exact on one
@@ -26,6 +27,7 @@ const args = Object.fromEntries(
   }),
 );
 const check = args.check === "true";
+const targets = selectLegacySheets(args.only);
 const game = path.join(repo, "apps/web/src/art/units3d");
 const review = path.join(repo, "output/sprite-baker");
 
@@ -100,8 +102,7 @@ try {
   page.on("pageerror", (e) => console.error("page error:", e.message));
   await page.goto("http://localhost:5180/");
   await page.waitForFunction(() => typeof window.bake === "function");
-  for (const [name, sheet] of Object.entries(SHEETS)) {
-    if (args.only && args.only !== name) continue;
+  for (const [name, sheet] of targets) {
     const started = Date.now();
     const result = await page.evaluate((name) => window.bake(name), name);
     console.log(

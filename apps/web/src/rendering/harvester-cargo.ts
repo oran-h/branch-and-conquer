@@ -1,6 +1,7 @@
 import type Phaser from "phaser";
 import type { Entity, GameState } from "@bac/shared";
 import { HARVEST_CAPACITY, cargoCapacity } from "@bac/content";
+import { carriedCreditValue } from "@bac/simulation";
 import { TERRAIN_SHEET } from "../art/units3d";
 import { WORLD_TO_SCREEN } from "./metrics";
 
@@ -36,7 +37,8 @@ export class HarvesterCargo {
       image?.setVisible(false);
       return;
     }
-    g.fillStyle(0xd9e895);
+    const richCargo = carriedCreditValue(vehicle) > vehicle.cargo;
+    g.fillStyle(richCargo ? 0xc084fc : 0xd9e895);
     g.fillRect(x - 12, y + 23, (24 * vehicle.cargo) / capacity, 2);
     if (!image) {
       image = this.scene.add
@@ -44,6 +46,8 @@ export class HarvesterCargo {
         .setOrigin(0.5, 0.75);
       this.loads.set(vehicle.id, image);
     }
+    if (richCargo) image.setTint(0xc084fc);
+    else image.clearTint();
     image
       .setVisible(true)
       .setFrame(load.frame)

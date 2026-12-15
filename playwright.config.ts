@@ -1,6 +1,6 @@
 import { defineConfig } from "@playwright/test";
 export default defineConfig({
-  // Instructor-directed ×2 ceilings; successful checks finish immediately.
+  // Maintainer-directed ×2 ceilings; successful checks finish immediately.
   timeout: 60000,
   expect: { timeout: 10000 },
   testDir: "./tests/browser",

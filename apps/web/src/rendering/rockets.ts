@@ -1,4 +1,6 @@
 import type Phaser from "phaser";
+import type { PlayerId } from "@bac/shared";
+import { TEAM_SHOT } from "./team-shot";
 
 /** A rocket flies from its pod to the target over this many ticks. */
 export const ROCKET_FLIGHT_TICKS = 8;
@@ -31,8 +33,11 @@ export function drawRocketShot(
   to: { x: number; y: number },
   age: number,
   reduced: boolean,
+  owner: PlayerId,
 ): void {
   if (age < 0 || age >= ROCKET_FLIGHT_TICKS + 6) return;
+  // Smoke in the firing side's colour (#493); the motor flame stays fire.
+  const team = TEAM_SHOT[owner];
   const dx = to.x - from.x,
     dy = to.y - from.y;
   const length = Math.hypot(dx, dy) || 1;
@@ -52,7 +57,7 @@ export function drawRocketShot(
     const head = Math.min(1, age / ROCKET_FLIGHT_TICKS);
     if (reduced) {
       if (age < ROCKET_FLIGHT_TICKS) {
-        g.lineStyle(2, 0xffd9a0, 1 - head);
+        g.lineStyle(2, team, 1 - head);
         g.lineBetween(start.x, start.y, to.x, to.y);
       }
       continue;
@@ -66,7 +71,7 @@ export function drawRocketShot(
       const p0 = at(t0),
         p1 = at(t1);
       // Older smoke (near the pod) is wider and fainter than fresh smoke.
-      g.lineStyle(2 + (8 - i) * 0.45, 0xe4e0d6, (0.25 + 0.06 * i) * fade);
+      g.lineStyle(2 + (8 - i) * 0.45, team, (0.3 + 0.06 * i) * fade);
       g.lineBetween(p0.x, p0.y, p1.x, p1.y);
     }
     if (age < ROCKET_FLIGHT_TICKS) {

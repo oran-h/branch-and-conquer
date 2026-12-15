@@ -1,4 +1,3 @@
-import { mkdir } from "node:fs/promises";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 // Armor and damage types (#146): players read each piece's weapon and armor
@@ -130,9 +129,10 @@ test("the Almanac shows every piece's weapon and armor class and the Tank's coun
   await expectReadable(page, armorRow);
   await expectReadable(page, tank.locator("dl div", { hasText: /^Weapon/ }));
   await expectReadable(page, tank.getByText(/50%/).first());
-  await mkdir("output/playwright", { recursive: true });
   await page.screenshot({
-    path: `output/playwright/damage-classes-almanac-${testInfo.project.name}.png`,
+    path: testInfo.outputPath(
+      `damage-classes-almanac-${testInfo.project.name}.png`,
+    ),
   });
 
   await page.keyboard.press("Escape");
@@ -187,9 +187,10 @@ test("selecting one own Sentinel shows its weapon and armor next to its damage",
   await page.getByRole("button", { name: /^Pause/ }).click();
   await expect(classes).toBeVisible();
   await expect(classes).toContainText("Rifle");
-  await mkdir("output/playwright", { recursive: true });
   await page.screenshot({
-    path: `output/playwright/damage-classes-selection-${testInfo.project.name}.png`,
+    path: testInfo.outputPath(
+      `damage-classes-selection-${testInfo.project.name}.png`,
+    ),
   });
   expect(errors).toEqual([]);
 });

@@ -2,7 +2,7 @@ import type { GameState } from "@bac/shared";
 import {
   availableInMode,
   NAVAL_BATTLEFIELD,
-  producerKindOf,
+  producerSupports,
 } from "@bac/content";
 
 /** Naval saves retain their roster and map as one mode contract. */
@@ -22,7 +22,7 @@ export function restoreNaval(state: GameState): void {
         entity.queue.some(
           (job) =>
             !availableInMode(job.kind, state.mode) ||
-            producerKindOf(job.kind) !== entity.kind,
+            !producerSupports(job.kind, entity.kind, state.mode),
         ),
     ) ||
     state.commands.some(

@@ -1,5 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import { exploreBattlefield } from "./fog";
+import { restartFromPause, resumeMatch } from "./match-controls";
+import {
+  HARVEST_AMOUNT,
+  HARVEST_CAPACITY,
+  HARVEST_TICKS,
+} from "../../packages/content/src/index";
 
 const PLAYER_HQ = 1;
 const ENEMY_HQ = 6;
@@ -70,6 +76,64 @@ async function killEnemySentinel(page: Page, id: number): Promise<void> {
     view.state.entities.find((e) => e.id === id)!.health = 0;
   }, id);
 }
+
+test("the live Events feed keeps its choice until a new match starts", async ({
+  page,
+}, info) => {
+  await start(page);
+  const train = async (kind: string, ticks: number) => {
+    await page.locator(`#produce-${kind}`).click();
+    await page.getByRole("button", { name: /^Pause/ }).click();
+    await advance(page, ticks);
+  };
+  await train("soldier", 120);
+
+  const summary = page.locator("#event-feed-heading");
+  const list = page.locator("#event-feed-list");
+  const events = list.locator('button[data-kind="unit-produced"]');
+  const sentinel = events.getByText("Sentinel produced", { exact: true });
+  await expect(sentinel).toBeVisible();
+  await summary.click();
+  await expect(summary).toBeVisible();
+  await expect(list).toBeHidden();
+  await page.screenshot({ path: info.outputPath("events-collapsed.png") });
+
+  await resumeMatch(page);
+  await train("shielded-sentinel", 180);
+  const shielded = events.getByText("Shielded Sentinel produced", {
+    exact: true,
+  });
+  await expect(shielded).toHaveCount(1);
+  await expect(shielded).toBeHidden();
+  await summary.press("Space");
+  await expect(shielded).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Resume/ })).toBeVisible();
+
+  await summary.click();
+  await restartFromPause(page);
+  await expect(page.locator("#paused-banner")).toBeHidden();
+  await train("soldier", 120);
+  await expect(shielded).toHaveCount(0);
+  await expect(sentinel).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("events-expanded-after-restart.png"),
+  });
+  const before = await currentView(page);
+  const minimap = page.locator("#minimap");
+  const box = (await minimap.boundingBox())!;
+  await minimap.click({
+    position: { x: box.width * 0.85, y: box.height * 0.4 },
+  });
+  await expect
+    .poll(async () => (await currentView(page)).x, WAIT)
+    .toBeGreaterThan(before.x + 1000);
+  const away = await currentView(page);
+  await sentinel.click();
+  await expect(page.locator("#message")).toHaveText(HINT);
+  await expect
+    .poll(async () => (await currentView(page)).x, WAIT)
+    .toBeLessThan(away.x - 1000);
+});
 
 test("a research line appears on the exact tick, and clicking it jumps the camera to the headquarters", async ({
   page,
@@ -198,5 +262,81 @@ test("a kill in the shroud is not listed, the same kind of kill on explored grou
     { kind: "enemy-destroyed", text: "Enemy Sentinel destroyed" },
   ]);
   await expect(killButtons).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test("event history retains expired events and filters them", async ({
+  page,
+}) => {
+  await start(page);
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await advance(page, 500);
+  await page.locator("#event-history-toggle").click();
+  const history = page.locator("#event-history-list");
+  await expect(history.locator('[data-kind="delivery"]').first()).toBeVisible();
+  await page.locator("#event-history-filter").selectOption("combat");
+  await expect(page.locator("#event-history-empty")).toBeVisible();
+  await page.locator("#event-history-filter").selectOption("economy");
+  await expect(history.locator('[data-kind="delivery"]').first()).toBeVisible();
+  await advance(page, 700);
+  await expect(history.locator('[data-kind="delivery"]').first()).toBeVisible();
+  await history.locator('[data-kind="delivery"]').first().click();
+  await expect(page.locator("#message")).toContainText("previous view");
+  await page.getByRole("button", { name: "Save and leave" }).click();
+  await page.getByRole("button", { name: /Continue saved match/ }).click();
+  await page.locator("#event-history-toggle").click();
+  await expect(history.locator("button")).toHaveCount(0);
+  await page.locator("#restart-match").click();
+  await page.locator("#restart-match").press("Enter");
+  await expect(history.locator("button")).toHaveCount(0);
+});
+
+test("a low crystal warning links to the patch and appears once in Economy history", async ({
+  page,
+}, info) => {
+  const errors = await start(page);
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await advance(page, 1);
+  const point = await page.evaluate(
+    async ({ amount, progress }) => {
+      const session = "/src/game/session.ts";
+      const { view } = await import(/* @vite-ignore */ session);
+      const deposit = view.state.map.deposits[0];
+      const harvester = view.state.entities.find(
+        (entity: { owner: number; kind: string }) =>
+          entity.owner === 0 && entity.kind === "harvester",
+      );
+      deposit.amount = amount;
+      harvester.x = deposit.x;
+      harvester.y = deposit.y;
+      harvester.cargo = 0;
+      harvester.cargoValue = 0;
+      harvester.harvestProgress = progress;
+      harvester.order = { type: "harvest", depositId: deposit.id };
+      return { x: deposit.x, y: deposit.y };
+    },
+    {
+      amount: 2 * HARVEST_CAPACITY + HARVEST_AMOUNT,
+      progress: HARVEST_TICKS - 1,
+    },
+  );
+  await advance(page, 1);
+  const warning = page.locator('#event-feed-list [data-kind="crystal-low"]');
+  await expect(warning).toContainText("Crystal patch nearly depleted");
+  expect(
+    (await feed(page)).find((line) => line.kind === "crystal-low")?.at,
+  ).toEqual(point);
+
+  await advance(page, HARVEST_TICKS);
+  await expect(warning).toHaveCount(1);
+  await page.locator("#event-history-toggle").click();
+  await page.locator("#event-history-filter").selectOption("economy");
+  const historyWarning = page.locator(
+    '#event-history-list [data-kind="crystal-low"]',
+  );
+  await expect(historyWarning).toHaveCount(1);
+  await historyWarning.click();
+  await expect(page.locator("#message")).toContainText("previous view");
+  await page.screenshot({ path: info.outputPath("crystal-warning.png") });
   expect(errors).toEqual([]);
 });

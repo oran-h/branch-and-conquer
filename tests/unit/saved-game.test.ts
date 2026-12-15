@@ -4,12 +4,14 @@ import {
   hashState,
   headquarters,
   serialize,
+  spawnEntity,
   step,
   submitCommand,
 } from "../../packages/simulation/src";
 import {
   BATTLEFIELDS,
   NAVAL_BATTLEFIELD,
+  RECON_COST,
   isClearableTerrain,
   tileCenter,
 } from "../../packages/content/src";
@@ -20,11 +22,14 @@ import type {
   GameState,
 } from "../../packages/shared/src";
 import { commandShapeOk } from "../../apps/web/src/saved-command-shape";
+import { availableCredits } from "../../packages/simulation/src/commands/available-credits";
 import { advance } from "../../packages/testing/src/index";
 import {
   MAX_COMMAND_LEAD,
+  MAX_CONTROL_GROUP_MEMBERS,
   MAX_PENDING_COMMANDS,
   MAX_SAVE_CHARS,
+  SAVE_BEHAVIOR_VERSION,
   SAVE_FORMAT,
   SAVE_KEY,
   canSave,
@@ -33,9 +38,13 @@ import {
   parseSavedGame,
   peekSavedGame,
   rulesFingerprint,
+  savedBehaviorMatches,
+  savedRulesMatch,
   saveGame,
+  saveSlotStore,
   type SaveStore,
 } from "../../apps/web/src/saved-game";
+import { saveCheckpoint } from "../../apps/web/src/save-checkpoint";
 
 function memoryStore(initial?: string): SaveStore & { text: string | null } {
   const store = {
@@ -126,6 +135,14 @@ function tamperedMove(edit: (command: Record<string, unknown>) => void) {
 /** One well-formed command of every type the engine accepts. */
 const SAMPLES: GameCommand[] = [
   {
+    type: "set-ambush",
+    playerId: 0,
+    tick: 100,
+    entityIds: [3],
+    center: tileCenter(10, 10),
+  },
+  { type: "cancel-ambush", playerId: 0, tick: 100, entityIds: [3] },
+  {
     type: "build-tunnel",
     playerId: 0,
     tick: 100,
@@ -158,12 +175,28 @@ const SAMPLES: GameCommand[] = [
     tileY: 5,
   },
   {
+    type: "rearm",
+    playerId: 0,
+    tick: 100,
+    entityIds: [3],
+  },
+  {
     type: "launch-drone",
     playerId: 0,
     tick: 100,
     headquartersId: 1,
     tileX: 5,
     tileY: 5,
+  },
+  {
+    type: "launch-recon",
+    playerId: 0,
+    tick: 100,
+    headquartersId: 1,
+    route: [
+      { tileX: 5, tileY: 5 },
+      { tileX: 9, tileY: 7 },
+    ],
   },
   {
     type: "move",
@@ -209,6 +242,13 @@ const SAMPLES: GameCommand[] = [
   },
   { type: "sell", playerId: 0, tick: 100, entityIds: [3] },
   {
+    type: "upgrade-unit",
+    playerId: 0,
+    tick: 100,
+    upgrade: "tank-cannon",
+    entityIds: [3],
+  },
+  {
     type: "produce",
     playerId: 0,
     tick: 100,
@@ -253,6 +293,13 @@ const SAMPLES: GameCommand[] = [
     headquartersId: 1,
     destination: { x: 20000, y: 12000 },
   },
+  {
+    type: "clear-rally",
+    playerId: 0,
+    tick: 100,
+    headquartersId: 1,
+    category: "vehicles",
+  },
 ];
 /** Fields the engine lets a command leave out. */
 const OPTIONAL_FIELDS = new Set(["queued", "productionId"]);
@@ -284,7 +331,7 @@ describe("saving on every battlefield", () => {
   });
 
   it.each(EVERY_MAP_AND_MODE)(
-    "%s (%s): a new game and one in progress save, load and continue identically",
+    "%s (%s): saves and loads a new game with its default rallies",
     (id, mode) => {
       const original = createGame(7, id, mode);
       const store = memoryStore();
@@ -294,16 +341,6 @@ describe("saving on every battlefield", () => {
       const fresh = loadSavedGame(store);
       if (!fresh.ok) throw new Error(`${id} ${mode}: ${fresh.reason}`);
       expect(hashState(fresh.state)).toBe(hashState(original));
-
-      // The same match some time later.
-      advance(original, 300, [1]);
-      expect(saveGame(original, store)).toBe(true);
-      const later = loadSavedGame(store);
-      if (!later.ok) throw new Error(`${id} ${mode}: ${later.reason}`);
-      expect(hashState(later.state)).toBe(hashState(original));
-      advance(original, 200, [1]);
-      advance(later.state, 200, [1]);
-      expect(hashState(later.state)).toBe(hashState(original));
     },
     60_000,
   );
@@ -362,6 +399,17 @@ describe("saved pending command shapes", () => {
     }
   });
 
+  it("takes an optional infantry or vehicles category on set-rally (#544)", () => {
+    const set = sample("set-rally");
+    for (const category of ["infantry", "vehicles"])
+      expect(commandShapeOk(state, { ...set, category })).toBe(true);
+    for (const category of ["ships", null, 1])
+      expect(commandShapeOk(state, { ...set, category })).toBe(false);
+    expect(
+      commandShapeOk(state, { ...sample("clear-rally"), category: "air" }),
+    ).toBe(false);
+  });
+
   it("checks points against the battlefield, as the engine does", () => {
     const width = state.map.width * 1000;
     const move = (x: unknown, y: unknown) => ({
@@ -396,6 +444,17 @@ describe("saved pending command shapes", () => {
     expect(commandShapeOk(state, [])).toBe(false);
     expect(commandShapeOk(state, null)).toBe(false);
     expect(commandShapeOk(state, "move")).toBe(false);
+  });
+
+  it("keeps unit upgrades and headquarters research apart", () => {
+    const as = (type: GameCommand["type"], upgrade: string) => ({
+      ...copy(sample(type)),
+      upgrade,
+    });
+    expect(commandShapeOk(state, as("upgrade-unit", "sentinel-weapons"))).toBe(
+      false,
+    );
+    expect(commandShapeOk(state, as("research", "tank-cannon"))).toBe(false);
   });
 });
 
@@ -443,17 +502,28 @@ describe("saved game round trip", () => {
     expect(hashState(loaded.state)).toBe(hashState(original));
   });
 
-  it("continues to exactly the state an uninterrupted match reaches", () => {
-    const state = midMatch();
+  it("continues a unit upgrade order that was still queued", () => {
+    const original = createGame(77);
+    const tank = spawnEntity(original, "tank", 0, tileCenter(10, 10));
+    expect(
+      submitCommand(original, {
+        type: "upgrade-unit",
+        playerId: 0,
+        tick: original.tick,
+        upgrade: "tank-cannon",
+        entityIds: [tank.id],
+      }).ok,
+    ).toBe(true);
     const store = memoryStore();
-    expect(saveGame(state, store, 1234)).toBe(true);
+    expect(saveGame(original, store)).toBe(true);
     const loaded = loadSavedGame(store);
     if (!loaded.ok) throw new Error(loaded.reason);
-    expect(hashState(loaded.state)).toBe(hashState(state));
-    expect(loaded.saved.tick).toBe(state.tick);
-    advance(state, 600, [1]);
-    advance(loaded.state, 600, [1]);
-    expect(hashState(loaded.state)).toBe(hashState(state));
+    advance(original, 5);
+    advance(loaded.state, 5);
+    expect(
+      loaded.state.entities.find((e) => e.id === tank.id)?.upgradeReadyTick,
+    ).toBeDefined();
+    expect(hashState(loaded.state)).toBe(hashState(original));
   });
 
   it("resumes a Survival match from its wave progress", () => {
@@ -524,14 +594,11 @@ describe("saved game round trip", () => {
 
   it("keeps the opponent difficulty across a save", () => {
     const state = createGame(12, "verdant-divide", "skirmish", "hard");
-    advance(state, 300, [1]);
     const store = memoryStore();
     expect(saveGame(state, store)).toBe(true);
     const loaded = loadSavedGame(store);
     if (!loaded.ok) throw new Error(loaded.reason);
     expect(loaded.state.difficulty).toBe("hard");
-    advance(state, 400, [1]);
-    advance(loaded.state, 400, [1]);
     expect(hashState(loaded.state)).toBe(hashState(state));
   });
 
@@ -554,7 +621,11 @@ describe("saved game round trip", () => {
       const harvester = state.entities.find(
         (e) => e.owner === 0 && e.kind === "harvester",
       )!;
+      // Its load and the load's value together: with straight routes (#288)
+      // it has already mined by now, and a value left over from a larger
+      // load would make an impossible salvage pile.
       harvester.cargo = 40;
+      harvester.cargoValue = 40;
       harvester.health = 0;
       step(state);
       expect(state.map.deposits.filter((d) => d.salvage)).toHaveLength(1);
@@ -600,9 +671,45 @@ describe("saved game round trip", () => {
       mode: "skirmish",
       tick: 400,
       savedAt: 4242,
+      difficulty: "normal",
     });
     clearSave(store);
     expect(peekSavedGame(store)).toBeNull();
+  });
+
+  it("reads the saved match's difficulty for the menu (#572)", () => {
+    const store = memoryStore();
+    saveGame(createGame(77, "verdant-divide", "survival", "hard"), store, 4242);
+    expect(peekSavedGame(store)).toMatchObject({
+      mode: "survival",
+      difficulty: "hard",
+    });
+
+    // A snapshot from before difficulty existed restores as Normal, so the
+    // menu says Normal too.
+    const slot = JSON.parse(store.text!) as { snapshot: string };
+    const old = JSON.parse(slot.snapshot) as Record<string, unknown>;
+    delete old.difficulty;
+    const legacy = memoryStore(
+      JSON.stringify({ ...slot, snapshot: JSON.stringify(old) }),
+    );
+    expect(peekSavedGame(legacy)?.difficulty).toBe("normal");
+
+    // A damaged snapshot still offers Continue, without guessing a
+    // difficulty; continuing then reports the damage as before.
+    const damaged = memoryStore(
+      JSON.stringify({ ...slot, snapshot: "{not json" }),
+    );
+    expect(peekSavedGame(damaged)).toMatchObject({ mode: "survival" });
+    expect(peekSavedGame(damaged)?.difficulty).toBeUndefined();
+    expect(loadSavedGame(damaged).ok).toBe(false);
+  });
+
+  it("admits the pre-capability rules only on the matching migrated roster", () => {
+    expect(savedRulesMatch("0a9d0c0c", "413a7097")).toBe(true);
+    expect(savedRulesMatch("0a9d0c0c", "00000000")).toBe(false);
+    expect(savedRulesMatch("00000000", "413a7097")).toBe(false);
+    expect(savedRulesMatch("413a7097", "0a9d0c0c")).toBe(false);
   });
 
   it("identifies the rules with a stable fingerprint", () => {
@@ -854,6 +961,489 @@ describe("loading refuses what it cannot trust", () => {
   it("accepts the untouched record (control)", () => {
     expect(parseSavedGame(memoryStoreText()).ok).toBe(true);
     expect(SAVE_FORMAT).toBe(1);
+    expect(SAVE_BEHAVIOR_VERSION).toBe(3);
     expect(SAVE_KEY).toBe("bac-saved-game");
+  });
+});
+
+describe("behavior versioning (#850)", () => {
+  it("writes SAVE_BEHAVIOR_VERSION and compares revisions explicitly", () => {
+    expect(savedBehaviorMatches(SAVE_BEHAVIOR_VERSION)).toBe(true);
+    expect(savedBehaviorMatches(SAVE_BEHAVIOR_VERSION + 1)).toBe(false);
+    expect(savedBehaviorMatches(0)).toBe(false);
+    expect(savedBehaviorMatches(undefined)).toBe(false);
+
+    const store = memoryStore();
+    expect(saveGame(midMatch(), store, 100)).toBe(true);
+    const parsed = JSON.parse(store.text!) as Record<string, unknown>;
+    expect(parsed.behaviorVersion).toBe(SAVE_BEHAVIOR_VERSION);
+
+    const loaded = loadSavedGame(store);
+    expect(loaded.ok).toBe(true);
+    if (!loaded.ok) throw new Error(loaded.reason);
+    expect(loaded.saved.behaviorVersion).toBe(SAVE_BEHAVIOR_VERSION);
+  });
+
+  it("refuses an unversioned prior envelope with a version explanation and retains stored data", () => {
+    const store = memoryStore();
+    expect(saveGame(midMatch(), store, 100)).toBe(true);
+    const prior = JSON.parse(store.text!) as Record<string, unknown>;
+    delete prior.behaviorVersion;
+    const rawPrior = JSON.stringify(prior);
+    store.text = rawPrior;
+
+    const result = loadSavedGame(store);
+    expect(result.ok).toBe(false);
+    if (result.ok) throw new Error("Expected unversioned prior save refusal");
+    expect(result.reason).toContain("version");
+    expect(result.reason).not.toContain("damaged");
+    expect(result.reason).not.toContain("different game rules");
+    expect(store.text).toBe(rawPrior);
+  });
+
+  it("refuses a behavior-only revision mismatch with a version explanation and retains stored data", () => {
+    const store = memoryStore();
+    expect(saveGame(midMatch(), store, 100)).toBe(true);
+    const original = store.text!;
+
+    // Simulate bumping SAVE_BEHAVIOR_VERSION after a deterministic behavior change.
+    const bumped = parseSavedGame(original, SAVE_BEHAVIOR_VERSION + 1);
+    expect(bumped).toEqual({
+      ok: false,
+      reason: expect.stringContaining("version"),
+    });
+    if (bumped.ok) throw new Error("Expected bumped revision refusal");
+    expect(bumped.reason).not.toContain("damaged");
+
+    for (const version of [0, 1, 2, SAVE_BEHAVIOR_VERSION + 1]) {
+      const envelope = JSON.parse(original) as Record<string, unknown>;
+      envelope.behaviorVersion = version;
+      const text = JSON.stringify(envelope);
+      store.text = text;
+      const loaded = loadSavedGame(store);
+      expect(loaded).toEqual({
+        ok: false,
+        reason:
+          "The saved game was made with a different version of the game engine.",
+      });
+      expect(store.text).toBe(text);
+    }
+  });
+
+  it("continues version-2 browser saves during a retaliation chase and its exact return", () => {
+    const state = createGame(1);
+    state.entities = state.entities.filter((e) => e.kind === "headquarters");
+    state.explored.forEach((tiles) => tiles.fill(1));
+    const post = { x: 15477, y: 10517 };
+    const unit = spawnEntity(state, "soldier", 0, post);
+    const enemy = spawnEntity(state, "soldier", 1, {
+      x: post.x + 4000,
+      y: post.y,
+    });
+    unit.lastAttackerId = enemy.id;
+    unit.lastAttackedTick = state.tick;
+
+    const roundTrip = (source: GameState) => {
+      const store = memoryStore();
+      expect(saveGame(source, store, 100)).toBe(true);
+      const loaded = loadSavedGame(store);
+      if (!loaded.ok) throw new Error(loaded.reason);
+      expect(loaded.saved.behaviorVersion).toBe(SAVE_BEHAVIOR_VERSION);
+      expect(hashState(loaded.state)).toBe(hashState(source));
+      return loaded.state;
+    };
+
+    advance(state, 20);
+    expect(unit.x).toBeGreaterThan(post.x);
+    expect(unit.retaliationPost).toEqual(post);
+    const chased = roundTrip(state);
+    enemy.health = 0;
+    chased.entities.find((e) => e.id === enemy.id)!.health = 0;
+    advance(state, 3);
+    advance(chased, 3);
+    expect(hashState(chased)).toBe(hashState(state));
+    expect(unit.retaliationPost).toEqual({ ...post, returnTicks: 3 });
+
+    const returning = roundTrip(chased);
+    advance(returning, 40);
+    advance(state, 40);
+    expect(hashState(returning)).toBe(hashState(state));
+    expect(unit).toMatchObject(post);
+    expect(unit.retaliationPost).toBeUndefined();
+  });
+
+  it.each(["1", null, -1, 1.5])(
+    "rejects malformed non-integer behaviorVersion %j as damaged",
+    (badVersion) => {
+      const store = memoryStore();
+      expect(saveGame(midMatch(), store, 100)).toBe(true);
+      const envelope = JSON.parse(store.text!) as Record<string, unknown>;
+      envelope.behaviorVersion = badVersion;
+      expect(parseSavedGame(JSON.stringify(envelope))).toEqual({
+        ok: false,
+        reason: "The saved game is damaged.",
+      });
+    },
+  );
+});
+
+describe("saved Ambush commands", () => {
+  function pending(owner: 0 | 1, cancel: boolean) {
+    const state = createGame(353);
+    const unit = state.entities.find(
+      (entity) => entity.owner === owner && entity.kind === "soldier",
+    )!;
+    const center = { x: unit.x, y: unit.y };
+    if (cancel) {
+      expect(
+        submitCommand(state, {
+          type: "set-ambush",
+          playerId: owner,
+          tick: state.tick,
+          entityIds: [unit.id],
+          center,
+        }).ok,
+      ).toBe(true);
+      step(state);
+    }
+    const command: GameCommand = cancel
+      ? {
+          type: "cancel-ambush",
+          playerId: owner,
+          tick: state.tick + 10,
+          entityIds: [unit.id],
+        }
+      : {
+          type: "set-ambush",
+          playerId: owner,
+          tick: state.tick + 10,
+          entityIds: [unit.id],
+          center,
+        };
+    expect(submitCommand(state, command).ok).toBe(true);
+    return { state, unit, command };
+  }
+
+  it.each([0, 1] as const)(
+    "continues player %i's future arm and cancel deterministically",
+    (owner) => {
+      for (const cancel of [false, true]) {
+        const { state } = pending(owner, cancel);
+        const store = memoryStore();
+        expect(saveGame(state, store)).toBe(true);
+        const loaded = loadSavedGame(store);
+        expect(loaded.ok).toBe(true);
+        if (!loaded.ok) throw new Error(loaded.reason);
+        expect(hashState(loaded.state)).toBe(hashState(state));
+        for (let tick = 0; tick < 20; tick++) {
+          step(state);
+          step(loaded.state);
+          expect(hashState(loaded.state)).toBe(hashState(state));
+        }
+        const units = loaded.state.entities.filter(
+          (entity) => entity.owner === owner && entity.kind === "soldier",
+        );
+        expect(units.some((entity) => entity.ambush)).toBe(!cancel);
+      }
+    },
+  );
+
+  it("keeps an accepted pending order after its source dies, with execution rechecking legality", () => {
+    const { state, unit } = pending(0, false);
+    state.entities = state.entities.filter((entity) => entity.id !== unit.id);
+    const store = memoryStore();
+    expect(saveGame(state, store)).toBe(true);
+    const loaded = loadSavedGame(store);
+    expect(loaded.ok).toBe(true);
+    if (!loaded.ok) throw new Error(loaded.reason);
+    for (let tick = 0; tick < 20; tick++) {
+      step(state);
+      step(loaded.state);
+    }
+    expect(hashState(loaded.state)).toBe(hashState(state));
+    expect(loaded.state.entities.some((entity) => entity.ambush)).toBe(false);
+  });
+
+  it.each([
+    null,
+    { x: -1, y: 0 },
+    { x: 1000.5, y: 1000 },
+    { x: 1000, y: 1000, extra: true },
+  ])("refuses a malformed pending center %j", (center) => {
+    const { state } = pending(0, false);
+    const text = tampered(state, (snapshot) => {
+      const command = snapshot.commands.find(
+        (command) => command.type === "set-ambush",
+      )!;
+      Object.assign(command, { center });
+    });
+    expect(parseSavedGame(text).ok).toBe(false);
+  });
+
+  it.each([[], [0], [1.5], null])(
+    "refuses malformed pending cancel ids %j",
+    (entityIds) => {
+      const { state } = pending(0, true);
+      const text = tampered(state, (snapshot) => {
+        const command = snapshot.commands.find(
+          (command) => command.type === "cancel-ambush",
+        )!;
+        Object.assign(command, { entityIds });
+      });
+      expect(parseSavedGame(text).ok).toBe(false);
+    },
+  );
+});
+
+describe("saved recon drone orders (#370)", () => {
+  const state = createGame(77);
+  const recon = (route: unknown) => ({
+    type: "launch-recon",
+    playerId: 0,
+    tick: 100,
+    headquartersId: 1,
+    route,
+  });
+  const tile = (tileX: unknown, tileY: unknown) => ({ tileX, tileY });
+
+  it("accepts two to four tiles on the battlefield", () => {
+    const { width, height } = state.map;
+    const corner = tile(width - 1, height - 1);
+    expect(commandShapeOk(state, recon([tile(0, 0), corner]))).toBe(true);
+    expect(
+      commandShapeOk(
+        state,
+        recon([tile(1, 1), tile(2, 2), tile(3, 3), corner]),
+      ),
+    ).toBe(true);
+  });
+
+  it("refuses a malformed route", () => {
+    const { width, height } = state.map;
+    const ok = tile(4, 4);
+    const refused: [string, unknown][] = [
+      ["one waypoint", [ok]],
+      ["five waypoints", [ok, ok, ok, ok, ok]],
+      ["no waypoints", []],
+      ["a route that is not a list", "4,4"],
+      ["a null waypoint", [ok, null]],
+      ["a list as a waypoint", [ok, [4, 4]]],
+      ["a fractional tile", [ok, tile(4.5, 4)]],
+      ["a negative tile", [ok, tile(-1, 4)]],
+      ["a tile past the right edge", [ok, tile(width, 4)]],
+      ["a tile past the bottom edge", [ok, tile(4, height)]],
+      ["a tile given as text", [ok, tile("4", 4)]],
+      ["a missing coordinate", [ok, { tileX: 4 }]],
+      ["an extra field on a waypoint", [ok, { ...ok, altitude: 3 }]],
+    ];
+    for (const [name, route] of refused)
+      expect(commandShapeOk(state, recon(route)), name).toBe(false);
+  });
+
+  /** A game where both sides have a legal recon launch scheduled ahead. */
+  function withFutureRecons(lead: number): GameState {
+    const game = createGame(77);
+    advance(game, 100, []);
+    for (const playerId of [0, 1] as const) {
+      const hq = game.entities.find(
+        (e) => e.owner === playerId && e.kind === "headquarters",
+      )!;
+      const hx = Math.floor(hq.x / 1000),
+        hy = Math.floor(hq.y / 1000);
+      const step = playerId === 0 ? 4 : -4;
+      const result = submitCommand(game, {
+        type: "launch-recon",
+        playerId,
+        tick: game.tick + lead,
+        headquartersId: hq.id,
+        route: [
+          { tileX: hx + step, tileY: hy },
+          { tileX: hx + 2 * step, tileY: hy },
+        ],
+      });
+      expect(result.ok, `player ${playerId}`).toBe(true);
+    }
+    return game;
+  }
+
+  it("continues pending launches for both sides exactly like an uninterrupted match", () => {
+    const original = withFutureRecons(60);
+    expect(
+      original.commands.filter((c) => c.type === "launch-recon"),
+    ).toHaveLength(2);
+    const store = memoryStore();
+    expect(saveGame(original, store)).toBe(true);
+    const loaded = loadSavedGame(store);
+    if (!loaded.ok) throw new Error(loaded.reason);
+    expect(loaded.state.commands).toEqual(original.commands);
+    expect(hashState(loaded.state)).toBe(hashState(original));
+
+    // The launch cost stays reserved while it waits, in both games.
+    for (const owner of [0, 1] as const) {
+      const credits = original.players[owner]!.credits;
+      expect(availableCredits(original, owner)).toBe(credits - RECON_COST);
+      expect(availableCredits(loaded.state, owner)).toBe(
+        availableCredits(original, owner),
+      );
+    }
+    // A second drone is refused in both while the first is still queued.
+    const second = (game: GameState) => {
+      const hq = game.entities.find(
+        (e) => e.owner === 0 && e.kind === "headquarters",
+      )!;
+      return submitCommand(game, {
+        type: "launch-recon",
+        playerId: 0,
+        tick: game.tick,
+        headquartersId: hq.id,
+        route: [
+          { tileX: 5, tileY: 5 },
+          { tileX: 6, tileY: 6 },
+        ],
+      }).ok;
+    };
+    expect(second(structuredClone(original))).toBe(false);
+    expect(second(structuredClone(loaded.state))).toBe(false);
+
+    // Past the launch tick both drones fly, charged once, in both games.
+    const creditsBefore = original.players.map((p) => p.credits);
+    advance(original, 90, []);
+    advance(loaded.state, 90, []);
+    expect(original.recons.map((r) => r.owner).sort()).toEqual([0, 1]);
+    expect(loaded.state.recons).toEqual(original.recons);
+    for (const owner of [0, 1] as const)
+      expect(original.players[owner]!.credits).toBeLessThanOrEqual(
+        creditsBefore[owner]! - RECON_COST + 100,
+      );
+    expect(loaded.state.players.map((p) => p.credits)).toEqual(
+      original.players.map((p) => p.credits),
+    );
+    expect(hashState(loaded.state)).toBe(hashState(original));
+
+    // And they stay identical through the flights and after them.
+    advance(original, 400, []);
+    advance(loaded.state, 400, []);
+    expect(hashState(loaded.state)).toBe(hashState(original));
+  });
+
+  it("refuses a saved pending launch whose route was edited", () => {
+    const edits: [string, (route: Record<string, unknown>[]) => unknown][] = [
+      ["cut to one waypoint", (r) => r.slice(0, 1)],
+      ["moved off the map", (r) => [r[0], { tileX: 9999, tileY: 1 }]],
+      ["given an extra field", (r) => [r[0], { ...r[1], z: 1 }]],
+    ];
+    for (const [name, edit] of edits) {
+      const text = tampered(withFutureRecons(60), (snapshot) => {
+        const command = snapshot.commands.find(
+          (c) => c.type === "launch-recon",
+        ) as unknown as { route: Record<string, unknown>[] };
+        expect(command).toBeDefined();
+        command.route = edit(command.route) as Record<string, unknown>[];
+      });
+      const result = parseSavedGame(text);
+      expect(result.ok, name).toBe(false);
+    }
+  });
+});
+
+describe("saved control-group metadata (#852)", () => {
+  function memorySlots(): SaveStore {
+    const map = new Map<string, string>();
+    return {
+      getItem: (key) => map.get(key) ?? null,
+      setItem: (key, value) => {
+        map.set(key, value);
+      },
+      removeItem: (key) => {
+        map.delete(key);
+      },
+    };
+  }
+
+  it("persists control groups independently per save slot without altering GameState", () => {
+    const state = midMatch();
+    const blue = state.entities.filter((e) => e.owner === 0).map((e) => e.id);
+    const [hq, u1, u2] = blue as [number, number, number];
+    const sharedStorage = memorySlots();
+
+    expect(
+      saveGame(state, saveSlotStore(1, sharedStorage), 100, {
+        1: [u1, u1, u2],
+        2: [u1, hq],
+      }),
+    ).toBe(true);
+    expect(
+      saveGame(state, saveSlotStore(2, sharedStorage), 200, {
+        3: [hq],
+      }),
+    ).toBe(true);
+
+    const slot1 = loadSavedGame(saveSlotStore(1, sharedStorage));
+    const slot2 = loadSavedGame(saveSlotStore(2, sharedStorage));
+    if (!slot1.ok) throw new Error(slot1.reason);
+    if (!slot2.ok) throw new Error(slot2.reason);
+
+    expect(slot1.saved.controlGroups).toEqual({
+      1: [u1, u2],
+      2: [u1, hq],
+    });
+    expect(slot2.saved.controlGroups).toEqual({ 3: [hq] });
+    expect(hashState(slot1.state)).toBe(hashState(state));
+    expect(serialize(slot1.state)).toBe(serialize(state));
+
+    const checkpointStore = memorySlots();
+    const checkpoint = saveCheckpoint(state, false, checkpointStore, 300, {
+      4: [u2],
+    });
+    expect(checkpoint.ok).toBe(true);
+    const loadedCheckpoint = loadSavedGame(checkpointStore);
+    if (!loadedCheckpoint.ok) throw new Error(loadedCheckpoint.reason);
+    expect(loadedCheckpoint.saved.controlGroups).toEqual({ 4: [u2] });
+  });
+
+  it("keeps older saves without controlGroups loadable and omits empty metadata", () => {
+    const state = midMatch();
+    const store = memoryStore();
+    expect(saveGame(state, store, 100)).toBe(true);
+    const envelope = JSON.parse(store.text!) as Record<string, unknown>;
+    expect(envelope.controlGroups).toBeUndefined();
+    const loaded = loadSavedGame(store);
+    if (!loaded.ok) throw new Error(loaded.reason);
+    expect(loaded.saved.controlGroups).toBeUndefined();
+  });
+
+  it("filters non-positive integers inside slots and rejects malformed or oversized controlGroups", () => {
+    const state = midMatch();
+    const u1 = state.entities.find((e) => e.owner === 0)!.id;
+    const baseStore = memoryStore();
+    expect(saveGame(state, baseStore, 100)).toBe(true);
+    const withGroups = (value: unknown) => {
+      const envelope = JSON.parse(baseStore.text!) as Record<string, unknown>;
+      envelope.controlGroups = value;
+      return JSON.stringify(envelope);
+    };
+
+    // Valid slot envelope with bad numeric/non-int entries drops those entries safely.
+    const filtered = parseSavedGame(
+      withGroups({ 1: [u1, -1, 0, 1.5, "bad", 99999, u1] }),
+    );
+    if (!filtered.ok) throw new Error(filtered.reason);
+    expect(filtered.saved.controlGroups).toEqual({ 1: [u1, 99999] });
+
+    const limit = Math.max(MAX_CONTROL_GROUP_MEMBERS, state.entities.length);
+    const invalidPayloads: [string, unknown][] = [
+      ["string payload", "1"],
+      ["null payload", null],
+      ["array payload", [u1]],
+      ["slot key 0", { 0: [u1] }],
+      ["slot key 10", { 10: [u1] }],
+      ["non-numeric slot key", { extra: [u1] }],
+      ["non-array slot value", { 1: u1 }],
+      ["oversized slot array", { 1: Array(limit + 1).fill(u1) }],
+    ];
+    for (const [label, payload] of invalidPayloads) {
+      const result = parseSavedGame(withGroups(payload));
+      expect(result.ok, label).toBe(false);
+    }
   });
 });

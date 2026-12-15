@@ -11,31 +11,25 @@
  * straight above the origin at every heading.
  */
 export const HELICOPTER_ROTOR = {
-  hubLift: 0.172,
-  radius: 0.378,
-  /** A horizontal circle seen from a 55° camera: its height is sin 55° of its width. */
-  squash: Math.sin((55 * Math.PI) / 180),
+  /** Main rotor mast height in model units above y = 0 (tools/render-studio/roster-3d.js). */
+  hubHeight: 1.06,
+  hubLift: (1.06 * Math.cos((42 * Math.PI) / 180)) / 4.76,
+  radius: 0.34,
+  /** A horizontal circle seen from our unified 42° camera: height is sin 42° of width. */
+  squash: Math.sin((42 * Math.PI) / 180),
 } as const;
 
-/** The bake's camera tilt and fit, from tools/sprite-baker (bake.js, sheets.js). */
-const PITCH = (55 * Math.PI) / 180;
-/** Model units shown across a frame: `half` 0.72 on each side. */
-const FRAME_UNITS = 1.44;
-/** The model is 2.64 units long, fitted to 1.25. */
-const MODEL_SCALE = 1.25 / 2.64;
-/** The model's lowest point, which the bake stands on the ground. */
-const MODEL_BASE = 0.01;
+/** Unified 42° bake camera tilt and fit from tools/render-studio/bake-roster.js. */
+const PITCH = (42 * Math.PI) / 180;
+/** Model units shown across a frame: `frustum` 2.38 on each side. */
+const FRAME_UNITS = 4.76;
+const MODEL_SCALE = 1;
+const MODEL_BASE = 0;
 const STEP = (Math.PI * 2) / 16;
 
-/**
- * The tail rotor's centre and blade reach in model units (x to the side, y up,
- * z along the body, nose towards +z), from make-helicopter-model.mjs
- * (`TAIL_HUB`, `TAIL_RADIUS`). Its blades turn in the vertical plane along
- * the boom.
- */
 export const HELICOPTER_TAIL_ROTOR = {
-  hub: [0.08, 0.66, -1.13],
-  radius: 0.19,
+  hub: [0.06, 0.78, -2.14],
+  radius: 0.3,
 } as const;
 
 type Offset = { x: number; y: number };

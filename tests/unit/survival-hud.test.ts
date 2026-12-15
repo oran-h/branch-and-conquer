@@ -36,6 +36,10 @@ describe("survival interface", () => {
 
   test("counts a wave as cleared only when all of its own units are destroyed", () => {
     const state = createGame(2026, undefined, "survival");
+    // Keep wave-1 attackers alive until wave 2 arrives; this tests HUD wave counting, not combat.
+    state.entities = state.entities.filter(
+      (e) => e.owner !== 0 || e.kind === "headquarters",
+    );
     const opponent = new SurvivalOpponent();
     // Run into wave 2 with the player kept alive, until some wave-2 units exist.
     while (

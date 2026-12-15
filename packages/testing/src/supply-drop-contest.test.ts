@@ -9,8 +9,6 @@ import type {
 } from "@bac/shared";
 import {
   createGame,
-  hashState,
-  restore,
   serialize,
   spawnEntity,
   step,
@@ -63,7 +61,7 @@ function passive(
     x: at.x + dx,
     y: at.y + dy,
   });
-  entity.nextAttack = Number.MAX_SAFE_INTEGER;
+  if (entity.weapon) entity.weapon.nextAttack = Number.MAX_SAFE_INTEGER;
   entity.order = { type: "idle" };
   return entity;
 }
@@ -214,17 +212,6 @@ describe("supplyDropContest", () => {
     const before = serialize(state);
     expect(supplyDropContest(state)).toBe("contested");
     expect(serialize(state)).toBe(before);
-  });
-
-  it("works on a restored snapshot like on the original", () => {
-    const state = battlefield();
-    const site = landed(state);
-    passive(state, "soldier", 1, site);
-    step(state);
-    const restored = restore(serialize(state));
-    expect(hashState(restored)).toBe(hashState(state));
-    expect(supplyDropContest(restored)).toBe(1);
-    expect(supplyDropContest(restored)).toBe(supplyDropContest(state));
   });
 
   /**

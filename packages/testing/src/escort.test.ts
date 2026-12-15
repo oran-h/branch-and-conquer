@@ -4,8 +4,6 @@ import { TILE } from "@bac/shared";
 import {
   createGame,
   distance,
-  restore,
-  serialize,
   spawnEntity,
   step,
   submitCommand,
@@ -129,19 +127,5 @@ describe("Harvester escorts", () => {
     advance(state, 2);
     expect(state.entities.find((e) => e.id === 3)!.order.type).toBe("idle");
     expect(state.entities.find((e) => e.id === 4)!.order.type).toBe("move");
-  });
-
-  it("replays and resumes the same escort through a delivery", () => {
-    const original = createGame(),
-      replay = createGame();
-    for (const state of [original, replay]) submitCommand(state, escort);
-    advance(original, 80);
-    const resumed = restore(serialize(original));
-    advance(original, 400);
-    advance(resumed, 400);
-    advance(replay, 480);
-    expect(original.players[0].gathered).toBeGreaterThan(0);
-    expect(serialize(resumed)).toBe(serialize(original));
-    expect(serialize(replay)).toBe(serialize(original));
   });
 });

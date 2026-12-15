@@ -13,16 +13,12 @@ export const medicDefinition: UnitDefinition = {
   health: 130,
   cost: 120,
   buildTicks: 120,
-  speed: 85,
+  movement: { speed: 85 },
   radius: 185,
-  damage: 5,
-  range: 4000,
+  weapon: { class: "rifle", damage: 5, range: 4000, cooldown: 20 },
   vision: 5500,
-  cooldown: 20,
   shield: 0,
-  // Rifles cannot bring down the Attack Helicopter: only Tanks, Turrets
-  // and dedicated anti-air answer it.
-  targets: ["ground"],
   armor: "light",
-  weapon: "rifle",
+  // Ground-only squad support (#328, #429); still heals wounded allies passively under air raids.
+  targets: ["ground"],
 };

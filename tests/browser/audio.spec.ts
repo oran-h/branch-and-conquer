@@ -1,13 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { restartFromPause } from "./match-controls";
 import type { view as gameView } from "../../apps/web/src/game/session";
-import {
-  LOOP_STEPS,
-  STEP_SECONDS,
-  frequency,
-  notesAt,
-} from "../../apps/web/src/music";
-
 // These checks prove which sounds are created, on which volume channel, and
 // when; they cannot judge how the mix sounds. That needs a listening check.
 
@@ -78,15 +71,10 @@ const levels = (page: Page): Promise<Record<string, number> | undefined> =>
     );
   });
 
-const MUSIC_HZ = new Set(
-  [...Array(LOOP_STEPS).keys()].flatMap((step) =>
-    notesAt(step).map((note) => Math.round(frequency(note.midi))),
-  ),
-);
 const PURCHASE = [1568, 2093];
 const PRODUCED = 620;
 const ORDER = 440;
-// The order beep shares A4 with the music, so tests that look for it keep music silent.
+// Keep music silent when checking isolated interface cues.
 
 const slider = (page: Page, name: string) =>
   page.getByRole("slider", { name, exact: true });
@@ -113,15 +101,12 @@ test("music follows the match, sliders set their own channel, and purchases ring
       mode: "playing",
       running: true,
     });
-  await expect
-    .poll(async () => (await tones(page)).some((hz) => MUSIC_HZ.has(hz)))
-    .toBe(true);
-  // Effects keep their full level; music starts at its quieter default.
+  // The recording and all channels default to full source level.
   await expect
     .poll(() => levels(page))
-    .toEqual({ master: 80, music: 60, combat: 100, interface: 100 });
+    .toEqual({ master: 100, music: 100, combat: 100, interface: 100 });
 
-  // Pausing fades the music out; the Settings dialog keeps it audible.
+  // Pause stops the recording; Settings keeps it audible for volume preview.
   await page.getByRole("button", { name: /^Pause/ }).click();
   await expect
     .poll(() => music(page))
@@ -158,7 +143,7 @@ test("music follows the match, sliders set their own channel, and purchases ring
   await page.keyboard.press("Home");
   await expect(slider(page, "Music")).toHaveValue("0");
 
-  // A muted music channel stops scheduling notes.
+  // A muted music channel stops its loop source.
   await setSlider(page, "Music", 0);
   await expect.poll(async () => (await music(page)).running).toBe(false);
   await page.keyboard.press("Escape");
@@ -295,47 +280,124 @@ test("music follows the match, sliders set their own channel, and purchases ring
   expect(errors).toEqual([]);
 });
 
-test("restarting a match runs one music loop from the beginning", async ({
+test("restarting rewinds one cached native recording loop", async ({
   page,
 }) => {
-  test.setTimeout(45_000);
+  test.setTimeout(60000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await recordTones(page);
+  await page.addInitScript(() => {
+    const starts: { offset: number; loop: boolean; duration: number }[] = [];
+    Object.assign(window, { recordingStarts: starts });
+    const create = AudioContext.prototype.createBufferSource;
+    AudioContext.prototype.createBufferSource = function () {
+      const node = create.call(this),
+        start = node.start.bind(node);
+      node.start = (when = 0, offset = 0, duration?) => {
+        if (node.buffer && node.buffer.duration > 10)
+          starts.push({
+            offset,
+            loop: node.loop,
+            duration: node.buffer.duration,
+          });
+        if (duration === undefined) start(when, offset);
+        else start(when, offset, duration);
+      };
+      return node;
+    };
+  });
   await page.goto("/");
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await expect.poll(async () => (await music(page)).running).toBe(true);
-  let before = 0;
   for (let restart = 0; restart < 3; restart++) {
     await page.getByRole("button", { name: /^Pause/ }).click();
-    // Paused music schedules nothing, so everything after this mark belongs
-    // to the restarted match.
     await expect.poll(async () => (await music(page)).running).toBe(false);
-    before = (await tones(page)).length;
-    // Restart arms on its first click, then needs confirming (#191).
     await restartFromPause(page);
     await expect.poll(async () => (await music(page)).running).toBe(true);
   }
-  await page.waitForTimeout(2500);
-  const recorded: Tone[] = await page.evaluate(
-    () => (window as unknown as Recorder).tones,
+  await page.waitForTimeout(1000);
+  const starts = await page.evaluate(
+    () =>
+      (
+        window as unknown as {
+          recordingStarts: {
+            offset: number;
+            loop: boolean;
+            duration: number;
+          }[];
+        }
+      ).recordingStarts,
   );
-  const [startBeep, ...notes] = recorded.slice(before);
-  // The Start click's order beep comes first, then only music.
-  expect(startBeep!.hz).toBe(ORDER);
-  expect(notes.every((t) => MUSIC_HZ.has(t.hz))).toBe(true);
-  const first = Math.min(...notes.map((t) => t.at));
-  const span = notes.filter((t) => t.at < first + 1.5);
-  // One loop schedules an arpeggio note every step plus bass every fourth;
-  // a duplicated loop would roughly double this.
-  const expected = (1.5 / STEP_SECONDS) * 1.25;
-  expect(span.length).toBeGreaterThan(expected * 0.6);
-  expect(span.length).toBeLessThan(expected * 1.5);
-  // The new loop opens on the first chord: A minor with its A bass.
-  const opening = notes
-    .filter((t) => t.at === first)
-    .map((t) => t.hz)
-    .sort((a, b) => a - b);
-  expect(opening).toEqual([110, 220]);
+  expect(starts).toHaveLength(4);
+  expect(
+    starts.every(
+      (start) => start.offset === 0 && start.loop && start.duration > 10,
+    ),
+  ).toBe(true);
+  expect(new Set(starts.map((start) => start.duration)).size).toBe(1);
   expect(errors).toEqual([]);
+});
+
+test("distinct action sounds follow command outcomes and mute settings", async ({
+  page,
+}) => {
+  await recordTones(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.evaluate(async () => {
+    const path = "/src/audio.ts";
+    const audio = await import(/* @vite-ignore */ path);
+    audio.setCategoryVolume("music", 0);
+  });
+  await clearTones(page);
+  const result = await page.evaluate(async () => {
+    const path = "/src/game/session.ts";
+    const { issue, view } = await import(/* @vite-ignore */ path);
+    view.state.players[0].credits = 10000;
+    return issue({
+      type: "build",
+      buildingKind: "turret",
+      tileX: -1,
+      tileY: -1,
+    });
+  });
+  expect(result).toBe(false);
+  await expect.poll(() => tones(page)).toEqual([220]);
+  await clearTones(page);
+  await page.evaluate(async () => {
+    const path = "/src/game/session.ts";
+    const { issue } = await import(/* @vite-ignore */ path);
+    issue({ type: "produce", headquartersId: 1, kind: "soldier" });
+  });
+  await expect.poll(() => tones(page)).toEqual(PURCHASE);
+  await page.evaluate(() => window.__BAC__!.advance(1));
+  await clearTones(page);
+  const cancelled = await page.evaluate(async () => {
+    const path = "/src/game/session.ts";
+    const { issue } = await import(/* @vite-ignore */ path);
+    return issue({ type: "cancel", headquartersId: 1 });
+  });
+  expect(cancelled).toBe(true);
+  await expect.poll(() => tones(page)).toEqual([350]);
+  await clearTones(page);
+  const deployed = await page.evaluate(async () => {
+    const path = "/src/game/session.ts";
+    const { issue } = await import(/* @vite-ignore */ path);
+    return issue({
+      type: "build",
+      buildingKind: "turret",
+      tileX: 13,
+      tileY: 37,
+    });
+  });
+  expect(deployed).toBe(true);
+  await expect.poll(() => tones(page)).toEqual([180]);
+  await page.locator("#audio").click();
+  await clearTones(page);
+  await page.evaluate(async () => {
+    const path = "/src/game/session.ts";
+    const { issue } = await import(/* @vite-ignore */ path);
+    issue({ type: "build", buildingKind: "turret", tileX: -1, tileY: -1 });
+  });
+  expect(await tones(page)).toEqual([]);
 });

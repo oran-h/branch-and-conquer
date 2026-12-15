@@ -1,6 +1,7 @@
 # Source models
 
 The third-party models listed below are by Quaternius and released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). They were downloaded on 2026-11-12 from each pack's official download folder, linked from the pack page, except `tank.glb`, which was downloaded the same day from the author's page on Poly Pizza, where Quaternius publishes single models under CC0.
+`sniper-tower.glb`, `turret.glb` and `shield.glb` were downloaded on 2026-11-20 from the same Poly Pizza author page (#412).
 
 | File                 | Original file                            | Pack                                                                                            | SHA-256                                                            |
 | -------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
@@ -14,6 +15,9 @@ The third-party models listed below are by Quaternius and released under [CC0 1.
 | `crystal-big.gltf`   | `Environment/glTF/Crystal_Big.gltf`      | **Cube World Kit** (August 2023), https://quaternius.com/packs/cubeworldkit.html                | `f59b61527ad1596811cfc5082ba74c2af15aca1f30eb6e6cd5b35a3a09d9d49d` |
 | `tank.glb`           | `Tank` (binary glTF)                     | Quaternius, https://poly.pizza/m/Dc4k4CooN3                                                     | `54362a8834bf2920a1de44fc9cdbd258730c6498bbe223f3a0d49001b1474a4f` |
 | `crystal-small.gltf` | `Environment/glTF/Crystal_Small.gltf`    | **Cube World Kit** (August 2023), https://quaternius.com/packs/cubeworldkit.html                | `5ba846a8688282c80563c196ffd32f8e4c82f8c0635b1ca708ec065798fa08c0` |
+| `sniper-tower.glb`   | `Guard Tower` (binary glTF)              | Quaternius, https://poly.pizza/m/sbaM8I229r                                                     | `243c02ee88b725de132531aee7dfb9f57b4c1bd3335e59da085c5be3719dc244` |
+| `turret.glb`         | `Turret Gun` (binary glTF)               | Quaternius, https://poly.pizza/m/ekTQhbJId7                                                     | `1f734f4ea8a07899a32fc8afa91a888902c1a3fe8c4120bfeeefe2eaac8e79db` |
+| `shield.glb`         | `Shield` (binary glTF)                   | Quaternius, https://poly.pizza/m/srN1KGAO7f                                                     | `0421c6a6bcca2cdd5a18f72f6436e5679a423744979c6019b60bb3139347180f` |
 
 Each file in the table is the author's original, byte for byte: it was only renamed. Each is self-contained (geometry, animations, and any texture are embedded). The same checksums are in `../sheets.js`, and `run.mjs` refuses to bake if a file does not match.
 

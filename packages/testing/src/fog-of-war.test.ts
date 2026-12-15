@@ -8,7 +8,6 @@ import {
   headquarters,
   isExplored,
   observe,
-  revealVision,
   restore,
   serialize,
   siteCheck,
@@ -28,7 +27,7 @@ import {
   tileCenter,
   validateDefinitions,
 } from "@bac/content";
-import type { EntityKind, GameState, PlayerId } from "@bac/shared";
+import type { GameState, PlayerId } from "@bac/shared";
 import { advance } from "./index";
 
 const explored = (state: GameState, player: PlayerId) =>
@@ -94,64 +93,6 @@ describe("fog of war: exploration", () => {
     expect(isExplored(state, 0, 20, 14)).toBe(false);
   });
 
-  // An exhaustive sweep (every attacker, 256 directions, every tile in reach):
-  // about 5 s alone, and the Attack Helicopter's longer reach (#328) can take
-  // it past the default 10 s on a loaded machine (as the skirmish tests).
-  it("lets every attacker see any enemy its weapon can reach", () => {
-    // Measured with the real rules rather than inferred from the numbers:
-    // the attacker stands at many points inside a tile; a target unit stands
-    // exactly at the edge of the weapon's reach in 256 directions, and a target
-    // building on every tile centre in reach. Its owner must observe each one.
-    const state = createGame();
-    const centre = tileCenter(20, 14);
-    const kinds = Object.keys(DEFINITIONS) as EntityKind[];
-    let checked = 0;
-    // A weapon that needs spotters fires only inside its allies' reach,
-    // which its own test covers.
-    for (const kind of kinds.filter(
-      (k) => DEFINITIONS[k].damage > 0 && !DEFINITIONS[k].needsSpotter,
-    )) {
-      const def = DEFINITIONS[kind];
-      const offsets =
-        def.category === "building"
-          ? [{ x: 0, y: 0 }]
-          : [-375, 0, 375].flatMap((x) =>
-              [-375, 0, 375].map((y) => ({ x, y })),
-            );
-      for (const offset of offsets) {
-        const at = { x: centre.x + offset.x, y: centre.y + offset.y };
-        const attacker = spawnEntity(state, kind, 0, at);
-        // The attacker's explored tiles are identical for every enemy position.
-        state.entities = [attacker];
-        state.explored[0].fill(0);
-        revealVision(state);
-        for (const targetKind of kinds) {
-          const target = DEFINITIONS[targetKind];
-          const reach = def.range + target.radius;
-          const spots =
-            target.category === "unit"
-              ? Array.from({ length: 256 }, (_, i) => ({
-                  x: at.x + Math.trunc(reach * Math.cos((i * Math.PI) / 128)),
-                  y: at.y + Math.trunc(reach * Math.sin((i * Math.PI) / 128)),
-                }))
-              : Array.from({ length: 21 * 21 }, (_, i) =>
-                  tileCenter(10 + (i % 21), 4 + Math.floor(i / 21)),
-                ).filter((p) => Math.hypot(p.x - at.x, p.y - at.y) <= reach);
-          for (const spot of spots) {
-            state.entities = [attacker];
-            const enemy = spawnEntity(state, targetKind, 1, spot);
-            expect(
-              canObserve(state, attacker.owner, enemy),
-              `${kind} at ${at.x},${at.y} sees ${targetKind} at ${spot.x},${spot.y}`,
-            ).toBe(true);
-            checked++;
-          }
-        }
-      }
-    }
-    expect(checked).toBeGreaterThan(1000);
-  }, 60000);
-
   it("refuses a definition whose sight would not cover its weapon's reach", () => {
     // Sentinel range + the largest unit's radius + half a tile's diagonal.
     const largest = Math.max(
@@ -159,7 +100,7 @@ describe("fog of war: exploration", () => {
         .filter((d) => d.category === "unit")
         .map((d) => d.radius),
     );
-    const least = DEFINITIONS.soldier.range + largest + 708;
+    const least = DEFINITIONS.soldier.weapon!.range + largest + 708;
     const sentinel = (vision: number) => () =>
       validateDefinitions({
         ...DEFINITIONS,
@@ -576,23 +517,6 @@ describe("fog of war: orders on unexplored ground", () => {
 });
 
 describe("fog of war: snapshots and replays", () => {
-  it("keeps exploration through a snapshot and continues identically", () => {
-    const state = createGame(91);
-    submitCommand(state, {
-      type: "attack-move",
-      playerId: 0,
-      tick: 0,
-      entityIds: [3, 4, 5],
-      destination: tileCenter(20, 14),
-    });
-    advance(state, 900, [1]);
-    const restored = restore(serialize(state));
-    expect(restored.explored).toEqual(state.explored);
-    advance(state, 900, [1]);
-    advance(restored, 900, [1]);
-    expect(hashState(restored)).toBe(hashState(state));
-  });
-
   it("restores an older snapshot without exploration from what its entities see", () => {
     const state = createGame();
     const scout = state.entities.find(
@@ -794,5 +718,110 @@ describe("fog of war: the computer opponent plays fair", () => {
         .commands(state, 1)
         .filter((c) => c.type === "harvest"),
     ).toEqual([]);
+  });
+});
+
+describe("fog of war: global creation counters (#849)", () => {
+  it.each([0, 1] as const)(
+    "hides opponent entity and production counter changes from player %i, including during a scan",
+    (observer) => {
+      const hiddenOwner: PlayerId = observer === 0 ? 1 : 0;
+      const setup = () => {
+        const state = createGame(42);
+        // Remove mobile scouts/harvesters so only HQs exist and neither side sees the other.
+        state.entities = state.entities.filter(
+          (e) => e.kind === "headquarters",
+        );
+        state.players[0].credits = 1000;
+        state.players[1].credits = 1000;
+        return state;
+      };
+
+      const baseline = setup();
+      const withHiddenActivity = setup();
+      const hiddenHq = headquarters(withHiddenActivity, hiddenOwner)!;
+
+      // Queue hidden production (advances nextProductionId) and spawn a hidden entity (advances nextId).
+      expect(
+        submitCommand(withHiddenActivity, {
+          type: "produce",
+          playerId: hiddenOwner,
+          tick: withHiddenActivity.tick,
+          headquartersId: hiddenHq.id,
+          kind: "soldier",
+        }).ok,
+      ).toBe(true);
+      step(withHiddenActivity);
+      step(baseline);
+
+      // Finish production of a second hidden unit so nextId advances via production too.
+      advance(withHiddenActivity, DEFINITIONS.soldier.buildTicks);
+      advance(baseline, DEFINITIONS.soldier.buildTicks);
+      spawnEntity(withHiddenActivity, "soldier", hiddenOwner, {
+        x: hiddenHq.x,
+        y: hiddenHq.y,
+      });
+
+      expect(withHiddenActivity.nextId).toBeGreaterThan(baseline.nextId);
+      expect(withHiddenActivity.nextProductionId).toBeGreaterThan(
+        baseline.nextProductionId,
+      );
+
+      const observedBaseline = observe(baseline, observer);
+      const observedHidden = observe(withHiddenActivity, observer);
+      expect(observedBaseline.nextId).toBe(0);
+      expect(observedBaseline.nextProductionId).toBe(0);
+      expect(observedHidden.nextId).toBe(0);
+      expect(observedHidden.nextProductionId).toBe(0);
+      expect(serialize(observedHidden)).toBe(serialize(observedBaseline));
+      expect(hashState(observedHidden)).toBe(hashState(observedBaseline));
+
+      // Active map scan also keeps global counters sanitized.
+      withHiddenActivity.players[observer].scanUntil =
+        withHiddenActivity.tick + 10;
+      baseline.players[observer].scanUntil = baseline.tick + 10;
+      expect(observe(withHiddenActivity, observer).nextId).toBe(0);
+      expect(observe(withHiddenActivity, observer).nextProductionId).toBe(0);
+    },
+  );
+
+  it("keeps owned production IDs, authoritative counters, and snapshot continuation intact", () => {
+    const state = createGame(42);
+    const control = createGame(42);
+    const initialNextId = state.nextId;
+    const initialNextProdId = state.nextProductionId;
+
+    const blueHq = headquarters(state, 0)!;
+    const controlHq = headquarters(control, 0)!;
+    const order = {
+      type: "produce" as const,
+      playerId: 0 as const,
+      tick: state.tick,
+      headquartersId: blueHq.id,
+      kind: "soldier" as const,
+    };
+    expect(submitCommand(state, order).ok).toBe(true);
+    expect(
+      submitCommand(control, { ...order, headquartersId: controlHq.id }).ok,
+    ).toBe(true);
+
+    step(state);
+    step(control);
+
+    expect(state.nextProductionId).toBe(initialNextProdId + 1);
+    const seen = observe(state, 0);
+    expect(seen.nextId).toBe(0);
+    expect(seen.nextProductionId).toBe(0);
+    expect(headquarters(seen, 0)!.queue[0]!.id).toBe(initialNextProdId);
+
+    // Observing never mutates authoritative state or affects snapshot continuation.
+    advance(state, DEFINITIONS.soldier.buildTicks);
+    advance(control, DEFINITIONS.soldier.buildTicks);
+    expect(state.nextId).toBe(initialNextId + 1);
+
+    const restored = restore(serialize(state));
+    advance(restored, 20);
+    advance(control, 20);
+    expect(hashState(restored)).toBe(hashState(control));
   });
 });

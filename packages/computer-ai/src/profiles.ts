@@ -72,6 +72,8 @@ export interface DifficultyProfile {
    * difficulty.test.ts within its 8,000-tick limit (see #443).
    */
   minFightersForMines: number;
+  /** Whether it gathers and spends camouflage (#600). */
+  useCamouflage: boolean;
 }
 
 export const DIFFICULTY_PROFILES: Readonly<
@@ -99,6 +101,7 @@ export const DIFFICULTY_PROFILES: Readonly<
     raidSquadSize: 0,
     maxMines: 0,
     minFightersForMines: 0,
+    useCamouflage: false,
   },
   hard: {
     decisionInterval: 10,
@@ -122,5 +125,6 @@ export const DIFFICULTY_PROFILES: Readonly<
     raidSquadSize: RAID_SQUAD_SIZE,
     maxMines: MAX_AI_MINES,
     minFightersForMines: 10,
+    useCamouflage: true,
   },
 };

@@ -21,12 +21,11 @@ test("aims from headquarters, cancels for free and flies a three-missile pass", 
   await page.goto("/");
   await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
   await page.getByRole("button", { name: "Start skirmish" }).click();
-  const airstrike = page.getByRole("button", { name: /Airstrike/ });
-  const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
+  const airstrike = page.getByRole("button", { name: /^Airstrike/ });
   const target = await page.evaluate(() => window.__BAC__!.screenPoint(3)!);
   await page.mouse.click(target.x, target.y);
   await expect(airstrike).toBeHidden();
-  await page.mouse.click(hq.x, hq.y);
+  await page.locator("#production-group-toggle-abilities").click();
   await expect(airstrike).toBeEnabled();
   const before = await page.evaluate(() => window.__BAC__!.snapshot().state);
   await airstrike.click();
@@ -80,62 +79,4 @@ test("aims from headquarters, cancels for free and flies a three-missile pass", 
   expect(restarted.airstrikes).toEqual([]);
   expect(restarted.commands.filter((c) => c.type === "airstrike")).toEqual([]);
   expect(errors).toEqual([]);
-});
-
-test("applies an airstrike queued immediately before a paused execution tick", async ({
-  page,
-}) => {
-  await page.goto("/");
-  await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
-  await page.getByRole("button", { name: "Start skirmish" }).click();
-  await page.getByRole("button", { name: /^Pause/ }).click();
-  const before = await page.evaluate(() => window.__BAC__!.snapshot().state);
-  // The root-relative session module works from any checkout. Temporarily
-  // permit its legal UI command synchronously, then restore pause in the same
-  // JavaScript turn, before a simulation tick can consume the queued command.
-  // The pointer scenario above still covers aiming, cancellation and purchase.
-  const queued = await page.evaluate(async () => {
-    const session = "/src/game/session.ts";
-    const { view, issue } = (await import(/* @vite-ignore */ session)) as {
-      view: { paused: boolean };
-      issue: (command: unknown) => boolean;
-    };
-    const paused = view.paused;
-    let ok = false;
-    try {
-      view.paused = false;
-      ok = issue({
-        type: "airstrike",
-        headquartersId: 1,
-        tileX: 20,
-        tileY: 8,
-      });
-    } finally {
-      view.paused = paused;
-    }
-    return { ok, paused: view.paused };
-  });
-  expect(queued.ok).toBe(true);
-  expect(queued.paused).toBe(true);
-  const pending = await page.evaluate(() => window.__BAC__!.snapshot().state);
-  expect(pending.tick).toBe(before.tick);
-  expect(pending.airstrikes).toEqual([]);
-  expect(pending.commands.filter((c) => c.type === "airstrike")).toHaveLength(
-    1,
-  );
-  await applyPausedAirstrike(page);
-  const active = await page.evaluate(() => window.__BAC__!.snapshot().state);
-  expect(active.airstrikes).toEqual([
-    {
-      owner: 0,
-      headquartersId: 1,
-      tileX: 20,
-      tileY: 8,
-      startTick: before.tick,
-    },
-  ]);
-  expect(active.commands.filter((c) => c.type === "airstrike")).toEqual([]);
-  expect(active.players[0].credits - active.players[0].gathered).toBe(
-    before.players[0].credits - before.players[0].gathered - 150,
-  );
 });

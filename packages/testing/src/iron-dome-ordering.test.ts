@@ -156,7 +156,8 @@ function firstInRange(
     if (x < 0 || x >= width * TILE) continue;
     const plane = { x, y: dome.y };
     if (
-      Math.abs(dome.x - x) <= effectiveAttackRange(s, dome, plane, DOME.range)
+      Math.abs(dome.x - x) <=
+      effectiveAttackRange(s, dome, plane, DOME.weapon!.range)
     )
       return age;
   }
@@ -330,22 +331,24 @@ describe("choosing between domes", () => {
     expect(pass.intercepts).toHaveLength(1);
     expect(pass.intercepts[0]!.entityId).toBe(domes[0]!.id);
     // The second dome kept its reload free and never fired.
-    expect(domes[0]!.nextAttack).toBe(pass.intercepts[0]!.tick + DOME.cooldown);
-    expect(domes[1]!.nextAttack).toBe(0);
+    expect(domes[0]!.weapon!.nextAttack).toBe(
+      pass.intercepts[0]!.tick + DOME.weapon!.cooldown,
+    );
+    expect(domes[1]!.weapon!.nextAttack).toBe(0);
   });
 
   it("skips a dome that is still reloading", () => {
     const { s, domes } = scenario(0, 20, [17, 18]);
-    domes[0]!.nextAttack = 100_000;
+    domes[0]!.weapon!.nextAttack = 100_000;
     const pass = playPass(s);
     expect(pass.intercepts).toHaveLength(1);
     expect(pass.intercepts[0]!.entityId).toBe(domes[1]!.id);
-    expect(domes[0]!.nextAttack).toBe(100_000);
+    expect(domes[0]!.weapon!.nextAttack).toBe(100_000);
   });
 
   it("does nothing when every dome in range is reloading", () => {
     const { s, domes, targets } = scenario(0, 20, [17, 18]);
-    for (const d of domes) d.nextAttack = 100_000;
+    for (const d of domes) d.weapon!.nextAttack = 100_000;
     const pass = playPass(s);
     expect(pass.intercepts).toHaveLength(0);
     expect(pass.impacts).toEqual([19, 20, 21]);
@@ -367,7 +370,9 @@ describe("choosing between domes", () => {
     expect(pass.intercepts).toHaveLength(1);
     // Ready again `cooldown` ticks after the shot at the Aircraft; the age is
     // one more than the tick.
-    expect(pass.downedAge).toBe(shotAt! + DOME.cooldown + 1 - pass.startTick);
+    expect(pass.downedAge).toBe(
+      shotAt! + DOME.weapon!.cooldown + 1 - pass.startTick,
+    );
     expect(aircraft.health).toBeLessThanOrEqual(0);
   });
 });

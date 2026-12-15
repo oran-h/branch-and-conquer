@@ -82,6 +82,20 @@ test("a skirmish never holds and never fast-forwards", () => {
   expect(loop.holding).toBe(false);
 });
 
+test("completion holds both real time and synthetic ticks until acknowledged", () => {
+  const loop = new MatchLoop();
+  const tutorial = new Tutorial(view.state);
+  loop.reset(tutorial);
+  Object.assign(tutorial, { index: 6 });
+  loop.advance(250);
+  expect(view.state.tick).toBe(0);
+  expect(loop.stepTicks(10).advanced).toBe(0);
+  loop.continueTutorial();
+  expect(loop.stepTicks(10).advanced).toBe(10);
+  loop.reset(null);
+  expect(loop.holding).toBe(false);
+});
+
 test.each([
   ["Slow", 0.5, 2],
   ["Normal", 1, 4],

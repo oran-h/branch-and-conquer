@@ -59,18 +59,18 @@ export function shootDownStrikePlane(
   const defender = other(strike.owner);
   const plane = strikePlanePoint(state, strike, age);
   if (!pointExplored(state, defender, plane)) return false;
-  const { range, cooldown } = DEFINITIONS["iron-dome"];
+  const { range, cooldown } = DEFINITIONS["iron-dome"].weapon!;
   for (const dome of state.entities) {
     if (
       dome.kind !== "iron-dome" ||
       dome.owner !== defender ||
       dome.health <= 0 ||
       dome.construction > 0 ||
-      dome.nextAttack > state.tick ||
+      dome.weapon!.nextAttack > state.tick ||
       distance(dome, plane) > effectiveAttackRange(state, dome, plane, range)
     )
       continue;
-    dome.nextAttack = state.tick + cooldown;
+    dome.weapon!.nextAttack = state.tick + cooldown;
     dome.facing = Math.atan2(plane.y - dome.y, plane.x - dome.x);
     event(state, "airstrike-intercepted", dome, plane);
     return true;

@@ -5,11 +5,10 @@ import {
   type GameState,
   type PlayerId,
 } from "@bac/shared";
-import { DEFINITIONS } from "@bac/content";
+import { canAttack, DEFINITIONS, isInfantry } from "@bac/content";
 import {
   distance,
   findPath,
-  isAirborne,
   isExplored,
   seesTile,
   walkable,
@@ -25,10 +24,7 @@ export function enemyCombatants(
 ): Entity[] {
   return entities.filter(
     (entity) =>
-      entity.owner !== owner &&
-      entity.health > 0 &&
-      (DEFINITIONS[entity.kind].weapon !== null ||
-        DEFINITIONS[entity.kind].behavior === "intercept"),
+      entity.owner !== owner && entity.health > 0 && canAttack(entity.kind),
   );
 }
 
@@ -38,13 +34,26 @@ export function desiredTankCount(
 ): number {
   const standard = Math.floor(fighters / 4);
   if (fighters < 3) return standard;
-  // Heavy armor, and flyers (#328): its Sentinels cannot shoot a flyer, and a
-  // Tank can, so seen enemy helicopters call for Tanks as well.
+  // Heavy armor calls for Tanks; flyers are answered by Flak Trucks (#429) and
+  // helicopters (#328) rather than ground-only Tanks.
   const heavy = observedEnemies.filter(
-    (entity) =>
-      DEFINITIONS[entity.kind].armor === "heavy" || isAirborne(entity),
+    (entity) => DEFINITIONS[entity.kind].armor === "heavy",
   ).length;
   return Math.max(standard, Math.min(heavy, Math.ceil(fighters / 2)));
+}
+
+/**
+ * Attack Dogs (#423) answer enemy infantry: once the army has six fighters,
+ * one dog for every three observed enemy foot soldiers, at most two. Never
+ * before infantry is seen, so an all-vehicle enemy draws no dogs.
+ */
+export function desiredDogCount(
+  fighters: number,
+  observedEnemies: readonly Entity[],
+): number {
+  if (fighters < 6) return 0;
+  const infantry = observedEnemies.filter((e) => isInfantry(e.kind)).length;
+  return Math.min(2, Math.floor(infantry / 3));
 }
 
 type ThreatenedAsset = { kind: "base" | "harvester"; asset: Entity };

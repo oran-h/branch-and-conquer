@@ -1,3 +1,4 @@
+import { showCommandTab } from "../ui/command-tabs";
 import { TILE, type ConstructibleKind, type Point } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
 
@@ -5,12 +6,17 @@ import { DEFINITIONS } from "@bac/content";
 function siteHint(kind: ConstructibleKind): string {
   if (kind === "refinery")
     return "Choose explored ground near active crystals. Escape or right click cancels.";
+  if (kind === "observation-tower")
+    return "Choose a site in your territory; the dotted ring shows what it will reveal once built. Escape or right click cancels.";
+  if (kind === "crystal-extractor")
+    return "Choose a site within 2 tiles of a crystal field no extractor mines yet; the ringed field is the one it will mine. Escape or right click cancels.";
   return kind === "port"
     ? "Choose a site for the Port on a river bank. Escape or right click cancels."
     : `Choose a site for the ${DEFINITIONS[kind].name} near your headquarters. Escape or right click cancels.`;
 }
 import { buildReadiness, reachableWater, siteCheck } from "@bac/simulation";
-import { issue, view } from "../game/session";
+import { issue, refuse, view } from "../game/session";
+import { sound } from "../audio";
 import { enterTargeting, registerTargeting } from "./targeting";
 import { buildShortcutDecision } from "./action-shortcuts";
 
@@ -38,20 +44,26 @@ export function cancelPlacement(): void {
   hover = undefined;
   hoverMessage = undefined;
 }
-registerTargeting("placement", cancelPlacement);
+registerTargeting(
+  "placement",
+  cancelPlacement,
+  () => placingBuilding() !== undefined,
+);
 
 /** Starts or stops choosing a site for `kind`. */
 export function togglePlacement(kind: ConstructibleKind): void {
   if (placing === kind) {
     cancelPlacement();
     view.message = "Construction cancelled.";
+    sound("cancel");
     return;
   }
   if (!canPlaceNow()) return;
   // Credits and cooldown are checked before choosing a site; the site later.
   const ready = buildReadiness(view.state, 0, kind);
   if (!ready.ok) {
-    view.message = ready.reason;
+    refuse(ready.reason);
+    sound("error");
     return;
   }
   enterTargeting("placement");
@@ -71,6 +83,7 @@ export function buildFromShortcut(kind: ConstructibleKind): void {
     if (decision.reason) view.message = decision.reason;
     return;
   }
+  showCommandTab("buildings");
   togglePlacement(kind);
 }
 
@@ -126,6 +139,7 @@ export function handlePlacementClick(
   if (button === 2) {
     cancelPlacement();
     view.message = "Construction cancelled.";
+    sound("cancel");
   } else if (button === 0 && !dragged) {
     if (
       issue({

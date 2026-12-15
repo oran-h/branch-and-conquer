@@ -1,5 +1,6 @@
 import type { GameState } from "@bac/shared";
 import { SUPPLY_DROP, tileCenter } from "@bac/content";
+import { supplyDropKind } from "@bac/simulation";
 import { TEAM_COLORS } from "../art/entity-textures";
 import { supplyDropDisplay } from "../game/supply-drop-display";
 import { SupplyDropAlert } from "./supply-drop-alert";
@@ -11,8 +12,8 @@ const GOLD = "#ffcf5a";
  * a filled crate inside its capture ring once it has landed. The ring tells
  * the landed states apart by shape as well as colour: solid gold when open,
  * dashed white when contested, and the holder's arc growing with the hold.
- * Also keeps the supply status line current, since both follow the same
- * redraws.
+ * A healing crate (#421) carries a white cross. Also keeps the supply
+ * status line current, since both follow the same redraws.
  */
 export class SupplyDropMinimap {
   private readonly alert = new SupplyDropAlert();
@@ -74,6 +75,11 @@ export class SupplyDropMinimap {
       c.strokeStyle = "#3a2a12";
       c.lineWidth = 1;
       c.strokeRect(x - 2.5, y - 2.5, 5, 5);
+    }
+    if (supplyDropKind(drop) === "healing") {
+      c.fillStyle = "#ffffff";
+      c.fillRect(x - 2.5, y - 0.75, 5, 1.5);
+      c.fillRect(x - 0.75, y - 2.5, 1.5, 5);
     }
     c.restore();
   }

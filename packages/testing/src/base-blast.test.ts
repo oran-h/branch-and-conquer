@@ -32,7 +32,7 @@ function siege() {
   const at = (dx: number, dy = 0) => ({ x: hq.x + dx, y: hq.y + dy });
   const place = (kind: Entity["kind"], owner: PlayerId, dx: number, dy = 0) => {
     const entity = spawnEntity(state, kind, owner, at(dx, dy));
-    entity.nextAttack = Number.MAX_SAFE_INTEGER;
+    if (entity.weapon) entity.weapon.nextAttack = Number.MAX_SAFE_INTEGER;
     return entity;
   };
   const units = {
@@ -107,8 +107,8 @@ describe("Base Blast", () => {
     const hqRadius = DEFINITIONS.headquarters.radius;
     for (const kind of Object.keys(DEFINITIONS) as Entity["kind"][]) {
       const def = DEFINITIONS[kind];
-      if (def.speed === 0 || def.damage <= 0 || kind === "artillery") continue;
-      expect(def.range + hqRadius, kind).toBeLessThan(BASE_BLAST_RADIUS);
+      if (!def.movement || !def.weapon || kind === "artillery") continue;
+      expect(def.weapon.range + hqRadius, kind).toBeLessThan(BASE_BLAST_RADIUS);
     }
   });
 
@@ -118,7 +118,7 @@ describe("Base Blast", () => {
       x: hq.x + TILE,
       y: hq.y,
     });
-    plane.nextAttack = Number.MAX_SAFE_INTEGER;
+    plane.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
     expect(blast(state, 0, hq.id).ok).toBe(true);
     steps(state, BASE_BLAST_CHARGE_TICKS + 3);
     // The Attack Helicopter (#328) is tougher than one blast: it takes the
@@ -135,7 +135,7 @@ describe("Base Blast", () => {
       x: hq.x + TILE,
       y: hq.y,
     });
-    plane.nextAttack = Number.MAX_SAFE_INTEGER;
+    plane.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
     plane.health = BASE_BLAST_DAMAGE - 1;
     expect(blast(state, 0, hq.id).ok).toBe(true);
     steps(state, BASE_BLAST_CHARGE_TICKS + 3);
@@ -168,7 +168,7 @@ describe("Base Blast", () => {
       x: hq.x + TILE,
       y: hq.y,
     });
-    shielded.nextAttack = Number.MAX_SAFE_INTEGER;
+    shielded.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
     const { health: before, shield } = shielded;
     expect(shield).toBeGreaterThan(0);
     blast(state, 0, hq.id);

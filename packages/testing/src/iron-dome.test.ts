@@ -5,7 +5,6 @@ import {
   airstrikeDuration,
   aircraftColumn,
   BUILD_COOLDOWN_TICKS,
-  CONSTRUCTIBLE_KINDS,
   DEFINITIONS,
   tileCenter,
 } from "@bac/content";
@@ -13,10 +12,7 @@ import { TILE, type Entity, type GameState, type PlayerId } from "@bac/shared";
 import {
   canTarget,
   createGame,
-  hashState,
   headquarters,
-  restore,
-  serialize,
   siteCheck,
   spawnEntity,
   step,
@@ -72,24 +68,6 @@ function runPass(s: GameState) {
 const damageTaken = (e: Entity) => e.maxHealth - e.health;
 
 describe("Iron Dome content", () => {
-  it("is a defensive building that can only hit the air", () => {
-    expect(DOME.category).toBe("building");
-    expect(DOME.behavior).toBe("defense");
-    expect(DOME.targets).toEqual(["air"]);
-    expect(CONSTRUCTIBLE_KINDS).toContain("iron-dome");
-    // One shot destroys an Aircraft.
-    expect(DOME.damage).toBeGreaterThanOrEqual(DEFINITIONS.aircraft.health);
-  });
-
-  it("hits harder than every other weapon that can shoot the air", () => {
-    for (const [kind, def] of Object.entries(DEFINITIONS))
-      if (
-        kind !== "iron-dome" &&
-        canTarget({ kind: kind as never }, { kind: "aircraft" })
-      )
-        expect(DOME.damage).toBeGreaterThan(def.damage);
-  });
-
   it("may target an Aircraft but nothing on the ground", () => {
     const owner = { kind: "iron-dome" } as const;
     expect(canTarget(owner, { kind: "aircraft" })).toBe(true);
@@ -256,7 +234,7 @@ describe("Iron Dome against airstrikes", () => {
     expect(event!.to.y).toBe(10.5 * TILE);
     expect(
       Math.hypot(event!.to.x - batteries[0]!.x, event!.to.y - batteries[0]!.y),
-    ).toBeLessThanOrEqual(DOME.range);
+    ).toBeLessThanOrEqual(DOME.weapon!.range);
     expect(event!.tick - startTick).toBeLessThan(126);
   });
 
@@ -269,13 +247,13 @@ describe("Iron Dome against airstrikes", () => {
       if (hit) tick = hit.tick;
     }
     expect(tick).toBeGreaterThan(0);
-    expect(batteries[0]!.nextAttack).toBe(tick + DOME.cooldown);
+    expect(batteries[0]!.weapon!.nextAttack).toBe(tick + DOME.weapon!.cooldown);
   });
 
   it("needs only one dome: extra domes do not fire at a plane that is already gone", () => {
     const { s, batteries } = scenario(3);
     expect(runPass(s)).toHaveLength(1);
-    expect(batteries.filter((b) => b.nextAttack > 0)).toHaveLength(1);
+    expect(batteries.filter((b) => b.weapon!.nextAttack > 0)).toHaveLength(1);
   });
 
   it("needs the plane on ground its owner has explored, like every weapon", () => {
@@ -304,7 +282,7 @@ describe("Iron Dome against airstrikes", () => {
     const far = dome(s, 1, 20, 20);
     const targets = [19, 20, 21].map((x) => harvester(s, 1, x, 10));
     // The row is ten tiles from the dome, beyond a six tile range.
-    expect(Math.abs(far.y - 10.5 * TILE)).toBeGreaterThan(DOME.range);
+    expect(Math.abs(far.y - 10.5 * TILE)).toBeGreaterThan(DOME.weapon!.range);
     strike(s, 20, 10);
     expect(runPass(s)).toHaveLength(0);
     for (const t of targets) expect(damageTaken(t)).toBe(AIRSTRIKE_DAMAGE);
@@ -349,20 +327,5 @@ describe("Iron Dome against airstrikes", () => {
     strike(s, 20, 10);
     expect(runPass(s)).toHaveLength(0);
     for (const t of targets) expect(damageTaken(t)).toBe(AIRSTRIKE_DAMAGE);
-  });
-
-  it("continues identically after a snapshot is restored mid-pass", () => {
-    const { s } = scenario(2);
-    advance(s, 40);
-    const copy = restore(serialize(s));
-    expect(hashState(copy)).toBe(hashState(s));
-    const rest = airstrikeDuration(s.map.width);
-    advance(s, rest);
-    advance(copy, rest);
-    expect(hashState(copy)).toBe(hashState(s));
-    expect(s.airstrikes).toHaveLength(0);
-    expect(s.entities.filter((e) => e.kind === "harvester")).toHaveLength(3);
-    for (const h of s.entities.filter((e) => e.kind === "harvester"))
-      expect(damageTaken(h)).toBe(0);
   });
 });

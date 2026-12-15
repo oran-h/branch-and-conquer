@@ -18,7 +18,8 @@ test("E cancels airstrike targeting for free and enters attack-move", async ({
   await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
   const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
   await page.mouse.click(hq.x, hq.y);
-  const airstrike = page.getByRole("button", { name: /Airstrike/ });
+  await page.getByRole("button", { name: "Abilities", exact: true }).click();
+  const airstrike = page.getByRole("button", { name: /^Airstrike/ });
   await ui(airstrike).toBeEnabled();
   await airstrike.click();
   await expect(airstrike).toHaveAttribute("aria-pressed", "true");
@@ -26,7 +27,10 @@ test("E cancels airstrike targeting for free and enters attack-move", async ({
 
   await page.keyboard.press("KeyE");
   await expect(airstrike).toHaveAttribute("aria-pressed", "false");
-  expect((await viewFlags(page)).attackMode).toBe(true);
+  // An airstrike is aimed with the headquarters alone selected, so no combat
+  // unit is selected yet, and Attack move does not stay armed without one
+  // (#450). It is armed below once combat units are selected (#582).
+  await expect.poll(async () => (await viewFlags(page)).attackMode).toBe(false);
   // Cancelling spends nothing and launches nothing, now or later.
   await page.evaluate(() => window.__BAC__!.advance(40));
   const after = await page.evaluate(() => window.__BAC__!.snapshot().state);
@@ -34,6 +38,14 @@ test("E cancels airstrike targeting for free and enters attack-move", async ({
   expect(after.players[0].credits - after.players[0].gathered).toBe(
     before.players[0].credits - before.players[0].gathered,
   );
+
+  // With combat units selected, E enters attack-move.
+  await page.keyboard.press("KeyG");
+  await expect
+    .poll(() => page.evaluate(() => window.__BAC__!.snapshot().selected.length))
+    .toBe(3);
+  await page.keyboard.press("KeyE");
+  await expect.poll(async () => (await viewFlags(page)).attackMode).toBe(true);
   expect(errors).toEqual([]);
 });
 

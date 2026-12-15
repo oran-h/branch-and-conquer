@@ -44,7 +44,7 @@ test("the placement preview draws the ranges of living, completed friendly defen
     [
       entity.x * scale,
       entity.y * scale,
-      DEFINITIONS[entity.kind].range * scale,
+      DEFINITIONS[entity.kind].weapon!.range * scale,
     ].join(",");
 
   expect(preview()).toEqual([ring(turret)]);
@@ -61,7 +61,7 @@ test("the placement preview draws the ranges of living, completed friendly defen
   expect(graphics.strokeCircle).toHaveBeenLastCalledWith(
     10.5 * 1000 * scale,
     13.5 * 1000 * scale,
-    DEFINITIONS.turret.range * scale,
+    DEFINITIONS.turret.weapon!.range * scale,
   );
   turret.health = 0;
   expect(preview()).toEqual([ring(sniper)]);

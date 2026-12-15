@@ -50,11 +50,12 @@ describe("clicking a Sniper Tower's rifle", () => {
   );
 
   it("covers the point the review found outside the hit radius", () => {
-    // 27 pixels right of and 13 above the tower: the rifle, aimed east.
+    // 27 pixels right of the tower at the rifle's pivot height, aimed east.
     const { state, building } = lone("sniper-tower", 0);
+    const pivotY = PRESENTATION["sniper-tower"].barrel!.pivotY;
     const point = {
       x: building.x + 27 / WORLD_TO_SCREEN,
-      y: building.y - 13 / WORLD_TO_SCREEN,
+      y: building.y - pivotY / WORLD_TO_SCREEN,
     };
     expect(clickDistance(building, point)).toBeGreaterThan(
       PRESENTATION["sniper-tower"].hitRadius,

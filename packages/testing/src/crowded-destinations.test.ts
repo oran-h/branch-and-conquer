@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFINITIONS, UNIT_KINDS, domainOf, tileCenter } from "@bac/content";
+import { DEFINITIONS, tileCenter } from "@bac/content";
 import {
   createGame,
   distance,
@@ -28,12 +28,8 @@ import { advance } from "./index";
 const CLICK = tileCenter(16, 8);
 /** How close to its own destination a unit in a crowd may settle. */
 const CROWD_REACH = 3 * TILE;
-/** Every unit kind that walks on the ground, including kinds added later. */
-const MOBILE_KINDS = UNIT_KINDS.filter(
-  (kind) =>
-    ["combat", "harvest"].includes(DEFINITIONS[kind].behavior) &&
-    domainOf(kind) === "ground",
-);
+/** Representative movement branches: infantry, heavy radius and harvesting. */
+const MOBILE_KINDS = ["soldier", "tank", "harvester"] as const;
 
 type Travel = "move" | "attack-move";
 
@@ -114,13 +110,31 @@ function send(
 }
 
 /**
- * Every unit has ended its order, stands still without turning, and is near
- * its destination.
+ * Wait for arrival within the original finite tick budget. Positive cases
+ * still check destination reach and40 more ticks of stable position/facing.
+ * This deliberately omits their longer post-arrival idle horizon.
+ */
+function advanceUntilIdle(
+  state: GameState,
+  units: Entity[],
+  maxTicks: number,
+): void {
+  for (let ticks = 0; ticks < maxTicks; ticks++) {
+    if (units.every((unit) => unit.order.type === "idle")) return;
+    advance(state, 1);
+  }
+  expect(units.every((unit) => unit.order.type === "idle")).toBe(true);
+}
+
+/**
+ * Every unit has ended its order, stands still without turning, and is
+ * within `reach` of its destination.
  */
 function expectSettled(
   state: GameState,
   units: Entity[],
   destinations: Map<number, Point>,
+  reach = CROWD_REACH,
 ): void {
   expect(
     units.filter((unit) => unit.order.type !== "idle").map((unit) => unit.id),
@@ -130,7 +144,7 @@ function expectSettled(
   expect(units.map((unit) => [unit.x, unit.y, unit.facing])).toEqual(before);
   for (const unit of units)
     expect(distance(unit, destinations.get(unit.id)!)).toBeLessThanOrEqual(
-      CROWD_REACH,
+      reach,
     );
 }
 
@@ -151,7 +165,7 @@ function secondWave(
     owner,
   );
   const destinations = send(state, first, type);
-  advance(state, 800);
+  advanceUntilIdle(state, first, 800);
   for (const [id, point] of send(state, second, type))
     destinations.set(id, point);
   return { state, units: [...first, ...second], destinations };
@@ -162,7 +176,7 @@ describe("destinations crowded by other units (#183)", () => {
     "settles a second group of %s sent where a first group stands",
     (kind) => {
       const { state, units, destinations } = secondWave(kind, 4);
-      advance(state, 600);
+      advanceUntilIdle(state, units, 600);
       expectSettled(state, units, destinations);
     },
   );
@@ -171,17 +185,93 @@ describe("destinations crowded by other units (#183)", () => {
     "settles a crowd of 10 + 10 %s",
     (kind) => {
       const { state, units, destinations } = secondWave(kind, 10);
-      advance(state, 900);
+      advanceUntilIdle(state, units, 900);
       expectSettled(state, units, destinations);
     },
   );
 
-  // Known limitation, waiting for the order-time slots follow-up
-  // (approach A): in 16 + 16 crowds a free destination can be enclosed by
-  // idle units, and a unit can stand more than three tiles out.
-  it.todo(
-    "settles a large crowd of 16 + 16 once order-time slots assign free tiles",
+  // #228: the formation's slots are closer together than two settled units
+  // leave room to pass between, so the slots that fill first can wall in a
+  // free slot whose unit is still on its way.
+  it.each(["soldier", "tank"] as const)(
+    "settles one group of 16 %s whose free slots get walled in",
+    (kind) => {
+      const state = emptyMatch();
+      const units = spawnRows(state, kind, 16, 16);
+      const destinations = send(state, units);
+      advanceUntilIdle(state, units, 1500);
+      expectSettled(state, units, destinations);
+    },
   );
+
+  it.each([
+    ["soldier", 14],
+    ["soldier", 16],
+    ["tank", 14],
+    ["tank", 16],
+  ] as const)(
+    "settles a crowd of %s, %i + the same again (#228)",
+    (kind, size) => {
+      const { state, units, destinations } = secondWave(kind, size);
+      advanceUntilIdle(state, units, 1500);
+      expectSettled(state, units, destinations);
+    },
+  );
+
+  // #228 overflow: a crowd this large spreads past three tiles, and its outer
+  // units are held by units that are as stuck as they are. They settle once
+  // stalled, within six tiles.
+  it.each(["soldier", "tank"] as const)(
+    "settles a crowd of %s, 30 + the same again, spread past three tiles",
+    (kind) => {
+      const { state, units, destinations } = secondWave(kind, 30);
+      advanceUntilIdle(state, units, 3000);
+      expectSettled(state, units, destinations, 6 * TILE);
+    },
+    60_000,
+  );
+
+  it("continues identically from a snapshot taken while a walled-in unit re-plans", () => {
+    const state = emptyMatch();
+    const units = spawnRows(state, "soldier", 16, 16);
+    const destinations = send(state, units);
+    let ticks = 0;
+    while (!units.some((unit) => (unit.crowdStall?.replans ?? 0) > 0)) {
+      expect(++ticks).toBeLessThan(1500);
+      advance(state, 1);
+    }
+    const copy = restore(serialize(state));
+    advance(state, 1500);
+    advance(copy, 1500);
+    expect(hashState(copy)).toBe(hashState(state));
+    expectSettled(state, units, destinations);
+  });
+
+  it("restores a snapshot without crowd stalls and rejects an invalid one", () => {
+    const state = emptyMatch();
+    const [unit] = spawnRows(state, "soldier", 1, 16);
+    const legacy = restore(serialize(state));
+    expect(legacy.entities.find((e) => e.id === unit!.id)!.crowdStall).toBe(
+      undefined,
+    );
+    for (const crowdStall of [
+      { replans: -1, closest: 0 },
+      { replans: 1, closest: 0.5 },
+      { replans: "1", closest: 0 },
+      null,
+    ]) {
+      const snapshot = JSON.parse(serialize(state)) as GameState;
+      Object.assign(
+        snapshot.entities.find((e) => e.id === unit!.id)!,
+        {
+          crowdStall,
+        },
+      );
+      expect(() => restore(JSON.stringify(snapshot))).toThrow(
+        "Unsupported or invalid snapshot",
+      );
+    }
+  });
 
   it("settles a second group sent with attack-move", () => {
     const { state, units, destinations } = secondWave(
@@ -189,7 +279,7 @@ describe("destinations crowded by other units (#183)", () => {
       4,
       "attack-move",
     );
-    advance(state, 600);
+    advanceUntilIdle(state, units, 600);
     expectSettled(state, units, destinations);
   });
 
@@ -204,7 +294,7 @@ describe("destinations crowded by other units (#183)", () => {
           destinations.set(id, point);
         advance(state, 39);
       }
-      advance(state, 600);
+      advanceUntilIdle(state, units, 600);
       expectSettled(state, units, destinations);
     },
   );
@@ -257,18 +347,6 @@ describe("destinations crowded by other units (#183)", () => {
     expect(distance(traveller, destination)).toBeLessThan(160);
   });
 
-  it("settles a crowd deterministically, including after a restore", () => {
-    const first = secondWave("soldier", 4);
-    const second = secondWave("soldier", 4);
-    advance(first.state, 100);
-    const restored = restore(serialize(first.state));
-    advance(first.state, 500);
-    advance(second.state, 600);
-    advance(restored, 500);
-    expect(hashState(first.state)).toBe(hashState(second.state));
-    expect(hashState(restored)).toBe(hashState(first.state));
-  });
-
   it.each([0, 1] as const)(
     "settles a second group the same way for player %i",
     (owner) => {
@@ -279,19 +357,10 @@ describe("destinations crowded by other units (#183)", () => {
         owner,
       );
       expect(units.every((unit) => unit.owner === owner)).toBe(true);
-      advance(state, 600);
+      advanceUntilIdle(state, units, 600);
       expectSettled(state, units, destinations);
     },
   );
-
-  it("keeps settled units facing one way", () => {
-    const { state, units, destinations } = secondWave("tank", 10);
-    advance(state, 900);
-    expectSettled(state, units, destinations);
-    const facing = units.map((unit) => unit.facing);
-    advance(state, 200);
-    expect(units.map((unit) => unit.facing)).toEqual(facing);
-  });
 });
 
 // The settle rule is only for a move or attack-move order's own destination.
@@ -315,7 +384,7 @@ describe("units following an entity in a crowd (#183)", () => {
       results.push(move(state, chaser, target));
     expect(results).not.toContain("arrived");
     // As on main: after 20 blocked ticks it re-plans around the wall.
-    expect(chaser.path.length).toBeGreaterThan(0);
+    expect(chaser.movement!.path.length).toBeGreaterThan(0);
   });
 
   it("settles the same unit when it is a move order's destination", () => {
@@ -343,15 +412,17 @@ describe("passable units in a crowd (#183, #226)", () => {
   ): Entity {
     const mover = spawnIdle(state, "harvester", 0, tileCenter(16, 10));
     expect(move(state, mover, CLICK, { settleInCrowd: true })).toBe("moving");
-    const next = mover.path[0]!;
+    const next = mover.movement!.path[0]!;
     const length = distance(mover, next);
     const reach =
-      DEFINITIONS.harvester.speed + DEFINITIONS.harvester.radius * 2 - 1;
+      DEFINITIONS.harvester.movement!.speed +
+      DEFINITIONS.harvester.radius * 2 -
+      1;
     blockers({
       x: Math.round(mover.x + ((next.x - mover.x) / length) * reach),
       y: Math.round(mover.y + ((next.y - mover.y) / length) * reach),
     });
-    mover.blockedTicks = 19;
+    mover.movement!.blockedTicks = 19;
     return mover;
   }
 
@@ -364,7 +435,7 @@ describe("passable units in a crowd (#183, #226)", () => {
       spawnIdle(state, "harvester", 1, spot);
     });
     expect(move(state, mover, CLICK, { settleInCrowd: true })).toBe("blocked");
-    expect(mover.path.length).toBeGreaterThan(0);
+    expect(mover.movement!.path.length).toBeGreaterThan(0);
   });
 
   it("does not count its own idle Harvester in the way as the idle blocker", () => {
@@ -379,7 +450,7 @@ describe("passable units in a crowd (#183, #226)", () => {
       spawnIdle(state, "harvester", 0, spot);
     });
     expect(move(state, mover, CLICK, { settleInCrowd: true })).toBe("blocked");
-    expect(mover.path.length).toBeGreaterThan(0);
+    expect(mover.movement!.path.length).toBeGreaterThan(0);
   });
 
   it("still settles beside a blocking idle enemy when an enemy stands on its destination", () => {

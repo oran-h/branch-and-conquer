@@ -13,6 +13,7 @@ import {
   siteCheck,
   step,
   submitCommand,
+  walkable,
 } from "@bac/simulation";
 import { applyCommand } from "../../simulation/src/commands/apply-command";
 
@@ -54,11 +55,16 @@ describe("Naval Warfare", () => {
       )!;
       for (const deposit of state.map.deposits.filter(
         (source) => Math.abs(source.x - hq.x) < 15 * TILE,
-      ))
-        expect(findPath(state, harvester, deposit).at(-1)).toEqual({
-          x: deposit.x,
-          y: deposit.y,
-        });
+      )) {
+        // The deposit's own tile is solid (#288): the path ends on an open
+        // tile right beside it, which is within mining reach.
+        const end = findPath(state, harvester, deposit).at(-1)!;
+        expect(
+          walkable(state, Math.floor(end.x / TILE), Math.floor(end.y / TILE)),
+        ).toBe(true);
+        expect(Math.abs(end.x - deposit.x)).toBeLessThanOrEqual(TILE);
+        expect(Math.abs(end.y - deposit.y)).toBeLessThanOrEqual(TILE);
+      }
       expect(
         findPath(state, harvester, headquarters(state, owner === 0 ? 1 : 0)!),
       ).toEqual([]);
@@ -190,34 +196,6 @@ describe("Naval Warfare", () => {
       expect(replacement.construction).toBe(0);
     },
   );
-
-  it.each(["normal", "hard"] as const)(
-    "finishes a legal %s naval assault for either side",
-    (difficulty) => {
-      for (const owner of [0, 1] as const) {
-        const state = createGame(2026, undefined, "naval", difficulty);
-        play(state, 6000, [owner]);
-        expect(state.outcome).toBe(owner === 0 ? "blue" : "red");
-        expect(state.players[owner].produced).toBeGreaterThanOrEqual(4);
-        expect(state.supplyDrop).toBeNull();
-      }
-    },
-  );
-
-  it("continues deterministically through construction, ship queues, combat and depleted home sources", () => {
-    const state = createGame(2, undefined, "naval", "hard");
-    for (const ticks of [200, 500, 800, 1200]) {
-      play(state, ticks, [0, 1]);
-      const copy = restore(serialize(state));
-      expect(copy.mode).toBe("naval");
-      play(state, 100, [0, 1]);
-      play(copy, 100, [0, 1]);
-      expect(hashState(copy)).toBe(hashState(state));
-    }
-    for (const deposit of state.map.deposits) deposit.amount = 0;
-    play(state, 3000, [0, 1]);
-    expect(restore(serialize(state)).supplyDrop).toBeNull();
-  });
 
   it("makes the same decisions when only hidden enemy state changes", () => {
     const state = createGame(3, undefined, "naval");

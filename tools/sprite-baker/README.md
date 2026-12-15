@@ -7,11 +7,13 @@ Renders 3D models into sprite sheets for the 2D game. The game never loads the m
 ```sh
 pnpm install --frozen-lockfile
 pnpm exec playwright install chromium   # once
-pnpm bake:sprites            # writes the sheets
-pnpm bake:sprites --check    # writes nothing; compares with the committed sheets
+pnpm bake:sprites            # writes only legacy-owned sheets (skips PBR-owned sheets)
+pnpm bake:sprites --check    # writes nothing; compares legacy-owned sheets with committed PNGs
 ```
 
-The source models in `models/` are committed. The strike drone has no model file: `procedural.js` builds it from three.js shapes, so it has no outside source or license. Their origin, license, and SHA-256 are in `models/README.md`, and the tool stops if a file's checksum is different.
+> **Pipeline ownership:** All migrated PBR unit, structure, portrait, and prop sheets (`headquarters`, `tank`, `harvester`, `soldier`, `medic`, `rpg-soldier`, `grenadier`, `shielded-sentinel`, `heavy-harvester`, `artillery`, `bulldozer`, `pontoon-bridgelayer`, `attack-helicopter`, `anti-tank-drone`, `drone`, `gunboat`, `turret`, `sniper-tower`, `iron-dome`, `refinery`, `port`, `tunnel-entrance`, `repair-depot`, `pines`, `granite-rocks`, `crystals`, `portraits`) are owned by the PBR render studio (`tools/render-studio`, see `docs/pbr-integration.md`). `pnpm bake:sprites` automatically skips them by default and rejects `--only=<name>` for any PBR-owned sheet so the legacy baker only maintains its remaining outputs (`recon`, `moss-rocks`, `terrain`) while preserving shared source models and checksums in `models/`.
+
+The source models in `models/` are committed. The strike drone, the recon drone, the Bulldozer, the UAV, the Troop Transport and the Engineer have no model file: `procedural.js` builds them from three.js shapes, so they have no outside source or license. Their origin, license, and SHA-256 are in `models/README.md`, and the tool stops if a file's checksum is different.
 
 The tool starts a local Vite server for this folder, opens `index.html` in headless Chromium, and writes one PNG per sheet into `apps/web/src/art/units3d/`:
 
@@ -27,6 +29,13 @@ The tool starts a local Vite server for this folder, opens `index.html` in headl
 | `harvester`         | `harvester-0.png`, `harvester-1.png`                 | 16 directions, 80 px                                                      |
 | `heavy-harvester`   | `heavy-harvester-0.png`, `heavy-harvester-1.png`     | 16 directions, 96 px                                                      |
 | `drone`             | `drone-0.png`, `drone-1.png`                         | 16 directions, 64 px; a model built in code (`procedural.js`)             |
+| `recon`             | `recon-0.png`, `recon-1.png`                         | 16 directions, 72 px; a model built in code (`procedural.js`)             |
+| `uav`               | `uav-0.png`, `uav-1.png`                             | 16 directions, 96 px; a model built in code (`procedural.js`)             |
+| `troop-transport`   | `troop-transport-0.png`, `troop-transport-1.png`     | 16 directions, 96 px; a model built in code (`procedural.js`)             |
+| `attack-dog`        | `attack-dog-0.png`, `attack-dog-1.png`               | 16 directions, 96 px; a model built in code (`procedural.js`)             |
+| `engineer`          | `engineer-0.png`, `engineer-1.png`                   | 16 directions, 96 px; a model built in code (`procedural.js`)             |
+| `observation-tower` | `observation-tower-0.png`, `observation-tower-1.png` | 1 view, 160 px; a model built in code (`procedural.js`)                   |
+| `crystal-extractor` | `crystal-extractor-0.png`, `crystal-extractor-1.png` | 1 view, 128 px; a model built in code (`procedural.js`)                   |
 | `headquarters`      | `headquarters-0.png`, `headquarters-1.png`           | 1 frame, 368 px, built in code (`compound.js`)                            |
 | `gunboat`           | `gunboat-0.png`, `gunboat-1.png`                     | 16 directions, 96 px                                                      |
 | `port`              | `port-0.png`, `port-1.png`                           | 1 frame, 256 px                                                           |
@@ -71,9 +80,14 @@ For each row of a directional sheet, column `i` shows the unit facing the screen
 - **Sentinel.** Row 0 holds the standing pose from the first moment of `Idle_Shoot`. Rows 1–8 sample `Run_Gun` at eighths of a full cycle in each of the same 16 directions. Every row uses the standing pose’s scale and foot anchor. The renderer selects a run row from ground distance traveled and uses row 0 when stationary and for portraits. The model carries every weapon of its kit, and all but one are hidden. Its helmet and vest share one material, `Character_Main`, which is painted in a deep shade of the team color.
 - **Medic.** The Sentinel's model and pose, holding the pistol instead of the rifle. `colors` paints `Character_Main` (helmet and vest) white for both teams, and `Pants` carries the team color. The game draws a red-cross badge beside the head at runtime.
 - **RPG soldier.** The Sentinel's model, pose and team colors, holding the kit's `RocketLauncher` instead of the rifle.
+- **Shielded Sentinel.** The Sentinel's model and standing pose with the rifle, plus a wooden heater shield (`shield.glb`) added with `attach`: a second model scaled to a given height and placed beside the fitted figure. It turns with the figure in each direction.
+- **Turret.** A gun on a round base, baked in 16 directions so the gun follows the target. `Orange` carries the team color and the rest is tinted slightly toward it. The game no longer draws the flat barrel over it.
+- **Sniper tower.** A wooden guard tower in one frame. Its roof, `Celing` (the model's spelling), carries the team color. The game still draws the rifle at the platform, turning toward the target.
+- **Bulldozer.** A tracked dozer built in `procedural.js` with a yellow front blade, cab and ripper. `Dozer_Paint` carries the team color.
 - **Headquarters.** The main container's material, `Blue`, is painted in the team color.
 - **Harvester.** The rover has one textured material and no separate part for a team color, so the whole model is tinted toward the team color and stands on a team ring.
 - **Rocks and crystals.** The rendered pixels are recolored (`recolor` in `pixels.js`): rocks to a grey-green stone and crystals to a muted green, to match the map's earlier look. The crystals are baked a second time in a dark, dull green (`depleted`) for empty deposits. The game switches to those frames rather than tinting the sprites at runtime.
+- **Recon drone.** A quadcopter built in `procedural.js`: its top shell, `Recon_Paint`, carries the team color, and orange stripes on the front arms show its heading. Like the strike drone it has no ring or shadow; the game draws the shadow below it.
 - **Anti-tank drone.** The body and rotors are baked from an original rigged mesh. Frames 0–15 show the first blade phase and 16–31 the second. Its ground shadow is drawn separately in the game, with a fixed light direction.
 - Every figure gets a one-pixel dark outline. Ground units also get a baked ground shadow and, where set, a ring in the game's team color.
 

@@ -60,38 +60,120 @@ async function inView(page: Page, point: { x: number; y: number }) {
   );
 }
 
-/**
- * A point on the middle of the tank that rises above the headquarters (below
- * its health bar), and a point
- * of open ground beside it at the same height: screen pixels from the
- * headquarters' position at zoom 1, measured from the baked sheet.
- */
-const HQ_TANK = { x: 30, y: -95 },
-  BESIDE_TANK = { x: -30, y: -95 };
 /** Old hit radius around the headquarters' position, in pixels at zoom 1. */
 const HQ_RADIUS = 1650 * 0.04;
 
-/** True when the game draws a grey, tank-colored pixel at a screen point. */
-async function greyAt(page: Page, point: { x: number; y: number }) {
-  const png = await page.screenshot({
-    clip: {
-      x: Math.round(point.x),
-      y: Math.round(point.y),
-      width: 1,
-      height: 1,
-    },
-  });
+/** Screen pixels at zoom 1, relative to the headquarters' position. */
+type Offset = { x: number; y: number };
+
+/**
+ * A point the current headquarters art draws above its position, outside the
+ * old hit radius, and a point of open ground beside it at the same height:
+ * pixel offsets at zoom 1, read from the very sheet the game draws and picks
+ * with (`onSilhouette`, alpha above 128). The tank these cases used to click
+ * at a fixed offset went away when the headquarters was redrawn as an army
+ * base (#316); finding the point in the current art keeps the cases about
+ * "a click on drawn art outside the radius", whatever the art (#501).
+ */
+async function headquartersArt(
+  page: Page,
+  owner: 0 | 1,
+): Promise<{ drawn: Offset; beside: Offset } | null> {
+  const hq = (await entities(page)).find(
+    (e) => e.owner === owner && e.kind === "headquarters",
+  )!;
   return page.evaluate(
-    async (data) => {
-      const image = await createImageBitmap(
-        new Blob([new Uint8Array(data)], { type: "image/png" }),
-      );
-      const context = new OffscreenCanvas(1, 1).getContext("2d")!;
-      context.drawImage(image, 0, 0);
-      const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
-      return r! > 110 && Math.abs(r! - g!) < 25 && Math.abs(g! - b!) < 25;
+    async ({ key, position, minimum }) => {
+      const renderer = "/src/game/create-renderer.ts";
+      const { battle } = await import(/* @vite-ignore */ renderer);
+      type Sprite = {
+        texture: { key: string };
+        frame: { name: string };
+        scene: {
+          textures: {
+            getPixelAlpha(
+              x: number,
+              y: number,
+              key: string,
+              frame: string,
+            ): number | null;
+          };
+        };
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+        scaleX: number;
+        scaleY: number;
+        displayOriginX: number;
+        displayOriginY: number;
+      };
+      const sprite = (battle.children.list as Partial<Sprite>[]).find(
+        (o) => o.texture?.key === key,
+      ) as Sprite | undefined;
+      if (!sprite) return null;
+      const alpha = (x: number, y: number) =>
+        x < 0 || y < 0 || x >= sprite.width || y >= sprite.height
+          ? 0
+          : (sprite.scene.textures.getPixelAlpha(
+              x,
+              y,
+              key,
+              sprite.frame.name,
+            ) ?? 0);
+      // Frame pixel -> offset from the headquarters' position at zoom 1.
+      const offset = (x: number, y: number) => ({
+        x:
+          sprite.x -
+          position.x +
+          (x + 0.5 - sprite.displayOriginX) * sprite.scaleX,
+        y:
+          sprite.y -
+          position.y +
+          (y + 0.5 - sprite.displayOriginY) * sprite.scaleY,
+      });
+      // Solid, not an edge: the pixel and a ring around it are opaque, so a
+      // rounded screen position still lands on the art.
+      const ring = 3;
+      const solid = (x: number, y: number) => {
+        for (let dy = -ring; dy <= ring; dy++)
+          for (let dx = -ring; dx <= ring; dx++)
+            if (alpha(x + dx, y + dy) < 250) return false;
+        return true;
+      };
+      const clear = (x: number, y: number) => {
+        for (let dy = -ring; dy <= ring; dy++)
+          for (let dx = -ring; dx <= ring; dx++)
+            if (alpha(x + dx, y + dy) > 0) return false;
+        return true;
+      };
+      // Above the position, outside the radius with a margin, nearest the
+      // vertical through the position: the art's middle, above the bunker.
+      let drawn: { x: number; y: number } | null = null;
+      let best = Infinity;
+      for (let y = 0; y < sprite.height; y++)
+        for (let x = 0; x < sprite.width; x++) {
+          const at = offset(x, y);
+          if (at.y >= 0 || Math.hypot(at.x, at.y) < minimum) continue;
+          if (Math.abs(at.x) >= best || !solid(x, y)) continue;
+          best = Math.abs(at.x);
+          drawn = { x, y };
+        }
+      if (!drawn) return null;
+      // Open ground on the same row, outward from the drawn point.
+      for (let step = 1; step < sprite.width; step++)
+        for (const x of [drawn.x - step, drawn.x + step]) {
+          const at = offset(x, drawn.y);
+          if (Math.hypot(at.x, at.y) >= minimum && clear(x, drawn.y))
+            return { drawn: offset(drawn.x, drawn.y), beside: at };
+        }
+      return null;
     },
-    [...png],
+    {
+      key: `headquarters-3d-${owner}`,
+      position: { x: hq.x * 0.04, y: hq.y * 0.04 },
+      minimum: HQ_RADIUS * 1.25,
+    },
   );
 }
 
@@ -103,13 +185,10 @@ async function zoomBy(page: Page, wheelSteps: number, over: number) {
   await page.mouse.move(at.x, at.y);
   for (let i = 0; i < Math.abs(wheelSteps); i++)
     await page.mouse.wheel(0, wheelSteps > 0 ? 200 : -200);
-  if (wheelSteps > 0)
-    await expect.poll(() => zoom(page)).toBeLessThan(before * 0.75);
-  else await expect.poll(() => zoom(page)).toBeGreaterThan(before * 1.2);
   await expect
     .poll(() => zoom(page))
     .toBeCloseTo(
-      before * (wheelSteps > 0 ? 0.9 : 1.1) ** Math.abs(wheelSteps),
+      before * (wheelSteps > 0 ? 1 / 1.1 : 1.1) ** Math.abs(wheelSteps),
       5,
     );
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());
@@ -124,7 +203,7 @@ const ZOOMS = [
 /**
  * One scenario per zoom level, each with its own time budget and an explicit
  * check that the camera really is farther out or closer in than at the start.
- * Each wheel step changes the zoom by a tenth.
+ * The wheel reaches a known zoom level before the target is clicked.
  */
 for (const [name, wheelSteps] of ZOOMS)
   test(`selects the baked headquarters and harvester at ${name}`, async ({
@@ -140,27 +219,34 @@ for (const [name, wheelSteps] of ZOOMS)
 
     await zoomBy(page, wheelSteps, PLAYER_HQ);
     const scale = await zoom(page);
-    // The headquarters: its position, a point on its walls above it, and the
-    // tank on top, which is outside the hit radius around its position.
+    // The headquarters: its position, a point on its walls above it, and a
+    // point its art draws outside the hit radius around its position.
     const hq = await screen(page, PLAYER_HQ);
-    const tank = { x: hq.x + HQ_TANK.x * scale, y: hq.y + HQ_TANK.y * scale };
-    expect(Math.hypot(tank.x - hq.x, tank.y - hq.y)).toBeGreaterThan(
+    const art = await headquartersArt(page, 0);
+    expect(
+      art,
+      "the headquarters art reaches beyond its hit radius",
+    ).not.toBeNull();
+    const drawn = {
+      x: hq.x + art!.drawn.x * scale,
+      y: hq.y + art!.drawn.y * scale,
+    };
+    expect(Math.hypot(drawn.x - hq.x, drawn.y - hq.y)).toBeGreaterThan(
       HQ_RADIUS * scale,
     );
-    expect(await greyAt(page, tank), "the tank is drawn there").toBe(true);
-    for (const point of [hq, { x: hq.x, y: hq.y - 30 * scale }, tank]) {
+    for (const point of [hq, { x: hq.x, y: hq.y - 30 * scale }, drawn]) {
       await page.keyboard.press("Escape");
       await expect.poll(() => selected(page)).toEqual([]);
       await page.mouse.click(point.x, point.y);
       await expect.poll(() => selected(page)).toEqual([PLAYER_HQ]);
     }
     await expect(page.locator("#selection-title")).toHaveText("Headquarters");
-    // Open ground beside the tank, at the same height, still selects nothing.
+    // Open ground beside that point, at the same height, still selects
+    // nothing: only the drawn art extends the headquarters' target.
     const beside = {
-      x: hq.x + BESIDE_TANK.x * scale,
-      y: hq.y + BESIDE_TANK.y * scale,
+      x: hq.x + art!.beside.x * scale,
+      y: hq.y + art!.beside.y * scale,
     };
-    expect(await greyAt(page, beside), "ground beside the tank").toBe(false);
     await page.mouse.click(beside.x, beside.y);
     await expect.poll(() => selected(page)).toEqual([]);
     // The harvester moves, so read its position right before the click.
@@ -197,18 +283,37 @@ test("a right-click on another deposit's baked crystals orders a harvest there",
     .toEqual([harvester.id]);
 
   // With the harvester selected, a right-click on another deposit's crystals
-  // orders a harvest there.
+  // orders a harvest there. On the 72x48 battlefield no other field is in the
+  // opening view (the nearest is 23 tiles from the headquarters), so bring
+  // the nearest one into view with the minimap first, as a player would
+  // (#501). The harvester stays selected.
   const current = (await entities(page)).find((e) => e.id === harvester.id)!
     .order.depositId;
-  let target: { id: number; x: number; y: number } | undefined;
-  for (const deposit of (await state(page)).map.deposits)
-    if (
-      deposit.id !== current &&
-      deposit.amount > 0 &&
-      (await inView(page, await screenOf(page, deposit)))
-    )
-      target ??= deposit;
-  expect(target, "another deposit is visible").toBeTruthy();
+  const home = (await entities(page)).find((e) => e.id === PLAYER_HQ)!;
+  const world = (await state(page)).map;
+  const target = world.deposits
+    .filter((d) => d.id !== current && d.amount > 0)
+    .sort(
+      (a, b) =>
+        Math.hypot(a.x - home.x, a.y - home.y) -
+          Math.hypot(b.x - home.x, b.y - home.y) || a.id - b.id,
+    )[0];
+  expect(target, "another deposit with crystals exists").toBeTruthy();
+  const minimap = page.locator("#minimap"),
+    box = (await minimap.boundingBox())!;
+  await minimap.click({
+    position: {
+      x: (target!.x / (world.width * 1000)) * box.width,
+      y: (target!.y / (world.height * 1000)) * box.height,
+    },
+  });
+  await page.waitForFunction(() => window.__BAC__!.viewDrawn());
+  await expect
+    .poll(async () => inView(page, await screenOf(page, target!)))
+    .toBe(true);
+  expect(await selected(page), "the harvester is still selected").toEqual([
+    harvester.id,
+  ]);
   const at = await screenOf(page, target!);
   await page.mouse.click(at.x, at.y, { button: "right" });
   await expect
@@ -221,7 +326,7 @@ test("a right-click on another deposit's baked crystals orders a harvest there",
 });
 
 for (const [name, wheelSteps] of ZOOMS)
-  test(`an attack click on the enemy headquarters' walls or tank targets it at ${name}`, async ({
+  test(`an attack click on the enemy headquarters' walls or drawn art targets it at ${name}`, async ({
     page,
   }, testInfo) => {
     // Several real clicks, each followed by a polled check.
@@ -256,15 +361,22 @@ for (const [name, wheelSteps] of ZOOMS)
     await zoomBy(page, wheelSteps, enemyHq.id);
     const at = await screen(page, enemyHq.id),
       scale = await zoom(page);
+    const art = await headquartersArt(page, 1);
+    expect(
+      art,
+      "the enemy headquarters art reaches beyond its hit radius",
+    ).not.toBeNull();
     const walls = { x: at.x + 20 * scale, y: at.y - 30 * scale },
-      tank = { x: at.x + HQ_TANK.x * scale, y: at.y + HQ_TANK.y * scale };
-    expect(await greyAt(page, tank), "the tank is drawn there").toBe(true);
+      drawn = {
+        x: at.x + art!.drawn.x * scale,
+        y: at.y + art!.drawn.y * scale,
+      };
     await page.screenshot({ path: testInfo.outputPath("drawn-enemy-hq.png") });
     const orders = () =>
       entities(page).then((list) =>
         list.filter((e) => mine.some((m) => m.id === e.id)).map((e) => e.order),
       );
-    for (const point of [walls, tank]) {
+    for (const point of [walls, drawn]) {
       // Stop, so each click's attack order is new.
       await page.keyboard.press("x");
       await expect

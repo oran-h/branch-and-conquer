@@ -31,7 +31,8 @@ function canReach(
   return ground.every((unit) => {
     const domain = domainOf(unit.kind);
     return (
-      canStand(state, domain, tileX, tileY) &&
+      // Pass the unit so its own side's trenches count as standable (#494).
+      canStand(state, domain, tileX, tileY, unit) &&
       findPath(state, unit, destination, undefined, domain).length > 0
     );
   });

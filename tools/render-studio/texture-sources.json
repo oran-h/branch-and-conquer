@@ -1,0 +1,111 @@
+{
+  "version": 1,
+  "licenseUrl": "https://polyhaven.com/license",
+  "files": [
+    {
+      "path": "grass_ground/albedo.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/grass_ground/grass_ground_diff_2k.jpg",
+      "sha256": "4272bddc71a7fa659d1deeb13a9df8c42e68a5ac8cde7523187e4a081e028258",
+      "source": "https://polyhaven.com/a/grass_ground",
+      "license": "CC0-1.0"
+    },
+    {
+      "path": "grass_ground/normal.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/grass_ground/grass_ground_nor_gl_2k.jpg",
+      "sha256": "effa95c06af273c974476d9a74a234668a1c9292f60fffb4fa40348d638ee7f3",
+      "source": "https://polyhaven.com/a/grass_ground",
+      "license": "CC0-1.0"
+    },
+    {
+      "path": "grass_ground/roughness.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/grass_ground/grass_ground_rough_2k.jpg",
+      "sha256": "afaed95537e894b8054db38c81712a6d9504b05b560274526621d91d5a95fbe7",
+      "source": "https://polyhaven.com/a/grass_ground",
+      "license": "CC0-1.0"
+    },
+    {
+      "path": "sparse_grass/albedo.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/sparse_grass/sparse_grass_diff_2k.jpg",
+      "sha256": "3b655de96161164bf2324e136b3409ad8417c9f94750bc008e9c93ee507c2fac",
+      "source": "https://polyhaven.com/a/sparse_grass",
+      "license": "CC0-1.0"
+    },
+    {
+      "path": "sparse_grass/normal.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/sparse_grass/sparse_grass_nor_gl_2k.jpg",
+      "sha256": "5539a5913653a106a4e8a699a1d288f0b41907775b5fb36156ef5be2e937718b",
+      "source": "https://polyhaven.com/a/sparse_grass",
+      "license": "CC0-1.0"
+    },
+    {
+      "path": "sparse_grass/roughness.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/sparse_grass/sparse_grass_rough_2k.jpg",
+      "sha256": "b023f187999956449b5f25df19f4eaae1c891f474e0a599b23d986118fe706d7",
+      "source": "https://polyhaven.com/a/sparse_grass",
+      "license": "CC0-1.0"
+    },
+    {
+      "path": "dark_rock_02/albedo.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/dark_rock_02/dark_rock_02_diff_2k.jpg",
+      "sha256": "da78fb6dd90414ada98f6e1627aca6bc1acb480c8bce7aabfbde8e3beb666a71",
+      "source": "https://polyhaven.com/a/dark_rock_02",
+      "license": "CC0-1.0"
+    },
+    {
+      "path": "dark_rock_02/normal.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/dark_rock_02/dark_rock_02_nor_gl_2k.jpg",
+      "sha256": "37710c782598f158e07310dcbd3a8a89247d31255e6f21136707f66c3653bdec",
+      "source": "https://polyhaven.com/a/dark_rock_02",
+      "license": "CC0-1.0"
+    },
+    {
+      "path": "dark_rock_02/roughness.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/dark_rock_02/dark_rock_02_rough_2k.jpg",
+      "sha256": "862e12577eb957fd34f181895965623cbcd0a55c9106d4ded6eac3d8cd503f89",
+      "source": "https://polyhaven.com/a/dark_rock_02",
+      "license": "CC0-1.0"
+    },
+    {
+      "path": "brown_mud_02/albedo.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_mud_02/brown_mud_02_diff_1k.jpg",
+      "sha256": "058b6f12493305ec6b47cb5ea77f013c9e7e58216b34af3700a3d3d7d821732d",
+      "source": "https://polyhaven.com/a/brown_mud_02",
+      "license": "CC0-1.0"
+    },
+    {
+      "path": "brown_mud_02/normal.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_mud_02/brown_mud_02_nor_gl_1k.jpg",
+      "sha256": "9ca6f68d25599c98ba5e594df221f5653d93faceda1ba26a0babb1143e8c615f",
+      "source": "https://polyhaven.com/a/brown_mud_02",
+      "license": "CC0-1.0"
+    },
+    {
+      "path": "brown_mud_02/roughness.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_mud_02/brown_mud_02_rough_1k.jpg",
+      "sha256": "c6d5891f090554c8f51172b2c4056f490ab1ed1a69127f1f876f9d58c46f0f23",
+      "source": "https://polyhaven.com/a/brown_mud_02",
+      "license": "CC0-1.0"
+    },
+    {
+      "path": "concrete_floor_worn_001/albedo.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_floor_worn_001/concrete_floor_worn_001_diff_1k.jpg",
+      "sha256": "6e40c0fc908f4d66431836f5abe203f3a4eb064e88824378a91a46a26e2f464c",
+      "source": "https://polyhaven.com/a/concrete_floor_worn_001",
+      "license": "CC0-1.0"
+    },
+    {
+      "path": "concrete_floor_worn_001/normal.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_floor_worn_001/concrete_floor_worn_001_nor_gl_1k.jpg",
+      "sha256": "523bd94a1be5dd2f11c2ae2b7d7c77445cf5bd9e41604db515a7c8364dcba067",
+      "source": "https://polyhaven.com/a/concrete_floor_worn_001",
+      "license": "CC0-1.0"
+    },
+    {
+      "path": "concrete_floor_worn_001/roughness.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_floor_worn_001/concrete_floor_worn_001_rough_1k.jpg",
+      "sha256": "069efe4ca018e0ef61fd8cc9964395ba8272284ae239da68d7f87988e2e9f488",
+      "source": "https://polyhaven.com/a/concrete_floor_worn_001",
+      "license": "CC0-1.0"
+    }
+  ]
+}

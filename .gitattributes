@@ -1,2 +1,4 @@
+# Text files use LF in every checkout, whatever core.autocrlf says (#815).
+* text=auto eol=lf
 tools/sprite-baker/models/*.gltf -text
 tools/sprite-baker/models/*.glb binary

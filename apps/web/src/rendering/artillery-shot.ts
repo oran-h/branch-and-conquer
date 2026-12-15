@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
-import type { Point } from "@bac/shared";
+import type { PlayerId, Point } from "@bac/shared";
+import { TEAM_SHOT } from "./team-shot";
 
 /** A stylized path and impact for a shot that has already resolved. */
 export function drawArtilleryShot(
@@ -8,6 +9,7 @@ export function drawArtilleryShot(
   to: Point,
   age: number,
   reduced: boolean,
+  owner: PlayerId,
 ): void {
   const lifetime = 20;
   if (age < 0 || age >= lifetime) return;
@@ -28,7 +30,8 @@ export function drawArtilleryShot(
       );
     }
     g.strokePath();
-    g.lineStyle(2, 0xffd49b, fade * 0.85);
+    // The shell arc in the firing side's colour (#493).
+    g.lineStyle(2.5, TEAM_SHOT[owner], fade * 0.9);
     g.strokePath();
     g.fillStyle(0xffcb76, fade);
     g.fillCircle(from.x, from.y, 6);

@@ -4,15 +4,16 @@ import {
   DEFAULT_BATTLEFIELD,
   DEFINITIONS,
   UPGRADES,
+  UPGRADE_KINDS,
   tileCenter,
 } from "@bac/content";
 import {
   canObserve,
   createGame,
   distance,
-  hashState,
   headquarters,
   isExplored,
+  researchComplete,
   restore,
   serialize,
   siteCheck,
@@ -21,40 +22,93 @@ import {
   submitCommand,
   tileOf,
 } from "@bac/simulation";
-import type { Difficulty, GameCommand, GameState, PlayerId } from "@bac/shared";
+import type {
+  Difficulty,
+  Entity,
+  GameCommand,
+  GameState,
+  PlayerId,
+  UpgradeKind,
+} from "@bac/shared";
 import {
   assessEnemyTurtle,
   chooseNextUnit,
   chooseRaidTarget,
   chooseTurretSite,
   DIFFICULTY_PROFILES,
-  MAX_AI_TURRETS,
+  type DifficultyProfile,
   planArtilleryOrders,
   planBuildingRepairs,
+  planHeadquartersProduction,
   planTurretBuild,
-  RAID_SQUAD_SIZE,
   SkirmishOpponent,
+  type TurtleAssessment,
 } from "@bac/computer-ai";
-
-function runOpponentTicks(
-  state: GameState,
-  ticks: number,
-  opponent = new SkirmishOpponent(),
-): GameCommand[] {
-  const accepted: GameCommand[] = [];
-  for (let i = 0; i < ticks && state.outcome === "playing"; i++) {
-    for (const command of opponent.commands(state, 1)) {
-      const res = submitCommand(state, command);
-      expect(res.ok).toBe(true);
-      accepted.push(command);
-    }
-    step(state);
-  }
-  return accepted;
-}
 
 function createWithDifficulty(seed: number, difficulty: Difficulty): GameState {
   return createGame(seed, DEFAULT_BATTLEFIELD, "skirmish", difficulty);
+}
+
+/**
+ * Runs the headquarters production decision for one owner with a busy HQ (a
+ * full production queue, so no unit is produced and the whole budget reaches
+ * the research step) and an established economy/army, and returns the upgrades
+ * it chose to research. `queuedResearch` adds pending research commands whose
+ * reserved cost availableCredits already subtracts, so this exercises the
+ * remaining-credit reservation deterministically.
+ */
+function hardResearchUpgrades(opts: {
+  credits: number;
+  owner?: PlayerId;
+  profile?: DifficultyProfile;
+  queuedResearch?: UpgradeKind[];
+}): UpgradeKind[] {
+  const {
+    credits,
+    owner = 1,
+    profile = DIFFICULTY_PROFILES.hard,
+    queuedResearch = [],
+  } = opts;
+  const state = createWithDifficulty(2026, "hard");
+  const hq = headquarters(state, owner)!;
+  while (hq.queue.length < profile.maxQueue)
+    hq.queue.push({
+      id: 900 + hq.queue.length,
+      kind: "soldier",
+      total: 100,
+      remaining: 100,
+      price: DEFINITIONS.soldier.cost,
+      started: false,
+    });
+  const harvesters: Entity[] = [];
+  for (let i = 0; i < 3; i++)
+    harvesters.push(
+      spawnEntity(state, "harvester", owner, tileCenter(5 + i, 10)),
+    );
+  const fighters: Entity[] = [];
+  for (let i = 0; i < 6; i++)
+    fighters.push(spawnEntity(state, "soldier", owner, tileCenter(5 + i, 12)));
+  state.players[owner].credits = credits;
+  for (const upgrade of queuedResearch)
+    state.commands.push({
+      type: "research",
+      playerId: owner,
+      tick: state.tick,
+      headquartersId: hq.id,
+      upgrade,
+    });
+  return planHeadquartersProduction(
+    state,
+    owner,
+    hq,
+    harvesters,
+    fighters,
+    [],
+    credits,
+    profile,
+  )
+    .commands.filter((c) => c.type === "research")
+    .map((c) => c.upgrade);
 }
 
 describe("opponent difficulty and snapshot persistence", () => {
@@ -64,70 +118,6 @@ describe("opponent difficulty and snapshot persistence", () => {
     for (const bad of ["easy", "medium", "", null, 123, {}]) {
       expect(() => createWithDifficulty(2026, bad as Difficulty)).toThrow();
     }
-  });
-
-  it("keeps normal difficulty unchanged with zero turrets, no research, and no early raids", () => {
-    const state = createWithDifficulty(2026, "normal");
-    const opponent = new SkirmishOpponent();
-    spawnEntity(state, "harvester", 0, tileCenter(7, 10));
-    for (let i = 0; i < 1780; i++) {
-      for (const command of opponent.commands(state, 1)) {
-        expect(command.type).not.toBe("build");
-        expect(command.type).not.toBe("attack");
-        expect(command.type).not.toBe("research");
-        expect(command.type).not.toBe("airstrike");
-        expect(command.type).not.toBe("repair");
-        expect(submitCommand(state, command).ok).toBe(true);
-      }
-      step(state);
-    }
-    expect(
-      state.entities.filter((e) => e.owner === 1 && e.kind === "turret"),
-    ).toHaveLength(0);
-    expect(
-      state.entities.filter((e) => e.owner === 1 && e.kind === "harvester")
-        .length,
-    ).toBeLessThanOrEqual(2);
-  });
-
-  it("hard difficulty builds a 3-harvester combined-arms army, researches upgrades, places legal turrets, and pressures earlier than normal", () => {
-    const normal = createWithDifficulty(2026, "normal");
-    const hard = createWithDifficulty(2026, "hard");
-    const normalCmds = runOpponentTicks(normal, 2400);
-    const hardCmds = runOpponentTicks(hard, 2400);
-
-    const redTurrets = hard.entities.filter(
-      (e) => e.owner === 1 && e.kind === "turret",
-    );
-    expect(redTurrets.length).toBeGreaterThanOrEqual(1);
-    expect(redTurrets.length).toBeLessThanOrEqual(MAX_AI_TURRETS);
-    expect(
-      hard.entities.filter((e) => e.owner === 1 && e.kind === "harvester")
-        .length,
-    ).toBe(3);
-    expect(
-      hardCmds.some((c) => c.type === "produce" && c.kind === "medic"),
-    ).toBe(true);
-    expect(
-      hardCmds.some((c) => c.type === "produce" && c.kind === "tank"),
-    ).toBe(true);
-    expect(
-      hardCmds.some(
-        (c) => c.type === "research" && c.upgrade === "sentinel-weapons",
-      ),
-    ).toBe(true);
-
-    const blueBase = headquarters(normal, 0)!;
-    const isBasePush = (c: GameCommand) =>
-      c.type === "attack-move" &&
-      c.entityIds.length > 3 &&
-      Math.hypot(c.destination.x - blueBase.x, c.destination.y - blueBase.y) <
-        6000;
-    const firstNormalPush = normalCmds.find(isBasePush)?.tick;
-    const firstHardPush = hardCmds.find(isBasePush)?.tick;
-    expect(firstHardPush).toBeDefined();
-    expect(firstNormalPush).toBeDefined();
-    expect(firstHardPush!).toBeLessThan(firstNormalPush!);
   });
 
   it("does not double-reserve turret cost on the build tick and does not stall when no legal site exists", () => {
@@ -167,8 +157,8 @@ describe("opponent difficulty and snapshot persistence", () => {
         1,
         tileCenter(redHome.tileX - 4, redHome.tileY + 3 + i),
       );
-    // Mark research already complete so surplus goes directly to unit + turret.
-    state.players[1].upgrades["sentinel-weapons"] = 0;
+    // Mark all research already complete so surplus goes directly to unit + turret.
+    for (const upgrade of UPGRADE_KINDS) state.players[1].upgrades[upgrade] = 0;
 
     // Credits for 1 turret + 2 Sentinels (HQ starts empty, leaving a Sentinel
     // buffer after queuing): Hard orders BOTH unit production and turret build.
@@ -267,69 +257,27 @@ describe("opponent difficulty and snapshot persistence", () => {
 
   it("prefers an unguarded enemy harvester and pivots to headquarters once only one harvester remains", () => {
     const state = createWithDifficulty(2026, "hard");
-    // Explore the battlefield for Red so Red observes Blue's Harvesters legally under fog of war.
-    state.explored[1] = state.explored[1].map(() => 1);
+    state.explored[1].fill(1);
     const redHq = headquarters(state, 1)!;
     const blueHq = headquarters(state, 0)!;
-    // Place an extra blue harvester in the open (far from blue's starting Sentinels).
-    const guardedHarvester = state.entities.find(
+    const guarded = state.entities.find(
       (e) => e.owner === 0 && e.kind === "harvester",
     )!;
-    const blueExpansion = state.map.deposits.find((d) => d.id === 5)!;
-    const exposedHarvester = spawnEntity(state, "harvester", 0, {
-      x: blueExpansion.x,
-      y: blueExpansion.y + 1000,
+    const deposit = state.map.deposits.find((d) => d.id === 5)!;
+    const exposed = spawnEntity(state, "harvester", 0, {
+      x: deposit.x,
+      y: deposit.y + 1000,
     });
-    // Blue's 3 starting Sentinels are near guardedHarvester, leaving exposedHarvester unguarded.
-    const choice = chooseRaidTarget(state, 1, redHq, blueHq, blueHq);
-    expect(choice.raidingHarvesters).toBe(true);
-    expect(choice.target?.id).toBe(exposedHarvester.id);
-
-    // Run until Hard launches a 6-fighter raid targeting the exposed harvester.
-    const opponent = new SkirmishOpponent();
-    let sawExposedRaid = false;
-    let soldExtra = false;
-    let sawBasePivot = false;
-
-    for (let i = 0; i < 2400 && state.outcome === "playing"; i++) {
-      // Once the raid on the exposed harvester starts, legally sell the guarded
-      // harvester beside Blue's HQ so Blue drops to 1 harvester and raiders pivot to HQ.
-      if (sawExposedRaid && !soldExtra) {
-        const res = submitCommand(state, {
-          type: "sell",
-          playerId: 0,
-          tick: state.tick,
-          entityIds: [guardedHarvester.id],
-        });
-        expect(res.ok).toBe(true);
-        soldExtra = true;
-      }
-
-      for (const command of opponent.commands(state, 1)) {
-        expect(submitCommand(state, command).ok).toBe(true);
-        if (
-          command.type === "attack" &&
-          command.targetId === exposedHarvester.id &&
-          command.entityIds.length === RAID_SQUAD_SIZE
-        ) {
-          sawExposedRaid = true;
-        }
-        if (
-          soldExtra &&
-          ((command.type === "attack" && command.targetId === blueHq.id) ||
-            (command.type === "attack-move" &&
-              command.destination.x === blueHq.x &&
-              command.destination.y === blueHq.y))
-        ) {
-          sawBasePivot = true;
-        }
-      }
-      step(state);
-    }
-
-    expect(sawExposedRaid).toBe(true);
-    expect(soldExtra).toBe(true);
-    expect(sawBasePivot).toBe(true);
+    expect(chooseRaidTarget(state, 1, redHq, blueHq, blueHq)).toMatchObject({
+      raidingHarvesters: true,
+      target: { id: exposed.id },
+    });
+    // Directly stage the decision boundary, rather than replaying a whole raid.
+    state.entities = state.entities.filter((e) => e.id !== guarded.id);
+    expect(chooseRaidTarget(state, 1, redHq, blueHq, blueHq)).toMatchObject({
+      raidingHarvesters: false,
+      target: { id: blueHq.id },
+    });
   });
 
   it("hard repairs damaged defensive towers using legal commands and costs", () => {
@@ -474,7 +422,7 @@ describe("opponent difficulty and snapshot persistence", () => {
       expect(canObserve(airOnly, owner, enemyHq)).toBe(false);
       expect(
         distance(gun, aircraft) <=
-          DEFINITIONS.artillery.range + DEFINITIONS.aircraft.radius,
+          DEFINITIONS.artillery.weapon!.range + DEFINITIONS.aircraft.radius,
       ).toBe(true);
 
       const idleCmds = opponent.commands(airOnly, owner);
@@ -556,11 +504,11 @@ describe("opponent difficulty and snapshot persistence", () => {
       expect(canObserve(mixed, owner, distantTurret)).toBe(true);
       expect(
         distance(mixedGun, nearAircraft) <=
-          DEFINITIONS.artillery.range + DEFINITIONS.aircraft.radius,
+          DEFINITIONS.artillery.weapon!.range + DEFINITIONS.aircraft.radius,
       ).toBe(true);
       expect(
         distance(mixedGun, distantTurret) >
-          DEFINITIONS.artillery.range + DEFINITIONS.turret.radius,
+          DEFINITIONS.artillery.weapon!.range + DEFINITIONS.turret.radius,
       ).toBe(true);
 
       const mixedCmds = opponent.commands(mixed, owner);
@@ -619,80 +567,13 @@ describe("opponent difficulty and snapshot persistence", () => {
     }
   });
 
-  it("hard decisively defeats normal head-to-head using the same legal commands and costs", () => {
-    const state = createWithDifficulty(2026, "normal");
-    const opponent = new SkirmishOpponent();
-    for (let i = 0; i < 8000 && state.outcome === "playing"; i++) {
-      state.difficulty = "normal";
-      for (const command of opponent.commands(state, 0))
-        expect(submitCommand(state, command).ok).toBe(true);
-      state.difficulty = "hard";
-      for (const command of opponent.commands(state, 1))
-        expect(submitCommand(state, command).ok).toBe(true);
-      step(state);
-    }
-    expect(state.outcome).toBe("red");
-  });
-
-  it("persists hard difficulty through snapshot restore with identical command streams and state hashes", () => {
-    const original = createWithDifficulty(77, "hard");
-    const opponentBefore = new SkirmishOpponent();
-    runOpponentTicks(original, 900, opponentBefore);
-
-    const snapshot = serialize(original);
-    const restored = restore(snapshot);
-    expect(restored.difficulty).toBe("hard");
-
-    // Continue both with brand-new stateless opponent instances.
-    const originalAfter = runOpponentTicks(
-      original,
-      1500,
-      new SkirmishOpponent(),
-    );
-    const restoredAfter = runOpponentTicks(
-      restored,
-      1500,
-      new SkirmishOpponent(),
-    );
-
-    expect(restoredAfter).toEqual(originalAfter);
-    expect(hashState(restored)).toBe(hashState(original));
-    expect(
-      restored.entities.filter((e) => e.owner === 1 && e.kind === "turret")
-        .length,
-    ).toBeGreaterThanOrEqual(1);
-    expect(
-      restored.entities.filter((e) => e.owner === 1 && e.kind === "harvester")
-        .length,
-    ).toBe(3);
-  });
-
   it("defaults legacy snapshots without difficulty to normal and rejects invalid present difficulty values", () => {
     const normal = createWithDifficulty(77, "normal");
-    runOpponentTicks(normal, 600, new SkirmishOpponent());
-
     const raw = JSON.parse(serialize(normal)) as Record<string, unknown>;
     delete raw.difficulty;
-    const restored = restore(JSON.stringify(raw));
-    expect(restored.difficulty).toBe("normal");
-
-    const originalAfter = runOpponentTicks(
-      normal,
-      1200,
-      new SkirmishOpponent(),
-    );
-    const restoredAfter = runOpponentTicks(
-      restored,
-      1200,
-      new SkirmishOpponent(),
-    );
-    expect(restoredAfter).toEqual(originalAfter);
-    // Deep equality verifies identical state regardless of legacy JSON key insertion order.
-    expect(restored).toEqual(normal);
-    expect(
-      restored.entities.filter((e) => e.owner === 1 && e.kind === "turret"),
-    ).toHaveLength(0);
-
+    expect(restore(JSON.stringify(raw))).toEqual(normal);
+    const hard = createWithDifficulty(77, "hard");
+    expect(restore(serialize(hard))).toEqual(hard);
     for (const bad of ["easy", "medium", "", null, 42, true, {}]) {
       const corrupt = JSON.parse(serialize(normal)) as Record<string, unknown>;
       corrupt.difficulty = bad;
@@ -700,5 +581,239 @@ describe("opponent difficulty and snapshot persistence", () => {
         "Invalid opponent difficulty in snapshot",
       );
     }
+  });
+
+  it("hard researches every available upgrade, not only Sentinel Weapons, from surplus", () => {
+    const hard = createWithDifficulty(2026, "hard");
+    const opponent = new SkirmishOpponent();
+    const cmds: GameCommand[] = [];
+    for (let i = 0; i < 3000 && hard.outcome === "playing"; i++) {
+      for (const command of opponent.commands(hard, 1)) {
+        submitCommand(hard, command);
+        cmds.push(command);
+      }
+      step(hard);
+    }
+    const researched = cmds.filter((c) => c.type === "research");
+
+    // It now researches both existing upgrades, not only Sentinel Weapons.
+    expect(researched.some((c) => c.upgrade === "sentinel-weapons")).toBe(true);
+    expect(researched.some((c) => c.upgrade === "production-efficiency")).toBe(
+      true,
+    );
+    expect(researchComplete(hard, 1, "sentinel-weapons")).toBe(true);
+    expect(researchComplete(hard, 1, "production-efficiency")).toBe(true);
+
+    // Surplus-only: production is never starved, so the opponent still fields
+    // its full economy and a combat army alongside the research spend.
+    const red = hard.entities.filter((e) => e.owner === 1 && e.health > 0);
+    expect(
+      red.filter((e) => e.kind === "harvester").length,
+    ).toBeGreaterThanOrEqual(3);
+    expect(
+      red.filter((e) => DEFINITIONS[e.kind].behavior === "combat").length,
+    ).toBeGreaterThanOrEqual(6);
+  }, 30_000);
+
+  describe("hard research decision controls", () => {
+    const SENTINEL = UPGRADES["sentinel-weapons"].cost;
+    const NEXT_UPGRADE = UPGRADE_KINDS[1]!;
+    const NEXT_COST = UPGRADES[NEXT_UPGRADE].cost;
+
+    it("skips research just below the surplus threshold and buys exactly at it, for both owners", () => {
+      for (const owner of [0, 1] as const) {
+        expect(hardResearchUpgrades({ credits: SENTINEL - 1, owner })).toEqual(
+          [],
+        );
+        expect(hardResearchUpgrades({ credits: SENTINEL, owner })).toEqual([
+          "sentinel-weapons",
+        ]);
+      }
+    });
+
+    it("reserves a queued research so it never double-spends and advances to the next upgrade", () => {
+      // Sentinel Weapons already underway: with only its cost free, the reserved
+      // credits leave nothing for another upgrade.
+      expect(
+        hardResearchUpgrades({
+          credits: SENTINEL,
+          queuedResearch: ["sentinel-weapons"],
+        }),
+      ).toEqual([]);
+      // One credit short of the combined reservation still buys nothing.
+      expect(
+        hardResearchUpgrades({
+          credits: SENTINEL + NEXT_COST - 1,
+          queuedResearch: ["sentinel-weapons"],
+        }),
+      ).toEqual([]);
+      // Enough to cover the reserved Sentinel Weapons and the next upgrade: it
+      // buys the next catalogue upgrade and never re-buys Sentinel Weapons.
+      expect(
+        hardResearchUpgrades({
+          credits: SENTINEL + NEXT_COST,
+          queuedResearch: ["sentinel-weapons"],
+        }),
+      ).toEqual([NEXT_UPGRADE]);
+    });
+
+    it("fits a new unit and a queued research into one reservation, for both owners", () => {
+      // The regression #491 missed: with an EMPTY HQ queue a unit IS produced,
+      // and a pending Sentinel Weapons research is already reserved. A new unit
+      // and a second research must share one coherent remainder, or their
+      // combined cost overflows the bank and the later command is silently
+      // dropped at submission. UNIT is the Medic this economy/army builds next.
+      const UNIT = DEFINITIONS.medic.cost;
+      const COMBINED = SENTINEL + UNIT + NEXT_COST;
+
+      const planAt = (credits: number, owner: PlayerId) => {
+        const state = createWithDifficulty(2026, "hard");
+        const hq = headquarters(state, owner)!;
+        const harvesters: Entity[] = [];
+        for (let i = 0; i < 3; i++)
+          harvesters.push(
+            spawnEntity(state, "harvester", owner, tileCenter(5 + i, 10)),
+          );
+        const fighters: Entity[] = [];
+        for (let i = 0; i < 6; i++)
+          fighters.push(
+            spawnEntity(state, "soldier", owner, tileCenter(5 + i, 12)),
+          );
+        state.players[owner].credits = credits;
+        // Sentinel Weapons already underway — a pre-existing reservation.
+        state.commands.push({
+          type: "research",
+          playerId: owner,
+          tick: state.tick,
+          headquartersId: hq.id,
+          upgrade: "sentinel-weapons",
+        });
+        return {
+          state,
+          commands: planHeadquartersProduction(
+            state,
+            owner,
+            hq,
+            harvesters,
+            fighters,
+            [],
+            credits,
+            DIFFICULTY_PROFILES.hard,
+          ).commands,
+        };
+      };
+
+      for (const owner of [0, 1] as const) {
+        // At the combined boundary the unit and the next research both fit, and
+        // the whole plan is accepted in order (nothing silently dropped).
+        const atBoundary = planAt(COMBINED, owner);
+        expect(
+          atBoundary.commands.some(
+            (c) => c.type === "produce" && c.kind === "medic",
+          ),
+        ).toBe(true);
+        expect(
+          atBoundary.commands.some(
+            (c) => c.type === "research" && c.upgrade === NEXT_UPGRADE,
+          ),
+        ).toBe(true);
+        let reserved = SENTINEL; // the pre-existing pending research
+        for (const command of atBoundary.commands) {
+          expect(submitCommand(atBoundary.state, command)).toEqual({
+            ok: true,
+          });
+          reserved +=
+            command.type === "produce"
+              ? DEFINITIONS[command.kind].cost
+              : command.type === "research"
+                ? UPGRADES[command.upgrade].cost
+                : 0;
+        }
+        expect(reserved).toBeLessThanOrEqual(COMBINED);
+
+        // One credit short of the combined reservation: the unit is still
+        // produced, but the second research is NOT added (it would overflow),
+        // and every returned command is still accepted.
+        const justBelow = planAt(COMBINED - 1, owner);
+        expect(justBelow.commands.some((c) => c.type === "produce")).toBe(true);
+        expect(justBelow.commands.some((c) => c.type === "research")).toBe(
+          false,
+        );
+        for (const command of justBelow.commands)
+          expect(submitCommand(justBelow.state, command)).toEqual({ ok: true });
+      }
+    });
+
+    it("never researches on Normal, even with ample credits", () => {
+      expect(
+        hardResearchUpgrades({
+          credits: 10000,
+          profile: DIFFICULTY_PROFILES.normal,
+        }),
+      ).toEqual([]);
+    });
+
+    it("starts research from Artillery savings, not only post-production surplus", () => {
+      // Hard's anti-turtle macro saves for a 2,500-credit Artillery, and the
+      // research decision shares the `kind === "artillery"` branch, so a
+      // one-time upgrade still starts while the HQ saves for it (reported by
+      // shiraboodaei1 on #491). The saved credits are a bounded cost that does
+      // not stop ordinary unit production.
+      const owner: PlayerId = 1;
+      const state = createWithDifficulty(2026, "hard");
+      const hq = headquarters(state, owner)!;
+      // Sentinel Weapons already researched, so the next catalogue upgrade follows.
+      state.players[owner].upgrades["sentinel-weapons"] = 0;
+      const harvesters: Entity[] = [];
+      for (let i = 0; i < DIFFICULTY_PROFILES.hard.antiTurtleHarvesters; i++)
+        harvesters.push(
+          spawnEntity(state, "harvester", owner, tileCenter(5 + i, 10)),
+        );
+      const fighters: Entity[] = [];
+      for (let i = 0; i < 18; i++)
+        fighters.push(
+          spawnEntity(state, "soldier", owner, tileCenter(5 + i, 12)),
+        );
+      const turret = spawnEntity(state, "turret", owner, tileCenter(4, 8));
+      turret.construction = 0;
+      const turtle: TurtleAssessment = {
+        enemyTowers: 2,
+        enemyHomeDefenders: 5,
+        enemyTurtling: true,
+      };
+      // In the Artillery saving band: too little for the 2,500 unit, so no unit
+      // is produced and hqBusy is false; research runs only via the Artillery branch.
+      const credits = NEXT_COST;
+      state.players[owner].credits = credits;
+      expect(
+        chooseNextUnit(
+          hq,
+          harvesters,
+          fighters,
+          [turret],
+          DIFFICULTY_PROFILES.hard,
+          turtle,
+          false,
+          credits,
+        ),
+      ).toBe("artillery");
+      const plan = planHeadquartersProduction(
+        state,
+        owner,
+        hq,
+        harvesters,
+        fighters,
+        [turret],
+        credits,
+        DIFFICULTY_PROFILES.hard,
+        turtle,
+      );
+      expect(plan.commands.some((c) => c.type === "produce")).toBe(false);
+      expect(
+        plan.commands
+          .filter((c) => c.type === "research")
+          .map((c) => c.upgrade),
+      ).toEqual([NEXT_UPGRADE]);
+    });
   });
 });

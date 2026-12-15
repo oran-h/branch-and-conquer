@@ -37,25 +37,25 @@ describe("combat scenarios", () => {
 
       // 1) Pure shield absorption
       step(state);
-      expect(defender.shield).toBe(100 - DEFINITIONS.soldier.damage);
+      expect(defender.shield).toBe(100 - DEFINITIONS.soldier.weapon!.damage);
       expect(defender.health).toBe(defender.maxHealth);
 
       // 2) Overflow from remaining shield into health
       defender.shield = 5;
-      attacker.nextAttack = state.tick;
+      attacker.weapon!.nextAttack = state.tick;
       step(state);
       expect(defender.shield).toBe(0);
       expect(defender.health).toBe(
-        defender.maxHealth - (DEFINITIONS.soldier.damage - 5),
+        defender.maxHealth - (DEFINITIONS.soldier.weapon!.damage - 5),
       );
 
       // 3) Subsequent hit on an exhausted shield goes 100% into health
       const healthAfterOverflow = defender.health;
-      attacker.nextAttack = state.tick;
+      attacker.weapon!.nextAttack = state.tick;
       step(state);
       expect(defender.shield).toBe(0);
       expect(defender.health).toBe(
-        healthAfterOverflow - DEFINITIONS.soldier.damage,
+        healthAfterOverflow - DEFINITIONS.soldier.weapon!.damage,
       );
     },
   );
@@ -73,33 +73,37 @@ describe("combat scenarios", () => {
       tileCenter(12, 10),
     );
     step(state);
-    expect(shielded.shield).toBe(100 - DEFINITIONS.turret.damage);
+    expect(shielded.shield).toBe(100 - DEFINITIONS.turret.weapon!.damage);
     expect(shielded.health).toBe(shielded.maxHealth);
 
     // Overflow and subsequent hit after shield exhaustion from turret fire
     shielded.shield = 7;
-    turret.nextAttack = state.tick;
+    turret.weapon!.nextAttack = state.tick;
     step(state);
     expect(shielded.shield).toBe(0);
     expect(shielded.health).toBe(
-      shielded.maxHealth - (DEFINITIONS.turret.damage - 7),
+      shielded.maxHealth - (DEFINITIONS.turret.weapon!.damage - 7),
     );
     const healthAfterBreak = shielded.health;
-    turret.nextAttack = state.tick;
+    turret.weapon!.nextAttack = state.tick;
     step(state);
     expect(shielded.shield).toBe(0);
-    expect(shielded.health).toBe(healthAfterBreak - DEFINITIONS.turret.damage);
+    expect(shielded.health).toBe(
+      healthAfterBreak - DEFINITIONS.turret.weapon!.damage,
+    );
 
     // Remove shielded unit and verify health-only unit takes direct health damage with 0/0 shield
     state.entities = state.entities.filter((e) => e.id !== shielded.id);
     const regular = spawnEntity(state, "soldier", 1, tileCenter(12, 10));
     expect(regular.shield).toBe(0);
     expect(regular.maxShield).toBe(0);
-    turret.nextAttack = state.tick;
+    turret.weapon!.nextAttack = state.tick;
     step(state);
     expect(regular.shield).toBe(0);
     expect(regular.maxShield).toBe(0);
-    expect(regular.health).toBe(regular.maxHealth - DEFINITIONS.turret.damage);
+    expect(regular.health).toBe(
+      regular.maxHealth - DEFINITIONS.turret.weapon!.damage,
+    );
   });
 
   it("preserves partial and zero shields across snapshot continuation and restores legacy snapshots without shield fields", () => {
@@ -204,11 +208,11 @@ describe("combat scenarios", () => {
     advance(state, 30);
     expect(defender.health).toBeLessThan(defender.maxHealth);
     const after = defender.health;
-    const remaining = attacker.nextAttack - state.tick;
+    const remaining = attacker.weapon!.nextAttack - state.tick;
     advance(state, Math.max(0, remaining));
     expect(defender.health).toBe(after);
     step(state);
-    expect(defender.health).toBe(after - DEFINITIONS.soldier.damage);
+    expect(defender.health).toBe(after - DEFINITIONS.soldier.weapon!.damage);
     advance(state, 400);
     expect(state.entities.some((e) => e.id === defender.id)).toBe(false);
   });

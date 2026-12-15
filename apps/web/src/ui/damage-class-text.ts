@@ -1,4 +1,4 @@
-import type { ArmorClass, WeaponClass } from "@bac/shared";
+import type { ArmorClass, UnitDefinition, WeaponClass } from "@bac/shared";
 import {
   ARMOR_CLASSES,
   ARMOR_LABELS,
@@ -35,4 +35,19 @@ export function weaponNote(weapon: WeaponClass): string {
   return parts.length
     ? `Damage per shot is before armor: ${plural} deal ${parts.join(" and ")}.`
     : "Damage per shot is before armor.";
+}
+
+/**
+ * A unit's armor for the selection panel, e.g. "Heavy armor", with the
+ * percentage taken from each side when it has directional armor (#633):
+ * "Heavy armor (front 75% · sides 100% · rear 150%)".
+ */
+export function armorText(
+  def: Pick<UnitDefinition, "armor" | "directionalArmor">,
+): string {
+  const base = `${ARMOR_LABELS[def.armor]} armor`;
+  const sides = def.directionalArmor;
+  return sides
+    ? `${base} (front ${sides.front}% · sides ${sides.side}% · rear ${sides.rear}%)`
+    : base;
 }

@@ -6,8 +6,8 @@ import {
   type PlayerId,
   type Point,
 } from "@bac/shared";
-import { DEFINITIONS } from "@bac/content";
-import { distance } from "@bac/simulation";
+import { DEFINITIONS, hasWeapon } from "@bac/content";
+import { canTarget, distance, isAirborne } from "@bac/simulation";
 import {
   DEFENSE_RADIUS,
   FIELD_RAIDER_DISTANCE,
@@ -59,8 +59,7 @@ export function findHomeThreat(
     const raider = enemies
       .filter(
         (e) =>
-          DEFINITIONS[e.kind].damage > 0 &&
-          distance(e, harvester) < HARVESTER_GUARD_RADIUS,
+          hasWeapon(e.kind) && distance(e, harvester) < HARVESTER_GUARD_RADIUS,
       )
       .sort(
         (a, b) =>
@@ -125,25 +124,41 @@ export function chooseRaidTarget(
   };
 }
 
-function raidCommand(
+function raidCommands(
   base: { playerId: PlayerId; tick: number },
-  entityIds: number[],
+  units: readonly Entity[],
   choice: RaidTargetChoice,
-): GameCommand {
+): GameCommand[] {
   if (choice.raidingHarvesters && choice.guardCount === 0 && choice.target) {
-    return {
-      ...base,
-      type: "attack",
-      entityIds,
-      targetId: choice.target.id,
-    };
+    const attackers = units.filter((u) => canTarget(u, choice.target!));
+    const escorts = units.filter((u) => !canTarget(u, choice.target!));
+    const commands: GameCommand[] = [];
+    if (attackers.length) {
+      commands.push({
+        ...base,
+        type: "attack",
+        entityIds: attackers.map((u) => u.id),
+        targetId: choice.target.id,
+      });
+    }
+    if (escorts.length) {
+      commands.push({
+        ...base,
+        type: "attack-move",
+        entityIds: escorts.map((u) => u.id),
+        destination: { x: choice.destination.x, y: choice.destination.y },
+      });
+    }
+    return commands;
   }
-  return {
-    ...base,
-    type: "attack-move",
-    entityIds,
-    destination: { x: choice.destination.x, y: choice.destination.y },
-  };
+  return [
+    {
+      ...base,
+      type: "attack-move",
+      entityIds: units.map((u) => u.id),
+      destination: { x: choice.destination.x, y: choice.destination.y },
+    },
+  ];
 }
 
 /**
@@ -186,7 +201,9 @@ function planTankPaceOrders(
     const nearEnemy = enemies.some(
       (e) =>
         distance(unit, e) <=
-        DEFINITIONS[unit.kind].range + 2 * TILE + DEFINITIONS[e.kind].radius,
+        (DEFINITIONS[unit.kind].weapon?.range ?? 0) +
+          2 * TILE +
+          DEFINITIONS[e.kind].radius,
     );
     if (nearEnemy) continue;
 
@@ -272,30 +289,41 @@ export function planHardCombatOrders(
   });
 
   if (threat && idleHome.length) {
-    const defenders = idleHome.filter(
-      (u) =>
-        u.order.type === "idle" ||
-        (u.order.type === "attack-move" &&
-          distance(u.order.destination, threat) > 1500),
-    );
-    if (defenders.length) {
-      result.push({
-        ...base,
-        type: "attack-move",
-        entityIds: defenders.map((e) => e.id),
-        destination: { x: threat.x, y: threat.y },
-      });
+    if (isAirborne(threat)) {
+      const aaDefenders = idleHome.filter((u) => canTarget(u, threat));
+      const needsOrder = aaDefenders.filter(
+        (u) => u.order.type !== "attack" || u.order.targetId !== threat.id,
+      );
+      if (needsOrder.length) {
+        result.push({
+          ...base,
+          type: "attack",
+          entityIds: needsOrder.map((e) => e.id),
+          targetId: threat.id,
+        });
+      }
+      for (const unit of aaDefenders) orderedIds.add(unit.id);
+    } else {
+      const groundCapable = idleHome.filter((u) => canTarget(u, threat));
+      const defenders = groundCapable.filter(
+        (u) =>
+          u.order.type === "idle" ||
+          (u.order.type === "attack-move" &&
+            distance(u.order.destination, threat) > 1500),
+      );
+      if (defenders.length) {
+        result.push({
+          ...base,
+          type: "attack-move",
+          entityIds: defenders.map((e) => e.id),
+          destination: { x: threat.x, y: threat.y },
+        });
+      }
+      for (const unit of groundCapable) orderedIds.add(unit.id);
     }
-    for (const unit of idleHome) orderedIds.add(unit.id);
     const fieldRaiders = [...idleField, ...retargetedRaiders];
     if (fieldRaiders.length) {
-      result.push(
-        raidCommand(
-          base,
-          fieldRaiders.map((e) => e.id),
-          choice,
-        ),
-      );
+      result.push(...raidCommands(base, fieldRaiders, choice));
       for (const unit of fieldRaiders) orderedIds.add(unit.id);
     }
   } else {
@@ -311,13 +339,7 @@ export function planHardCombatOrders(
         : [];
     const raiders = [...newSquad, ...idleField, ...retargetedRaiders];
     if (raiders.length) {
-      result.push(
-        raidCommand(
-          base,
-          raiders.map((e) => e.id),
-          choice,
-        ),
-      );
+      result.push(...raidCommands(base, raiders, choice));
       for (const unit of raiders) orderedIds.add(unit.id);
     }
 

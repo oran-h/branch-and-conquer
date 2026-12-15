@@ -107,6 +107,16 @@ export class AlpineTransit {
     this.cabin.setPosition(point.x, point.y);
   }
 
+  /**
+   * The stations and towers, which stand for good, for the fog's blurred
+   * copy of the terrain (#358); the moving cabin is left out.
+   */
+  standingImages(): Phaser.GameObjects.Image[] {
+    return this.decorations.filter(
+      (o): o is Phaser.GameObjects.Image => o.type === "Image",
+    );
+  }
+
   render(state: GameState, interpolation: number, reduced: boolean): void {
     const stations = state.map.cableCar?.stations;
     if (!stations || !this.cabin) return;

@@ -1,5 +1,4 @@
 import { expect, test, type Page } from "@playwright/test";
-import { mkdir } from "node:fs/promises";
 
 type Entity = {
   id: number;
@@ -120,9 +119,8 @@ test("produces a Harvester 3000 Pro Max that harvests a 300-crystal load, with t
   // centre of the view.
   const now = (await entities(page)).find((e) => e.id === heavy.id)!;
   await look(page, { x: now.x + 2500, y: now.y + 1500 });
-  await mkdir("output/playwright", { recursive: true });
   await page.screenshot({
-    path: `output/playwright/heavy-harvester-${testInfo.project.name}.png`,
+    path: testInfo.outputPath(`heavy-harvester-${testInfo.project.name}.png`),
   });
   expect(errors).toEqual([]);
 });

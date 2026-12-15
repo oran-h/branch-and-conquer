@@ -2,13 +2,23 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createGame, headquarters, step, submitCommand } from "@bac/simulation";
 import { PRESENTATION } from "../../../apps/web/src/art/presentation";
 import { sound } from "../../../apps/web/src/audio";
+import { playFiringSound } from "../../../apps/web/src/soundscape/weapon-player";
 import { view } from "../../../apps/web/src/game/session";
 import { EffectsRenderer } from "../../../apps/web/src/rendering/EffectsRenderer";
 import { WORLD_TO_SCREEN as scale } from "../../../apps/web/src/rendering/metrics";
+import { TEAM_SHOT } from "../../../apps/web/src/rendering/team-shot";
 
 vi.mock("../../../apps/web/src/audio", () => ({ sound: vi.fn() }));
+vi.mock("../../../apps/web/src/soundscape/weapon-player", () => ({
+  playFiringSound: vi.fn(),
+}));
+vi.mock("../../../apps/web/src/soundscape/world-combat", () => ({
+  playDestructionSound: vi.fn(),
+  playImpactSound: vi.fn(),
+  playStormSound: vi.fn(),
+}));
 vi.mock("../../../apps/web/src/game/session", () => ({
-  view: { started: true, paused: false },
+  view: { started: true, paused: false, state: { outcome: "playing" } },
 }));
 
 function createMockGraphics() {
@@ -17,6 +27,7 @@ function createMockGraphics() {
     lineBetween: vi.fn<(...args: number[]) => void>(),
     fillStyle: vi.fn<(...args: number[]) => void>(),
     fillCircle: vi.fn<(...args: number[]) => void>(),
+    fillTriangle: vi.fn<(...args: number[]) => void>(),
     strokeCircle: vi.fn<(...args: number[]) => void>(),
   };
 }
@@ -46,7 +57,9 @@ function produceSentinels() {
 describe("match event audio and combat firing effects", () => {
   beforeEach(() => {
     vi.stubGlobal("window", { matchMedia: () => ({ matches: false }) });
+    vi.stubGlobal("document", { hidden: false });
     vi.mocked(sound).mockClear();
+    vi.mocked(playFiringSound).mockClear();
     view.paused = false;
     delete PRESENTATION.turret.tracer;
   });
@@ -202,8 +215,8 @@ describe("match event audio and combat firing effects", () => {
     expect(gImpact.strokeCircle).not.toHaveBeenCalled();
     expect(gImpact.lineBetween).not.toHaveBeenCalled();
 
-    // Destroyed events also keep a single static circle radius across ages under reduced motion.
-    const destroyedCircles: number[][] = [];
+    // Destroyed events also keep static layered circle radii across ages under reduced motion.
+    const destroyedCircles: number[][][] = [];
     const destroyedAlphas: number[] = [];
     for (const age of [0, 8, 16]) {
       state.tick = 30 + age;
@@ -222,18 +235,17 @@ describe("match event audio and combat firing effects", () => {
         state,
         g as unknown as Parameters<EffectsRenderer["render"]>[1],
       );
-      expect(g.fillCircle).toHaveBeenCalledTimes(1);
-      destroyedCircles.push(g.fillCircle.mock.calls[0] ?? []);
+      expect(g.fillCircle).toHaveBeenCalledTimes(2);
+      destroyedCircles.push(g.fillCircle.mock.calls);
       destroyedAlphas.push(g.fillStyle.mock.calls[0]?.[1] ?? 0);
     }
-    expect(destroyedCircles[0]).toEqual([to.x * scale, to.y * scale, 14]);
     expect(destroyedCircles[1]).toEqual(destroyedCircles[0]);
     expect(destroyedCircles[2]).toEqual(destroyedCircles[0]);
     expect(destroyedAlphas[0]!).toBeGreaterThan(destroyedAlphas[1]!);
     expect(destroyedAlphas[1]!).toBeGreaterThan(destroyedAlphas[2]!);
   });
 
-  it("scales heavy-tracer shots and plays heavy-shot even if the shooter is destroyed on the shot tick", () => {
+  it("keeps heavy geometry and the shooter's sound when destroyed on the shot tick", () => {
     PRESENTATION.turret.tracer = "heavy";
     const effects = new EffectsRenderer();
     const state = createGame();
@@ -274,13 +286,15 @@ describe("match event audio and combat firing effects", () => {
       state,
       gHeavy as unknown as Parameters<EffectsRenderer["render"]>[1],
     );
-    expect(vi.mocked(sound).mock.calls).toEqual([["heavy-shot"]]);
-    expect(gHeavy.lineStyle).toHaveBeenCalledWith(4, 0x9fdcf7, 0.5);
-    expect(gHeavy.lineStyle).toHaveBeenCalledWith(1.5, 0xfffbe8, 1);
-    expect(gHeavy.fillCircle).toHaveBeenCalledWith(
-      21_000 * scale,
-      15_000 * scale,
-      3 + 8 * 0.6,
-    );
+    expect(sound).not.toHaveBeenCalled();
+    expect(playFiringSound).toHaveBeenCalledWith("turret", expect.any(Object));
+    // The heavy trail carries the shooter's side colour (#493) with a bright core and impact flash.
+    expect(gHeavy.lineStyle).toHaveBeenCalledWith(4, TEAM_SHOT[0], 0.6);
+    expect(gHeavy.lineStyle).toHaveBeenCalledWith(1.8, 0xfffbe8, 1);
+    expect(
+      gHeavy.fillCircle.mock.calls.some(
+        ([cx, cy]) => cx === 21_000 * scale && cy === 15_000 * scale,
+      ),
+    ).toBe(true);
   });
 });

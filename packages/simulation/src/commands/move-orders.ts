@@ -14,6 +14,8 @@ import { structureAt, tileOf } from "../buildings/occupancy";
 import { footprintTiles } from "../buildings/placement";
 import { queueWaypoint, setOrder } from "../orders";
 import { canStand, mirroredFor, nearestWalkable } from "../pathfinding";
+import { planPassageMove } from "../systems/passage-move";
+import { computeLineDeploymentSlots } from "./line-deployment";
 
 /** Distance between neighboring formation slots of ground units. */
 const FORMATION_GAP = 650;
@@ -28,16 +30,23 @@ type MoveCommand = Extract<GameCommand, { type: "move" | "attack-move" }>;
  * because the square grid cuts it into rows. The selection order does not
  * matter.
  */
-function inSlotOrder(units: Entity[], columns: number): Entity[] {
+function inSlotOrder(
+  units: Entity[],
+  columns: number,
+  mirrored: boolean,
+): Entity[] {
+  const flip = mirrored ? -1 : 1;
   const byRow = [...units].sort(
-    (a, b) => a.y - b.y || a.x - b.x || a.id - b.id,
+    (a, b) => flip * (a.y - b.y) || flip * (a.x - b.x) || a.id - b.id,
   );
   const ordered: Entity[] = [];
   for (let start = 0; start < byRow.length; start += columns)
     ordered.push(
       ...byRow
         .slice(start, start + columns)
-        .sort((a, b) => a.x - b.x || a.y - b.y || a.id - b.id),
+        .sort(
+          (a, b) => flip * (a.x - b.x) || flip * (a.y - b.y) || a.id - b.id,
+        ),
     );
   return ordered;
 }
@@ -51,17 +60,42 @@ export function applyMoveOrders(
     command.type === "attack-move"
       ? units.filter((unit) => DEFINITIONS[unit.kind].behavior !== "intercept")
       : units;
-  const columns = Math.ceil(Math.sqrt(moving.length));
-  const center = tileOf(command.destination);
-  const targeted = structureAt(state, center.tileX, center.tileY);
-  const blocked = new Map<Entity & { kind: BuildingKind }, Entity[]>();
   const applyDestination = (unit: Entity, destination: Point) => {
     const next = { type: command.type, destination };
     if (command.queued) queueWaypoint(unit, next);
     else setOrder(unit, next);
   };
 
-  inSlotOrder(moving, columns).forEach((unit, index) => {
+  if (command.lineEnd) {
+    const byId = new Map(moving.map((u) => [u.id, u]));
+    const slots = computeLineDeploymentSlots(
+      state,
+      moving,
+      command.destination,
+      command.lineEnd,
+    );
+    for (const slot of slots) {
+      if (slot.status === "blocked") continue;
+      const unit = byId.get(slot.unitId);
+      if (unit) applyDestination(unit, slot.destination);
+    }
+    return;
+  }
+
+  if (
+    command.type === "move" &&
+    !command.queued &&
+    planPassageMove(state, command.playerId, moving, command.destination)
+  )
+    return;
+  const columns = Math.ceil(Math.sqrt(moving.length));
+  const center = tileOf(command.destination);
+  const targeted = structureAt(state, center.tileX, center.tileY);
+  const blocked = new Map<Entity & { kind: BuildingKind }, Entity[]>();
+
+  const mirrored = mirroredFor({ owner: command.playerId });
+  const flip = mirrored ? -1 : 1;
+  inSlotOrder(moving, columns, mirrored).forEach((unit, index) => {
     // The formation offset of this unit around the clicked point. Flyers
     // keep FLYER_SPACING apart (see separateFlyers), so their slots are that
     // far apart too: with closer slots the separation would keep pushing
@@ -72,7 +106,8 @@ export function applyMoveOrders(
         0,
         Math.min(
           state.map.width * TILE - 1,
-          command.destination.x + ((index % columns) - (columns - 1) / 2) * gap,
+          command.destination.x +
+            flip * ((index % columns) - (columns - 1) / 2) * gap,
         ),
       ),
       y: Math.max(
@@ -80,7 +115,7 @@ export function applyMoveOrders(
         Math.min(
           state.map.height * TILE - 1,
           command.destination.y +
-            (Math.floor(index / columns) - (columns - 1) / 2) * gap,
+            flip * (Math.floor(index / columns) - (columns - 1) / 2) * gap,
         ),
       ),
     };

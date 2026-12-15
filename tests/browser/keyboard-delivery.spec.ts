@@ -127,6 +127,14 @@ test("real keyboard E then Q enters attack-move every time and Escape clears it"
   for (let attempt = 0; attempt < 10; attempt++) {
     await page.keyboard.press("Escape");
     await ui(game).not.toHaveClass(/attack-cursor/);
+    // Escape can clear the selection, and Attack move disarms at once without
+    // a combat unit selected (#450), so select the combat units again (#582).
+    await page.keyboard.press("KeyG");
+    await expect
+      .poll(() =>
+        page.evaluate(() => window.__BAC__!.snapshot().selected.length),
+      )
+      .toBe(3);
     await page.waitForTimeout(200);
     await page.keyboard.press("KeyE");
     await page.keyboard.press("KeyQ");

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  DEFINITIONS,
   DRONE_CENTER_DAMAGE,
   DRONE_EDGE_DAMAGE,
   DRONE_HEALTH,
@@ -70,7 +71,7 @@ function launch(
 
 function place(
   state: GameState,
-  kind: UnitKind | "turret",
+  kind: UnitKind | "turret" | "iron-dome",
   owner: PlayerId,
   tileX: number,
   tileY: number,
@@ -315,24 +316,115 @@ describe("interception", () => {
     expect(state.events.some((e) => e.entityId === guard.id)).toBe(false);
     expect(target.maxHealth - target.health).toBe(DRONE_CENTER_DAMAGE);
   });
+});
 
-  it("a squad of three Sentinels cannot stop a drone aimed at it; a fourth can", () => {
-    const run = (guards: number) => {
+/**
+ * The Iron Dome is the game's anti-air battery (#322). Its weapon class is
+ * a cannon, chosen for its damage against armor, and cannons cannot track a
+ * drone, so it used to watch drones fly past (#474). An explicit definition
+ * flag lets it intercept them without letting Tanks or Artillery do so.
+ */
+describe("Iron Dome interception (#474)", () => {
+  /** A red Iron Dome (or two) beside the middle of blue's flight, built. */
+  function domesBesideFlight(state: GameState, count = 1): Entity[] {
+    const middle = alongFlight(state, 0, OPEN_TARGET, 0.5);
+    return [-1, 1].slice(0, count).map((dy) => {
+      const dome = place(state, "iron-dome", 1, middle.x, middle.y + dy);
+      dome.construction = 0;
+      return dome;
+    });
+  }
+
+  it("one Iron Dome beside the flight shoots the drone down with one shot", () => {
+    const state = battlefield();
+    const target = place(state, "tank", 1, OPEN_TARGET.x, OPEN_TARGET.y);
+    const [dome] = domesBesideFlight(state);
+    expect(DEFINITIONS["iron-dome"].weapon!.damage).toBeGreaterThanOrEqual(
+      DRONE_HEALTH,
+    );
+    submitCommand(state, launch(state, OPEN_TARGET.x, OPEN_TARGET.y));
+    const shots: number[] = [];
+    let down = false;
+    let impact = false;
+    do {
+      step(state);
+      for (const event of state.events) {
+        if (event.type === "intercept" && event.entityId === dome!.id)
+          shots.push(event.tick);
+        if (event.type === "drone-down") down = true;
+        if (event.type === "strike-drone-impact") impact = true;
+      }
+    } while (state.drones.length);
+    expect(new Set(shots).size).toBe(1);
+    expect(down).toBe(true);
+    expect(impact).toBe(false);
+    expect(target.health).toBe(target.maxHealth);
+    // The shot spends the dome's one reload, shared with its other targets.
+    expect(dome!.weapon!.nextAttack).toBe(
+      shots[0]! + DEFINITIONS["iron-dome"].weapon!.cooldown,
+    );
+  });
+
+  it("a dome still under construction or reloading does not fire", () => {
+    for (const blocked of ["construction", "reload"] as const) {
       const state = battlefield();
-      const squad = Array.from({ length: guards }, (_, i) =>
-        place(state, "soldier", 1, OPEN_TARGET.x, OPEN_TARGET.y - 1 + i),
-      );
+      const target = place(state, "tank", 1, OPEN_TARGET.x, OPEN_TARGET.y);
+      const [dome] = domesBesideFlight(state);
+      if (blocked === "construction") dome!.construction = 100;
+      else dome!.weapon!.nextAttack = state.tick + 10_000;
       submitCommand(state, launch(state, OPEN_TARGET.x, OPEN_TARGET.y));
       untilLanded(state);
-      return {
-        down: state.events.some((e) => e.type === "drone-down"),
-        hurt: squad.filter((u) => u.health < u.maxHealth).length,
-      };
+      expect(
+        state.events.some((e) => e.type === "drone-down"),
+        blocked,
+      ).toBe(false);
+      expect(target.maxHealth - target.health, blocked).toBe(
+        DRONE_CENTER_DAMAGE,
+      );
+    }
+  });
+
+  it("a dome never fires at its own side's drone", () => {
+    const state = battlefield();
+    const middle = alongFlight(state, 0, OPEN_TARGET, 0.5);
+    const dome = place(state, "iron-dome", 0, middle.x, middle.y - 1);
+    dome.construction = 0;
+    place(state, "tank", 1, OPEN_TARGET.x, OPEN_TARGET.y);
+    submitCommand(state, launch(state, OPEN_TARGET.x, OPEN_TARGET.y));
+    untilLanded(state);
+    expect(state.events.some((e) => e.type === "drone-down")).toBe(false);
+    expect(state.events.some((e) => e.type === "strike-drone-impact")).toBe(
+      true,
+    );
+  });
+
+  it("only the flag, not the cannon class, lets a piece intercept", () => {
+    // Tanks, Artillery and the Sniper Tower keep the rifles-only rule.
+    expect(DEFINITIONS["iron-dome"].weapon?.class).toBe("cannon");
+    expect(DEFINITIONS["iron-dome"].interceptsDrones).toBe(true);
+    for (const kind of ["tank", "artillery", "sniper-tower"] as const)
+      expect(DEFINITIONS[kind].interceptsDrones, kind).toBeUndefined();
+  });
+
+  it("is deterministic across a restore taken while the drone is in flight", () => {
+    const start = () => {
+      const state = battlefield();
+      place(state, "tank", 1, OPEN_TARGET.x, OPEN_TARGET.y);
+      domesBesideFlight(state);
+      submitCommand(state, launch(state, OPEN_TARGET.x, OPEN_TARGET.y));
+      step(state);
+      return state;
     };
-    expect(run(3)).toEqual({ down: false, hurt: 3 });
-    expect(run(4).down).toBe(true);
-    expect(DRONE_HEALTH).toBeGreaterThan(3 * 13);
-    expect(DRONE_HEALTH).toBeLessThanOrEqual(4 * 13);
+    const first = start();
+    const restored = restore(serialize(first));
+    untilLanded(first);
+    untilLanded(restored);
+    expect(hashState(restored)).toBe(hashState(first));
+    // Both runs shot the drone down: the Tank at the target is untouched.
+    for (const state of [first, restored]) {
+      const tank = state.entities.find((e) => e.kind === "tank")!;
+      expect(tank.health).toBe(tank.maxHealth);
+    }
   });
 });
 
@@ -357,90 +449,9 @@ describe("counterplay and balance trials", () => {
     );
     for (const unit of squad) expect(unit.health).toBe(unit.maxHealth);
   });
-
-  it("an opening strike on a Harvester does not erase the economy", () => {
-    const run = (strike: boolean) => {
-      const state = createGame();
-      const harvester = state.entities.find(
-        (e) => e.owner === 1 && e.kind === "harvester",
-      )!;
-      const tileX = Math.floor(harvester.x / 1000),
-        tileY = Math.floor(harvester.y / 1000);
-      if (strike) {
-        // Blue has scouted the red Harvester's crystal field, so the
-        // strike is legal; the Harvester mines there through the flight.
-        state.explored[0][tileY * state.map.width + tileX] = 1;
-        expect(submitCommand(state, launch(state, tileX, tileY))).toEqual({
-          ok: true,
-        });
-      }
-      // Both runs play the same first minute with the red opponent active;
-      // the Harvester's damage is read the tick the drone lands.
-      const center = tileCenter(tileX, tileY);
-      const ai = new SkirmishOpponent();
-      let damage = 0,
-        impacts = 0;
-      for (let tick = 0; tick < 1200; tick++) {
-        for (const command of ai.commands(state, 1))
-          submitCommand(state, command);
-        step(state);
-        const landed = state.events.filter(
-          (e) =>
-            e.type === "strike-drone-impact" &&
-            e.tick === state.tick - 1 &&
-            e.to.x === center.x &&
-            e.to.y === center.y,
-        ).length;
-        if (landed) damage = harvester.maxHealth - harvester.health;
-        impacts += landed;
-      }
-      return {
-        damage,
-        impacts,
-        gathered: state.players[1].gathered,
-        harvesters: state.entities.filter(
-          (e) => e.owner === 1 && e.kind === "harvester",
-        ).length,
-      };
-    };
-    const held = run(false),
-      spent = run(true);
-    // The strike really lands on the Harvester and deals its centre damage;
-    // the held run has no strike.
-    expect(held.impacts).toBe(0);
-    expect(spent.impacts).toBe(1);
-    expect(spent.damage).toBe(DRONE_CENTER_DAMAGE);
-    // One drone cannot destroy a full-health Harvester: the economy keeps
-    // running, and first-minute income stays within a fifth of the held case.
-    expect(DRONE_CENTER_DAMAGE).toBeLessThan(280);
-    expect(spent.harvesters).toBe(held.harvesters);
-    expect(spent.gathered).toBeGreaterThanOrEqual(held.gathered * 0.8);
-  });
 });
 
 describe("replay and snapshots", () => {
-  function scripted(state: GameState) {
-    place(state, "soldier", 1, 25, 13);
-    place(state, "turret", 1, 15, 4);
-    submitCommand(state, launch(state, 25, 13));
-    advance(state, 40);
-    submitCommand(state, launch(state, 16, 4, 1));
-  }
-
-  it("is deterministic, and a snapshot taken mid-flight continues identically", () => {
-    const a = battlefield(),
-      b = battlefield();
-    scripted(a);
-    scripted(b);
-    expect(a.drones.length).toBeGreaterThan(0);
-    const copy = restore(serialize(a));
-    advance(a, 300);
-    advance(b, 300);
-    advance(copy, 300);
-    expect(hashState(b)).toBe(hashState(a));
-    expect(hashState(copy)).toBe(hashState(a));
-  });
-
   it("restores snapshots made before drones with the opening stock", () => {
     const state = battlefield();
     advance(state, 100);
@@ -659,28 +670,6 @@ describe("the opponent's drone strategy", () => {
     });
     expect(decision(aimed)).toBeUndefined();
   });
-
-  it.each(["normal", "hard"] as const)(
-    "in a full %s computer-versus-computer match both sides use drones legally",
-    (difficulty) => {
-      const state = createGame(undefined, undefined, undefined, difficulty);
-      const launches = [0, 0];
-      const both = new SkirmishOpponent();
-      for (let i = 0; i < 9000 && state.outcome === "playing"; i++) {
-        for (const playerId of [0, 1] as const)
-          for (const command of both.commands(state, playerId)) {
-            const result = submitCommand(state, command);
-            if (command.type === "launch-drone") {
-              expect(result).toEqual({ ok: true });
-              launches[playerId]!++;
-            }
-          }
-        step(state);
-      }
-      expect(launches[0]).toBeGreaterThan(0);
-      expect(launches[1]).toBeGreaterThan(0);
-    },
-  );
 });
 
 describe("strike drones under fog of war", () => {

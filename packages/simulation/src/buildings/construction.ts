@@ -1,13 +1,17 @@
 import {
-  TILE,
   type CommandResult,
   type Entity,
   type GameCommand,
   type GameState,
 } from "@bac/shared";
+import { extractorClaim } from "../systems/extraction";
 import { BUILD_COOLDOWN_TICKS, DEFINITIONS, tileCenter } from "@bac/content";
 import { spawnEntity } from "../entities";
+import { routeCrosses } from "../pathfinding";
+import { routeClearance } from "../systems/movement";
 import { redirectBlockedDestinations } from "./blocked-destinations";
+import { clearEnemyMinesUnder } from "./enemy-mines";
+import { evictFromFootprint } from "./footprint-eviction";
 import { isBuilding } from "./occupancy";
 import { footprintTiles, placementCheck } from "./placement";
 import { cancelTunnel, tunnelForEntrance } from "../tunnels/construction";
@@ -40,29 +44,34 @@ export function placeBuilding(state: GameState, command: BuildCommand): void {
   state.players[owner].nextBuildTick = state.tick + BUILD_COOLDOWN_TICKS;
   const building = spawnEntity(state, kind, owner, tileCenter(tileX, tileY));
   building.construction = def.buildTicks;
-  const footprint = footprintTiles(kind, tileX, tileY);
-  if (kind === "refinery") {
-    state.mines = state.mines.filter(
-      (mine) =>
-        mine.owner === owner ||
-        !footprint.some(({ x, y }) => mine.tileX === x && mine.tileY === y),
-    );
+  // An extractor claims its field as soon as it is placed (#350).
+  if (kind === "crystal-extractor") {
+    const claim = extractorClaim(state, owner, tileX, tileY);
+    if (claim.ok) building.extractsDepositId = claim.depositId;
   }
-  redirectBlockedDestinations(
-    state,
-    footprint.map(({ x, y }) => ({ tileX: x, tileY: y })),
-  );
+  const footprint = footprintTiles(kind, tileX, tileY);
+  const footprintSites = footprint.map(({ x, y }) => ({ tileX: x, tileY: y }));
+  // Only remote sites can stand on an enemy mine; for other kinds placement
+  // already refused the tile, so this changes nothing.
+  clearEnemyMinesUnder(state, owner, footprintSites);
+  // A remote site may have been placed over a unit the builder couldn't see.
+  evictFromFootprint(state, footprintSites);
+  redirectBlockedDestinations(state, footprintSites);
   // Units whose planned route crosses the new footprint plan a new route.
+  // Routes are straight lines between waypoints (#288), so check the lines.
   const blocked = new Set(footprint.map(({ x, y }) => y * state.map.width + x));
   for (const entity of state.entities)
     if (
-      entity.path.some((p) =>
-        blocked.has(
-          Math.floor(p.y / TILE) * state.map.width + Math.floor(p.x / TILE),
-        ),
+      !!entity.movement?.path.length &&
+      routeCrosses(
+        state,
+        entity,
+        entity.movement.path,
+        blocked,
+        routeClearance(entity),
       )
     )
-      entity.path = [];
+      entity.movement.path = [];
 }
 
 function constructionSite(
@@ -91,6 +100,12 @@ export function validateCancelBuild(
     : { ok: false, reason: "Select one of your buildings under construction." };
 }
 
+/** Credits for the unbuilt part of a building still under construction. */
+export function constructionRefund(site: Entity): number {
+  const def = DEFINITIONS[site.kind];
+  return Math.floor((def.cost * site.construction) / def.buildTicks);
+}
+
 /** Cancels construction and refunds the unbuilt part. The cooldown stays. */
 export function cancelBuilding(
   state: GameState,
@@ -100,9 +115,6 @@ export function cancelBuilding(
   if (!site) return;
   if (site.kind === "tunnel-entrance")
     return cancelTunnel(state, command.playerId, site.id);
-  const def = DEFINITIONS[site.kind];
-  state.players[site.owner].credits += Math.floor(
-    (def.cost * site.construction) / def.buildTicks,
-  );
+  state.players[site.owner].credits += constructionRefund(site);
   state.entities = state.entities.filter((e) => e !== site);
 }

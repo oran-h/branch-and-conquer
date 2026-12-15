@@ -62,6 +62,9 @@ test("F, Q and Z start and cancel building placement like the Build buttons (#12
 
   // Headquarters selected: each Build button shows its key.
   await page.keyboard.press("KeyH");
+  await page.locator("#production-group-toggle-buildings").click();
+  await focusBody(page);
+  await message.hover();
   for (const [kind, letter] of [
     ["turret", "F"],
     ["sniper-tower", "Q"],
@@ -144,5 +147,59 @@ test("F, Q and Z start and cancel building placement like the Build buttons (#12
   await expect(message).toHaveText("Resume the match to build.");
   expect(await pressed(page)).toEqual([false, false, false]);
 
+  expect(errors).toEqual([]);
+});
+
+test("building shortcuts reveal Buildings from another tab and cancel on a second press", async ({
+  page,
+}, info) => {
+  const errors = await openGame(page);
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
+  await focusBody(page);
+  await page.keyboard.press("KeyH");
+  for (const [key, kind] of [
+    ["KeyF", "turret"],
+    ["KeyQ", "sniper-tower"],
+    ["KeyZ", "port"],
+  ]) {
+    await page.locator("#production-group-toggle-upgrades").click();
+    await focusBody(page);
+    await page.locator("#message").hover();
+    await page.keyboard.press(key!);
+    await expect(
+      page.locator("#production-group-toggle-buildings"),
+    ).toHaveAttribute("aria-expanded", "true");
+    const button = page.locator(`#build-${kind}`);
+    await expect(button).toBeInViewport();
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    const hotkey = button.locator(".unit-hotkey");
+    await expect(hotkey).toBeVisible();
+    if (kind === "port") {
+      // The NEW pseudo-element must not cover the Z hint.
+      expect(
+        await button.evaluate((element) => {
+          const badge = getComputedStyle(element, "::after");
+          const badgeRight =
+            element.getBoundingClientRect().left +
+            element.clientLeft +
+            parseFloat(badge.left) +
+            parseFloat(badge.width) +
+            parseFloat(badge.paddingLeft) +
+            parseFloat(badge.paddingRight);
+          const hint = element
+            .querySelector(".unit-hotkey")!
+            .getBoundingClientRect();
+          return badgeRight <= hint.left;
+        }),
+      ).toBe(true);
+    }
+    await page.screenshot({ path: info.outputPath(`shortcut-${kind}.png`) });
+    await page.keyboard.press(key!);
+    await expect(button).toHaveAttribute("aria-pressed", "false");
+    await expect(page.locator("#message")).toHaveText(
+      "Construction cancelled.",
+    );
+  }
   expect(errors).toEqual([]);
 });

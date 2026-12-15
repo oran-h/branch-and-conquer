@@ -1,5 +1,4 @@
 import { expect, test, type Page } from "@playwright/test";
-import { mkdir } from "node:fs/promises";
 import { exploreBattlefield } from "./fog";
 
 type Entity = {
@@ -104,15 +103,16 @@ test("both headquarters are the army base on its yard, and selection and targeti
 
   // Screenshots: the blue base close up, and the whole map at overview zoom,
   // where the team color on each base still shows who owns it.
-  await mkdir("output/playwright", { recursive: true });
   await look(page, blueHq);
   await page.screenshot({
-    path: `output/playwright/army-headquarters-${testInfo.project.name}.png`,
+    path: testInfo.outputPath(`army-headquarters-${testInfo.project.name}.png`),
   });
   await page.getByRole("button", { name: "Fit map", exact: true }).click();
   await drawn(page);
   await page.screenshot({
-    path: `output/playwright/army-headquarters-overview-${testInfo.project.name}.png`,
+    path: testInfo.outputPath(
+      `army-headquarters-overview-${testInfo.project.name}.png`,
+    ),
   });
   expect(errors).toEqual([]);
 });

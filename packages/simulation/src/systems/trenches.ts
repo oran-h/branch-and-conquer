@@ -1,3 +1,4 @@
+import { isFrozen } from "./pin";
 import {
   TILE,
   type CommandResult,
@@ -23,6 +24,7 @@ import {
   tileOf,
 } from "../buildings/occupancy";
 import { keepsMapConnected } from "../buildings/placement";
+import { garrisonAt } from "../garrisons/state";
 
 export function isInfantry(kind: EntityKind): boolean {
   return kind === "soldier" || kind === "shielded-sentinel" || kind === "medic";
@@ -69,8 +71,25 @@ export function isEntrenched(
   return canEnterTrench(state, entity, tileX, tileY);
 }
 
-/** Stable ground and footprint requirements shared by digging and snapshot restore. */
+/** New digging must also avoid the footprint of an intact strongpoint. */
 export function trenchSiteCheck(
+  state: Readonly<GameState>,
+  x: number,
+  y: number,
+): CommandResult {
+  const storedSite = storedTrenchSiteCheck(state, x, y);
+  if (!storedSite.ok) return storedSite;
+  if (garrisonAt(state, x, y))
+    return { ok: false, reason: "A building is in the way." };
+  return storedSite;
+}
+
+/**
+ * Preserve formerly legal strongpoint-overlapping trenches in saved games
+ * (#818), including their paid cost and slot. Loading neither deletes nor
+ * refunds them. Terrain, ordinary buildings and HQ exits remain validated.
+ */
+export function storedTrenchSiteCheck(
   state: Readonly<GameState>,
   x: number,
   y: number,
@@ -98,6 +117,7 @@ function findSentinel(
   return state.entities.find(
     (e) =>
       e.id === sentinelId &&
+      !isFrozen(state, e) &&
       e.owner === owner &&
       (e.kind === "soldier" || e.kind === "shielded-sentinel") &&
       e.health > 0 &&
@@ -179,6 +199,21 @@ function evaluateTrench(
     )
   )
     return { ok: false, reason: "A trench is already queued there." } as const;
+  // The mine's tile is its Sentinel's tile when the command runs, so a pending
+  // mine of the owner's own blocks a dig there, as a queued dig blocks a mine
+  // (systems/mines.ts). Only the owner's commands are read: the opponent's
+  // queued mines stay hidden (#581).
+  if (
+    queued &&
+    state.commands.some((c) => {
+      if (c.playerId !== owner || c.type !== "place-mine") return false;
+      const placer = findSentinel(state, owner, c.sentinelId);
+      if (!placer) return false;
+      const at = tileOf(placer);
+      return at.tileX === x && at.tileY === y;
+    })
+  )
+    return { ok: false, reason: "A mine is queued on this tile." } as const;
   if (
     state.mines.some((m) => m.owner === owner && m.tileX === x && m.tileY === y)
   )
@@ -235,4 +270,66 @@ export function digTrench(
   if (!result.ok) return;
   state.players[command.playerId].credits -= TRENCH_COST;
   state.trenches.push(result.trench);
+}
+
+/** Validate the same friendly-trench fill rules for either owner. */
+export function validateFillTrench(
+  state: Readonly<GameState>,
+  owner: PlayerId,
+  sentinelId: unknown,
+  tileX: unknown,
+  tileY: unknown,
+  queued = true,
+): CommandResult {
+  const sentinel = findSentinel(state, owner, sentinelId);
+  if (!sentinel) return { ok: false, reason: "Select one of your Sentinels." };
+  if (!Number.isSafeInteger(tileX) || !Number.isSafeInteger(tileY))
+    return { ok: false, reason: "Choose a friendly trench." };
+  const x = tileX as number,
+    y = tileY as number;
+  if (x < 0 || y < 0 || x >= state.map.width || y >= state.map.height)
+    return { ok: false, reason: "Choose a friendly trench." };
+  const origin = tileOf(sentinel);
+  if (Math.max(Math.abs(origin.tileX - x), Math.abs(origin.tileY - y)) > 1)
+    return { ok: false, reason: "Trench must be adjacent to the Sentinel." };
+  if (trenchAt(state, x, y)?.owner !== owner)
+    return { ok: false, reason: "Choose a friendly trench." };
+  if (
+    queued &&
+    state.commands.some(
+      (c) =>
+        c.type === "fill-trench" &&
+        c.playerId === owner &&
+        c.tileX === x &&
+        c.tileY === y,
+    )
+  )
+    return { ok: false, reason: "That trench is already queued for filling." };
+  return { ok: true };
+}
+
+export function fillTrench(
+  state: GameState,
+  command: Extract<GameCommand, { type: "fill-trench" }>,
+): void {
+  if (
+    !validateFillTrench(
+      state,
+      command.playerId,
+      command.sentinelId,
+      command.tileX,
+      command.tileY,
+      false,
+    ).ok
+  )
+    return;
+  const index = state.trenches.findIndex(
+    (trench) =>
+      trench.owner === command.playerId &&
+      trench.tileX === command.tileX &&
+      trench.tileY === command.tileY,
+  );
+  if (index < 0) return;
+  state.trenches.splice(index, 1);
+  state.players[command.playerId].credits += Math.floor(TRENCH_COST / 2);
 }

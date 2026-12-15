@@ -25,6 +25,8 @@ const dockFor = (owner: PlayerId) => stations[owner];
 
 function cableCarFixture() {
   const state = createGame();
+  // This synthetic open landing strip has no Verdant strongpoint structures.
+  state.garrisons = [];
   state.entities = state.entities.filter(
     (unit) => unit.kind === "headquarters",
   );

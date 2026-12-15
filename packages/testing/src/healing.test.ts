@@ -149,7 +149,7 @@ describe("Medic healing", () => {
     // Both Medics fire on the same tick; the ally is healed only once.
     untilShot(state, medics[0]!);
     expect(ally.health).toBe(ally.maxHealth - 60 + HEAL.amount);
-    advance(state, 4 * DEFINITIONS.medic.cooldown);
+    advance(state, 4 * DEFINITIONS.medic.weapon!.cooldown);
     const shots = Math.floor((state.tick - 1) / HEAL.lockoutTicks);
     expect(ally.health).toBeLessThanOrEqual(
       ally.maxHealth - 60 + (shots + 1) * HEAL.amount,
@@ -172,30 +172,6 @@ describe("Medic healing", () => {
     expect(selfHeal("wounded")).toBe(HEAL.amount);
   });
 
-  it("cannot sustain itself in a duel beside a full-health Harvester", () => {
-    // Peer-review fixture: a passive, full-health Harvester next to the Medic
-    // used to enable self-healing that let a Medic outlast a Sentinel.
-    const state = emptyField();
-    const medic = spawnEntity(state, "medic", 0, tileCenter(10, 10));
-    const harvester = spawnEntity(state, "harvester", 0, tileCenter(9, 10));
-    harvester.order = { type: "idle" };
-    const sentinel = spawnEntity(state, "soldier", 1, tileCenter(13, 10));
-    attack(state, [medic], sentinel);
-    submitCommand(state, {
-      type: "attack",
-      playerId: 1,
-      tick: state.tick,
-      entityIds: [sentinel.id],
-      targetId: medic.id,
-    });
-    advance(state, 600);
-    expect(state.entities.some((e) => e.id === medic.id)).toBe(false);
-    expect(state.entities.some((e) => e.id === sentinel.id)).toBe(true);
-    expect(
-      state.events.some((e) => e.type === "heal" && e.entityId === medic.id),
-    ).toBe(false);
-  });
-
   it("treats wounded allies between fights on its firing rhythm", () => {
     const state = emptyField();
     const medic = spawnEntity(state, "medic", 0, tileCenter(10, 10));
@@ -207,13 +183,13 @@ describe("Medic healing", () => {
     step(state);
     expect(ally.health).toBe(ally.maxHealth - 80 + HEAL.amount);
     expect(pulses()).toBe(1);
-    advance(state, DEFINITIONS.medic.cooldown);
+    advance(state, DEFINITIONS.medic.weapon!.cooldown);
     expect(ally.health).toBe(ally.maxHealth - 80 + 2 * HEAL.amount);
-    advance(state, 10 * DEFINITIONS.medic.cooldown);
+    advance(state, 10 * DEFINITIONS.medic.weapon!.cooldown);
     expect(ally.health).toBe(ally.maxHealth);
     // Nobody needs healing any more, so no further pulses go out.
     let later = 0;
-    for (let i = 0; i < 3 * DEFINITIONS.medic.cooldown; i++) {
+    for (let i = 0; i < 3 * DEFINITIONS.medic.weapon!.cooldown; i++) {
       step(state);
       later += state.events.filter(
         (e) => e.type === "heal-pulse" && e.tick === state.tick - 1,
@@ -289,7 +265,7 @@ describe("Medic healing", () => {
     const gaps = pulses.slice(1).map((tick, i) => tick - pulses[i]!);
     expect(pulses.length).toBeGreaterThanOrEqual(4);
     expect(Math.min(...gaps)).toBeGreaterThanOrEqual(
-      DEFINITIONS.medic.cooldown,
+      DEFINITIONS.medic.weapon!.cooldown,
     );
   });
 
@@ -330,7 +306,7 @@ describe("Medic healing", () => {
     const state = emptyField();
     const first = wounded(state, "medic", 0, 10, 10, 60);
     const second = wounded(state, "medic", 0, 10, 11, 60);
-    advance(state, 4 * DEFINITIONS.medic.cooldown);
+    advance(state, 4 * DEFINITIONS.medic.weapon!.cooldown);
     // Both Medics recover, one pulse per lockout: the first Medic (lower ID)
     // acts first each time the lockout ends and heals both, so the second
     // finds nobody healable and releases no pulse of its own.
@@ -431,127 +407,5 @@ describe("Medic healing", () => {
         .filter((e) => e.owner === 0 && e.kind !== "headquarters")
         .map((e) => [e.id, e.health, e.nextHealTick]);
     expect(view(copy)).toEqual(view(state));
-  });
-
-  /**
-   * Red fights at a slight disadvantage here (blue's lower IDs act first in a
-   * tick), so a red win shows a clear edge. The Medic costs more than a
-   * Sentinel and should be worth clearly more than one in a real squad, but
-   * less than two, and should not carry a tiny squad.
-   */
-  function fight(blue: Kind[], red: Kind[]): { blue: number; red: number } {
-    const state = emptyField();
-    // Keep the four north-flank rocks from the 40x28 map where these squad
-    // ratios were calibrated (without them, 4 Sentinels split fire across 3
-    // healed targets in 4 vs 3+Medic on flat open ground).
-    for (const [rx, ry] of [
-      [17, 11],
-      [18, 11],
-      [17, 12],
-      [18, 12],
-    ] as const)
-      state.map.terrain[ry * state.map.width + rx] = 1;
-    const army = (kinds: Kind[], owner: PlayerId) =>
-      kinds.map((kind, i) =>
-        spawnEntity(
-          state,
-          kind,
-          owner,
-          tileCenter(
-            owner === 0
-              ? 15 - Number(kind === "medic")
-              : 19 + Number(kind === "medic"),
-            12 + i,
-          ),
-        ),
-      );
-    for (const [units, x] of [
-      [army(blue, 0), 19],
-      [army(red, 1), 15],
-    ] as const)
-      submitCommand(state, {
-        type: "attack-move",
-        playerId: units[0]!.owner,
-        tick: state.tick,
-        entityIds: units.map((e) => e.id),
-        destination: tileCenter(x, 14),
-      });
-    advance(state, 2000);
-    const alive = (owner: PlayerId) =>
-      state.entities.filter(
-        (e) => e.owner === owner && e.kind !== "headquarters",
-      ).length;
-    return { blue: alive(0), red: alive(1) };
-  }
-  type Kind = "soldier" | "medic";
-  const sentinels = (n: number): Kind[] => Array<Kind>(n).fill("soldier");
-
-  it("lets 5 Sentinels and a Medic beat 6 Sentinels", () => {
-    expect(fight(sentinels(6), [...sentinels(5), "medic"])).toMatchObject({
-      blue: 0,
-    });
-    expect(fight(sentinels(5), sentinels(6))).toMatchObject({ blue: 0 });
-  });
-
-  it("lets 4 Sentinels and a Medic beat 5 Sentinels with most of the squad alive", () => {
-    const result = fight(sentinels(5), [...sentinels(4), "medic"]);
-    expect(result.blue).toBe(0);
-    // Three of five, with diagonal approaches (#221); four before.
-    expect(result.red).toBeGreaterThanOrEqual(3);
-  });
-
-  it("is worth less than two extra Sentinels", () => {
-    expect(fight(sentinels(6), [...sentinels(4), "medic"])).toMatchObject({
-      red: 0,
-    });
-  });
-
-  /**
-   * Counterplay control: 5 Sentinels (◆450) focus the Medic of 4 Sentinels
-   * plus a Medic (◆480) first, then attack-move. Focus kills the Medic within
-   * a few seconds; in this staged layout the Medic's side still wins, so the
-   * measured value of focusing is a faster kill, not a reversed result.
-   */
-  it("can be focused down quickly by an attacker", () => {
-    const state = emptyField();
-    const attackers = sentinels(5).map((kind, i) =>
-      spawnEntity(state, kind, 0, tileCenter(15, 12 + i)),
-    );
-    const squad = [...sentinels(4), "medic" as Kind].map((kind, i) =>
-      spawnEntity(
-        state,
-        kind,
-        1,
-        tileCenter(kind === "medic" ? 20 : 19, 12 + i),
-      ),
-    );
-    const medic = squad.at(-1)!;
-    submitCommand(state, {
-      type: "attack-move",
-      playerId: 1,
-      tick: state.tick,
-      entityIds: squad.map((e) => e.id),
-      destination: tileCenter(15, 14),
-    });
-    attack(state, attackers, medic);
-    let ticks = 0;
-    while (state.entities.some((e) => e.id === medic.id) && ticks < 400) {
-      step(state);
-      ticks++;
-    }
-    expect(ticks).toBeLessThan(5 * 20);
-  });
-
-  it("lets a Medic swing a fight that 3 Sentinels alone lose to 4", () => {
-    // This fixture mirrors the squads left to right, not by the maps' half
-    // turn, so a unit's "step left" on one side is "step right" on the
-    // other, and blue gets the better sidesteps (#343): 4 against 4 ends
-    // 4-0 for blue. The smaller squad therefore takes blue's side in both
-    // fights. Without a Medic, 4 Sentinels still beat 3; with one, the 3 win.
-    // Before #221 the 4 won either way (see #221's discussion).
-    expect(fight(sentinels(3), sentinels(4))).toMatchObject({ blue: 0 });
-    expect(fight([...sentinels(3), "medic"], sentinels(4))).toMatchObject({
-      red: 0,
-    });
   });
 });

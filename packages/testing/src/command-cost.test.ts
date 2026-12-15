@@ -10,7 +10,9 @@ import {
   DEFINITIONS,
   HARVESTER_PRICE_STEP,
   MINE_COST,
+  STIM_PRICES,
   TRENCH_COST,
+  UNIT_UPGRADES,
   UPGRADES,
   repairCost,
   tileCenter,
@@ -51,11 +53,21 @@ describe("commandCost", () => {
       UPGRADES["sentinel-weapons"].cost,
     ],
     [
+      "upgrade-unit (per unit)",
+      { type: "upgrade-unit", upgrade: "tank-cannon", entityIds: [1, 2, 3] },
+      UNIT_UPGRADES["tank-cannon"].cost * 3,
+    ],
+    [
       "airstrike",
       { type: "airstrike", headquartersId: hq.id, tileX: 5, tileY: 5 },
       AIRSTRIKE_COST,
     ],
     ["place-mine", { type: "place-mine", sentinelId: soldier.id }, MINE_COST],
+    [
+      "combat-stim",
+      { type: "combat-stim", entityIds: [soldier.id] },
+      STIM_PRICES.soldier!,
+    ],
     [
       "dig-trench",
       { type: "dig-trench", sentinelId: soldier.id, tileX: 5, tileY: 5 },

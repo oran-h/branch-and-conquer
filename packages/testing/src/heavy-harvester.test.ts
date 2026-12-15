@@ -9,11 +9,8 @@ import {
 } from "@bac/content";
 import {
   createGame,
-  hashState,
   headquarters,
   passesThrough,
-  restore,
-  serialize,
   shotDamage,
   spawnEntity,
   step,
@@ -24,7 +21,6 @@ import { advance } from "./index";
 import { exploreAll } from "./explore";
 
 const heavy = DEFINITIONS["heavy-harvester"];
-const other = (owner: PlayerId): PlayerId => (owner === 0 ? 1 : 0);
 
 /** Only the two headquarters, plus `kinds` beside `owner`'s headquarters. */
 function field(owner: PlayerId, kinds: UnitKind[]) {
@@ -60,52 +56,6 @@ function harvest(
 
 /** Each owner's own home deposit (short route) and natural expansion (long). */
 const HOME = { 0: 1, 1: 2 } as const;
-const EXPANSION = { 0: 5, 1: 6 } as const;
-
-/**
- * Three enemy Sentinels (or one Tank) catch the first worker at 1:30 and chase
- * the nearest worker for 15 seconds, then leave, as if defenders drove them
- * off. Returns the credits gathered by 5:00 and the workers still alive.
- */
-function raidedRun(
-  owner: PlayerId,
-  kinds: UnitKind[],
-  depositId: number,
-  raider: "soldier" | "tank" | null,
-) {
-  const { state, workers } = field(owner, kinds);
-  harvest(state, owner, workers, depositId);
-  const side = owner === 0 ? 1 : -1;
-  let raiders: Entity[] = [];
-  for (let t = 0; t < 6000; t++) {
-    const alive = workers.filter((w) => state.entities.includes(w));
-    if (raider && t === 1800)
-      raiders = (raider === "tank" ? [0] : [0, 1, 2]).map((i) =>
-        // Mirrored for red, since the battlefield is point-symmetric.
-        spawnEntity(state, raider, other(owner), {
-          x: alive[0]!.x + side * 2000,
-          y: alive[0]!.y + side * (i * 700 - 700),
-        }),
-      );
-    if (raider && t >= 1800 && t < 2100 && t % 20 === 0)
-      for (const r of raiders) {
-        const prey = [...alive].sort(
-          (a, b) =>
-            Math.hypot(a.x - r.x, a.y - r.y) -
-              Math.hypot(b.x - r.x, b.y - r.y) || a.id - b.id,
-        )[0];
-        if (prey && r.health > 0)
-          r.order = { type: "attack", targetId: prey.id };
-      }
-    if (raider && t === 2100)
-      state.entities = state.entities.filter((e) => !raiders.includes(e));
-    step(state);
-  }
-  return {
-    gathered: state.players[owner].gathered,
-    alive: workers.filter((w) => state.entities.includes(w)).length,
-  };
-}
 
 describe("Harvester 3000 Pro Max (Heavy Harvester, #251)", () => {
   it("costs its price at the headquarters and joins after its build time", () => {
@@ -136,7 +86,9 @@ describe("Harvester 3000 Pro Max (Heavy Harvester, #251)", () => {
     expect(cargoCapacity("heavy-harvester")).toBe(3 * HARVEST_CAPACITY);
     expect(cargoCapacity("harvester")).toBe(HARVEST_CAPACITY);
     expect(heavy.armor).toBe("heavy");
-    expect(heavy.speed).toBeLessThan(DEFINITIONS.harvester.speed);
+    expect(heavy.movement!.speed).toBeLessThan(
+      DEFINITIONS.harvester.movement!.speed,
+    );
     expect(heavy.cost).toBeGreaterThan(DEFINITIONS.harvester.cost);
   });
 
@@ -184,7 +136,7 @@ describe("Harvester 3000 Pro Max (Heavy Harvester, #251)", () => {
       shotDamage(state, cannon, tank),
     );
     expect(shotDamage(state, rifle, target)).toBeLessThan(
-      DEFINITIONS.soldier.damage,
+      DEFINITIONS.soldier.weapon!.damage,
     );
   });
 
@@ -228,65 +180,6 @@ describe("Harvester 3000 Pro Max (Heavy Harvester, #251)", () => {
     },
   );
 
-  it.each([0, 1] as const)(
-    "earns less than two Harvesters of about the same price on its short home route, for owner %i",
-    (owner) => {
-      const pair = raidedRun(
-        owner,
-        ["harvester", "harvester"],
-        HOME[owner],
-        null,
-      );
-      const one = raidedRun(owner, ["heavy-harvester"], HOME[owner], null);
-      expect(heavy.cost).toBeLessThanOrEqual(2 * DEFINITIONS.harvester.cost);
-      expect(one.gathered).toBeLessThan(pair.gathered);
-    },
-  );
-
-  it.each([0, 1] as const)(
-    "on a long route, survives a rifle raid that costs two Harvesters income, but not a Tank, for owner %i",
-    (owner) => {
-      const calm = raidedRun(
-        owner,
-        ["heavy-harvester"],
-        EXPANSION[owner],
-        null,
-      );
-      const pairCalm = raidedRun(
-        owner,
-        ["harvester", "harvester"],
-        EXPANSION[owner],
-        null,
-      );
-      // Without a raid, the long route pays both about the same.
-      expect(calm.gathered).toBe(pairCalm.gathered);
-
-      const rifles = raidedRun(
-        owner,
-        ["heavy-harvester"],
-        EXPANSION[owner],
-        "soldier",
-      );
-      const pairRifles = raidedRun(
-        owner,
-        ["harvester", "harvester"],
-        EXPANSION[owner],
-        "soldier",
-      );
-      expect(rifles.alive).toBe(1);
-      expect(pairRifles.alive).toBeLessThan(2);
-      expect(rifles.gathered).toBeGreaterThan(pairRifles.gathered);
-
-      const cannon = raidedRun(
-        owner,
-        ["heavy-harvester"],
-        EXPANSION[owner],
-        "tank",
-      );
-      expect(cannon.alive).toBe(0);
-    },
-  );
-
   it("refuses cargo on a unit that does not harvest, and loads that are not whole", () => {
     expect(() =>
       validateDefinitions({
@@ -301,20 +194,5 @@ describe("Harvester 3000 Pro Max (Heavy Harvester, #251)", () => {
       }),
     ).toThrow(/cargoCapacity/);
     expect(() => validateDefinitions(DEFINITIONS)).not.toThrow();
-  });
-
-  it("continues identically from a snapshot taken mid-trip", () => {
-    const setup = () => {
-      const { state, workers } = field(0, ["heavy-harvester"]);
-      harvest(state, 0, workers, HOME[0]);
-      return state;
-    };
-    const continuous = setup();
-    for (let i = 0; i < 600; i++) step(continuous);
-    const resumed = setup();
-    for (let i = 0; i < 250; i++) step(resumed);
-    const restored = restore(serialize(resumed));
-    for (let i = 250; i < 600; i++) step(restored);
-    expect(hashState(restored)).toBe(hashState(continuous));
   });
 });

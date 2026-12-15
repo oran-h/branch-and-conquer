@@ -114,7 +114,7 @@ test("vehicles and buildings show battle damage at one third of their health", a
   await stage(
     page,
     `Object.assign(session.view.state.entities.find((e) => e.id === arg.id),
-       { x: arg.x, y: arg.y, path: [], order: { type: "idle" } });`,
+       { x: arg.x, y: arg.y, movement: { path: [], pathGoal: "", blockedTicks: 0 }, order: { type: "idle" } });`,
     { id: tank.id, x: hq.x + 7000, y: hq.y - 5000 },
   );
   // At one third and below: the Tank, the Turret and a Harvester, not a
