@@ -332,7 +332,7 @@ function normalCommands(
   const units = seen.entities.filter(
     (e) => e.owner === playerId && e.health > 0,
   );
-  const harvesters = units.filter((e) => e.kind === "harvester");
+  const harvesters = units.filter((e) => isHarvester(e.kind));
   // Ships fight on the water, so they are not part of the ground army.
   const fighters = units.filter(
     (e) =>
@@ -551,9 +551,7 @@ function normalCommands(
   for (const harvester of harvesters.filter((e) => e.order.type === "idle")) {
     // Territory (#365): only deposits it may harvest, as for the player.
     const deposit = seen.map.deposits
-      .filter(
-        (d) => d.amount > 0 && !d.salvage && depositOpenTo(seen, playerId, d),
-      )
+      .filter((d) => d.amount > 0 && depositOpenTo(seen, playerId, d))
       .sort((a, b) => distance(a, harvester) - distance(b, harvester))[0];
     if (deposit)
       result.push({
@@ -685,6 +683,50 @@ export class SkirmishOpponent implements OpponentStrategy {
     if (turretPlan.command) result.push(turretPlan.command);
     surplus = turretPlan.creditsLeft;
 
+    // Observation Tower (#351) and Crystal Extractor (#350) from surplus,
+    // never alongside another construction ordered this tick.
+    const watchtower = planWatchtower(
+      seen,
+      playerId,
+      hq,
+      enemy,
+      harvesters.length,
+      fighters.length,
+      surplus,
+      result.some((c) => c.type === "build"),
+    );
+    if (watchtower.length) {
+      result.push(...watchtower);
+      surplus = Math.max(
+        0,
+        surplus -
+          watchtower.reduce(
+            (spent, command) => spent + commandCost(seen, command, playerId),
+            0,
+          ),
+      );
+    }
+    const extractor = planExtractor(
+      seen,
+      playerId,
+      hq,
+      harvesters.length,
+      fighters.length,
+      surplus,
+      result.some((c) => c.type === "build"),
+    );
+    if (extractor.length) {
+      result.push(...extractor);
+      surplus = Math.max(
+        0,
+        surplus -
+          extractor.reduce(
+            (spent, command) => spent + commandCost(seen, command, playerId),
+            0,
+          ),
+      );
+    }
+
     // Moving the first pressure also sets the phase of the later waves; only
     // this first tick is seeded, no other Hard decision consults the seed.
     const firstPressure = firstPressureTick(
@@ -704,19 +746,41 @@ export class SkirmishOpponent implements OpponentStrategy {
       if ("entityIds" in command)
         for (const id of command.entityIds) busy.add(id);
       else if (command.type === "place-mine") busy.add(command.sentinelId);
-    const crateDefense = Boolean(
-      threat || homeAirThreat(hq, harvesters, airThreats),
-    );
+    const airThreat = homeAirThreat(hq, harvesters, airThreats);
+    const crateDefense = Boolean(threat || airThreat);
     const crateSquad = crateDefense
       ? new Set<number>()
       : retainedSupplyDropSquad(seen, fighters, busy, pendingCrateIds);
+    const helicopters = units.filter((e) => e.kind === "aircraft");
+    const air = helicopterCommands(
+      seen,
+      playerId,
+      helicopters,
+      Boolean(threat),
+      seen.tick,
+    );
+    result.push(...air.commands);
+    for (const unit of air.busy) busy.add(unit.id);
+    const airDefense =
+      airThreat &&
+      planAirDefense(
+        seen,
+        airThreat,
+        fighters.filter((unit) => !busy.has(unit.id)),
+        playerId,
+        seen.tick,
+      );
+    if (airDefense) {
+      result.push(...airDefense.commands);
+      for (const guard of airDefense.guards) busy.add(guard.id);
+    }
     const combatPlan = planHardCombatOrders(
       seen,
       base,
       hq,
       enemy,
       enemyHq,
-      fighters.filter((e) => !crateSquad.has(e.id)),
+      fighters.filter((e) => !crateSquad.has(e.id) && !busy.has(e.id)),
       threat,
       attackTick,
       profile,
@@ -876,7 +940,7 @@ export class SkirmishOpponent implements OpponentStrategy {
       // Territory (#365): only deposits it may harvest, as for the player,
       // so it never sends an order the rules refuse.
       const available = seen.map.deposits.filter(
-        (d) => d.amount > 0 && !d.salvage && depositOpenTo(seen, playerId, d),
+        (d) => d.amount > 0 && depositOpenTo(seen, playerId, d),
       );
       const deposit = spreadHarvesters
         ? available.sort(

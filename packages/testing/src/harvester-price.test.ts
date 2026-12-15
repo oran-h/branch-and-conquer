@@ -453,9 +453,10 @@ describe("escalating Harvester price (#278)", () => {
     it.each(OWNERS)(
       "owner %i: does not order a Harvester it cannot afford at the escalated price",
       (owner) => {
-        // The opponent's policy counts Harvesters only, so with one Harvester
-        // and one Heavy it still wants a second Harvester, which costs 320.
+        // Hard targets 3 harvesters; with one Harvester and one Heavy Harvester
+        // (#912 counts both via isHarvester), the next Harvester costs 320.
         const poor = field(owner, ["harvester", "heavy-harvester"], 300);
+        poor.state.difficulty = "hard";
         const harvesterOrders = (state: GameState) =>
           new SkirmishOpponent()
             .commands(state, owner)
@@ -463,6 +464,7 @@ describe("escalating Harvester price (#278)", () => {
         expect(poor.state.tick % 20).toBe(0);
         expect(harvesterOrders(poor.state)).toEqual([]);
         const rich = field(owner, ["harvester", "heavy-harvester"], 320);
+        rich.state.difficulty = "hard";
         expect(harvesterOrders(rich.state)).toHaveLength(1);
       },
     );
