@@ -140,7 +140,7 @@ function passive(
     x: at.x + dx,
     y: at.y + dy,
   });
-  entity.nextAttack = Number.MAX_SAFE_INTEGER;
+  if (entity.weapon) entity.weapon.nextAttack = Number.MAX_SAFE_INTEGER;
   if (kind === "harvester") entity.order = { type: "idle" };
   return entity;
 }

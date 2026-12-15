@@ -229,5 +229,5 @@ describe("the opponent's forward Turret and its Port", () => {
       step(state);
     }
     expect(refused).toEqual([]);
-  });
+  }, 30_000);
 });

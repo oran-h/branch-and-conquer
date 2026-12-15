@@ -55,7 +55,7 @@ test("Artillery stays upright on both teams and faces its heading", async ({
         id: s.nextId++,
         kind: "artillery" as const,
         order: { type: "idle" as const },
-        path: [],
+        movement: { path: [], pathGoal: "", blockedTicks: 0 },
         waypoints: [],
         x: (20 + index * 6) * 1000 + 500,
         y: 20 * 1000 + 500,

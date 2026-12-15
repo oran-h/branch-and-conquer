@@ -3,8 +3,10 @@ import { harvestPrice, isHarvester } from "@bac/content";
 import { isProducer } from "./commands/producers";
 
 /**
- * The harvest units `owner` has: living Harvesters and Heavy Harvesters plus
- * the harvest items waiting in any of its production queues.
+ * The harvest units `owner` has: living Harvesters and Heavy Harvesters,
+ * including one being repaired inside a Repair Depot (#747), plus the
+ * harvest items waiting in any of its production queues. A Harvester that
+ * drives into a depot keeps its place in the escalating price.
  */
 export function harvestUnits(
   state: Readonly<GameState>,
@@ -14,6 +16,8 @@ export function harvestUnits(
   for (const entity of state.entities) {
     if (entity.owner !== owner) continue;
     if (isHarvester(entity.kind) && entity.health > 0) count++;
+    const inside = entity.repairBay;
+    if (inside && isHarvester(inside.kind) && inside.health > 0) count++;
     if (isProducer(entity))
       for (const item of entity.queue) if (isHarvester(item.kind)) count++;
   }

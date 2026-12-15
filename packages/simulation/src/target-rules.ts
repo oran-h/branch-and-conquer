@@ -13,7 +13,11 @@ export function autoTargetable(
   target: EntityKind,
 ): boolean {
   const rule = TARGET_RULES[attacker];
-  return !rule || rule.automatic.includes(targetClass(target));
+  return (
+    !rule ||
+    (rule.automatic.includes(targetClass(target)) &&
+      (rule.acceptsKind?.(target) ?? true))
+  );
 }
 
 /** Whether an explicit attack order may send `attacker` at `target`, with a reason if not. */
@@ -22,6 +26,11 @@ export function orderTargetCheck(
   target: EntityKind,
 ): CommandResult {
   const rule = TARGET_RULES[attacker];
-  if (!rule || rule.ordered.includes(targetClass(target))) return { ok: true };
+  if (
+    !rule ||
+    (rule.ordered.includes(targetClass(target)) &&
+      (rule.acceptsKind?.(target) ?? true))
+  )
+    return { ok: true };
   return { ok: false, reason: rule.reason };
 }

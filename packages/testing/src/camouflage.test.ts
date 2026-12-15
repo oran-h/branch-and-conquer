@@ -355,7 +355,7 @@ describe("camouflage (#321)", () => {
         blue = entrant(g, 0, 0),
         red = entrant(g, 1, 1);
       // Red holds fire, so Blue is never hit and only its own shot reveals it.
-      red.unit.nextAttack = Number.MAX_SAFE_INTEGER;
+      red.unit.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
       expect(submitCommand(g.s, blue.command).ok).toBe(true);
       expect(submitCommand(g.s, red.command).ok).toBe(true);
       blue.unit.camouflagedUntil = g.s.tick + 10_000;

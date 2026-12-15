@@ -31,20 +31,11 @@
   padding-left: 6px;
   border-left: 2px solid #b8a47a;
 }
-#build-tunnel {
-  width: 100%;
-  padding: 10px;
-  margin: 0 0 14px;
-  border: 1px dashed #b8a47a;
-  color: #e2d1a3;
-  background: #26312a;
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-}
 #build-tunnel[hidden] {
   display: none;
 }
 #build-tunnel[aria-pressed="true"] {
+  border-color: #d2b77f;
   outline: 2px solid #d2b77f;
+  outline-offset: -2px;
 }

@@ -28,7 +28,7 @@ describe("Rich crystal cargo labels (#300)", () => {
     harv.cargo = 100;
     harv.cargoValue = 150;
     expect(describeOrder(harv, state)).toBe(
-      "Returning to headquarters · 100/100 carried (150 cr)",
+      "Returning cargo · 100/100 carried (150 cr)",
     );
   });
 });

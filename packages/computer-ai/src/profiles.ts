@@ -77,6 +77,8 @@ export interface DifficultyProfile {
   minFightersForMines: number;
   /** Bulldozers built to clear a rock blocking the approach (0 disables). */
   maxBulldozers: number;
+  /** Whether it gathers and spends camouflage (#600). */
+  useCamouflage: boolean;
 }
 
 export const DIFFICULTY_PROFILES: Readonly<
@@ -105,6 +107,7 @@ export const DIFFICULTY_PROFILES: Readonly<
     maxMines: 0,
     minFightersForMines: 0,
     maxBulldozers: 0,
+    useCamouflage: false,
   },
   hard: {
     decisionInterval: 10,
@@ -129,5 +132,6 @@ export const DIFFICULTY_PROFILES: Readonly<
     maxMines: MAX_AI_MINES,
     minFightersForMines: 10,
     maxBulldozers: MAX_AI_BULLDOZERS,
+    useCamouflage: true,
   },
 };

@@ -1,6 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
-import { mkdir } from "node:fs/promises";
 import { restartFromPause } from "./match-controls";
+import { openMoreOrders } from "./menu-helpers";
+import { wheelZoomFactor } from "../../apps/web/src/camera/wheel-zoom";
+import { TICKS_PER_SECOND } from "../../packages/shared/src/index";
+import type { view as View } from "../../apps/web/src/game/session";
+
+/** One wheel event's zoom factor (#500): `deltaY` > 0 zooms out. */
+const wheelStep = (deltaY: number) =>
+  wheelZoomFactor({ deltaX: 0, deltaY, deltaMode: 0 });
 
 /** Screen position of a tile centre, derived from two known entity positions. */
 async function tilePoint(page: Page, tileX: number, tileY: number) {
@@ -163,7 +170,7 @@ test("zoom refreshes the placement preview and leaving the field clears it", asy
     });
   let expectedZoom = await zoom();
   for (let i = 0; i < 4; i++) {
-    expectedZoom *= 0.9;
+    expectedZoom *= wheelStep(500);
     await page.mouse.wheel(0, 500);
     await expect.poll(zoom).toBeCloseTo(expectedZoom, 10);
     await page.waitForFunction(
@@ -286,9 +293,8 @@ test("builds a turret from the headquarters with preview, cancel and cooldown", 
   await expect(page.locator("#message")).toHaveText(
     "Left click to build the Turret.",
   );
-  await mkdir("output/playwright", { recursive: true });
   await page.screenshot({
-    path: `output/playwright/turret-preview-${testInfo.project.name}.png`,
+    path: testInfo.outputPath(`turret-preview-${testInfo.project.name}.png`),
   });
   const credits = (await state(page)).players[0].credits;
   await page.mouse.click(site.x, site.y);
@@ -317,7 +323,9 @@ test("builds a turret from the headquarters with preview, cancel and cooldown", 
     "Under construction",
   );
   await page.screenshot({
-    path: `output/playwright/turret-construction-${testInfo.project.name}.png`,
+    path: testInfo.outputPath(
+      `turret-construction-${testInfo.project.name}.png`,
+    ),
   });
   const cancel = page.getByRole("button", { name: /Cancel construction/ });
   await expect(cancel).toBeVisible();
@@ -404,6 +412,7 @@ test("a tile with a mine is refused with a reason, and a click there builds noth
     13, 37,
   ]);
   await page.getByRole("button", { name: /^Resume/ }).click();
+  await openMoreOrders(page);
   await page.getByRole("button", { name: /Place mine/ }).click();
   await expect
     .poll(async () => (await state(page)).mines)
@@ -447,6 +456,7 @@ async function finishedTurret(page: Page) {
 }
 
 test("a finished turret guards the base", async ({ page }, testInfo) => {
+  test.setTimeout(120_000);
   const turret = await finishedTurret(page);
   // Battlefield clicks are ignored while paused.
   await page.getByRole("button", { name: /^Resume/ }).click();
@@ -460,7 +470,8 @@ test("a finished turret guards the base", async ({ page }, testInfo) => {
   await expect(page.locator("#selection-description")).toHaveText(
     "Guarding · fires at enemies in range",
   );
-  // An undamaged turret offers Repair but explains why it is unavailable.
+  // An undamaged turret offers Repair in More orders and explains why it is unavailable.
+  await openMoreOrders(page);
   const repair = page.getByRole("button", { name: /^Repair/ });
   await expect(repair).toBeVisible();
   await expect(repair).toBeDisabled();
@@ -475,8 +486,70 @@ test("a finished turret guards the base", async ({ page }, testInfo) => {
     page.getByRole("button", { name: /Cancel construction/ }),
   ).toBeHidden();
   await page.screenshot({
-    path: `output/playwright/turret-built-${testInfo.project.name}.png`,
+    path: testInfo.outputPath(`turret-built-${testInfo.project.name}.png`),
   });
+});
+
+test("a selected building's repair countdown pauses and resumes with the match", async ({
+  page,
+}) => {
+  const turret = await finishedTurret(page);
+  await page.evaluate(async (id) => {
+    const session = "/src/game/session.ts";
+    const { view }: { view: typeof View } = await import(
+      /* @vite-ignore */ session
+    );
+    const building = view.state.entities.find((entity) => entity.id === id)!;
+    building.health = Math.floor(building.maxHealth / 2);
+    view.state.players[0].credits = 10000;
+  }, turret.id);
+
+  await page.getByRole("button", { name: /^Resume/ }).click();
+  await expect(page.locator("#paused-banner")).toBeHidden();
+  const point = await page.evaluate(
+    (id) => window.__BAC__!.screenPoint(id)!,
+    turret.id,
+  );
+  await page.mouse.click(point.x, point.y);
+  await expect(page.locator("#selection-description")).toHaveText(
+    "Guarding · fires at enemies in range",
+  );
+  await page.locator("#repair").click();
+  await expect(page.locator("#selection-description")).toContainText(
+    "Repairing · 10s remaining",
+  );
+
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await expect(page.getByRole("button", { name: /^Resume/ })).toBeVisible();
+  const paused = (await state(page)).entities.find(
+    (entity) => entity.id === turret.id,
+  )!;
+  const pausedRemaining = paused.repair!.remaining;
+  const pausedDescription = await page
+    .locator("#selection-description")
+    .textContent();
+  await page.waitForTimeout(100);
+  expect(
+    (await state(page)).entities.find((entity) => entity.id === turret.id)!
+      .repair!.remaining,
+  ).toBe(pausedRemaining);
+  await expect(page.locator("#selection-description")).toHaveText(
+    pausedDescription!,
+  );
+
+  await page.getByRole("button", { name: /^Resume/ }).click();
+  await expect(page.locator("#paused-banner")).toBeHidden();
+  await page.evaluate(
+    (ticks) => window.__BAC__!.advance(ticks),
+    TICKS_PER_SECOND,
+  );
+  const resumed = (await state(page)).entities.find(
+    (entity) => entity.id === turret.id,
+  )!;
+  expect(resumed.repair!.remaining).toBeLessThan(pausedRemaining);
+  await expect(page.locator("#selection-description")).toContainText(
+    `Repairing · ${Math.ceil(resumed.repair!.remaining / TICKS_PER_SECOND)}s remaining`,
+  );
 });
 
 test("restart clears a finished turret and the build cooldown", async ({

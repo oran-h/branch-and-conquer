@@ -1,10 +1,33 @@
+export { ambushCheck, canAmbush } from "./systems/ambush";
 export { createGame } from "./create-game";
-export { spawnEntity, headquarters, closestDeposit } from "./entities";
-export { distance, other } from "./geometry";
+export {
+  canHoldPosition,
+  spawnEntity,
+  headquarters,
+  closestDeposit,
+} from "./entities";
+export { distance, other, playerSlot } from "./geometry";
 export { submitCommand, validateCommand } from "./commands/validation";
+export {
+  isStimmed,
+  stimPrice,
+  stimTargets,
+  weaponCooldown,
+} from "./systems/combat-stim";
+export {
+  computeLineDeploymentSlots,
+  LINE_GROUND_GAP,
+  type LineSlotAssignment,
+  type LineSlotStatus,
+} from "./commands/line-deployment";
 export { availableCredits, commandCost } from "./commands/available-credits";
 export { sellCheck, sellRefund, sellSummary } from "./commands/sell";
 export type { SellSummary } from "./commands/sell";
+export {
+  productionCheck,
+  PRODUCTION_CREDIT_REASON,
+  PRODUCTION_CAPACITY_REASON,
+} from "./systems/production-queue";
 export {
   productionRefund,
   productionDuration,
@@ -20,20 +43,59 @@ export {
   countCableCarPassengers,
 } from "./systems/cable-car";
 export { countTransportPassengers } from "./systems/passengers";
+export {
+  canEnterRepairDepot,
+  countRepairDepotOccupants,
+  repairDepotAmount,
+  repairDepotOf,
+} from "./systems/repair-depot";
 export { autoTargetable, orderTargetCheck } from "./target-rules";
 export { survivedAllWaves } from "./systems/survival";
+export {
+  createLaboratory,
+  LABORATORY_COMMANDS,
+  laboratoryResult,
+  validateLaboratorySetup,
+} from "./laboratory";
+export type { LaboratoryResult, LaboratorySide } from "./laboratory";
+export {
+  createSandbox,
+  isSandboxOpponentSetting,
+  SANDBOX_CREDITS,
+  SANDBOX_OPPONENT_SETTINGS,
+  sandboxOpponentActive,
+  sandboxOpponentSetting,
+} from "./sandbox";
+export type { SandboxOptions } from "./sandbox";
 export {
   canTarget,
   isAirborne,
   layerOf,
   targetLayerRefusal,
 } from "./targeting";
-export { airstrikeAvailability } from "./systems/airstrikes";
+export {
+  airstrikeAvailability,
+  validScatteredTargets,
+} from "./systems/airstrikes";
+export {
+  stormAvailability,
+  stormBeacons,
+  stormClocks,
+  stormTiles,
+} from "./systems/storms";
 export {
   camouflageAvailable,
   isCamouflaged,
   isSentinel,
 } from "./systems/camouflage";
+export { canScatter } from "./systems/scatter";
+export {
+  activePontoonAt,
+  anyPontoonAt,
+  playerPontoonCount,
+  resolvePontoonCrossing,
+  validatePontoonSite,
+} from "./systems/pontoons";
 export {
   canEnterTrench,
   hasTrench,
@@ -69,10 +131,18 @@ export {
   chargingBaseBlasts,
 } from "./systems/base-blast";
 export { serialize, restore, hashState } from "./serialization";
-export { isExplored, revealVision, seesTile } from "./systems/vision";
+export {
+  isExplored,
+  isVisible,
+  revealVision,
+  seesTile,
+  sightOf,
+  visionOf,
+} from "./systems/vision";
 export {
   captureRate,
   connectedTerritory,
+  depositKnownOpenTo,
   depositOpenTo,
   isCoreTile,
   isOwnable,
@@ -82,11 +152,13 @@ export {
 } from "./systems/territory";
 export { captureBuildings, isCapturable } from "./systems/capture";
 export { siegeStatus, spotted } from "./systems/siege";
+export { besideRefinery } from "./systems/infiltration";
 export {
   canObserve,
   HIDDEN_SOURCE,
   observe,
   pointExplored,
+  pointVisible,
 } from "./observation";
 export {
   researchCheck,
@@ -95,7 +167,7 @@ export {
   weaponDamage,
 } from "./research";
 export { scanActive, scanCheck, scanQueued, scanRemaining } from "./scan";
-export { shotDamage } from "./damage";
+export { armorArc, shotDamage, type ArmorArc } from "./damage";
 export {
   unitUpgradeBonus,
   unitUpgradeCheck,
@@ -107,7 +179,10 @@ export {
 export {
   canStand,
   findPath,
+  findPathTo,
   findPathToNearest,
+  findRoute,
+  findRouteTo,
   mirroredFor,
   navigable,
   nearestWalkable,
@@ -171,4 +246,28 @@ export {
   move,
   passesThrough,
 } from "./systems/movement";
+export { isSetUp } from "./systems/combat";
 export { FLYER_SPACING } from "./systems/flight";
+export { canUnload } from "./systems/passengers";
+export {
+  garrisonAt,
+  garrisonOf,
+  countGarrisonOccupants,
+} from "./garrisons/state";
+export { validateGarrisonEntry, validateGarrisonExit } from "./garrisons/entry";
+export { canAttackGarrison } from "./garrisons/combat";
+
+export { extractorClaim, extractorField } from "./systems/extraction";
+export {
+  smokeActive,
+  smokeAvailability,
+  validateSmokeScreen,
+} from "./systems/smoke";
+export { inSmoke, smokeBlocks, smokeBlocksPoint } from "./systems/smoke";
+export {
+  ironCurtainActive,
+  ironCurtainAvailability,
+  ironCurtainCovers,
+  ironCurtainTicksLeft,
+  validateIronCurtain,
+} from "./systems/iron-curtain";

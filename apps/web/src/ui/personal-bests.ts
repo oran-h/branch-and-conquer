@@ -1,16 +1,16 @@
 import type { GameState } from "@bac/shared";
 import {
-  addRecord,
-  bestsSetBy,
   browserRecordStore,
   clearRecords,
+  createMatchRecorder,
+  loadBests,
   loadRecords,
   personalBests,
   recordOf,
   rulesetId,
-  saveRecords,
+  seedBests,
   type BestKind,
-  type MatchRecord,
+  type StoredBests,
 } from "../records";
 import { view } from "../game/session";
 import { $ } from "./dom";
@@ -18,7 +18,7 @@ import { formatMatchTime } from "./match-summary";
 
 /** The personal-bests block of the result card. */
 export function personalBestsBlock(): string {
-  return `<section id="result-bests" class="result-bests" aria-labelledby="result-bests-title"><div class="result-bests-head"><h3 id="result-bests-title">Personal bests</h3><span id="result-record">Matches played 0 · won 0</span><button id="clear-records" type="button" class="text-button">Clear records</button></div><p id="best-celebration" class="best-celebration" role="status" hidden>Well done! New personal best.</p><dl><div><dt>Fastest victory</dt><dd id="best-time">—</dd></div><div><dt>Fewest losses in a victory</dt><dd id="best-lost">—</dd></div></dl><p id="result-bests-unavailable" class="result-bests-unavailable" hidden>Records are unavailable in this browser.</p><p id="result-bests-practice" class="result-bests-unavailable" hidden>Tutorial matches don't count toward personal bests.</p></section>`;
+  return `<section id="result-bests" class="result-bests" aria-labelledby="result-bests-title"><div class="result-bests-head"><h3 id="result-bests-title">Personal bests</h3><span id="result-record">Matches played 0 · won 0</span><button id="clear-records" type="button" class="text-button">Clear records</button></div><p id="best-celebration" class="best-celebration" role="status" hidden>Well done! New personal best.</p><dl><div><dt>Fastest victory</dt><dd id="best-time">—</dd></div><div><dt>Fewest losses in a victory</dt><dd id="best-lost">—</dd></div></dl><p id="result-bests-partial" class="result-bests-unavailable" hidden>Older matches with these rules are no longer kept, so these totals and bests may not be all-time.</p><p id="result-bests-unavailable" class="result-bests-unavailable" hidden>Records are unavailable in this browser.</p><p id="result-bests-practice" class="result-bests-unavailable" hidden>Tutorial matches don't count toward personal bests.</p></section>`;
 }
 
 const CONFETTI_PIECES = 100;
@@ -57,14 +57,22 @@ function dropConfetti(): void {
 }
 
 /** Congratulates a player who beat an earlier best of the same rules. */
-function celebrate(beaten: boolean): void {
-  $("best-celebration").hidden = !beaten;
+function celebrate(beaten: boolean, partial = false): void {
+  const message = $("best-celebration");
+  message.hidden = !beaten;
+  // With partial totals an older, better match may have been dropped, so the
+  // message claims only the matches still remembered (#779).
+  message.textContent = partial
+    ? "Well done! New best among remembered matches."
+    : "Well done! New personal best.";
   if (beaten) dropConfetti();
   else document.getElementById("confetti")?.remove();
 }
 
-/** The finished match whose record was already saved. */
+/** The finished match shown last, whose ruleset Clear records shows. */
 let recordedFor: GameState | undefined;
+/** Records each finished match once, however often its card is shown. */
+const recordOnce = createMatchRecorder();
 
 /** Shows a best, with a "New best" cue when the match just played set it. */
 function showBest(id: string, text: string | undefined, isNew: boolean) {
@@ -79,16 +87,18 @@ function showBest(id: string, text: string | undefined, isNew: boolean) {
 }
 
 function render(
-  records: readonly MatchRecord[],
+  stored: StoredBests,
   available: boolean,
   ruleset: string,
   set: readonly BestKind[] = [],
 ) {
   $("result-bests-unavailable").hidden = available;
   $("result-bests").classList.toggle("unavailable", !available);
-  const bests = personalBests(records, ruleset);
+  const bests = personalBests(stored, ruleset);
   $("result-record").textContent =
     `Matches played ${bests.played} · won ${bests.won}`;
+  // Totals that may miss dropped matches never read as all-time (#779).
+  $("result-bests-partial").hidden = !bests.partial;
   showBest(
     "best-time",
     bests.fastest && formatMatchTime(bests.fastest.tick),
@@ -120,18 +130,18 @@ export function showPersonalBests(
   recordedFor = state;
   $("result-bests-practice").hidden = !practice;
   if (practice) {
-    const loaded = loadRecords(browserRecordStore());
-    render(loaded.records, loaded.available, record.ruleset);
+    const store = browserRecordStore(),
+      loaded = loadRecords(store),
+      stored = loadBests(store, loaded.records);
+    render(stored.bests, loaded.available && stored.available, record.ruleset);
     celebrate(false);
     return;
   }
-  const store = browserRecordStore(),
-    loaded = loadRecords(store),
-    records = addRecord(loaded.records, record),
-    saved = loaded.available && saveRecords(records, store),
-    { first, beaten } = bestsSetBy(loaded.records, record);
-  render(records, saved, record.ruleset, [...first, ...beaten]);
-  celebrate(saved && beaten.length > 0);
+  const result = recordOnce(state, record, browserRecordStore());
+  if (!result) return;
+  const { first, beaten } = result.set;
+  render(result.bests, result.saved, record.ruleset, [...first, ...beaten]);
+  celebrate(result.saved && beaten.length > 0, result.before.partial);
 }
 
 export function bindPersonalBests(): void {
@@ -139,7 +149,7 @@ export function bindPersonalBests(): void {
     const cleared = clearRecords(browserRecordStore());
     celebrate(false);
     render(
-      [],
+      seedBests([], false),
       cleared,
       recordedFor
         ? (recordOf(recordedFor)?.ruleset ?? rulesetId(recordedFor.map))

@@ -8,13 +8,8 @@ export const wallDefinition: UnitDefinition = {
   health: 240,
   cost: 60,
   buildTicks: 100,
-  speed: 0,
   radius: 450,
-  damage: 0,
-  range: 0,
-  cooldown: 0,
   vision: 2000,
   shield: 0,
   armor: "structure",
-  weapon: null,
 };

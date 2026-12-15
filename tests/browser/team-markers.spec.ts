@@ -49,7 +49,10 @@ test("the paused minimap and battlefield use the persistent team marker setting"
   // through fog of war (#51), as if already scouted.
   await exploreBattlefield(page);
   await page.locator("#game").hover();
-  for (let i = 0; i < 8; i++) await page.mouse.wheel(0, 100);
+  const zoomLevel = page.getByLabel("Zoom level");
+  await expect(zoomLevel).toHaveText("100%");
+  for (let i = 0; i < 9; i++) await page.mouse.wheel(0, 200);
+  await expect(zoomLevel).toHaveText("42%");
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());
   await page.getByRole("button", { name: /^Pause/ }).click();
   const tick = await page.evaluate(() => window.__BAC__!.snapshot().state.tick);

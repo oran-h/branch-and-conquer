@@ -307,7 +307,7 @@ export function passageActions(
       })
     ) {
       const pace = Math.min(
-        ...units.map((unit) => DEFINITIONS[unit.kind].speed),
+        ...units.map((unit) => DEFINITIONS[unit.kind].movement!.speed),
       );
       for (const unit of units) actions.set(unit.id, { type: "advance", pace });
       continue;

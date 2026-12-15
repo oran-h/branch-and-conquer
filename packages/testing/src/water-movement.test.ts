@@ -74,7 +74,7 @@ describe("ships and the ground: domains", () => {
     expect(route.some((p) => terrainAt(state, p) === BRIDGE)).toBe(true);
     expect(route.every((p) => navigable(state, ...tileXY(p)))).toBe(true);
     // A ground unit crosses the same river only by the bridge.
-    const bank = findPath(state, tileCenter(22, 7), tileCenter(30, 7));
+    const bank = findPath(state, tileCenter(22, 7), tileCenter(32, 7));
     expect(bank.length).toBeGreaterThan(0);
     expect(bank.every((p) => walkable(state, ...tileXY(p)))).toBe(true);
     expect(bank.some((p) => terrainAt(state, p) === BRIDGE)).toBe(true);
@@ -141,7 +141,8 @@ describe("a Gunboat on the river", () => {
     const ship = spawnEntity(state, "gunboat", 0, tileCenter(26, 4));
     const soldier = spawnEntity(state, "soldier", 0, tileCenter(23, 7));
     expect(move(state, ship, tileCenter(26, 11)).ok).toBe(true);
-    expect(move(state, soldier, tileCenter(30, 7)).ok).toBe(true);
+    // Continue past the strongpoint footprint (29..31), to legal bank ground.
+    expect(move(state, soldier, tileCenter(32, 7)).ok).toBe(true);
     let met = false;
     for (let t = 0; t < 600; t++) {
       step(state);
@@ -158,12 +159,12 @@ describe("a Gunboat on the river", () => {
     ).toBeLessThan(TILE);
     expect(
       Math.hypot(
-        soldier.x - tileCenter(30, 7).x,
-        soldier.y - tileCenter(30, 7).y,
+        soldier.x - tileCenter(32, 7).x,
+        soldier.y - tileCenter(32, 7).y,
       ),
     ).toBeLessThan(TILE);
-    expect(ship.blockedTicks).toBe(0);
-    expect(soldier.blockedTicks).toBe(0);
+    expect(ship.movement!.blockedTicks).toBe(0);
+    expect(soldier.movement!.blockedTicks).toBe(0);
   });
 
   it("collides with other ships and not with ground units", () => {

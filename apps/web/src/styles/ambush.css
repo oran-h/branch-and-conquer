@@ -1,0 +1,19 @@
+#set-ambush.active {
+  border-color: #8de3e6;
+  color: #b4f0f2;
+  background: #193a3b;
+}
+.ambush-status {
+  margin: 7px 0 0;
+  padding: 6px 8px;
+  border-left: 2px solid #8de3e6;
+  background: #142e31;
+  color: #b4e2e5;
+  font-size: 11px;
+  line-height: 1.4;
+}
+.ambush-status[data-state="triggered"] {
+  border-color: #f4d78a;
+  color: #f4d78a;
+  background: #302b1b;
+}

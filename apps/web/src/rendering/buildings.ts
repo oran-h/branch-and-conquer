@@ -11,6 +11,7 @@ import {
 import { DEFINITIONS, REFINERY_RADIUS_TILES, REPAIR_TICKS } from "@bac/content";
 import {
   controlledVantagePoints,
+  extractorClaim,
   footprintTiles,
   headquarters,
   isBuilding,
@@ -19,45 +20,94 @@ import {
   siteCheck,
 } from "@bac/simulation";
 import { PRESENTATION } from "../art/presentation";
+import { coverageStyle } from "./coverage-style";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
 
 type Graphics = Phaser.GameObjects.Graphics;
 
 const VALID = 0xbad787;
 const INVALID = 0xf2735e;
-const EXISTING_COVERAGE = 0x87c9ef;
-const COVERAGE_DASHES = 32;
-const COVERAGE_DASH_STEP = (Math.PI * 2) / COVERAGE_DASHES;
+/** The Observation Tower's reveal ring (#351): amber dots, not a weapon ring. */
+const SIGHT = 0xf5d36b;
+const SIGHT_DOTS = 72;
 
+let drawnSight: { tileX: number; tileY: number; radius: number } | undefined;
+
+/** The reveal ring the last frame's tower preview drew, in world units. */
+export function drawnSightPreview():
+  { tileX: number; tileY: number; radius: number } | undefined {
+  return drawnSight;
+}
+
+/**
+ * Where an Observation Tower would explore once built: a faint disc under a
+ * ring of round dots, unlike the solid weapon-range circle and the dashed
+ * coverage of existing defenses.
+ */
+function drawSightRing(
+  g: Graphics,
+  tileX: number,
+  tileY: number,
+  vision: number,
+): void {
+  const x = (tileX + 0.5) * TILE_PIXELS,
+    y = (tileY + 0.5) * TILE_PIXELS,
+    radius = vision * scale;
+  g.fillStyle(SIGHT, 0.06);
+  g.fillCircle(x, y, radius);
+  g.fillStyle(SIGHT, 0.85);
+  for (let i = 0; i < SIGHT_DOTS; i++) {
+    const a = (i / SIGHT_DOTS) * Math.PI * 2;
+    g.fillCircle(x + Math.cos(a) * radius, y + Math.sin(a) * radius, 2);
+  }
+  drawnSight = { tileX, tileY, radius: vision };
+}
+
+/**
+ * The reach of the player's finished defenses: blue dashes for those that
+ * also protect the ground, violet dots for air-only ones like the Iron Dome,
+ * which must not look like ground cover (#490).
+ */
 function drawExistingCoverage(g: Graphics, state: GameState): void {
-  g.lineStyle(1.5, EXISTING_COVERAGE, 0.68);
   for (const entity of state.entities) {
     const definition = DEFINITIONS[entity.kind];
     if (
       entity.owner !== 0 ||
       entity.health <= 0 ||
       entity.construction > 0 ||
-      definition.behavior !== "defense"
+      definition.behavior !== "defense" ||
+      !definition.weapon
     )
       continue;
 
     const x = entity.x * scale;
     const y = entity.y * scale;
-    const radius = definition.range * scale;
+    const radius = definition.weapon.range * scale;
+    const style = coverageStyle(entity.kind);
+    const step = (Math.PI * 2) / style.marks;
+    g.lineStyle(style.width, style.color, style.alpha);
     g.beginPath();
-    for (let dash = 0; dash < COVERAGE_DASHES; dash++) {
-      const start = dash * COVERAGE_DASH_STEP;
+    for (let mark = 0; mark < style.marks; mark++) {
+      const start = mark * step;
       g.moveTo(x + Math.cos(start) * radius, y + Math.sin(start) * radius);
-      g.arc(x, y, radius, start, start + COVERAGE_DASH_STEP * 0.6);
+      g.arc(x, y, radius, start, start + step * style.drawn);
     }
     g.strokePath();
   }
 }
 
+let drawnClaim: number | undefined;
+
+/** The crystal field the last frame's extractor preview ringed (#350). */
+export function drawnExtractorClaim(): number | undefined {
+  return drawnClaim;
+}
+
 /**
  * Placement preview: the build range around the relevant landmarks, the footprint
  * under the pointer (green when legal, red otherwise) and the building's
- * weapon range. Blue dashed rings show the nominal range of existing defenses.
+ * weapon range. Blue dashed rings show the nominal range of existing defenses
+ * that protect the ground; violet dotted rings show air-only ones (#490).
  * Uses the simulation's own site rules.
  */
 export function drawPlacementPreview(
@@ -66,6 +116,8 @@ export function drawPlacementPreview(
   kind: ConstructibleKind,
   hover: { tileX: number; tileY: number } | undefined,
 ): void {
+  drawnSight = undefined;
+  drawnClaim = undefined;
   const hq = headquarters(state, 0);
   if (!hq) return;
   drawExistingCoverage(g, state);
@@ -93,6 +145,25 @@ export function drawPlacementPreview(
   if (!hover) return;
   const ok = siteCheck(state, 0, kind, hover.tileX, hover.tileY).ok;
   const color = ok ? VALID : INVALID;
+  if (kind === "observation-tower")
+    drawSightRing(g, hover.tileX, hover.tileY, DEFINITIONS[kind].vision);
+  // A Crystal Extractor (#350): ring the field this site would claim.
+  if (kind === "crystal-extractor" && ok) {
+    const claim = extractorClaim(state, 0, hover.tileX, hover.tileY);
+    const field =
+      claim.ok && state.map.deposits.find((d) => d.id === claim.depositId);
+    if (field) {
+      drawnClaim = field.id;
+      g.lineStyle(2.5, VALID, 0.95);
+      g.strokeCircle(field.x * scale, field.y * scale, TILE_PIXELS * 0.9);
+      g.lineBetween(
+        (hover.tileX + 0.5) * TILE_PIXELS,
+        (hover.tileY + 0.5) * TILE_PIXELS,
+        field.x * scale,
+        field.y * scale,
+      );
+    }
+  }
   for (const { x, y } of footprintTiles(kind, hover.tileX, hover.tileY)) {
     g.fillStyle(color, 0.28);
     g.fillRect(
@@ -109,7 +180,7 @@ export function drawPlacementPreview(
       TILE_PIXELS - 4,
     );
   }
-  const baseRange = DEFINITIONS[kind].range;
+  const baseRange = DEFINITIONS[kind].weapon?.range ?? 0;
   if (baseRange > 0) {
     const range = maxEffectiveRange(
       state,
@@ -234,9 +305,12 @@ export function onBarrel(
 
 /** Fraction of the reload completed at `tick`; 1 when the next shot is ready. */
 export function reloadProgress(building: Entity, tick: number): number {
-  const cooldown = DEFINITIONS[building.kind].cooldown;
-  if (cooldown <= 0) return 1;
-  return Math.min(1, Math.max(0, 1 - (building.nextAttack - tick) / cooldown));
+  const weapon = DEFINITIONS[building.kind].weapon;
+  if (!weapon || !building.weapon) return 1;
+  return Math.min(
+    1,
+    Math.max(0, 1 - (building.weapon.nextAttack - tick) / weapon.cooldown),
+  );
 }
 
 function drawReloadRing(
@@ -287,15 +361,22 @@ export function drawConstruction(
   }
 }
 
-/** Repair progress: a green bar and a small cross beside the building. */
+/**
+ * Repair progress: a green bar and a small cross beside the building. A
+ * Repair Depot (#747) shows the health of the vehicle inside the same way;
+ * the enemy's view never carries that vehicle, so only its owner sees it.
+ */
 export function drawRepair(
   g: Graphics,
   building: Entity,
   x: number,
   y: number,
 ): void {
-  if (!building.repair) return;
-  const progress = 1 - building.repair.remaining / REPAIR_TICKS;
+  const inside = building.repairBay;
+  if (!building.repair && !inside) return;
+  const progress = building.repair
+    ? 1 - building.repair.remaining / REPAIR_TICKS
+    : inside!.health / inside!.maxHealth;
   const width = 34,
     barY = y + 24;
   g.fillStyle(0x0a1715, 0.9);

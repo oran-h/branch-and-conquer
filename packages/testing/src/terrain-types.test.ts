@@ -89,6 +89,7 @@ describe("new terrain types (lakes, forests, mud)", () => {
       vantagePoints: undefined,
     });
     state.explored = [Array(40 * 28).fill(0), Array(40 * 28).fill(0)];
+    state.visible = [Array(40 * 28).fill(0), Array(40 * 28).fill(0)];
     // A prototype snapshot predates territory (#365), so it has none; restore
     // builds the starting territory for the map it loads.
     delete state.territory;

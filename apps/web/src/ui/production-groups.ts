@@ -42,7 +42,7 @@ export function productionGroupOf(
   if (
     definition.layer === "air" ||
     definition.armor === "heavy" ||
-    definition.weapon === "cannon" ||
+    definition.weapon?.class === "cannon" ||
     VEHICLE_KINDS.has(kind)
   )
     return "vehicles";

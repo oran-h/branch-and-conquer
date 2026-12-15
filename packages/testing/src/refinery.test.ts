@@ -17,7 +17,7 @@ import {
   step,
   submitCommand,
 } from "@bac/simulation";
-import type { PlayerId, Point } from "@bac/shared";
+import { TILE, type PlayerId, type Point } from "@bac/shared";
 import { applyDamage } from "../../simulation/src/entities";
 import { ownCorridor, ownEverything } from "./territory-helpers";
 
@@ -325,6 +325,11 @@ describe.each([
       const { state } = setup(owner);
       state.map.terrain.fill(1);
       delete state.map.elevation;
+      // The site's crystal field is solid (#288) and stood on one of the
+      // tiles opened below: one tile down, it stays near the site but out of
+      // the detour, which is what this scenario is about.
+      for (const deposit of state.map.deposits)
+        if (Math.floor(deposit.y / TILE) === y) deposit.y += TILE;
       const open = (dx: number, dy: number) => {
         state.map.terrain[(y + dy) * state.map.width + x + dx] = 0;
       };

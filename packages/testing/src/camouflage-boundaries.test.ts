@@ -33,7 +33,8 @@ const other = (owner: PlayerId): PlayerId => (owner === 0 ? 1 : 0);
 
 /** No one fires, so only proximity can reveal the hidden unit. */
 function holdFire(...units: Entity[]): void {
-  for (const unit of units) unit.nextAttack = Number.MAX_SAFE_INTEGER;
+  for (const unit of units)
+    if (unit.weapon) unit.weapon.nextAttack = Number.MAX_SAFE_INTEGER;
 }
 
 function hide(state: GameState, unit: Entity): void {

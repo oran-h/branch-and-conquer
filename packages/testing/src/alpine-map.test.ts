@@ -75,10 +75,12 @@ describe("Alpine Spring", () => {
       ).toBeGreaterThanOrEqual(4);
       expect(findPath(state, hq.rally, station).at(-1)).toEqual(station);
       const supply = deposits[owner]!;
-      expect(findPath(state, collector, supply).at(-1)).toEqual({
-        x: supply.x,
-        y: supply.y,
-      });
+      // The field's own tile is solid (#288): the path ends on an open tile
+      // right beside it, which is within mining reach.
+      const end = findPath(state, collector, supply).at(-1)!;
+      expect(walkable(state, ...tileOf(end))).toBe(true);
+      expect(Math.abs(end.x - supply.x)).toBeLessThanOrEqual(TILE);
+      expect(Math.abs(end.y - supply.y)).toBeLessThanOrEqual(TILE);
     }
     advance(state, 800);
     expect(state.players[0].gathered).toBeGreaterThan(0);

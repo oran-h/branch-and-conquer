@@ -1,3 +1,4 @@
+import { broadside } from "./broadside";
 import { describe, expect, it } from "vitest";
 import {
   AIRSTRIKE_DAMAGE,
@@ -56,7 +57,7 @@ function passive(
 ): Entity {
   const unit = spawnEntity(state, kind, owner, tileCenter(x, y));
   unit.order = { type: "idle" };
-  unit.nextAttack = Number.MAX_SAFE_INTEGER;
+  if (unit.weapon) unit.weapon.nextAttack = Number.MAX_SAFE_INTEGER;
   return unit;
 }
 
@@ -104,6 +105,8 @@ function duel(
   const attacker = spawnEntity(state, attackerKind, owner, tileCenter(18, 7));
   attacker.order = { type: "idle" };
   const target = passive(state, targetKind, other(owner), 20, 7);
+  // Square on its side (#633), so each hit is the class rule alone.
+  broadside(target, attacker);
   if (options.targetShield !== undefined) {
     target.shield = options.targetShield;
     target.maxShield = options.targetShield;
@@ -180,9 +183,11 @@ describe("armor and damage types: validation", () => {
     expect(() => validateDefinitions(withTank({ weapon: null }))).toThrow(
       /tank/,
     );
-    expect(() => validateDefinitions(withTank({ weapon: "laser" }))).toThrow(
-      /tank/,
-    );
+    expect(() =>
+      validateDefinitions(
+        withTank({ weapon: { ...DEFINITIONS.tank.weapon, class: "laser" } }),
+      ),
+    ).toThrow(/tank/);
     expect(() => validateDefinitions(tankWithout("weapon"))).toThrow(/tank/);
   });
 
@@ -336,7 +341,7 @@ describe("armor and damage types: shields", () => {
       { shield: 0, health: 90 },
     ]);
     // Stop the Tank and wait: a spent shield stays spent.
-    tank.nextAttack = Number.MAX_SAFE_INTEGER;
+    tank.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
     advance(state, 400);
     expect(shielded.shield).toBe(0);
     expect(shielded.health).toBe(90);
@@ -411,6 +416,7 @@ describe("armor and damage types: observer and Medic timing", () => {
           other(victimOwner),
           tileCenter(18, 7),
         );
+        broadside(tank, sentinel);
         attack(state, sentinel, tank);
         const hits: { kind: string; health: number }[] = [];
         const observer: DamageObserver = {
@@ -443,6 +449,7 @@ describe("armor and damage types: observer and Medic timing", () => {
       ally.health -= 60;
       const target = passive(state, targetKind, 1, 20, 7);
       target.health = target.maxHealth = 100_000;
+      broadside(target, medic);
       attack(state, medic, target);
       const hits: number[] = [];
       // `state.events` keeps only recent events, so collect them every tick.

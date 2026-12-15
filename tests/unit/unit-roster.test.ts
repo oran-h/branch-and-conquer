@@ -42,7 +42,8 @@ describe("Field manual unit roster", () => {
   it("names each unit's own weapon class and where it is trained", () => {
     for (const { kind, text } of unitRoster()) {
       const def = DEFINITIONS[kind];
-      if (def.weapon) expect(text, kind).toContain(WEAPON_LABELS[def.weapon]);
+      if (def.weapon)
+        expect(text, kind).toContain(WEAPON_LABELS[def.weapon.class]);
       expect(text, kind).toContain(
         producerKindOf(kind) === "port"
           ? "at a Port."

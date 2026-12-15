@@ -1,9 +1,12 @@
+import { drawFlameTrooper } from "./units/flame-trooper";
 import type { EntityKind } from "@bac/shared";
 import { drawTunnelEntrance } from "./units/tunnel-entrance";
 import { drawShieldedSentinel } from "./units/shielded-sentinel";
 import { drawSoldier } from "./units/soldier";
+import { drawScout } from "./units/scout";
 import { drawAircraft } from "./units/aircraft";
 import { drawUav } from "./units/uav";
+import { drawAttackJeep } from "./units/attack-jeep";
 import { drawTroopTransport } from "./units/troop-transport";
 import { drawHarvester } from "./units/harvester";
 import { drawAntiTankDrone } from "./units/anti-tank-drone";
@@ -13,10 +16,16 @@ import { drawTurret } from "./units/turret";
 import { drawSniperTower } from "./units/sniper-tower";
 import { drawWall } from "./units/wall";
 import { drawRefinery } from "./units/refinery";
+import { drawObservationTower } from "./units/observation-tower";
+import { drawRepairDepot } from "./units/repair-depot";
+import { drawCrystalExtractor } from "./units/crystal-extractor";
 import { drawMedic } from "./units/medic";
 import { drawArtillery } from "./units/artillery";
+import { drawStormBeacon } from "./units/storm-beacon";
 import { drawBulldozer } from "./units/bulldozer";
 import { drawRpgSoldier } from "./units/rpg-soldier";
+import { drawAttackDog } from "./units/attack-dog";
+import { drawThief } from "./units/thief";
 import { drawFlakTruck } from "./units/flak-truck";
 import {
   drawIronDome,
@@ -25,6 +34,7 @@ import {
 } from "./units/iron-dome";
 import { drawPort } from "./units/port";
 import { drawGunboat } from "./units/gunboat";
+import { drawJetSki, drawWarship } from "./units/naval";
 
 export const IRON_DOME_DISPLAY_SIZE = 64;
 /** Screen pixels from a centered sprite's position to a point in its texture. */
@@ -71,6 +81,17 @@ interface EntityPresentation {
   /** Below one third of its health it is drawn scorched, burning and smoking. */
   damageMarks?: boolean;
   /**
+   * A rapid-fire weapon plays its shot sound on only one shot in this many
+   * (see `rendering/burst-sound.ts`), so a burst does not become a drone.
+   */
+  soundEvery?: number;
+  /**
+   * A rapid-fire rifle draws each shot as a short tracer dash that runs to
+   * the target over the shot's first ticks, instead of a line that lingers,
+   * so consecutive shots read as a stream of rounds rather than one beam.
+   */
+  rapidFire?: boolean;
+  /**
    * Screen pixels at zoom 1 that the drawn body is lifted above the
    * simulation position, which stays on the ground under it (and under its
    * shadow). Clicks, box selection and shots use the lifted body.
@@ -106,6 +127,14 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     selectionRadius: 19,
     hitRadius: 500,
     symbol: "↗",
+  },
+  scout: {
+    draw: drawScout,
+    textureSize: 64,
+    displaySize: 48,
+    selectionRadius: 19,
+    hitRadius: 500,
+    symbol: "⌖",
   },
   tank: {
     draw: drawTank,
@@ -165,6 +194,15 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     hitRadius: 550,
     symbol: "▣",
   },
+  "attack-jeep": {
+    draw: drawAttackJeep,
+    textureSize: 96,
+    displaySize: 64,
+    selectionRadius: 24,
+    hitRadius: 550,
+    symbol: "▣",
+    tracer: "light",
+  },
   artillery: {
     draw: drawArtillery,
     textureSize: 96,
@@ -177,6 +215,44 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     wreckSmoke: true,
     sideView: true,
   },
+  "attack-dog": {
+    draw: drawAttackDog,
+    textureSize: 64,
+    displaySize: 44,
+    selectionRadius: 17,
+    hitRadius: 450,
+    symbol: "◗",
+  },
+  // The Engineer (#142): drawn from its baked sheet, the Sentinel drawing
+  // is the fallback.
+  engineer: {
+    draw: drawSoldier,
+    textureSize: 64,
+    displaySize: 44,
+    selectionRadius: 21,
+    hitRadius: 600,
+    symbol: "⚒",
+  },
+  // The Thief (#830): a hooded infiltrator with a loot sack.
+  thief: {
+    draw: drawThief,
+    textureSize: 64,
+    displaySize: 44,
+    selectionRadius: 21,
+    hitRadius: 600,
+    symbol: "$",
+  },
+  // Drawn from its baked sheet; the Sentinel drawing is the fallback.
+  "machine-gunner": {
+    draw: drawSoldier,
+    textureSize: 64,
+    displaySize: 48,
+    selectionRadius: 23,
+    hitRadius: 600,
+    symbol: "≡",
+    soundEvery: 3,
+    rapidFire: true,
+  },
   "rpg-soldier": {
     draw: drawRpgSoldier,
     textureSize: 64,
@@ -185,6 +261,33 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     hitRadius: 500,
     symbol: "➶",
     tracer: "rocket",
+  },
+  "cryo-trooper": {
+    draw: (c, accent) => {
+      drawSoldier(c, accent, false);
+      c.fillStyle = "#26475d";
+      c.fillRect(11, 20, 13, 19);
+      c.fillStyle = "#70e3ff";
+      c.fillRect(13, 22, 6, 15);
+      c.fillRect(39, 26, 18, 7);
+      c.fillStyle = "#e9fbff";
+      c.fillRect(52, 27, 6, 4);
+    },
+    textureSize: 64,
+    displaySize: 52,
+    selectionRadius: 21,
+    hitRadius: 525,
+    symbol: "❄",
+  },
+  "flame-trooper": {
+    // Drawn from its baked sheet (units3d, #749); this flat figure is only
+    // the fallback texture.
+    draw: drawFlameTrooper,
+    textureSize: 64,
+    displaySize: 58,
+    selectionRadius: 23,
+    hitRadius: 580,
+    symbol: "♨",
   },
   grenadier: {
     // Drawn from its baked sheet (units3d); this flat figure is only the
@@ -245,6 +348,15 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     symbol: "⛨",
     wreckSmoke: true,
   },
+  "pontoon-bridgelayer": {
+    draw: drawBulldozer,
+    textureSize: 96,
+    displaySize: 56,
+    selectionRadius: 26,
+    hitRadius: 680,
+    symbol: "⊞",
+    wreckSmoke: true,
+  },
   headquarters: {
     draw: drawHeadquarters,
     textureSize: 192,
@@ -255,6 +367,22 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     damageMarks: true,
     wreckSmoke: true,
   },
+  "observation-tower": {
+    draw: drawObservationTower,
+    textureSize: 96,
+    displaySize: 70,
+    selectionRadius: 24,
+    hitRadius: 600,
+    symbol: "◉",
+  },
+  "crystal-extractor": {
+    draw: drawCrystalExtractor,
+    textureSize: 96,
+    displaySize: 62,
+    selectionRadius: 26,
+    hitRadius: 650,
+    symbol: "⛏",
+  },
   refinery: {
     draw: drawRefinery,
     textureSize: 96,
@@ -262,6 +390,15 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     selectionRadius: 26,
     hitRadius: 650,
     symbol: "◆",
+  },
+  "repair-depot": {
+    draw: drawRepairDepot,
+    textureSize: 96,
+    displaySize: 136,
+    selectionRadius: 52,
+    hitRadius: 1350,
+    symbol: "⚒",
+    damageMarks: true,
   },
   turret: {
     draw: drawTurret,
@@ -286,6 +423,15 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     reloadRing: true,
     tracer: "heavy",
     damageMarks: true,
+    wreckSmoke: true,
+  },
+  "storm-beacon": {
+    draw: drawStormBeacon,
+    textureSize: 160,
+    displaySize: 136,
+    selectionRadius: 52,
+    hitRadius: 1350,
+    symbol: "ϟ",
     wreckSmoke: true,
   },
   wall: {
@@ -327,6 +473,30 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     displaySize: 92,
     selectionRadius: 36,
     hitRadius: 900,
+    symbol: "≋",
+    tracer: "heavy",
+    damageMarks: true,
+    wreckSmoke: true,
+    sideView: true,
+  },
+  "jet-ski": {
+    draw: drawJetSki,
+    textureSize: 96,
+    displaySize: 74,
+    selectionRadius: 24,
+    hitRadius: 650,
+    symbol: "≋",
+    tracer: "light",
+    damageMarks: true,
+    wreckSmoke: true,
+    sideView: true,
+  },
+  warship: {
+    draw: drawWarship,
+    textureSize: 96,
+    displaySize: 148,
+    selectionRadius: 48,
+    hitRadius: 1200,
     symbol: "≋",
     tracer: "heavy",
     damageMarks: true,

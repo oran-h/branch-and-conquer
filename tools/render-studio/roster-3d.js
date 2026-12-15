@@ -416,6 +416,36 @@ export function buildPbrBulldozer(mats) {
   return group;
 }
 
+export function buildPbrPontoonBridgelayer(mats) {
+  const group = new THREE.Group();
+  const { box, cyl } = makeHelpers(group);
+  // Heavy tracked engineering chassis
+  for (const sx of [-0.72, 0.72]) {
+    box(0.38, 0.36, 2.18, mats.rubberDark, sx, 0.2, 0);
+    for (let wz = -0.92; wz <= 0.92; wz += 0.36) {
+      cyl(0.14, 0.14, 0.41, 12, mats.steelMid, sx, 0.18, wz, 0, 0, Math.PI / 2);
+    }
+    box(0.42, 0.12, 2.24, mats.oliveHull, sx, 0.42, 0);
+  }
+  // Armored lower hull + front team-colored cab
+  box(1.16, 0.48, 2.04, mats.oliveHull, 0, 0.56, -0.02);
+  box(1.06, 0.44, 0.74, mats.blueArmor, 0, 0.96, 0.58);
+  box(0.92, 0.2, 0.12, mats.visorGold, 0, 1.02, 0.96);
+  // Hydraulic deployment boom + folded modular pontoon sections
+  for (const bx of [-0.52, 0.52]) {
+    box(0.14, 0.22, 1.56, mats.steelMid, bx, 0.9, -0.34);
+  }
+  // Lower + upper folded pontoon deck sections with side pontoons
+  box(1.24, 0.26, 1.52, mats.tanArmor, 0, 1.1, -0.32);
+  box(1.18, 0.22, 1.46, mats.oliveHull, 0, 1.36, -0.3);
+  for (const px of [-0.56, 0.56]) {
+    box(0.16, 0.14, 1.44, mats.blueArmorDark, px, 1.24, -0.3);
+  }
+  // Rear hydraulic launch hinge
+  cyl(0.1, 0.1, 1.18, 10, mats.gunmetal, 0, 0.86, -1.04, 0, 0, Math.PI / 2);
+  return group;
+}
+
 /* ============================================================================
  * 3. AIR & NAVAL (4)
  * ==========================================================================*/
@@ -946,5 +976,197 @@ export function buildPbrRefinery(mats) {
       rz,
     );
   }
+  return group;
+}
+
+/**
+ * Repair Depot (#747): a 3×3 vehicle-repair hangar, big enough for the
+ * Artillery. `state` 0 is the empty depot, its roll-up door raised on a bay
+ * lit by amber work lights; state 1 is repairing, the door down and the
+ * amber warning lamps and roof beacon on. Front (+Z) faces the camera.
+ */
+export function buildPbrRepairDepot(mats, state = 0) {
+  const group = new THREE.Group();
+  const { add, box, cyl } = makeHelpers(group);
+  const repairing = state === 1;
+  const lamp = repairing ? mats.bayGlow : mats.steelLight;
+
+  // Heavy concrete pad with chamfered corners: the 3×3 footprint.
+  const padGeo = extrudedPolygon(
+    [
+      [-1.62, -1.74],
+      [1.62, -1.74],
+      [1.76, -1.6],
+      [1.76, 1.6],
+      [1.62, 1.74],
+      [-1.62, 1.74],
+      [-1.76, 1.6],
+      [-1.76, -1.6],
+    ],
+    0.18,
+    0.04,
+  );
+  add(new THREE.Mesh(padGeo, mats.concrete), 0, 0.02, 0);
+  // Hazard-striped apron edge and painted guide lines into the bay.
+  for (let i = 0; i < 13; i++)
+    box(
+      0.24,
+      0.02,
+      0.12,
+      i % 2 === 0 ? mats.tanArmor : mats.rubberDark,
+      -1.44 + i * 0.24,
+      0.21,
+      1.6,
+    );
+  for (const gx of [-0.82, 0.82])
+    box(0.05, 0.015, 0.62, mats.whiteTrim, gx, 0.21, 1.24);
+
+  // Main hall: steel walls on a dark plinth, with corrugation ribs.
+  box(2.72, 0.16, 2.52, mats.gunmetal, 0, 0.28, -0.3);
+  box(2.6, 1.3, 2.4, mats.steelMid, 0, 0.85, -0.3);
+  for (let z = -1.3; z <= 0.8; z += 0.42)
+    box(2.66, 1.24, 0.06, mats.steelLight, 0, 0.86, z);
+
+  // Arched corrugated roof with team-colour ribs and a front fascia band.
+  const arch = (radius, length, mat, z) => {
+    const geo = new THREE.CylinderGeometry(
+      radius,
+      radius,
+      length,
+      28,
+      1,
+      false,
+      Math.PI / 2,
+      Math.PI,
+    );
+    geo.rotateX(Math.PI / 2);
+    const mesh = add(new THREE.Mesh(geo, mat), 0, 1.5, z);
+    mesh.scale.y = 0.5;
+    return mesh;
+  };
+  arch(1.32, 2.42, mats.steelLight, -0.3);
+  for (const z of [-1.36, -0.82, -0.28, 0.26])
+    arch(1.36, 0.08, mats.blueArmor, z);
+  arch(1.38, 0.16, mats.blueArmor, 0.86);
+  // Skylight panels along the ridge: cool daylight when empty, the amber
+  // glow of the work inside while it repairs, so the state reads from above.
+  for (const z of [-1.1, -0.55, 0])
+    box(0.5, 0.04, 0.38, repairing ? mats.bayGlow : mats.cyanGlow, 0, 2.16, z);
+
+  // The vehicle bay: a roll-up door wide enough for the Artillery.
+  if (repairing) {
+    box(1.9, 1.12, 0.05, mats.steelMid, 0, 0.76, 0.93);
+    for (let y = 0.28; y <= 1.3; y += 0.12)
+      box(1.9, 0.025, 0.07, mats.gunmetal, 0, y, 0.95);
+  } else {
+    box(1.9, 1.12, 0.04, mats.rubberDark, 0, 0.76, 0.915);
+    // Amber work lights across the bay ceiling and down its walls.
+    box(1.7, 0.09, 0.06, mats.bayGlow, 0, 1.24, 0.93);
+    for (const wx of [-0.84, 0.84])
+      box(0.08, 0.72, 0.06, mats.bayGlow, wx, 0.76, 0.93);
+    // A lift platform on the bay floor.
+    box(1.0, 0.03, 0.06, mats.tanArmor, 0, 0.23, 0.93);
+    // The door, rolled up under the header.
+    cyl(0.1, 0.1, 1.96, 12, mats.gunmetal, 0, 1.38, 0.98, 0, 0, Math.PI / 2);
+  }
+  // Heavy hazard-striped jambs and a header beam.
+  for (const jx of [-1.07, 1.07]) {
+    box(0.24, 1.36, 0.3, mats.tanArmor, jx, 0.88, 1.0);
+    for (let i = 0; i < 5; i++)
+      box(
+        0.25,
+        0.07,
+        0.02,
+        mats.rubberDark,
+        jx,
+        0.34 + i * 0.25,
+        1.156,
+        0,
+        0,
+        jx < 0 ? 0.5 : -0.5,
+      );
+  }
+  box(2.5, 0.26, 0.32, mats.steelMid, 0, 1.56, 1.0);
+  // Warning lamps by the door and light bars beside the sign, lit while a
+  // vehicle is inside.
+  for (const lx of [-1.07, 1.07])
+    cyl(0.11, 0.11, 0.14, 14, lamp, lx, 1.42, 1.2, Math.PI / 2, 0, 0);
+  for (const bx of [-0.68, 0.68]) box(0.46, 0.07, 0.04, lamp, bx, 1.5, 1.18);
+  // Team sign with a gold wrench emblem above the door.
+  box(0.74, 0.34, 0.06, mats.blueArmor, 0, 1.6, 1.17);
+  box(0.4, 0.06, 0.03, mats.visorGold, 0, 1.6, 1.21, 0, 0, 0.55);
+  add(
+    new THREE.Mesh(
+      new THREE.TorusGeometry(0.075, 0.024, 6, 14, Math.PI * 1.5),
+      mats.visorGold,
+    ),
+    0.17,
+    1.72,
+    1.21,
+    0,
+    0,
+    -0.2,
+  );
+  add(
+    new THREE.Mesh(
+      new THREE.TorusGeometry(0.06, 0.02, 6, 14, Math.PI * 1.5),
+      mats.visorGold,
+    ),
+    -0.17,
+    1.48,
+    1.21,
+    0,
+    0,
+    2.9,
+  );
+
+  // Gantry crane reaching over the apron, with a hoist and team hook.
+  for (const px of [-1.2, 1.2])
+    box(0.12, 1.9, 0.12, mats.tanArmor, px, 1.15, 1.55);
+  box(2.56, 0.14, 0.14, mats.tanArmor, 0, 2.1, 1.55);
+  for (const rx of [-0.55, 0.55])
+    box(0.1, 0.1, 0.9, mats.tanArmor, rx, 2.1, 1.12);
+  box(0.3, 0.16, 0.22, mats.steelMid, 0.32, 1.98, 1.55);
+  cyl(0.012, 0.012, 0.4, 6, mats.gunmetal, 0.32, 1.72, 1.55);
+  box(0.12, 0.08, 0.08, mats.blueArmor, 0.32, 1.5, 1.55);
+
+  // Workshop annex on the left: lit windows, a door, vents and an antenna.
+  box(0.42, 0.95, 1.5, mats.steelMid, -1.51, 0.675, -0.45);
+  box(0.48, 0.08, 1.56, mats.blueArmorDark, -1.51, 1.19, -0.45);
+  for (const wz of [-0.95, -0.5, -0.05])
+    box(0.02, 0.18, 0.3, mats.cyanGlow, -1.725, 0.86, wz);
+  box(0.02, 0.5, 0.22, mats.gunmetal, -1.725, 0.46, 0.22);
+  for (const vz of [-0.95, -0.62])
+    cyl(0.06, 0.06, 0.22, 10, mats.gunmetal, -1.55, 1.32, vz);
+  cyl(0.015, 0.02, 0.75, 6, mats.gunmetal, -1.45, 1.6, -1.05);
+
+  // Spare-parts tanks and crates on the right.
+  for (const tz of [-0.95, -0.45]) {
+    cyl(
+      0.16,
+      0.16,
+      0.42,
+      14,
+      mats.steelLight,
+      1.52,
+      0.4,
+      tz,
+      Math.PI / 2,
+      0,
+      0,
+    );
+    box(0.36, 0.08, 0.08, mats.gunmetal, 1.52, 0.24, tz);
+  }
+  box(0.3, 0.24, 0.3, mats.tanArmor, 1.48, 0.32, 0.5);
+  box(0.22, 0.18, 0.22, mats.steelLight, 1.5, 0.53, 0.46);
+
+  // Floodlight poles at the back corners.
+  for (const fx of [-1.55, 1.55]) {
+    cyl(0.03, 0.04, 1.7, 8, mats.gunmetal, fx, 1.05, -1.52);
+    box(0.24, 0.1, 0.14, mats.steelLight, fx, 1.92, -1.46, -0.4, 0, 0);
+    box(0.2, 0.06, 0.02, mats.whiteTrim, fx, 1.9, -1.39, -0.4, 0, 0);
+  }
+  // Roof beacon, turning amber while it repairs.
+  cyl(0.09, 0.11, 0.12, 12, lamp, 0.62, 1.99, 0.62);
   return group;
 }

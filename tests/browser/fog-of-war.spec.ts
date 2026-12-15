@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { selectBattlefield } from "./menu-helpers";
 
 const ENEMY_HQ = 6;
 /** World units per tile. */
@@ -419,9 +420,7 @@ test("both battlefields draw the same clouds over unexplored ground", async ({
 }) => {
   for (const id of ["verdant-divide", "copper-spring"]) {
     await page.goto("/");
-    await page
-      .getByRole("combobox", { name: "Battlefield", exact: true })
-      .selectOption(id);
+    await selectBattlefield(page, id);
     await page.getByRole("button", { name: /^Start skirmish/ }).click();
     await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
     await page.waitForFunction(() => window.__BAC__!.viewDrawn());

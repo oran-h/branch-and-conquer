@@ -37,7 +37,7 @@ export function targetingDrone(): boolean {
 export function cancelDrone(): void {
   targetingHQ = undefined;
 }
-registerTargeting("drone", cancelDrone);
+registerTargeting("drone", cancelDrone, targetingDrone);
 
 /** While aiming, the blast area a click at `world` would hit, in tiles. */
 export function droneAim(

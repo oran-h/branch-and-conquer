@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { restartFromPause } from "./match-controls";
+import { selectBattlefield } from "./menu-helpers";
 
 function attachErrorCollector(page: Page): string[] {
   const errors: string[] = [];
@@ -12,10 +13,7 @@ function attachErrorCollector(page: Page): string[] {
 
 function menuControls(page: Page) {
   return {
-    battlefield: page.getByRole("combobox", {
-      name: "Battlefield",
-      exact: true,
-    }),
+    selectedName: page.locator("#selected-map-name"),
     seedRow: page.locator("#battlefield-seed-row"),
     seedInput: page.locator("#battlefield-seed"),
     newSeedButton: page.getByRole("button", {
@@ -49,16 +47,16 @@ test("initializes Randomly Generated Map with URL seed and Fog of War, and prese
 }) => {
   const errors = attachErrorCollector(page);
   await page.goto("/?seed=424242");
-  const { battlefield, seedRow, seedInput, start, pause, canvas } =
+  const { selectedName, seedRow, seedInput, start, pause, canvas } =
     menuControls(page);
 
   // Seed input stays hidden while Verdant Divide is selected.
-  await expect(battlefield).toHaveValue("verdant-divide");
+  await expect(selectedName).toHaveText("Verdant Divide");
   await expect(seedRow).toBeHidden();
 
-  // Select Randomly Generated Map from the dropdown.
-  await battlefield.selectOption({ label: "Randomly Generated Map" });
-  await expect(battlefield).toHaveValue("random");
+  // Select Randomly Generated Map from the Map Selection modal.
+  await selectBattlefield(page, "random");
+  await expect(selectedName).toHaveText("Randomly Generated Map");
   await expect(seedRow).toBeVisible();
   await expect(seedInput).toHaveValue("424242");
 
@@ -100,10 +98,10 @@ test("rolls a new seed from the main menu and generates a different layout for a
 }) => {
   const errors = attachErrorCollector(page);
   await page.goto("/?seed=424242");
-  const { battlefield, seedRow, seedInput, newSeedButton, start, pause } =
+  const { selectedName, seedRow, seedInput, newSeedButton, start, pause } =
     menuControls(page);
 
-  await battlefield.selectOption({ label: "Randomly Generated Map" });
+  await selectBattlefield(page, "random");
   await start.click();
   await expect.poll(async () => (await snapshotMap(page)).id).toBe("random");
   const firstRun = await snapshotMap(page);
@@ -113,7 +111,7 @@ test("rolls a new seed from the main menu and generates a different layout for a
   // Return to Main menu: random map and previous seed remain selected.
   await pause.click();
   await page.getByRole("button", { name: "Main menu", exact: true }).click();
-  await expect(battlefield).toHaveValue("random");
+  await expect(selectedName).toHaveText("Randomly Generated Map");
   await expect(seedRow).toBeVisible();
   await expect(seedInput).toHaveValue("424242");
 
@@ -145,9 +143,9 @@ test("switches back from Randomly Generated Map to Verdant Divide cleanly", asyn
 }) => {
   const errors = attachErrorCollector(page);
   await page.goto("/?seed=424242");
-  const { battlefield, seedRow, start, pause } = menuControls(page);
+  const { seedRow, start, pause } = menuControls(page);
 
-  await battlefield.selectOption({ label: "Randomly Generated Map" });
+  await selectBattlefield(page, "random");
   await start.click();
   await expect.poll(async () => (await snapshotMap(page)).id).toBe("random");
   await page.waitForFunction(() => window.__BAC__?.viewDrawn());
@@ -155,7 +153,7 @@ test("switches back from Randomly Generated Map to Verdant Divide cleanly", asyn
   // Switch back to Verdant Divide cleanly and confirm seed row hides again.
   await pause.click();
   await page.getByRole("button", { name: "Main menu", exact: true }).click();
-  await battlefield.selectOption({ label: "Verdant Divide" });
+  await selectBattlefield(page, "verdant-divide");
   await expect(seedRow).toBeHidden();
   await start.click();
   await expect

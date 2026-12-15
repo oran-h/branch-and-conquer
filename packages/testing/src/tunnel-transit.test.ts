@@ -98,7 +98,7 @@ describe("tunnel travel and encounters", () => {
           const initial = unit.tunnel!.progress;
           step(g.s);
           expect(Math.abs(unit.tunnel!.progress - initial)).toBe(68);
-          expect(68).toBe(DEFINITIONS.soldier.speed * 0.8);
+          expect(68).toBe(DEFINITIONS.soldier.movement!.speed * 0.8);
           advance(g.s, 120);
           expect(unit.tunnel).toBeUndefined();
           expect(unit.order.type).toBe("idle");
@@ -150,13 +150,16 @@ describe("tunnel travel and encounters", () => {
     const g = tunnelGame(),
       a = entrant(g, 0, 0),
       b = entrant(g, 1, 1);
+    // Equal full-health Sentinels now kill each other simultaneously (#343),
+    // so give a an HP edge to verify the wounded survivor finishes the trip.
+    b.unit.health = 80;
     expect(submitCommand(g.s, a.command).ok).toBe(true);
     expect(submitCommand(g.s, b.command).ok).toBe(true);
     advance(g.s, 55);
     expect(a.unit.tunnel).toBeDefined();
     expect(b.unit.tunnel).toBeDefined();
     expect(a.unit.health).toBeLessThan(a.unit.maxHealth);
-    expect(b.unit.health).toBeLessThan(b.unit.maxHealth);
+    expect(b.unit.health).toBeLessThan(80);
     expect(
       g.s.events.some((e) => e.type === "shot" && e.tunnelId === g.t.id),
     ).toBe(true);
@@ -168,6 +171,23 @@ describe("tunnel travel and encounters", () => {
     expect(survivors[0]!.tunnel).toBeUndefined();
     expect(survivors[0]!.order.type).toBe("idle");
   });
+
+  it.each([false, true])(
+    "resolves an equal-health underground Sentinel duel as a simultaneous mutual kill (reversed=%s, #343)",
+    (reverseEntities) => {
+      const g = tunnelGame(),
+        a = entrant(g, 0, 0),
+        b = entrant(g, 1, 1);
+      expect(submitCommand(g.s, a.command).ok).toBe(true);
+      expect(submitCommand(g.s, b.command).ok).toBe(true);
+      step(g.s);
+      if (reverseEntities) g.s.entities.reverse();
+      advance(g.s, 150);
+      expect(
+        g.s.entities.filter((e) => e.id === a.unit.id || e.id === b.unit.id),
+      ).toHaveLength(0);
+    },
+  );
 
   it.each([0, 1] as const)(
     "owner %i's researched Sentinel retains its weapon bonus underground across restore",
@@ -188,7 +208,7 @@ describe("tunnel travel and encounters", () => {
       advance(g.s, UPGRADES["sentinel-weapons"].researchTicks + 1);
       const attacker = entrant(g, owner, 0),
         target = entrant(g, owner === 0 ? 1 : 0, 1);
-      target.unit.nextAttack = 100000;
+      target.unit.weapon!.nextAttack = 100000;
       expect(
         submitCommand(g.s, { ...attacker.command, tick: g.s.tick }).ok,
       ).toBe(true);
@@ -237,7 +257,7 @@ describe("tunnel travel and encounters", () => {
     });
     surface.order = { type: "idle" };
     surface.health = 40;
-    medic.unit.nextAttack = 0;
+    medic.unit.weapon!.nextAttack = 0;
     step(g.s);
     expect(a.unit.health).toBeGreaterThan(40);
     expect(surface.health).toBe(40);
@@ -276,7 +296,7 @@ describe("tunnel travel and encounters", () => {
         sentinelId: a.unit.id,
       }).ok,
     ).toBe(false);
-    a.unit.nextAttack = 100000;
+    a.unit.weapon!.nextAttack = 100000;
     advance(g.s, 12);
     expect(a.unit.health).toBe(a.unit.maxHealth);
     expect(ground.health).toBeLessThan(ground.maxHealth);

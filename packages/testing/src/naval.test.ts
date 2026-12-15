@@ -13,6 +13,7 @@ import {
   siteCheck,
   step,
   submitCommand,
+  walkable,
 } from "@bac/simulation";
 import { applyCommand } from "../../simulation/src/commands/apply-command";
 
@@ -54,11 +55,16 @@ describe("Naval Warfare", () => {
       )!;
       for (const deposit of state.map.deposits.filter(
         (source) => Math.abs(source.x - hq.x) < 15 * TILE,
-      ))
-        expect(findPath(state, harvester, deposit).at(-1)).toEqual({
-          x: deposit.x,
-          y: deposit.y,
-        });
+      )) {
+        // The deposit's own tile is solid (#288): the path ends on an open
+        // tile right beside it, which is within mining reach.
+        const end = findPath(state, harvester, deposit).at(-1)!;
+        expect(
+          walkable(state, Math.floor(end.x / TILE), Math.floor(end.y / TILE)),
+        ).toBe(true);
+        expect(Math.abs(end.x - deposit.x)).toBeLessThanOrEqual(TILE);
+        expect(Math.abs(end.y - deposit.y)).toBeLessThanOrEqual(TILE);
+      }
       expect(
         findPath(state, harvester, headquarters(state, owner === 0 ? 1 : 0)!),
       ).toEqual([]);

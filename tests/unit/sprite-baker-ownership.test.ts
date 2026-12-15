@@ -3,13 +3,13 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error Plain JS sprite-baker registry has no .d.ts
 import { SHEETS } from "../../tools/sprite-baker/sheets.js";
-// @ts-expect-error Plain ESM sprite-baker selection helper has no .d.ts
-import * as selection from "../../tools/sprite-baker/selection.mjs";
+import {
+  PBR_OWNED_SHEETS,
+  selectLegacySheets,
+} from "../../tools/sprite-baker/selection.mjs";
 
-const ownedSheets = selection.PBR_OWNED_SHEETS as ReadonlySet<string>;
-const selectSheets = selection.selectLegacySheets as (
-  only?: string,
-) => [string, unknown][];
+const ownedSheets = PBR_OWNED_SHEETS;
+const selectSheets = selectLegacySheets;
 
 describe("sprite-baker PBR/legacy output ownership", () => {
   it("excludes all PBR-owned core and roster sheets from default legacy selection and check", () => {
@@ -24,6 +24,8 @@ describe("sprite-baker PBR/legacy output ownership", () => {
       "medic",
       "rpg-soldier",
       "grenadier",
+      "machine-gunner",
+      "flame-trooper",
       "shielded-sentinel",
       "heavy-harvester",
       "bulldozer",
@@ -31,6 +33,8 @@ describe("sprite-baker PBR/legacy output ownership", () => {
       "anti-tank-drone",
       "drone",
       "gunboat",
+      "jet-ski",
+      "warship",
       "turret",
       "sniper-tower",
       "port",
@@ -42,10 +46,15 @@ describe("sprite-baker PBR/legacy output ownership", () => {
       expect(selected).not.toContain(migrated);
     }
     // Genuinely remaining legacy outputs stay active in the legacy baker.
-    // The UAV (#589) and the Troop Transport (#392) are baked here too, like
-    // the recon drone.
+    // The UAV (#589), the Troop Transport (#392), the Attack Dog (#423), the
+    // Crystal Extractor (#350), the Observation Tower (#351) and the
+    // Engineer (#142) are baked here too, like the recon drone.
     expect(selected.sort()).toEqual([
+      "attack-dog",
+      "crystal-extractor",
+      "engineer",
       "moss-rocks",
+      "observation-tower",
       "recon",
       "terrain",
       "troop-transport",

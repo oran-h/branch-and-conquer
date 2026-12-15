@@ -88,6 +88,11 @@ export function vantageOwner(
   for (const entity of state.entities) {
     if (entity.health <= 0 || entity.tunnel || isHarvester(entity.kind))
       continue;
+    // A camouflaged unit neither holds nor contests a vantage point (#819).
+    // Observation removes hidden enemies, so counting them here would let
+    // combat and each player's displayed control disagree. The check is
+    // `isCamouflaged` inlined, keeping topography free of system imports.
+    if (entity.camouflagedUntil > state.tick) continue;
     const dx = entity.x - vantage.x;
     const dy = entity.y - vantage.y;
     if (dx * dx + dy * dy <= rSq) {

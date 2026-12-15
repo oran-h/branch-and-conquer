@@ -136,7 +136,7 @@ describe("length-based protected tunnel construction", () => {
       expect(hashState(s)).toBe(before);
       step(s);
       expect(control.health).toBe(
-        control.maxHealth - DEFINITIONS.soldier.damage,
+        control.maxHealth - DEFINITIONS.soldier.weapon!.damage,
       );
       expect(
         t.entrances.every(
@@ -166,7 +166,7 @@ describe("length-based protected tunnel construction", () => {
     expect(protectedTunnel(s, a)).toBe(true);
     step(s);
     expect(protectedTunnel(s, a)).toBe(false);
-    expect(a.health).toBe(350 - DEFINITIONS.soldier.damage);
+    expect(a.health).toBe(350 - DEFINITIONS.soldier.weapon!.damage);
     expect(
       submitCommand(s, {
         type: "attack",
@@ -254,7 +254,7 @@ describe("length-based protected tunnel construction", () => {
     ).toBe(true);
     step(s);
     expect(ordinary.health).toBe(
-      ordinary.maxHealth - DEFINITIONS.soldier.damage,
+      ordinary.maxHealth - DEFINITIONS.soldier.weapon!.damage,
     );
   });
 

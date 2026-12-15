@@ -31,7 +31,7 @@ test("Shift+G selects idle reinforcements without changing active orders", async
   expect(initialCount).toBeGreaterThanOrEqual(3);
   await expect(button).toBeEnabled();
 
-  // The new action must fit inside the sidebar, below the original G action.
+  // Both combat-selection actions sit side-by-side inside the sidebar row.
   const armyBox = await page.locator("#select-army").boundingBox();
   const idleBox = await button.boundingBox();
   const sidebarBox = await page.locator("aside.sidebar").boundingBox();
@@ -42,7 +42,8 @@ test("Shift+G selects idle reinforcements without changing active orders", async
   expect(sidebarBox).not.toBeNull();
   expect(viewport).not.toBeNull();
 
-  expect(idleBox!.y).toBeGreaterThanOrEqual(armyBox!.y + armyBox!.height - 1);
+  expect(Math.abs(idleBox!.y - armyBox!.y)).toBeLessThanOrEqual(2);
+  expect(idleBox!.x).toBeGreaterThanOrEqual(armyBox!.x + armyBox!.width - 1);
   expect(idleBox!.x).toBeGreaterThanOrEqual(sidebarBox!.x - 1);
   expect(idleBox!.x + idleBox!.width).toBeLessThanOrEqual(
     sidebarBox!.x + sidebarBox!.width + 1,

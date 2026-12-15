@@ -16,8 +16,10 @@ import { $ } from "./dom";
 const WEAPONS = UPGRADES["sentinel-weapons"];
 const EFFICIENCY = UPGRADES["production-efficiency"];
 const BONUS = WEAPONS.damageBonus;
-const BASE = DEFINITIONS.soldier.damage;
+const BASE = DEFINITIONS.soldier.weapon!.damage;
 const READY_TITLES: Record<UpgradeKind, string> = {
+  fortification:
+    "Headquarters gains 600 maximum and current health once, preserving missing health (1000/2400 becomes 1600/3000). Research takes 30 s alongside production. Bought once; no refund.",
   "sentinel-weapons": `Sentinels and Shielded Sentinels deal +${BONUS} damage per shot (${BASE} → ${BASE + BONUS}). Researches in ${WEAPONS.researchTicks / TICKS_PER_SECOND} s alongside production. Bought once; no refund.`,
   "production-efficiency": `New headquarters jobs take ${100 - EFFICIENCY.productionDurationPercent!}% less time, rounded up to a whole tick. Waiting jobs benefit when they start. Running jobs keep their timing. Researches in ${EFFICIENCY.researchTicks / TICKS_PER_SECOND} s alongside production. Bought once, with no refund.`,
 };
@@ -105,7 +107,10 @@ export function updateResearchButton(): void {
   if (observed?.state === view.state)
     for (const upgrade of complete)
       if (!observed.complete.has(upgrade))
-        view.message = `${UPGRADES[upgrade].name} research complete.`;
+        view.message =
+          upgrade === "fortification"
+            ? `Fortification complete. Headquarters gained ${UPGRADES.fortification.headquartersHealthBonus} maximum and current health once, preserving missing health.`
+            : `${UPGRADES[upgrade].name} research complete.`;
   observed = { state: view.state, complete };
   for (const upgrade of UPGRADE_KINDS) {
     const button = $<HTMLButtonElement>(`research-${upgrade}`);

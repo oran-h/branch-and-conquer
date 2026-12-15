@@ -19,7 +19,7 @@ export const ui = expect.configure({ timeout: 30000 });
 /**
  * For keyboard tests whose longest run exceeded 20 s, all at 1920×1080
  * (longest 31.6 s). The same test varied by up to 20 % between runs, so this
- * originally allowed about twice the longest. The instructor has since doubled
+ * originally allowed about twice the longest. The maintainer has since doubled
  * every deadline: this budget is now 120 s and the ordinary default is 60 s.
  */
 export const KEYBOARD_TEST_BUDGET = 120_000;

@@ -22,7 +22,7 @@ const clock = (ticks: number): string => {
  * state and its countdown, so the state reads without colour; `data-state`
  * is `announced`, `neutral`, `contested`, `blue`, `red` or empty when there
  * is no crate. It reads Blue's observation (`observe(state, 0)`), so a hold
- * on a crate tile Blue has not explored reads as open.
+ * on a crate tile Blue does not see reads as open.
  *
  * Screen readers hear each state change once, including the time at that
  * moment. The countdown then refreshes every second while the region is

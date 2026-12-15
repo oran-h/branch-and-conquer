@@ -6,7 +6,7 @@ import {
   type PlayerId,
   type Point,
 } from "@bac/shared";
-import { DEFINITIONS } from "@bac/content";
+import { DEFINITIONS, hasWeapon } from "@bac/content";
 import { canTarget, distance, isAirborne } from "@bac/simulation";
 import {
   DEFENSE_RADIUS,
@@ -59,8 +59,7 @@ export function findHomeThreat(
     const raider = enemies
       .filter(
         (e) =>
-          DEFINITIONS[e.kind].damage > 0 &&
-          distance(e, harvester) < HARVESTER_GUARD_RADIUS,
+          hasWeapon(e.kind) && distance(e, harvester) < HARVESTER_GUARD_RADIUS,
       )
       .sort(
         (a, b) =>
@@ -202,7 +201,9 @@ function planTankPaceOrders(
     const nearEnemy = enemies.some(
       (e) =>
         distance(unit, e) <=
-        DEFINITIONS[unit.kind].range + 2 * TILE + DEFINITIONS[e.kind].radius,
+        (DEFINITIONS[unit.kind].weapon?.range ?? 0) +
+          2 * TILE +
+          DEFINITIONS[e.kind].radius,
     );
     if (nearEnemy) continue;
 

@@ -31,15 +31,16 @@ test("Naval Warfare native economy, ship controls, actual finish and mode lifecy
   await page.goto("/");
   const difficulty = info.project.name === "large-desktop" ? "hard" : "normal";
   await page.locator(`#difficulty-${difficulty}`).click();
-  const naval = page.locator("#start-naval");
+  const naval = page.locator("#mode-naval");
   await expect(naval).toBeEnabled();
   await expect(naval).toBeInViewport();
-  await expect(
-    page.locator("#battlefield-choice option[value=tidal-reach]"),
-  ).toHaveCount(0);
-  await page.screenshot({ path: info.outputPath("naval-menu.png") });
   await page.getByRole("radio", { name: /^Economy/ }).check();
   await naval.click();
+  await expect(page.locator("#change-map")).toBeHidden();
+  await expect(page.locator("#fixed-map-notice")).toBeVisible();
+  await expect(page.locator("#selected-map-name")).toHaveText("Tidal Reach");
+  await page.screenshot({ path: info.outputPath("naval-menu.png") });
+  await page.locator("#start").click();
   expect(
     (await page.evaluate(() => window.__BAC__!.snapshot().state)).opening,
   ).toBeUndefined();
@@ -53,6 +54,8 @@ test("Naval Warfare native economy, ship controls, actual finish and mode lifecy
   await expect(page.locator("#build-tunnel")).toBeHidden();
   await page.locator("#production-group-toggle-support").click();
   await expect(page.locator("#produce-harvester")).toBeVisible();
+  await expect(page.locator("#repeat-harvester")).toBeVisible();
+  await expect(page.locator("#repeat-heavy-harvester")).toBeHidden();
   const hqAt = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
   await page.mouse.click(hqAt.x, hqAt.y);
   await page.keyboard.press("t");
@@ -164,7 +167,8 @@ test("Naval Warfare native economy, ship controls, actual finish and mode lifecy
   expect(pausedRestart.map.id).toBe("tidal-reach");
   await page.getByRole("button", { name: /^Pause/ }).click();
   await page.locator("#pause-menu").click();
-  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.locator("#mode-skirmish").click();
+  await page.locator("#start").click();
   await expect(page.locator("#operation-mode")).toHaveText("SKIRMISH");
   await expect(page.locator("#production-group-toggle-vehicles")).toBeVisible();
   expect(errors).toEqual([]);

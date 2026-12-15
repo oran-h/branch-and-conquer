@@ -101,7 +101,7 @@ describe.each(cases)("$layout, player $owner", ({ layout, owner }) => {
       x: worker.x + front * 3 * TILE,
       y: worker.y,
     });
-    raider.nextAttack = 10_000;
+    raider.weapon!.nextAttack = 10_000;
     const escort = ai.commands(state, owner).find((c) => c.type === "escort");
     expect(escort).toMatchObject({ targetId: worker.id });
     expect(escort!.entityIds).toHaveLength(2);
@@ -162,7 +162,7 @@ it.each([0, 1] as const)(
       x: home.x + front * 5 * TILE,
       y: home.y,
     });
-    raider.nextAttack = 10_000;
+    raider.weapon!.nextAttack = 10_000;
     const orders = ai
       .commands(state, owner)
       .filter((command) => command.type !== "produce");

@@ -40,10 +40,10 @@ describe("side-view sprite mirroring", () => {
     expect(facesWest(Math.PI - edge + 0.01, false)).toBe(true);
   });
 
-  it("applies only to the side-view artwork of the Artillery and the Gunboat", () => {
+  it("applies only to Artillery and the three naval canvas fallbacks", () => {
     const sideViews = Object.entries(PRESENTATION)
       .filter(([, presentation]) => presentation.sideView)
       .map(([kind]) => kind);
-    expect(sideViews).toEqual(["artillery", "gunboat"]);
+    expect(sideViews).toEqual(["artillery", "gunboat", "jet-ski", "warship"]);
   });
 });

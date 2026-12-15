@@ -37,6 +37,7 @@ const descriptionOf = (page: Page, term: string) =>
 
 async function openFromMenu(page: Page) {
   await page.goto("/");
+  await page.locator("#menu-help-toggle").click();
   await page.locator("#menu-help").click();
 }
 
@@ -73,7 +74,7 @@ test("search finds the camera return and zoom controls from main", async ({
     "Return to the view you left with H or the Headquarters button",
   ]);
   await search(page).fill("mouse pointer");
-  await expect(terms(page)).toHaveText(["Mouse wheel / H"]);
+  await expect(terms(page)).toHaveText(["Trackpad pinch"]);
   await search(page).fill("fit map");
   await expect(terms(page)).toHaveText(["Camera controls above the minimap"]);
   await expect(descriptions(page)).toContainText(
@@ -147,6 +148,19 @@ test("search finds unit and gameplay entries from main", async ({ page }) => {
   }
 });
 
+test("unit searches show one exact Field Manual heading per unit (#695)", async ({
+  page,
+}) => {
+  await openFromMenu(page);
+  for (const title of ["Tank", "Engineer", "Attack Dog"]) {
+    await search(page).fill(title);
+    const exactHeadings = terms(page).filter({
+      hasText: new RegExp(`^${title}$`),
+    });
+    expect.soft(await exactHeadings.count(), title).toBe(1);
+  }
+});
+
 test("an Escape delivered while composing text does not dismiss the manual", async ({
   page,
 }) => {
@@ -170,7 +184,7 @@ test("an Escape delivered while composing text does not dismiss the manual", asy
   });
   await page.keyboard.press("Escape");
   await expect(page.locator("#help-dialog")).toBeHidden();
-  await expect(page.locator("#menu-help")).toBeFocused();
+  await expect(page.locator("#menu-help-toggle")).toBeFocused();
   await session.detach();
 });
 
@@ -204,6 +218,7 @@ test("keyboard users can edit, clear repeatedly, dismiss and reopen with all ent
   page,
 }) => {
   await page.goto("/");
+  await page.locator("#menu-help-toggle").click();
   const opener = page.locator("#menu-help");
   await opener.focus();
   await page.keyboard.press("Enter");
@@ -333,4 +348,30 @@ test("the manual lists every trainable unit from the game data, and the menu cou
   // A unit the hand-written manual never had.
   await search(page).fill("each shot heals nearby allies");
   await expect(terms(page)).toHaveText([DEFINITIONS.medic.name]);
+});
+
+test("both drone entries identify the ground interception counters (#621)", async ({
+  page,
+}, testInfo) => {
+  await openFromMenu(page);
+  for (const ability of ["Recon drone", "Strike drone"]) {
+    await search(page).fill(ability);
+    const entry = descriptionOf(page, `Headquarters → ${ability}`);
+    for (const kind of [
+      "soldier",
+      "shielded-sentinel",
+      "medic",
+      "machine-gunner",
+      "turret",
+      "flak-truck",
+      "iron-dome",
+    ] as const) {
+      await expect(entry).toContainText(DEFINITIONS[kind].name);
+    }
+    await expect(entry).not.toContainText("Rifles that can aim at the air");
+    await entry.scrollIntoViewIfNeeded();
+    await page.screenshot({
+      path: testInfo.outputPath(`${ability.replace(" ", "-")}.png`),
+    });
+  }
 });

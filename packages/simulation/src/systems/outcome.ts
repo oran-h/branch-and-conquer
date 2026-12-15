@@ -7,11 +7,14 @@ import { startCrash } from "./crashes";
 import { carriedCreditValue } from "./harvesting";
 import { survivedAllWaves } from "./survival";
 import { releaseWreckage } from "./passengers";
+import { loseRepairBay } from "./repair-depot";
+import { laboratoryOutcome } from "../laboratory";
 export function resolveOutcome(state: GameState): void {
   const destroyed = state.entities.filter((e) => e.health <= 0);
   for (const entity of destroyed) {
     state.players[entity.owner].lost++;
     releaseWreckage(state, entity);
+    loseRepairBay(state, entity);
     event(state, "destroyed", entity, entity);
     dropSalvage(state, entity);
     startCrash(state, entity);
@@ -21,16 +24,25 @@ export function resolveOutcome(state: GameState): void {
   if (destroyed.some((entity) => entity.kind === "wall"))
     for (const entity of state.entities)
       if (
-        entity.path.length > 0 &&
+        entity.movement &&
+        entity.movement.path.length > 0 &&
         isGroundUnit(entity) &&
         domainOf(entity.kind) === "ground"
       ) {
-        entity.path = [];
-        entity.pathGoal = "";
+        entity.movement.path = [];
+        entity.movement.pathGoal = "";
       }
   state.map.deposits = state.map.deposits.filter(
     (d) => !d.salvage || d.amount > 0,
   );
+  // A laboratory has no headquarters: its squads decide the fight (#629).
+  if (state.mode === "laboratory") {
+    state.outcome = laboratoryOutcome(state);
+    if (state.outcome !== "playing") state.commands = [];
+    return;
+  }
+  // A Sandbox is practice (#725): losing a headquarters never ends it.
+  if (state.mode === "sandbox") return;
   const blue = !!headquarters(state, 0),
     red = !!headquarters(state, 1);
   if (!blue || !red) {

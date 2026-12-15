@@ -5,7 +5,7 @@ import {
   type TunnelTile,
 } from "@bac/shared";
 import { tunnelReadiness, tunnelQuote, siteCheck } from "@bac/simulation";
-import { issue, view } from "../game/session";
+import { issue, refuse, view } from "../game/session";
 import { enterTargeting, registerTargeting } from "./targeting";
 
 let active = false;
@@ -16,7 +16,7 @@ export function cancelTunnelPlacement(): void {
   active = false;
   start = hover = undefined;
 }
-registerTargeting("tunnel", cancelTunnelPlacement);
+registerTargeting("tunnel", cancelTunnelPlacement, placingTunnel);
 
 export function placingTunnel(): boolean {
   if (
@@ -39,7 +39,7 @@ export function toggleTunnelPlacement(): void {
   }
   const ready = tunnelReadiness(view.state, 0);
   if (!view.started || view.paused || !ready.ok) {
-    if (!ready.ok) view.message = ready.reason;
+    if (!ready.ok) refuse(ready.reason);
     return;
   }
   enterTargeting("tunnel");
@@ -98,7 +98,7 @@ export function handleTunnelPlacementClick(
         tile.tileX,
         tile.tileY,
       );
-      if (!site.ok) view.message = site.reason;
+      if (!site.ok) refuse(site.reason);
       else {
         start = tile;
         view.message =

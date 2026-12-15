@@ -1,5 +1,4 @@
 import { expect, test, type Page } from "@playwright/test";
-import { mkdir } from "node:fs/promises";
 import { exploreBattlefield } from "./fog";
 
 type Entity = {
@@ -198,8 +197,8 @@ test("produces an RPG soldier, refuses infantry targets, splits a mixed selectio
           health: 450,
           maxHealth: 450,
           order: { type: "idle" },
-          path: [],
-          nextAttack: 0,
+          movement: { path: [], pathGoal: "", blockedTicks: 0 },
+          weapon: { nextAttack: 0 },
         };
         s.entities.push(tank);
         return tank.id as number;
@@ -230,9 +229,8 @@ test("produces an RPG soldier, refuses infantry targets, splits a mixed selectio
   // The Tank, out of its own reach, has not damaged the RPG.
   expect((await entity(page, launcher.id)).health).toBe(launcher.health);
   await look(page, { x: shot!.to.x + 4000, y: shot!.to.y - 5000 });
-  await mkdir("output/playwright", { recursive: true });
   await page.screenshot({
-    path: `output/playwright/rpg-rocket-${testInfo.project.name}.png`,
+    path: testInfo.outputPath(`rpg-rocket-${testInfo.project.name}.png`),
   });
   expect(errors).toEqual([]);
 });

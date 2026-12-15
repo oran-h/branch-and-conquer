@@ -181,12 +181,11 @@ async function standOnOpenGround(
           kind,
           health: 450,
           maxHealth: 450,
-          nextAttack: 0,
+          weapon: { nextAttack: 0 },
           // spawnEntity's starting facing, not the template's: red's first
           // Sentinel may be out scouting and facing any direction.
           facing: template.owner === 0 ? 0 : Math.PI,
-          pathGoal: "",
-          blockedTicks: 0,
+          movement: { path: [], pathGoal: "", blockedTicks: 0 },
         };
         s.entities.push(entity);
       }
@@ -225,7 +224,7 @@ async function standOnOpenGround(
               entity.x = tx * 1000 + 500;
               entity.y = ty * 1000 + 500;
               entity.order = { type: "idle" };
-              entity.path = [];
+              entity.movement!.path = [];
               return { id: entity.id as number, x: entity.x, y: entity.y };
             }
           }

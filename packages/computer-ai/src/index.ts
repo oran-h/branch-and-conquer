@@ -41,6 +41,7 @@ import { assessEnemyTurtle } from "./siege";
 import { planBuildingRepairs, planTurretBuild } from "./turrets";
 import { planMines } from "./mines";
 import { planBulldozer } from "./bulldozer";
+import { planCamouflageGathering, planCamouflageSpending } from "./camouflage";
 import { tunnelAssault } from "./tunnel-routes";
 
 export { droneTarget, FIRST_DRONE_TICK } from "./drone-target";
@@ -51,11 +52,21 @@ export {
   reconCommands,
   reconRoute,
 } from "./recon-route";
-import { supplyDropCommands } from "./supply-drops";
+import {
+  pendingSupplyDropSquad,
+  retainedSupplyDropSquad,
+  supplyDropCommands,
+} from "./supply-drops";
+import { withGarrisonPlan } from "./garrisons";
 import { navyPlan } from "./navy";
 import { frontierPlan } from "./frontier";
+import { planWatchtower } from "./watchtower";
+import { planExtractor } from "./extractor";
+import { planPontoons } from "./pontoons";
+import { planDepotVisits, planRepairDepot } from "./repair-depot";
 import {
   planDefense,
+  desiredDogCount,
   desiredTankCount,
   enemyCombatants,
   scoutedApproach,
@@ -68,6 +79,7 @@ import {
   siegeBlast,
   WAVE_EVERY,
 } from "./base-blast-tactics";
+import { ironCurtainTactic } from "./iron-curtain";
 
 export {
   baseBlastRetreat,
@@ -96,6 +108,24 @@ export {
   observedAirThreats,
   planAirDefense,
 } from "./anti-air";
+export { desiredDogCount } from "./adaptation";
+export {
+  CURTAIN_ENGAGED_FIGHTERS,
+  CURTAIN_HQ_HEALTH_SHARE,
+  CURTAIN_RECENT_TICKS,
+  ironCurtainTactic,
+} from "./iron-curtain";
+export { WATCHTOWER_FROM_TICK, planWatchtower } from "./watchtower";
+export { EXTRACTOR_FROM_TICK, planExtractor } from "./extractor";
+export { findPontoonSite, planPontoons } from "./pontoons";
+export {
+  DEPOT_CALM_TICKS,
+  DEPOT_DANGER_RADIUS,
+  DEPOT_HEALTH_SHARE,
+  REPAIR_DEPOT_FROM_TICK,
+  planDepotVisits,
+  planRepairDepot,
+} from "./repair-depot";
 export { chooseNextUnit, planHeadquartersProduction } from "./production";
 export {
   FIRST_PRESSURE,
@@ -115,6 +145,15 @@ export {
   planTurretBuild,
 } from "./turrets";
 export { firingPosition, shipOrders } from "./navy";
+export {
+  CAMOUFLAGE_APPROACH,
+  CAMOUFLAGE_HOME_TILES,
+  CAMOUFLAGE_TARGET_STOCK,
+  MIN_FIGHTERS_FOR_CAMOUFLAGE,
+  camouflageSpot,
+  planCamouflageGathering,
+  planCamouflageSpending,
+} from "./camouflage";
 export {
   MINE_RING_TILES,
   MINE_SPACING_TILES,
@@ -136,6 +175,39 @@ import { desiredHelicopterCount, enemyFlyers, helicopterCommands } from "./air";
  * player's headquarters. Like a human player, the opponent knows the map's
  * layout but not what stands on unexplored ground.
  */
+/**
+ * Adds the Repair Depot plans (#747) after every other plan of this decision,
+ * at every difficulty: one depot once the army has vehicles, then damaged
+ * vehicles sent there between fights. Last, so a vehicle it picks is not
+ * sent elsewhere by an earlier order in the same tick.
+ */
+function withRepairDepotPlan(
+  seen: Readonly<GameState>,
+  playerId: PlayerId,
+  hq: Entity,
+  commands: GameCommand[],
+): GameCommand[] {
+  const enemy = headquarters(seen, other(playerId)) ?? mirroredStart(seen, hq);
+  const credits =
+    availableCredits(seen, playerId) -
+    commands.reduce(
+      (spent, command) => spent + commandCost(seen, command, playerId),
+      0,
+    );
+  return [
+    ...commands,
+    ...planRepairDepot(
+      seen,
+      playerId,
+      hq,
+      enemy,
+      credits,
+      commands.some((c) => c.type === "build"),
+    ),
+    ...planDepotVisits(seen, playerId, hq),
+  ];
+}
+
 function mirroredStart(state: Readonly<GameState>, hq: Point): Point {
   return {
     x: state.map.width * TILE - hq.x,
@@ -266,6 +338,9 @@ function normalCommands(
   const needFlak = flaks < desiredFlakCount(fighters.length, airThreats.length);
   const tanks =
     fighters.filter((e) => e.kind === "tank").length + queued("tank");
+  const dogs =
+    fighters.filter((e) => e.kind === "attack-dog").length +
+    queued("attack-dog");
   // Once the economy runs, every fourth fighter is a tank; the opponent
   // saves credits for it instead of buying Sentinels in the meantime. Two
   // harvesters' income barely covers nonstop Sentinel production, so
@@ -292,7 +367,10 @@ function normalCommands(
               ? "tank"
               : wantsHelicopter
                 ? "aircraft"
-                : "soldier";
+                : // Dogs (#423) take some of the Sentinels' places.
+                  dogs < desiredDogCount(fighters.length, enemies)
+                  ? "attack-dog"
+                  : "soldier";
   // While it saves for a port or its first ship, ground units wait (a
   // Harvester or urgent anti-air Flak Truck never does); a helicopter is an HQ
   // unit, so it waits too.
@@ -323,6 +401,33 @@ function normalCommands(
       fighters.length,
       portFirst,
       remainingCredits,
+    ),
+  );
+  // One Observation Tower (#351) toward the enemy once the economy runs,
+  // never alongside another construction ordered this tick or a Port.
+  result.push(
+    ...planWatchtower(
+      seen,
+      playerId,
+      hq,
+      enemy,
+      harvesters.length,
+      fighters.length,
+      remainingCredits,
+      portFirst || result.some((c) => c.type === "build"),
+    ),
+  );
+  // One Crystal Extractor (#350) once the economy runs, never alongside
+  // another construction ordered this tick or a Port being saved for.
+  result.push(
+    ...planExtractor(
+      seen,
+      playerId,
+      hq,
+      harvesters.length,
+      fighters.length,
+      remainingCredits,
+      portFirst || result.some((c) => c.type === "build"),
     ),
   );
   const groundEnemies = enemies.filter((e) => !isAirborne(e));
@@ -480,10 +585,20 @@ export class SkirmishOpponent implements OpponentStrategy {
     // Its own Base Blast when its base is under siege.
     const blast = siegeBlast(seen, playerId);
     if (blast) result.push(blast);
+    // Its Iron Curtain (#810) to save its headquarters or a big fight.
+    const curtain = ironCurtainTactic(seen, playerId);
+    if (curtain) result.push(curtain);
     // After an enemy blast, fighters go home until the next attack wave.
     result.push(...regroupAfterBlast(seen, playerId));
     if (difficulty === "normal")
-      return [...result, ...normalCommands(state, seen, playerId, hq)];
+      return withGarrisonPlan(
+        seen,
+        playerId,
+        withRepairDepotPlan(seen, playerId, hq, [
+          ...result,
+          ...normalCommands(state, seen, playerId, hq),
+        ]),
+      );
 
     const enemyHq = headquarters(seen, other(playerId));
     const enemy: Point = enemyHq ?? mirroredStart(seen, hq);
@@ -509,6 +624,15 @@ export class SkirmishOpponent implements OpponentStrategy {
       ? assessEnemyTurtle(seen, playerId, enemy)
       : undefined;
 
+    // The tactics above (an Iron Curtain costs credits) are already in this
+    // decision, so production and every planner after it, which spend from
+    // what production leaves, see only the credits left after them (#914).
+    const creditsAfterTactics =
+      seen.players[playerId].credits -
+      result.reduce(
+        (spent, command) => spent + commandCost(seen, command, playerId),
+        0,
+      );
     const productionPlan = planHeadquartersProduction(
       seen,
       playerId,
@@ -516,7 +640,7 @@ export class SkirmishOpponent implements OpponentStrategy {
       harvesters,
       fighters,
       towers,
-      seen.players[playerId].credits,
+      creditsAfterTactics,
       profile,
       turtle,
       Boolean(threat),
@@ -558,13 +682,27 @@ export class SkirmishOpponent implements OpponentStrategy {
       seen.tick >= firstPressure &&
       (seen.tick - firstPressure) % profile.attackIntervalTicks === 0;
 
+    // Preserve existing crate duty across decisions, including idle holders.
+    // Urgent defense may reclaim them; orders already planned still win.
+    const busy = new Set<number>();
+    const pendingCrateIds = pendingSupplyDropSquad(seen, playerId, fighters);
+    for (const command of [...seen.commands, ...result])
+      if ("entityIds" in command)
+        for (const id of command.entityIds) busy.add(id);
+      else if (command.type === "place-mine") busy.add(command.sentinelId);
+    const crateDefense = Boolean(
+      threat || homeAirThreat(hq, harvesters, airThreats),
+    );
+    const crateSquad = crateDefense
+      ? new Set<number>()
+      : retainedSupplyDropSquad(seen, fighters, busy, pendingCrateIds);
     const combatPlan = planHardCombatOrders(
       seen,
       base,
       hq,
       enemy,
       enemyHq,
-      fighters,
+      fighters.filter((e) => !crateSquad.has(e.id)),
       threat,
       attackTick,
       profile,
@@ -582,8 +720,28 @@ export class SkirmishOpponent implements OpponentStrategy {
         );
       else result.push(command);
     }
+    for (const id of crateSquad) busy.add(id);
+    for (const id of combatPlan.orderedIds) busy.add(id);
+    for (const command of result)
+      if ("entityIds" in command)
+        for (const id of command.entityIds) busy.add(id);
+    if (!crateDefense) {
+      const crateCommands = supplyDropCommands(
+        seen,
+        playerId,
+        fighters.filter((e) => !busy.has(e.id) || crateSquad.has(e.id)),
+        pendingCrateIds,
+      );
+      result.push(...crateCommands);
+      for (const command of crateCommands)
+        if ("entityIds" in command)
+          for (const id of command.entityIds) {
+            busy.add(id);
+            crateSquad.add(id);
+          }
+    }
     const scout = fighters.find((e) => e.kind === "soldier");
-    const scoutBusy = Boolean(scout && combatPlan.orderedIds.has(scout.id));
+    const scoutBusy = Boolean(scout && busy.has(scout.id));
 
     // The longest-serving Sentinel scouts while reachable unexplored ground
     // remains, taking a new destination whenever it is idle.
@@ -603,7 +761,6 @@ export class SkirmishOpponent implements OpponentStrategy {
       });
     }
 
-    const busy = new Set(combatPlan.orderedIds);
     if (scout && scoutTarget) busy.add(scout.id);
     const minePlan = planMines(
       seen,
@@ -633,6 +790,30 @@ export class SkirmishOpponent implements OpponentStrategy {
     result.push(...bulldozerPlan.commands);
     // Anything that spends after the Bulldozer sees what it left.
     surplus = bulldozerPlan.creditsLeft;
+
+    // Camouflage (#600): a charge for attackers about to meet the enemy,
+    // and one idle Sentinel that no command so far this decision has
+    // ordered gathering more, so the gatherer never gets competing orders.
+    if (profile.useCamouflage) {
+      result.push(
+        ...planCamouflageSpending(seen, playerId, hq, fighters, threat, result),
+      );
+      const ordered = new Set(busy);
+      for (const command of result)
+        if ("entityIds" in command)
+          for (const id of command.entityIds) ordered.add(id);
+        else if (command.type === "place-mine") ordered.add(command.sentinelId);
+      result.push(
+        ...planCamouflageGathering(
+          seen,
+          playerId,
+          hq,
+          fighters,
+          ordered,
+          Boolean(threat),
+        ),
+      );
+    }
 
     const spreadHarvesters =
       profile.targetHarvesters > 2 || profile.antiTurtleHarvesters > 2;
@@ -679,10 +860,22 @@ export class SkirmishOpponent implements OpponentStrategy {
     }
     result.push(...droneCommands(seen, playerId, hq, base));
     result.push(...reconCommands(seen, playerId, hq, enemy, base, result));
-    return result;
+    const idleEscorts = fighters.filter(
+      (f) => f.order.type === "idle" && !busy.has(f.id),
+    );
+    result.push(
+      ...planPontoons(seen, playerId, hq, enemy, surplus, idleEscorts),
+    );
+    return withGarrisonPlan(
+      seen,
+      playerId,
+      withRepairDepotPlan(seen, playerId, hq, result),
+      crateSquad,
+    );
   }
 }
 export { SurvivalOpponent } from "./survival";
+export { LaboratoryPolicy, playLaboratory } from "./laboratory";
 export * from "./tutorial";
 export { NavalOpponent } from "./naval";
 export * from "./air";

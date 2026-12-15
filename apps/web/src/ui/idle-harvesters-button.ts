@@ -1,6 +1,6 @@
 import type { Entity } from "@bac/shared";
 import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
-import { view } from "../game/session";
+import { setSelection, view } from "../game/session";
 import { targetingAirstrike } from "../input/airstrike";
 import { placingBuilding } from "../input/building";
 import { idleHarvesters, nextIdleHarvester } from "../input/idle-harvesters";
@@ -41,7 +41,7 @@ export function bindIdleHarvestersButton(
       view.selected,
     );
     if (!unit) return;
-    view.selected = [unit.id];
+    setSelection([unit.id]);
     camera().centerOnWorld(unit);
   });
 }

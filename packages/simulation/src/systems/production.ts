@@ -16,6 +16,7 @@ import { isGroundUnit, tileOf } from "../buildings/occupancy";
 import { isAirborne } from "../targeting";
 import { rallyPosition } from "./rally-formation";
 import { researchComplete } from "../research";
+import { enqueueProduction } from "./production-queue";
 
 /** Duration for a job starting now, shared with production previews. */
 export function productionDuration(
@@ -64,6 +65,8 @@ export function productionRefund(item: Production): number {
  * headquarters.
  */
 export function production(state: GameState, hq: Entity): void {
+  if (hq.health > 0 && hq.repeat && hq.queue.length === 0)
+    enqueueProduction(state, hq, hq.repeat, true);
   const item = hq.queue[0];
   if (!item) return;
   if (!productionHasStarted(item)) {
@@ -107,6 +110,7 @@ export function production(state: GameState, hq: Entity): void {
     }
   if (!position) return; // Ready units wait for a free exit; payment is never lost.
   const unit = spawnEntity(state, item.kind, hq.owner, position);
+  if (unit.kind === "scout") unit.scoutNavigation = {};
   // Ships have no rally point yet: they stay where they are built.
   if (
     hq.kind === "headquarters" &&
@@ -116,7 +120,16 @@ export function production(state: GameState, hq: Entity): void {
       type: "attack-move",
       destination: rallyPosition(state, hq, unit),
     });
-  if (DEFINITIONS[unit.kind].behavior === "intercept")
+  // Unarmed units walk to their rally point: an interceptor, and an
+  // Engineer (#142) and a Thief (#830) to their category's point like the
+  // foot soldiers. A move, not an attack-move, and never an automatic
+  // capture or theft.
+  if (
+    DEFINITIONS[unit.kind].behavior === "intercept" ||
+    (hq.kind === "headquarters" &&
+      (DEFINITIONS[unit.kind].behavior === "capture" ||
+        DEFINITIONS[unit.kind].behavior === "infiltrate"))
+  )
     setOrder(unit, {
       type: "move",
       destination: rallyPosition(state, hq, unit),

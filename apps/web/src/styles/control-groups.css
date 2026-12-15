@@ -1,7 +1,8 @@
 /*
  * The bar fills the gap between the Headquarters button (left) and the
- * minimap (right). When the gap is too narrow for every group, extra groups
- * wrap onto rows above instead of covering either control.
+ * battlefield's right corner. When the gap is too narrow for every group,
+ * extra groups wrap onto rows above instead of covering either control.
+ * The battlefield alert stack (battlefield.css) sits above this row.
  */
 .control-groups {
   position: absolute;

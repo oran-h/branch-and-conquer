@@ -4,9 +4,13 @@
  */
 export type PanSpeed = "slow" | "normal" | "fast";
 export type GameSpeed = "slow" | "normal" | "fast";
+/** Battlefield territory overlay (#950); never changes simulation ownership. */
+export type TerritoryDisplay = "standard" | "minimal" | "hidden";
 
 export interface Settings {
   sound: boolean;
+  /** Spoken announcements (#337); heard only while `sound` is on. */
+  voiceAnnouncer: boolean;
   /** Master volume from 0 to 100. */
   volume: number;
   /** Background music volume from 0 to 100, relative to the master volume. */
@@ -19,7 +23,24 @@ export interface Settings {
   edgeScroll: boolean;
   gameSpeed: GameSpeed;
   showControlHints: boolean;
+  /** Whether skirmishes show the "Next steps" checklist (#607). */
+  showNextSteps: boolean;
+  /** Whether the live Events feed appears over the battlefield (#939). */
+  showLiveEvents: boolean;
+  /** Whether the objective line under the title shows the detail sentence (#939). */
+  showDetailedObjectives: boolean;
+  /** Whether selection ability/damage/class copy stays expanded (#939). */
+  showExtendedUnitDetails: boolean;
   teamMarkers: boolean;
+  /** Whether the game draws attack range rings (#181). */
+  showAttackRangeRings: boolean;
+  /**
+   * How strongly the battlefield draws territory borders (#950). The minimap
+   * always keeps clearer ownership colors. Presentation only.
+   */
+  territoryDisplay: TerritoryDisplay;
+  /** Touch controls on the battlefield; off keeps mouse and keyboard play unchanged. */
+  phoneMode: boolean;
 }
 
 export type VolumeSetting =
@@ -36,6 +57,12 @@ export const PAN_SPEED_FACTORS: Record<PanSpeed, number> = {
 
 export const GAME_SPEEDS: readonly GameSpeed[] = ["slow", "normal", "fast"];
 
+export const TERRITORY_DISPLAYS: readonly TerritoryDisplay[] = [
+  "standard",
+  "minimal",
+  "hidden",
+];
+
 /**
  * Game time per real time. Each tick stays the same length of game time;
  * a faster speed runs more ticks per real second.
@@ -48,16 +75,42 @@ export const GAME_SPEED_FACTORS: Record<GameSpeed, number> = {
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = {
   sound: true,
-  volume: 80,
-  // Music sits under the effects; effects at 100% keep their original levels.
-  musicVolume: 60,
+  voiceAnnouncer: true,
+  volume: 100,
+  // Full source level by default. Saved manual levels are retained.
+  musicVolume: 100,
   combatVolume: 100,
   interfaceVolume: 100,
   panSpeed: "normal",
   edgeScroll: true,
   gameSpeed: "normal",
   showControlHints: true,
+  showNextSteps: false,
+  showLiveEvents: false,
+  showDetailedObjectives: true,
+  showExtendedUnitDetails: false,
   teamMarkers: false,
+  showAttackRangeRings: true,
+  territoryDisplay: "standard",
+  phoneMode: false,
+};
+
+/** HUD & interface fields restored by the Settings "Restore default HUD" action (#939). */
+export const HUD_INTERFACE_DEFAULTS: Readonly<
+  Pick<
+    Settings,
+    | "showControlHints"
+    | "showNextSteps"
+    | "showLiveEvents"
+    | "showDetailedObjectives"
+    | "showExtendedUnitDetails"
+  >
+> = {
+  showControlHints: DEFAULT_SETTINGS.showControlHints,
+  showNextSteps: DEFAULT_SETTINGS.showNextSteps,
+  showLiveEvents: DEFAULT_SETTINGS.showLiveEvents,
+  showDetailedObjectives: DEFAULT_SETTINGS.showDetailedObjectives,
+  showExtendedUnitDetails: DEFAULT_SETTINGS.showExtendedUnitDetails,
 };
 
 export const SETTINGS_KEY = "bac-settings";
@@ -77,6 +130,10 @@ export function parseSettings(
       : legacySound === "off"
         ? false
         : DEFAULT_SETTINGS.sound;
+  const voiceAnnouncer =
+    typeof value.voiceAnnouncer === "boolean"
+      ? value.voiceAnnouncer
+      : DEFAULT_SETTINGS.voiceAnnouncer;
   // Settings saved before a volume existed get its default.
   const percent = (key: VolumeSetting) => {
     const raw = value[key];
@@ -98,9 +155,36 @@ export function parseSettings(
     typeof value.showControlHints === "boolean"
       ? value.showControlHints
       : DEFAULT_SETTINGS.showControlHints;
+  const showNextSteps =
+    typeof value.showNextSteps === "boolean"
+      ? value.showNextSteps
+      : DEFAULT_SETTINGS.showNextSteps;
+  const showLiveEvents =
+    typeof value.showLiveEvents === "boolean"
+      ? value.showLiveEvents
+      : DEFAULT_SETTINGS.showLiveEvents;
+  const showDetailedObjectives =
+    typeof value.showDetailedObjectives === "boolean"
+      ? value.showDetailedObjectives
+      : DEFAULT_SETTINGS.showDetailedObjectives;
+  const showExtendedUnitDetails =
+    typeof value.showExtendedUnitDetails === "boolean"
+      ? value.showExtendedUnitDetails
+      : DEFAULT_SETTINGS.showExtendedUnitDetails;
   const teamMarkers = value.teamMarkers === true;
+  const showAttackRangeRings =
+    typeof value.showAttackRangeRings === "boolean"
+      ? value.showAttackRangeRings
+      : DEFAULT_SETTINGS.showAttackRangeRings;
+  const territoryDisplay = TERRITORY_DISPLAYS.includes(
+    value.territoryDisplay as TerritoryDisplay,
+  )
+    ? (value.territoryDisplay as TerritoryDisplay)
+    : DEFAULT_SETTINGS.territoryDisplay;
+  const phoneMode = value.phoneMode === true;
   return {
     sound,
+    voiceAnnouncer,
     volume: percent("volume"),
     musicVolume: percent("musicVolume"),
     combatVolume: percent("combatVolume"),
@@ -109,7 +193,14 @@ export function parseSettings(
     edgeScroll,
     gameSpeed,
     showControlHints,
+    showNextSteps,
+    showLiveEvents,
+    showDetailedObjectives,
+    showExtendedUnitDetails,
     teamMarkers,
+    showAttackRangeRings,
+    territoryDisplay,
+    phoneMode,
   };
 }
 

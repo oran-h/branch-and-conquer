@@ -1,11 +1,13 @@
-import { TICKS_PER_SECOND } from "@bac/shared";
+import { TICKS_PER_SECOND, type GameCommand, type PlayerId } from "@bac/shared";
 import {
   observe,
   step,
   submitCommand,
   type DamageObserver,
+  sandboxOpponentActive,
 } from "@bac/simulation";
 import {
+  LaboratoryPolicy,
   NavalOpponent,
   SkirmishOpponent,
   SurvivalOpponent,
@@ -21,6 +23,7 @@ import { eventFeed } from "./event-feed";
 import { supplyDropOutcomes } from "./supply-drop-outcome";
 import { view } from "./session";
 import { recordCommand } from "../diagnostics";
+import { resetVoice, voiceHit, voiceTick } from "../voice/voice-announcer";
 import type { ReplayPlayback } from "../replay/playback";
 import { matchRecorder } from "../replay/record";
 
@@ -43,6 +46,7 @@ export class MatchLoop {
   private readonly opponent = new SkirmishOpponent();
   private readonly navalOpponent = new NavalOpponent();
   private readonly survivalOpponent = new SurvivalOpponent();
+  private readonly laboratoryPolicy = new LaboratoryPolicy();
   /** The guided first match being played, if any (#182). */
   tutorial: Tutorial | null = null;
   private completionAcknowledged = false;
@@ -50,6 +54,7 @@ export class MatchLoop {
     owner: 0,
     hit: (victim) => {
       attackAlerts.record(victim, view.state.tick);
+      voiceHit(victim);
       eventFeed.attack(victim, view.state.tick);
     },
   };
@@ -95,21 +100,34 @@ export class MatchLoop {
     } else {
       // During a tutorial the opponent only does what the tutorial asks; once
       // it is complete, the opponent plays as in any skirmish. Survival uses
-      // its wave controller instead (#230).
-      const opponent =
+      // its wave controller instead (#230). In a combat laboratory (#629) the
+      // policy plays both squads, blue first, exactly as `playLaboratory`
+      // does headless, so the fight on screen is the same fight.
+      const deciders: (() => GameCommand[])[] =
         this.tutorial && this.tutorial.step !== null
-          ? this.tutorial.commands(view.state)
-          : view.state.mode === "survival"
-            ? this.survivalOpponent.commands(view.state, 1)
-            : view.state.mode === "naval"
-              ? this.navalOpponent.commands(view.state, 1)
-              : this.opponent.commands(view.state, 1);
-      for (const command of opponent) {
-        if (submitCommand(view.state, command).ok) {
-          recordCommand(command);
-          matchRecorder.add(view.state.tick, command);
+          ? [() => this.tutorial!.commands(view.state)]
+          : view.state.mode === "laboratory"
+            ? [0, 1].map(
+                (side) => () =>
+                  this.laboratoryPolicy.commands(view.state, side as PlayerId),
+              )
+            : view.state.mode === "sandbox"
+              ? // Sandbox (#725): red plans only when its opponent is Active.
+                sandboxOpponentActive(view.state)
+                ? [() => this.opponent.commands(view.state, 1)]
+                : []
+              : view.state.mode === "survival"
+                ? [() => this.survivalOpponent.commands(view.state, 1)]
+                : view.state.mode === "naval"
+                  ? [() => this.navalOpponent.commands(view.state, 1)]
+                  : [() => this.opponent.commands(view.state, 1)];
+      for (const decide of deciders)
+        for (const command of decide()) {
+          if (submitCommand(view.state, command).ok) {
+            recordCommand(command);
+            matchRecorder.add(view.state.tick, command);
+          }
         }
-      }
       matchRecorder.checkpoint(view.state);
     }
     const drop = view.state.supplyDrop;
@@ -127,7 +145,9 @@ export class MatchLoop {
     )
       view.message =
         "The Bulldozer cannot reach this rock. Clear order cancelled.";
-    eventFeed.record(observe(view.state, 0));
+    const seen = observe(view.state, 0);
+    eventFeed.record(seen);
+    voiceTick(seen);
     supplyDropOutcomes.observe(drop, view.state.supplyDrop, view.state.tick);
     this.tutorial?.update(view.state);
     if (this.tutorial?.step === null && !this.completionAcknowledged)
@@ -231,6 +251,7 @@ export class MatchLoop {
     this.previousPositions.clear();
     attackAlerts.reset();
     eventFeed.reset();
+    resetVoice();
     supplyDropOutcomes.reset();
     crystalIncome.reset();
   }

@@ -286,6 +286,67 @@ export const SHEETS = {
       size: 1,
     }),
   },
+  // The Observation Tower (#351): a watchtower built in code, one view.
+  "observation-tower": {
+    frame: 160,
+    half: 0.95,
+    lookAt: 0.6,
+    teams: true,
+    paint: "Watch_Paint",
+    ring: 0,
+    shadow: 34,
+    frames: [
+      {
+        procedural: "observation-tower",
+        fit: "footprint",
+        size: 0.75,
+        yaw: 0.6,
+      },
+    ],
+  },
+  // The Crystal Extractor (#350): a drilling rig built in code, one view.
+  "crystal-extractor": {
+    frame: 128,
+    half: 0.85,
+    lookAt: 0.3,
+    teams: true,
+    paint: "Extractor_Paint",
+    ring: 0,
+    shadow: 30,
+    frames: [
+      { procedural: "crystal-extractor", fit: "footprint", size: 1, yaw: 0.6 },
+    ],
+  },
+  // The Attack Dog (#423): a small animal, framed like the infantry.
+  "attack-dog": {
+    frame: 96,
+    half: 0.5,
+    lookAt: 0.2,
+    teams: true,
+    paint: "Dog_Paint",
+    ring: 16,
+    shadow: 18,
+    frames: directions({
+      procedural: "attack-dog",
+      fit: "footprint",
+      size: 0.75,
+    }),
+  },
+  // The Engineer (#142): an unarmed figure, framed like the infantry.
+  engineer: {
+    frame: 96,
+    half: 0.5,
+    lookAt: 0.25,
+    teams: true,
+    paint: "Engineer_Paint",
+    ring: 16,
+    shadow: 16,
+    frames: directions({
+      procedural: "engineer",
+      fit: "footprint",
+      size: 0.55,
+    }),
+  },
   // The Harvester's model as the Harvester 3000 Pro Max (#251): larger, with
   // darker armor plating, a stronger team tint and a big drill on the front.
   "heavy-harvester": {

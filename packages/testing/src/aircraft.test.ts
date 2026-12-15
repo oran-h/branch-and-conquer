@@ -208,7 +208,7 @@ describe("aircraft movement", () => {
     for (let i = 0; i < 30; i++) {
       step(s);
       expect(plane.y).toBe(tileCenter(12, 11).y);
-      expect(plane.path).toEqual([]);
+      expect(plane.movement!.path).toEqual([]);
     }
   });
 
@@ -276,7 +276,7 @@ describe("aircraft movement", () => {
     expect(plane).toBeDefined();
     expect(blocker.health).toBeGreaterThan(0);
     // It spawned at the exit tile and has since moved at most a few ticks.
-    expect(distance(plane, exit)).toBeLessThan(AIRCRAFT.speed * 4);
+    expect(distance(plane, exit)).toBeLessThan(AIRCRAFT.movement!.speed * 4);
   });
 
   it.each([0, 1] as const)(
@@ -577,7 +577,7 @@ describe("a flyer next to a ground target", () => {
 
   it("takes the same first shot at the reachable headquarters with or without an out-of-range aircraft nearer by centre", () => {
     const control = firstTickDamage(false);
-    expect(control).toBe(DEFINITIONS.soldier.damage);
+    expect(control).toBe(DEFINITIONS.soldier.weapon!.damage);
     expect(firstTickDamage(true)).toBe(control);
   });
 });
@@ -893,7 +893,7 @@ describe("every order, given to an Aircraft", () => {
     for (let i = 0; i < 40; i++) {
       step(s);
       expect(plane.y).toBe(lane);
-      expect(plane.path).toEqual([]);
+      expect(plane.movement!.path).toEqual([]);
     }
     // It stopped to fire from weapon range, not on top of the target.
     expect(plane.x).toBeGreaterThan(tileCenter(14, 11).x);

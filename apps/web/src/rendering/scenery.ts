@@ -52,13 +52,23 @@ export function sceneryLayout(
   );
 }
 
-/** Scenery on tiles the player has explored; fog hides the rest. */
-export function visibleScenery(
-  state: Pick<GameState, "map" | "explored">,
-): SceneryPiece[] {
-  const explored = state.explored[0];
-  return sceneryLayout(state.map).filter(
-    (piece) => explored[piece.tileY * state.map.width + piece.tileX] === 1,
+/**
+ * The scenery drawn. Under live sight (#358) all of it: it is part of the
+ * fixed, public battlefield like rocks and trees, so it is always drawn and,
+ * out of sight, blurred with the rest of the terrain by the fog. Under the
+ * permanent shroud, only on tiles the player has explored.
+ */
+export function visibleScenery(state: SceneryView): SceneryPiece[] {
+  return sceneryLayout(state.map).filter((piece) => sceneryShown(state, piece));
+}
+
+type SceneryView = Pick<GameState, "map" | "explored" | "liveSight">;
+
+/** Whether one piece is drawn; see `visibleScenery`. */
+function sceneryShown(state: SceneryView, piece: SceneryPiece): boolean {
+  return (
+    state.liveSight === true ||
+    state.explored[0][piece.tileY * state.map.width + piece.tileX] === 1
   );
 }
 
@@ -263,7 +273,7 @@ function charredTankTexture(scene: Phaser.Scene, frame: number): string {
 /**
  * Draws the scenery as ground images: a painted crater, or a charred,
  * half-sunk copy of the game's own Tank sprite on a scorch mark. Images are
- * created once per battlefield and shown only on explored tiles.
+ * created once per battlefield and shown where `visibleScenery` says.
  */
 const keyOf = (map: GameState["map"]) =>
   `${map.id ?? "verdant-divide"}:${map.width}x${map.height}`;
@@ -303,17 +313,20 @@ export class SceneryRenderer {
     });
   }
 
-  render(state: Pick<GameState, "map" | "explored">): void {
+  render(state: SceneryView): void {
     if (keyOf(state.map) !== this.built) this.build(state.map);
-    const explored = state.explored[0];
     const shown: SceneryPiece[] = [];
     this.pieces.forEach((piece, i) => {
-      const visible =
-        explored[piece.tileY * state.map.width + piece.tileX] === 1;
+      const visible = sceneryShown(state, piece);
       for (const image of this.images[i]!) image.setVisible(visible);
       if (visible) shown.push(piece);
     });
     drawn = shown;
+  }
+
+  /** Every scenery image, for the fog's blurred copy of the terrain. */
+  allImages(): Phaser.GameObjects.Image[] {
+    return this.images.flat();
   }
 
   reset(): void {

@@ -97,7 +97,7 @@ describe("where the opponent's ships go", () => {
     expect(
       Math.hypot(position!.point.x - prey.x, position!.point.y - prey.y),
     ).toBeLessThanOrEqual(
-      DEFINITIONS.gunboat.range + DEFINITIONS.harvester.radius,
+      DEFINITIONS.gunboat.weapon!.range + DEFINITIONS.harvester.radius,
     );
     const orders = shipOrders(state, 1, ships, headquarters(state, 0)!);
     expect(orders).toHaveLength(1);

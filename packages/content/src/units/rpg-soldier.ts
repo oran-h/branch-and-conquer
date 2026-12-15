@@ -12,17 +12,14 @@ export const rpgSoldierDefinition: UnitDefinition = {
   health: 130,
   cost: 150,
   buildTicks: 120,
-  speed: 75,
+  movement: { speed: 75 },
   radius: 185,
-  damage: 120,
-  range: 3700,
   // Sight covers its whole legal reach under fog of war: 3700 + the largest
   // unit radius (Artillery, 430) + half a tile's diagonal (708) = 4838.
   vision: 5000,
-  cooldown: 60,
   shield: 0,
   armor: "light",
-  weapon: "cannon",
+  weapon: { class: "cannon", damage: 120, range: 3700, cooldown: 60 },
   // Rockets fly at ground targets only (#131): no aircraft or drones. Which
   // ground targets it may pick or be ordered at is its TARGET_RULES entry.
   targets: ["ground"],

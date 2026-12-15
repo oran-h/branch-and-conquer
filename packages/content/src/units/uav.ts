@@ -13,16 +13,13 @@ export const uavDefinition: UnitDefinition = {
   health: 200,
   cost: 400,
   buildTicks: 400,
-  speed: 110,
+  movement: { speed: 110 },
+  weapon: { class: "cannon", damage: 40, range: 4500, cooldown: 40 },
   radius: 250,
-  damage: 40,
-  range: 4500,
-  cooldown: 40,
   // Sees beyond its strike range, as the fog of war rules require.
   vision: 6000,
   shield: 0,
   armor: "light",
-  weapon: "cannon",
   layer: "air",
   // It strikes the ground only; it has no gun for other flyers.
   targets: ["ground"],

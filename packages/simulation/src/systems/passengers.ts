@@ -1,10 +1,18 @@
-import { DEFINITIONS, tileCenter } from "@bac/content";
+import {
+  DEFINITIONS,
+  domainOf,
+  tileCenter,
+  transportAvailableInMode,
+} from "@bac/content";
 import type { Entity, GameState, Point } from "@bac/shared";
 import { isGroundUnit, tileOf } from "../buildings/occupancy";
 import { distance } from "../geometry";
 import { setOrder } from "../orders";
 import { walkable } from "../pathfinding";
+import { canTraverseElevation } from "../topography";
 import { ARRIVAL_DISTANCE, move } from "./movement";
+import { approachNavalTransport, navalLandingSlots } from "./naval-passengers";
+import { releasePin } from "./pin";
 
 /** Only a Sentinel boards a Troop Transport (#392). */
 export function canBoard(entity: Entity): boolean {
@@ -32,6 +40,7 @@ export function transportOf(
       e.owner === owner &&
       e.health > 0 &&
       !e.tunnel &&
+      transportAvailableInMode(e.kind, state.mode) &&
       seatsOf(e) > 0,
   );
 }
@@ -54,24 +63,47 @@ export function approachTransport(state: GameState, unit: Entity): void {
     DEFINITIONS[unit.kind].radius +
     DEFINITIONS[transport.kind].radius +
     ARRIVAL_DISTANCE;
-  if (distance(unit, transport) <= reach) {
+  const naval = domainOf(transport.kind) === "water";
+  const ready = naval
+    ? approachNavalTransport(state, unit, transport)
+    : distance(unit, transport) <= reach;
+  if (ready) {
     setOrder(unit, { type: "idle" });
+    releasePin(state, unit);
+    delete unit.burn;
+    // Boarding leaves the field, and its Iron Curtain with it (#810).
+    delete unit.ironCurtain;
     (transport.passengers ??= []).push(unit);
     state.entities = state.entities.filter((e) => e !== unit);
     return;
   }
-  move(state, unit, transport);
+  if (!naval) move(state, unit, transport);
 }
 
 /** Tiles around a transport, nearest ring first, in a fixed order. */
 const UNLOAD_RINGS = 2;
+const UNLOAD_STEPS = [
+  [0, -1],
+  [-1, 0],
+  [1, 0],
+  [0, 1],
+] as const;
 
-function pointFree(state: GameState, point: Point, unit: Entity): boolean {
+/**
+ * Whether `unit` could stand at `point` without overlapping a ground unit of
+ * its domain. A Repair Depot checks its exits with it too (#747).
+ */
+export function pointFree(
+  state: GameState,
+  point: Point,
+  unit: Entity,
+): boolean {
   return !state.entities.some(
     (other) =>
       other.id !== unit.id &&
       other.health > 0 &&
       isGroundUnit(other) &&
+      domainOf(other.kind) === domainOf(unit.kind) &&
       distance(other, point) <
         DEFINITIONS[other.kind].radius +
           DEFINITIONS[unit.kind].radius +
@@ -79,15 +111,44 @@ function pointFree(state: GameState, point: Point, unit: Entity): boolean {
   );
 }
 
-/** Walkable tile centers around the transport, nearest ring first, in a fixed order. */
+/** Locally reachable tile centers, keeping the existing ring/boarding order.
+ * Ground exits need a connected route inside the two-ring unloading area.
+ * Cardinal steps also prevent diagonal corner cutting: any legal diagonal
+ * ground step has a legal cardinal route through its open side tiles.
+ * Boats retain their separate water-to-shore transition. */
 function unloadSlots(state: GameState, transport: Entity): Point[] {
+  if (domainOf(transport.kind) === "water")
+    return navalLandingSlots(state, transport);
   const { tileX, tileY } = tileOf(transport);
+  const { width } = state.map;
+  const reachable = new Set([tileY * width + tileX]);
+  const queue = [{ x: tileX, y: tileY }];
+  for (let i = 0; i < queue.length; i++) {
+    const { x, y } = queue[i]!;
+    for (const [dx, dy] of UNLOAD_STEPS) {
+      const nx = x + dx,
+        ny = y + dy;
+      const key = ny * width + nx;
+      if (
+        Math.max(Math.abs(nx - tileX), Math.abs(ny - tileY)) > UNLOAD_RINGS ||
+        reachable.has(key) ||
+        !walkable(state, nx, ny) ||
+        !canTraverseElevation(state, x, y, nx, ny)
+      )
+        continue;
+      reachable.add(key);
+      queue.push({ x: nx, y: ny });
+    }
+  }
   const slots: Point[] = [];
   for (let ring = 1; ring <= UNLOAD_RINGS; ring++)
     for (let dy = -ring; dy <= ring; dy++)
       for (let dx = -ring; dx <= ring; dx++) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) !== ring) continue;
-        if (walkable(state, tileX + dx, tileY + dy))
+        if (
+          walkable(state, tileX + dx, tileY + dy) &&
+          reachable.has((tileY + dy) * width + tileX + dx)
+        )
           slots.push(tileCenter(tileX + dx, tileY + dy));
       }
   return slots;
@@ -127,6 +188,7 @@ export function unloadPassengers(
 export function canUnload(state: GameState, transport: Entity): boolean {
   const first = transport.passengers?.[0];
   return (
+    transportAvailableInMode(transport.kind, state.mode) &&
     !!first &&
     unloadSlots(state, transport).some((point) =>
       pointFree(state, point, first),
@@ -159,6 +221,7 @@ export function restoreTransports(state: GameState): void {
     const aboard = entity.passengers;
     if (
       !Array.isArray(aboard) ||
+      !transportAvailableInMode(entity.kind, state.mode) ||
       aboard.length < 1 ||
       aboard.length > seatsOf(entity)
     )

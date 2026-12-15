@@ -92,7 +92,11 @@ for (const [name, wheelSteps] of [
         (e: { owner: number; kind: string }) =>
           e.owner === 0 && e.kind === "harvester",
       );
-      Object.assign(harvester, { x: 2500, y: 20500, path: [] });
+      Object.assign(harvester, {
+        x: 2500,
+        y: 20500,
+        movement: { path: [], pathGoal: "", blockedTicks: 0 },
+      });
       harvester.order = { type: "idle" };
     });
     await page.waitForFunction(() => window.__BAC__!.viewDrawn());
@@ -104,15 +108,12 @@ for (const [name, wheelSteps] of [
       await page.mouse.move(before.points[0]!.feet.x, before.points[0]!.feet.y);
       for (let i = 0; i < Math.abs(wheelSteps); i++)
         await page.mouse.wheel(0, wheelSteps > 0 ? 200 : -200);
-      // Each wheel step changes the zoom by a tenth.
       const changed = async () => (await targets(page, sentinels)).zoom;
-      if (wheelSteps > 0)
-        await expect.poll(changed).toBeLessThan(before.zoom * 0.75);
-      else await expect.poll(changed).toBeGreaterThan(before.zoom * 1.2);
       await expect
         .poll(changed)
         .toBeCloseTo(
-          before.zoom * (wheelSteps > 0 ? 0.9 : 1.1) ** Math.abs(wheelSteps),
+          before.zoom *
+            (wheelSteps > 0 ? 1 / 1.1 : 1.1) ** Math.abs(wheelSteps),
           5,
         );
       await page.waitForFunction(() => window.__BAC__!.viewDrawn());
