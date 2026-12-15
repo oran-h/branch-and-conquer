@@ -164,35 +164,55 @@ export function applyScatter(state: GameState, selected: Entity[]): void {
     x: movers.reduce((sum, unit) => sum + unit.x, 0) / movers.length,
     y: movers.reduce((sum, unit) => sum + unit.y, 0) / movers.length,
   };
-  // Bodies that stay put: every other ground unit now, plus each mover
-  // that turns out unable to leave, added as it is processed.
+  // Bodies that stay put: every other ground unit now, plus any mover that
+  // turns out unable to leave. Re-run until fixed point so earlier committed
+  // destinations also keep clear of later fallbacks (#756).
   const moverIds = new Set(movers.map((unit) => unit.id));
-  const standing: Body[] = state.entities
+  const baseStanding: Body[] = state.entities
     .filter(
       (other) =>
         isGroundUnit(other) && other.health > 0 && !moverIds.has(other.id),
     )
     .map(bodyOf);
-  const assigned: Body[] = [];
-  for (const unit of movers) {
-    const away = { x: unit.x - center.x, y: unit.y - center.y };
-    const length = Math.hypot(away.x, away.y);
-    const [dx, dy] = length
-      ? [away.x / length, away.y / length]
-      : TIE_BREAK[unit.id % TIE_BREAK.length]!;
-    const ideal = {
-      x: unit.x + dx * SCATTER_DISTANCE,
-      y: unit.y + dy * SCATTER_DISTANCE,
-    };
-    const tile = scatterTile(state, unit, ideal, standing, assigned);
-    if (!tile) {
-      // No legal destination: the unit keeps its current order untouched
-      // (#756), and its body keeps occupying its spot.
-      standing.push(bodyOf(unit));
-      continue;
+  const stuckIds = new Set<number>();
+  let plan = new Map<number, Point>();
+  while (true) {
+    const standing: Body[] = [
+      ...baseStanding,
+      ...movers.filter((unit) => stuckIds.has(unit.id)).map(bodyOf),
+    ];
+    const assigned: Body[] = [];
+    plan = new Map<number, Point>();
+    let addedStuck = false;
+    for (const unit of movers) {
+      if (stuckIds.has(unit.id)) continue;
+      const away = { x: unit.x - center.x, y: unit.y - center.y };
+      const length = Math.hypot(away.x, away.y);
+      const [dx, dy] = length
+        ? [away.x / length, away.y / length]
+        : TIE_BREAK[unit.id % TIE_BREAK.length]!;
+      const ideal = {
+        x: unit.x + dx * SCATTER_DISTANCE,
+        y: unit.y + dy * SCATTER_DISTANCE,
+      };
+      const tile = scatterTile(state, unit, ideal, standing, assigned);
+      if (!tile) {
+        // No legal destination: the unit keeps its current order untouched
+        // (#756), and its body keeps occupying its spot.
+        stuckIds.add(unit.id);
+        standing.push(bodyOf(unit));
+        addedStuck = true;
+        continue;
+      }
+      const destination = tileCenter(tile.tileX, tile.tileY);
+      assigned.push({ ...destination, radius: DEFINITIONS[unit.kind].radius });
+      plan.set(unit.id, destination);
     }
-    const destination = tileCenter(tile.tileX, tile.tileY);
-    assigned.push({ ...destination, radius: DEFINITIONS[unit.kind].radius });
+    if (!addedStuck) break;
+  }
+  for (const unit of movers) {
+    const destination = plan.get(unit.id);
+    if (!destination) continue;
     // A new order is the player's decision, like move or stop (#273).
     unit.lastAttackerId = null;
     unit.lastAttackedTick = -1;

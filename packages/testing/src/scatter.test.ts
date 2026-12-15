@@ -345,4 +345,52 @@ describe("scatter (#756)", () => {
     expect(destinations.length).toBe(8);
     expect(new Set(destinations).size).toBe(8);
   });
+
+  it.each([0, 1] as const)(
+    "rechecks earlier destinations against an offset later fallback (owner %i)",
+    (owner) => {
+      const state = field();
+      const { width, height } = state.map;
+      // Flat one-tile corridor: only (18,15), (19,15), (20,15) are open.
+      state.map.terrain.fill(1);
+      for (const tx of [18, 19, 20]) state.map.terrain[15 * width + tx] = 0;
+      const a = unit(state, "soldier", owner, 18, 15);
+      const b = unit(state, "soldier", owner, 18, 15);
+      const c = unit(state, "soldier", owner, 20, 15);
+      c.x = 20800;
+      c.y = 15500;
+      expect(a.x).toBe(18500);
+      expect(b.x).toBe(18500);
+      expect(c.x).toBe(20800);
+      expect(width).toBeGreaterThan(20);
+      expect(height).toBeGreaterThan(15);
+
+      expect(scatter(state, owner, [a, b, c])).toEqual({ ok: true });
+      step(state);
+
+      const squad = [a, b, c];
+      const radius = DEFINITIONS.soldier.radius;
+      const moving = squad.filter((u) => u.order.type === "move");
+      const stationary = squad.filter((u) => u.order.type !== "move");
+      expect(moving.length).toBeGreaterThanOrEqual(1);
+      for (const mover of moving) {
+        const dest = (mover.order as { destination: { x: number; y: number } })
+          .destination;
+        for (const stayed of stationary) {
+          expect(
+            Math.hypot(dest.x - stayed.x, dest.y - stayed.y),
+          ).toBeGreaterThanOrEqual(2 * radius);
+        }
+        for (const other of moving) {
+          if (other === mover) continue;
+          const otherDest = (
+            other.order as { destination: { x: number; y: number } }
+          ).destination;
+          expect(
+            Math.hypot(dest.x - otherDest.x, dest.y - otherDest.y),
+          ).toBeGreaterThanOrEqual(2 * radius);
+        }
+      }
+    },
+  );
 });
