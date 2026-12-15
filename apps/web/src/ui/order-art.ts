@@ -42,6 +42,8 @@ export const CANCEL_AMBUSH_ART = `<svg viewBox="0 0 64 64" aria-hidden="true"><c
 
 export const FREEZE_ART = `<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="34" r="16" fill="#2a3a58" stroke="#8fd0ff" stroke-width="1.8"/><path d="M32 14v40M18 22l28 24M18 46l28-24" stroke="#cfe7f2" stroke-width="2" stroke-linecap="round"/><circle cx="32" cy="34" r="5" fill="#7dffea" opacity="0.85"/></svg>`;
 
+export const SCATTER_ART = `<svg viewBox="0 0 64 64" aria-hidden="true"><g fill="none" stroke="#f7d665" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M24 24L12 12m0 0h8m-8 0v8"/><path d="M40 24L52 12m0 0h-8m8 0v8"/><path d="M24 40L12 52m0 0h8m-8 0v-8"/><path d="M40 40L52 52m0 0h-8m8 0v-8"/></g><g fill="#8fd0ff" stroke="#183044" stroke-width="1.4"><circle cx="24" cy="24" r="4.5"/><circle cx="40" cy="24" r="4.5"/><circle cx="32" cy="40" r="4.5"/></g></svg>`;
+
 /** Portrait / SVG shell shared by every More-orders tile. */
 export function orderSymbol(inner: string): string {
   return `<span class="unit-symbol" aria-hidden="true">${inner}</span>`;

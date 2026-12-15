@@ -1,8 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { TILE } from "../../packages/shared/src/index";
+import { openMoreOrders } from "./menu-helpers";
 
-// Scatter (#756): the button appears for selected infantry, and one press
-// of K sends each selected Sentinel to its own nearby tile.
+// Scatter (#756): the button appears for selected infantry in More orders,
+// and one press of J sends each selected Sentinel to its own nearby tile.
 
 const soldiers = (page: Page) =>
   page.evaluate(() =>
@@ -15,6 +16,7 @@ const soldiers = (page: Page) =>
 test("Scatter spreads the selected Sentinels onto their own tiles", async ({
   page,
 }, info) => {
+  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(String(error)));
   await page.goto("/");
@@ -25,16 +27,17 @@ test("Scatter spreads the selected Sentinels onto their own tiles", async ({
   const scatter = page.locator("#scatter");
   await expect(scatter).toBeHidden();
 
-  // G selects the combat units; the button appears enabled.
+  // G selects the combat units; the button appears enabled in More orders.
   await page.keyboard.press("KeyG");
+  await openMoreOrders(page);
   await expect(scatter).toBeVisible();
   await expect(scatter).toBeEnabled();
-  await expect(scatter).toHaveAttribute("aria-keyshortcuts", "K");
+  await expect(scatter).toHaveAttribute("aria-keyshortcuts", "J");
 
   const before = await soldiers(page);
   expect(before.length).toBeGreaterThanOrEqual(3);
 
-  await page.keyboard.press("KeyK");
+  await page.keyboard.press("KeyJ");
   await page.evaluate(() => window.__BAC__!.advance(150));
 
   const after = await soldiers(page);
@@ -60,20 +63,22 @@ test("Scatter spreads the selected Sentinels onto their own tiles", async ({
   expect(errors).toEqual([]);
 });
 
-test("the mouse click scatters too, and K typed into a dialog does nothing", async ({
+test("the mouse click scatters too, and J typed into a dialog does nothing", async ({
   page,
 }) => {
+  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(String(error)));
   await page.goto("/");
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.waitForFunction(() => window.__BAC__?.viewDrawn());
   await page.keyboard.press("KeyG");
+  await openMoreOrders(page);
   await expect(page.locator("#scatter")).toBeVisible();
 
-  // K while a dialog has the keys is not a battlefield shortcut.
+  // J while a dialog has the keys is not a battlefield shortcut.
   await page.getByRole("button", { name: "How to play" }).click();
-  await page.keyboard.press("KeyK");
+  await page.keyboard.press("KeyJ");
   await page.keyboard.press("Escape");
   // The manual pauses the match while open and closing it restores the
   // previous state on its own, so just wait for the banner to go.

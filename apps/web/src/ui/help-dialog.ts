@@ -157,7 +157,7 @@ export function helpDialog(): string {
       <dt>N / Shift + N</dt><dd>Switch control to the next / previous single combat unit (keeps the camera steady when on-screen; centers only if off-screen)</dd>
       <dt>Right click ground</dt><dd>Move selected units</dd>
       <dt>Right drag / L (Deploy Line)</dt><dd>Spread selected units evenly along a line with live terrain-aware preview; combines with E (attack-move) and Shift (queue). Left-click or Escape cancels mid-drag.</dd>
-      <dt>K / Scatter</dt><dd>Spread the selected infantry apart, each unit at most two tiles from where it stands, away from the group. Counterplay to splash damage and Tank crushing. Entrenched infantry stays in its trench.</dd>
+      <dt>J / Scatter</dt><dd>Spread the selected infantry apart, each unit at most two tiles from where it stands, away from the group. Counterplay to splash damage and Tank crushing. Entrenched infantry stays in its trench.</dd>
       <dt>Shift + right click ground</dt><dd>Queue additional movement or attack-move waypoints</dd>
       <dt>Right click enemy</dt><dd>Attack with selected combat units</dd>
       <dt>Right click a friendly Harvester</dt><dd>Escort it with selected combat units along its route</dd>

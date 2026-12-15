@@ -4,10 +4,11 @@ import { SCATTER_SHORTCUT } from "../input/action-shortcuts";
 import { issue, view } from "../game/session";
 import { $ } from "./dom";
 import { keyShortcuts } from "./key-hint";
+import { orderHotkey, orderSymbol, SCATTER_ART } from "./order-art";
 
 /** The Scatter order button (#756), shown while eligible infantry is selected. */
 export function scatterButton(): string {
-  return `<button id="scatter" type="button"${keyShortcuts(SCATTER_SHORTCUT)} hidden title="Scatter (${SCATTER_SHORTCUT}): spread the selected infantry apart, each at most two tiles from where it stands.">Scatter <kbd>${SCATTER_SHORTCUT}</kbd></button>`;
+  return `<button id="scatter" class="production-button order-tile" type="button"${keyShortcuts(SCATTER_SHORTCUT)} hidden title="Scatter (${SCATTER_SHORTCUT}): spread the selected infantry apart, each at most two tiles from where it stands.">${orderHotkey(SCATTER_SHORTCUT)}${orderSymbol(SCATTER_ART)}<strong>Scatter</strong><span class="unit-meta" aria-hidden="true"><span class="unit-time">Spread</span></span></button>`;
 }
 
 /** The player's selected units a scatter command would consider. */
