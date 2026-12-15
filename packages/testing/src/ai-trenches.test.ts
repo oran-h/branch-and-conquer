@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TRENCH_COST, tileCenter } from "@bac/content";
+import { TERRAIN_FOREST, TRENCH_COST, tileCenter } from "@bac/content";
 import {
   createGame,
   headquarters,
@@ -19,6 +19,7 @@ import {
   MAX_AI_TRENCHES,
   SkirmishOpponent,
   TRENCH_RING_TILES,
+  camouflageGathererIds,
   planTrenches,
   trenchSites,
 } from "@bac/computer-ai";
@@ -478,5 +479,55 @@ describe("Hard opponent digs trenches through the full command path", () => {
       expect(ring).toBeLessThanOrEqual(TRENCH_RING_TILES.max + 0.5);
     }
     expect(commands.some((c) => c.type === "dig-trench")).toBe(true);
+  }, 30_000);
+
+  it("leaves a Sentinel gathering camouflage beside a forest alone when another idle Sentinel can dig", () => {
+    const state = field(2026);
+    const hq = headquarters(state, RED)!;
+    const enemy = headquarters(state, 0)!;
+    const site = trenchSites(state, RED, hq, enemy)[0]!;
+    // Park a camouflage gatherer directly on the site beside a forest tile, and
+    // a second idle Sentinel farther away; reserving camouflage gatherers must
+    // leave the gatherer alone and pick the other Sentinel.
+    state.map.terrain[(site.tileY - 1) * state.map.width + site.tileX] =
+      TERRAIN_FOREST;
+    const gatherer = spawnEntity(
+      state,
+      "soldier",
+      RED,
+      tileCenter(site.tileX, site.tileY),
+    );
+    const backup = spawnEntity(
+      state,
+      "soldier",
+      RED,
+      tileCenter(site.tileX + 1, site.tileY + 1),
+    );
+    homeSquad(state, 6);
+    state.players[RED].camouflage = 0;
+
+    const fighters = redFighters(state);
+    const busy = new Set(camouflageGathererIds(state, RED, hq, fighters));
+    expect(busy.has(gatherer.id)).toBe(true);
+    expect(busy.has(backup.id)).toBe(false);
+
+    const plan = planTrenches(
+      state,
+      RED,
+      hq,
+      enemy,
+      fighters,
+      busy,
+      HARD,
+      state.players[RED].credits,
+      false,
+    );
+    expect(plan.commands).toHaveLength(1);
+    const cmd = plan.commands[0]!;
+    expect(cmd.type).toBe("move");
+    if (cmd.type === "move") {
+      expect(cmd.entityIds).not.toContain(gatherer.id);
+      expect(cmd.entityIds).toContain(backup.id);
+    }
   });
 });
