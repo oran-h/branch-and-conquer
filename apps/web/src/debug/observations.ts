@@ -115,9 +115,18 @@ export function installObservations(battle: BattleScene): void {
   });
   window.__BAC__ = {
     viewDrawn: () => {
-      return (
-        drawn !== null && transform().every((value, i) => value === drawn![i])
-      );
+      if (drawn === null) return false;
+      const c = battle.cameras.main;
+      const parent = battle.scale.parent;
+      if (
+        parent instanceof HTMLElement &&
+        parent.clientWidth > 0 &&
+        parent.clientHeight > 0 &&
+        (Math.abs(c.width - parent.clientWidth) > 1 ||
+          Math.abs(c.height - parent.clientHeight) > 1)
+      )
+        return false;
+      return transform().every((value, i) => value === drawn![i]);
     },
     snapshot: () =>
       structuredClone({ state: view.state, selected: view.selected }),
