@@ -12,9 +12,20 @@ export default defineConfig({
     projects: [
       {
         test: {
-          name: "unit",
-          include: ["packages/**/*.test.ts", "tests/unit/**/*.test.ts"],
+          name: "web",
+          include: ["tests/unit/**/*.test.ts"],
           exclude: configDefaults.exclude,
+          testTimeout: 10000,
+          hookTimeout: 20000,
+          expect: { poll: { timeout: 2000 } },
+        },
+      },
+      {
+        test: {
+          name: "sim",
+          include: ["packages/**/*.test.ts"],
+          exclude: configDefaults.exclude,
+          isolate: false,
           testTimeout: 10000,
           hookTimeout: 20000,
           expect: { poll: { timeout: 2000 } },
