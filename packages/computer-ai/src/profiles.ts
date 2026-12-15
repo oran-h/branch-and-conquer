@@ -91,6 +91,33 @@ export interface DifficultyProfile {
 export const DIFFICULTY_PROFILES: Readonly<
   Record<Difficulty, DifficultyProfile>
 > = {
+  easy: {
+    decisionInterval: 40,
+    openingHarvesters: 1,
+    targetHarvesters: 1,
+    antiTurtleHarvesters: 1,
+    maxQueue: 1,
+    fightersPerTank: 6,
+    fightersPerMedic: 0,
+    maxMedics: 0,
+    useResearch: false,
+    useRepairs: false,
+    useAntiTurtleSiege: false,
+    syncTankAdvance: false,
+    defendHarvesters: false,
+    maxTurrets: 0,
+    minFightersForTurret: 0,
+    firstAttackTick: 2400,
+    attackIntervalTicks: 800,
+    minAttackForce: 4,
+    raidSquadSize: 0,
+    maxMines: 0,
+    minFightersForMines: 0,
+    maxTrenches: 0,
+    minFightersForTrenches: 0,
+    maxBulldozers: 0,
+    useCamouflage: false,
+  },
   normal: {
     decisionInterval: 20,
     openingHarvesters: 2,

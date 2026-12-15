@@ -34,6 +34,7 @@ export const SANDBOX_CREDITS = 99_999;
 export const SANDBOX_OPPONENT_SETTINGS: readonly SandboxOpponentSetting[] = [
   "off",
   "passive",
+  "easy",
   "normal",
   "hard",
 ];

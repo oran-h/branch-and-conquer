@@ -265,7 +265,7 @@ describe("salvage piles from destroyed Harvesters (#136)", () => {
 
       // The opponent issues an explicit legal harvest order for an observed pile (#912).
       worker.order = { type: "idle" };
-      while (state.tick % 20 !== 0) step(state);
+      while (state.tick % 40 !== 0) step(state);
       const orders = new SkirmishOpponent()
         .commands(state, 1)
         .filter((c) => c.type === "harvest");

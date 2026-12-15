@@ -684,47 +684,49 @@ export class SkirmishOpponent implements OpponentStrategy {
     surplus = turretPlan.creditsLeft;
 
     // Observation Tower (#351) and Crystal Extractor (#350) from surplus,
-    // never alongside another construction ordered this tick.
-    const watchtower = planWatchtower(
-      seen,
-      playerId,
-      hq,
-      enemy,
-      harvesters.length,
-      fighters.length,
-      surplus,
-      result.some((c) => c.type === "build"),
-    );
-    if (watchtower.length) {
-      result.push(...watchtower);
-      surplus = Math.max(
-        0,
-        surplus -
-          watchtower.reduce(
-            (spent, command) => spent + commandCost(seen, command, playerId),
-            0,
-          ),
+    // never alongside another construction ordered this tick (Hard only).
+    if (difficulty === "hard") {
+      const watchtower = planWatchtower(
+        seen,
+        playerId,
+        hq,
+        enemy,
+        harvesters.length,
+        fighters.length,
+        surplus,
+        result.some((c) => c.type === "build"),
       );
-    }
-    const extractor = planExtractor(
-      seen,
-      playerId,
-      hq,
-      harvesters.length,
-      fighters.length,
-      surplus,
-      result.some((c) => c.type === "build"),
-    );
-    if (extractor.length) {
-      result.push(...extractor);
-      surplus = Math.max(
-        0,
-        surplus -
-          extractor.reduce(
-            (spent, command) => spent + commandCost(seen, command, playerId),
-            0,
-          ),
+      if (watchtower.length) {
+        result.push(...watchtower);
+        surplus = Math.max(
+          0,
+          surplus -
+            watchtower.reduce(
+              (spent, command) => spent + commandCost(seen, command, playerId),
+              0,
+            ),
+        );
+      }
+      const extractor = planExtractor(
+        seen,
+        playerId,
+        hq,
+        harvesters.length,
+        fighters.length,
+        surplus,
+        result.some((c) => c.type === "build"),
       );
+      if (extractor.length) {
+        result.push(...extractor);
+        surplus = Math.max(
+          0,
+          surplus -
+            extractor.reduce(
+              (spent, command) => spent + commandCost(seen, command, playerId),
+              0,
+            ),
+        );
+      }
     }
 
     // Moving the first pressure also sets the phase of the later waves; only
@@ -965,6 +967,7 @@ export class SkirmishOpponent implements OpponentStrategy {
         });
       }
     }
+    if (difficulty === "easy") return result;
     result.push(...droneCommands(seen, playerId, hq, base));
     result.push(...reconCommands(seen, playerId, hq, enemy, base, result));
     const idleEscorts = fighters.filter(

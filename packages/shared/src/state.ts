@@ -167,12 +167,15 @@ export interface DroneFlight {
   launchTick: number;
 }
 
-export const DIFFICULTIES = ["normal", "hard"] as const;
+export const DIFFICULTIES = ["easy", "normal", "hard"] as const;
 export type Difficulty = (typeof DIFFICULTIES)[number];
 export const DEFAULT_DIFFICULTY: Difficulty = "normal";
 
 export function isDifficulty(value: unknown): value is Difficulty {
-  return value === "normal" || value === "hard";
+  return (
+    typeof value === "string" &&
+    (DIFFICULTIES as readonly string[]).includes(value)
+  );
 }
 
 /**
