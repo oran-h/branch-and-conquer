@@ -1,6 +1,14 @@
 import { availableParallelism } from "node:os";
 import { configDefaults, defineConfig } from "vitest/config";
 
+const ISOLATED_SIM_MOCK_TESTS = [
+  "packages/testing/src/effects-audio.test.ts",
+  "packages/testing/src/group-paths.test.ts",
+  "packages/testing/src/iron-dome-airstrike-drawing.test.ts",
+  "packages/testing/src/iron-dome-effects.test.ts",
+  "packages/testing/src/sniper-tower-effects.test.ts",
+];
+
 export default defineConfig({
   test: {
     environment: "node",
@@ -13,7 +21,7 @@ export default defineConfig({
       {
         test: {
           name: "web",
-          include: ["tests/unit/**/*.test.ts"],
+          include: ["tests/unit/**/*.test.ts", ...ISOLATED_SIM_MOCK_TESTS],
           exclude: configDefaults.exclude,
           testTimeout: 10000,
           hookTimeout: 20000,
@@ -24,7 +32,7 @@ export default defineConfig({
         test: {
           name: "sim",
           include: ["packages/**/*.test.ts"],
-          exclude: configDefaults.exclude,
+          exclude: [...configDefaults.exclude, ...ISOLATED_SIM_MOCK_TESTS],
           isolate: false,
           testTimeout: 10000,
           hookTimeout: 20000,
