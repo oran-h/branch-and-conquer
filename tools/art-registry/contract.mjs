@@ -53,12 +53,6 @@ export const ART_CONTRACT = Object.freeze({
     battlefieldRequired: true,
     heroRequired: true,
     compliance: "required-pbr",
-    exception: {
-      issue: 902,
-      reason:
-        "Current battlefield sheet is one directional row; EntityRenderer droneFlightPose selects a second flight-phase row. waiveConsumerLayout until a two-row bake lands.",
-      waiveConsumerLayout: true,
-    },
   },
   "shielded-sentinel": {
     bake: "render-studio",
@@ -118,13 +112,8 @@ export const ART_CONTRACT = Object.freeze({
   "pontoon-bridgelayer": {
     bake: "render-studio",
     battlefieldRequired: true,
-    heroRequired: false,
+    heroRequired: true,
     compliance: "required-pbr",
-    exception: {
-      issue: 707,
-      reason:
-        "42° battlefield sheets ship for both teams; dedicated 24° hero still uses the #707 portrait-coverage fallback.",
-    },
   },
   "rpg-soldier": {
     bake: "render-studio",
@@ -189,13 +178,8 @@ export const ART_CONTRACT = Object.freeze({
   "repair-depot": {
     bake: "render-studio",
     battlefieldRequired: true,
-    heroRequired: false,
+    heroRequired: true,
     compliance: "required-pbr",
-    exception: {
-      issue: 902,
-      reason:
-        "42° battlefield sheet is PBR; dedicated 24° hero still pending (portrait-coverage fallback).",
-    },
   },
 
   // Legacy sprite-baker sheets (migrate to render-studio in follow-ups).
@@ -260,78 +244,48 @@ export const ART_CONTRACT = Object.freeze({
     },
   },
 
-  // Canvas PRESENTATION fallbacks until Render Studio assets land.
+  // Render Studio PBR sheets migrated from canvas fallbacks.
   scout: {
-    bake: "canvas-pending",
-    battlefieldRequired: false,
+    bake: "render-studio",
+    battlefieldRequired: true,
     heroRequired: true,
-    compliance: "canvas-pending",
-    exception: {
-      issue: 902,
-      reason: "No battlefield sheet yet; runtime uses PRESENTATION canvas.",
-    },
+    compliance: "required-pbr",
   },
   wall: {
-    bake: "canvas-pending",
-    battlefieldRequired: false,
+    bake: "render-studio",
+    battlefieldRequired: true,
     heroRequired: true,
-    compliance: "canvas-pending",
-    exception: {
-      issue: 902,
-      reason: "No battlefield sheet yet; runtime uses PRESENTATION canvas.",
-    },
+    compliance: "required-pbr",
   },
   "storm-beacon": {
-    bake: "canvas-pending",
-    battlefieldRequired: false,
+    bake: "render-studio",
+    battlefieldRequired: true,
     heroRequired: true,
-    compliance: "canvas-pending",
-    exception: {
-      issue: 902,
-      reason: "No battlefield sheet yet; runtime uses PRESENTATION canvas.",
-    },
+    compliance: "required-pbr",
   },
   "flak-truck": {
-    bake: "canvas-pending",
-    battlefieldRequired: false,
+    bake: "render-studio",
+    battlefieldRequired: true,
     heroRequired: true,
-    compliance: "canvas-pending",
-    exception: {
-      issue: 902,
-      reason:
-        "Documented outside the PBR roster; runtime uses PRESENTATION canvas.",
-    },
+    compliance: "required-pbr",
   },
   "attack-jeep": {
-    bake: "canvas-pending",
-    battlefieldRequired: false,
+    bake: "render-studio",
+    battlefieldRequired: true,
     heroRequired: true,
-    compliance: "canvas-pending",
-    exception: {
-      issue: 902,
-      reason: "No battlefield sheet yet; runtime uses PRESENTATION canvas.",
-    },
+    compliance: "required-pbr",
   },
   "cryo-trooper": {
-    bake: "canvas-pending",
-    battlefieldRequired: false,
+    bake: "render-studio",
+    battlefieldRequired: true,
     heroRequired: true,
-    compliance: "canvas-pending",
-    exception: {
-      issue: 902,
-      reason:
-        "Battlefield sheet still canvas-pending; 24° hero portrait ships in portraits atlas (#939).",
-    },
+    compliance: "required-pbr",
   },
   thief: {
-    bake: "canvas-pending",
-    battlefieldRequired: false,
+    bake: "render-studio",
+    battlefieldRequired: true,
     heroRequired: true,
-    compliance: "canvas-pending",
-    exception: {
-      issue: 902,
-      reason: "No battlefield sheet yet; runtime uses PRESENTATION canvas.",
-    },
+    compliance: "required-pbr",
   },
 });
 
@@ -364,6 +318,13 @@ export const PBR_PROTECTED_SHEETS = Object.freeze([
   "port",
   "tunnel-entrance",
   "repair-depot",
+  "scout",
+  "wall",
+  "storm-beacon",
+  "flak-truck",
+  "attack-jeep",
+  "cryo-trooper",
+  "thief",
   "pines",
   "granite-rocks",
   "crystals",

@@ -35,6 +35,13 @@ export const PBR_OWNED_SHEETS = new Set([
   "port",
   "tunnel-entrance",
   "repair-depot",
+  "scout",
+  "wall",
+  "storm-beacon",
+  "flak-truck",
+  "attack-jeep",
+  "cryo-trooper",
+  "thief",
   // PBR props & hero portraits (bake-props.mjs / bake-portraits.mjs)
   "pines",
   "granite-rocks",

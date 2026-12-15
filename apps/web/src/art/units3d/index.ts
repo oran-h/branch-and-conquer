@@ -26,6 +26,20 @@ import attackDog0 from "./attack-dog-0.png";
 import attackDog1 from "./attack-dog-1.png";
 import engineer0 from "./engineer-0.png";
 import engineer1 from "./engineer-1.png";
+import scout0 from "./scout-0.png";
+import scout1 from "./scout-1.png";
+import cryoTrooper0 from "./cryo-trooper-0.png";
+import cryoTrooper1 from "./cryo-trooper-1.png";
+import thief0 from "./thief-0.png";
+import thief1 from "./thief-1.png";
+import attackJeep0 from "./attack-jeep-0.png";
+import attackJeep1 from "./attack-jeep-1.png";
+import flakTruck0 from "./flak-truck-0.png";
+import flakTruck1 from "./flak-truck-1.png";
+import wall0 from "./wall-0.png";
+import wall1 from "./wall-1.png";
+import stormBeacon0 from "./storm-beacon-0.png";
+import stormBeacon1 from "./storm-beacon-1.png";
 import tank1 from "./tank-1.png";
 import medic0 from "./medic-0.png";
 import medic1 from "./medic-1.png";
@@ -156,6 +170,73 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
     displaySize: 88,
     origin: { x: 0.5, y: 0.725 },
     height: 44,
+  },
+  scout: {
+    urls: { 0: scout0, 1: scout1 },
+    frame: 96,
+    directional: true,
+    standing: true,
+    displaySize: 84,
+    origin: { x: 0.5, y: 0.733 },
+    height: 44,
+  },
+  "cryo-trooper": {
+    urls: { 0: cryoTrooper0, 1: cryoTrooper1 },
+    frame: 96,
+    directional: true,
+    standing: true,
+    displaySize: 88,
+    origin: { x: 0.5, y: 0.715 },
+    height: 44,
+  },
+  thief: {
+    urls: { 0: thief0, 1: thief1 },
+    frame: 96,
+    directional: true,
+    standing: true,
+    displaySize: 82,
+    origin: { x: 0.5, y: 0.733 },
+    height: 42,
+  },
+  "attack-jeep": {
+    urls: { 0: attackJeep0, 1: attackJeep1 },
+    frame: 96,
+    directional: true,
+    standing: false,
+    displaySize: 86,
+    origin: { x: 0.5, y: 0.594 },
+    height: 24,
+    silhouette: true,
+  },
+  "flak-truck": {
+    urls: { 0: flakTruck0, 1: flakTruck1 },
+    frame: 128,
+    directional: true,
+    standing: false,
+    displaySize: 112,
+    origin: { x: 0.5, y: 0.621 },
+    height: 36,
+    silhouette: true,
+  },
+  wall: {
+    urls: { 0: wall0, 1: wall1 },
+    frame: 96,
+    directional: false,
+    standing: false,
+    displaySize: 58,
+    origin: { x: 0.5, y: 0.639 },
+    height: 28,
+    silhouette: true,
+  },
+  "storm-beacon": {
+    urls: { 0: stormBeacon0, 1: stormBeacon1 },
+    frame: 160,
+    directional: false,
+    standing: false,
+    displaySize: 132,
+    origin: { x: 0.5, y: 0.693 },
+    height: 74,
+    silhouette: true,
   },
   // The Attack Dog (#423): a small animal, baked from a model built in code.
   "attack-dog": {
@@ -655,6 +736,8 @@ export const PORTRAIT_KINDS: readonly EntityKind[] = [
   "jet-ski",
   "warship",
   "thief",
+  "pontoon-bridgelayer",
+  "repair-depot",
 ];
 
 export const PORTRAIT_SHEET = {
