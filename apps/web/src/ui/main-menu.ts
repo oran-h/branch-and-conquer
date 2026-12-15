@@ -165,6 +165,7 @@ export function mainMenu(): string {
                 <div class="setting-choices" role="group" aria-labelledby="difficulty-group-label">
                   <button id="sandbox-start-off" type="button" class="difficulty-choice" data-sandbox-start="off" aria-pressed="false" hidden>Off</button>
                   <button id="sandbox-start-passive" type="button" class="difficulty-choice" data-sandbox-start="passive" aria-pressed="false" hidden>Passive</button>
+                  <button id="difficulty-easy" type="button" class="difficulty-choice" data-difficulty="easy" aria-pressed="false">Easy</button>
                   <button id="difficulty-normal" type="button" class="difficulty-choice" data-difficulty="normal" aria-pressed="true">Normal</button>
                   <button id="difficulty-hard" type="button" class="difficulty-choice" data-difficulty="hard" aria-pressed="false">Hard</button>
                 </div>

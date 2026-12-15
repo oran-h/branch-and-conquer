@@ -32,6 +32,7 @@ const MODE_NAMES: Record<GameMode, string> = {
   sandbox: "Sandbox",
 };
 const DIFFICULTY_NAMES: Record<Difficulty, string> = {
+  easy: "Easy",
   normal: "Normal",
   hard: "Hard",
 };

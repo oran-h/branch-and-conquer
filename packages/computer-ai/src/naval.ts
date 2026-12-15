@@ -20,11 +20,12 @@ import { planNavalLandings } from "./naval-landings";
 /** A coastal economy and replenishing fleet, using only observed information. */
 export class NavalOpponent implements OpponentStrategy {
   commands(state: Readonly<GameState>, playerId: PlayerId = 1): GameCommand[] {
+    const easy = state.difficulty === "easy";
     const hard = state.difficulty === "hard";
     if (
       state.mode !== "naval" ||
       state.outcome !== "playing" ||
-      state.tick % (hard ? 10 : 20) !== 0
+      state.tick % (hard ? 10 : easy ? 40 : 20) !== 0
     )
       return [];
     const seen = observe(state, playerId);
@@ -91,7 +92,7 @@ export class NavalOpponent implements OpponentStrategy {
         (source) => source.amount > 0 && distance(source, hq) < 15 * TILE,
       );
     const fleet =
-      waiting.length >= (hard ? 4 : 3) || homeThreat || finalSortie
+      waiting.length >= (hard ? 4 : easy ? 2 : 3) || homeThreat || finalSortie
         ? fleetShips
         : sailing;
     if (fleet.length && state.tick % 100 === 0)
@@ -103,7 +104,7 @@ export class NavalOpponent implements OpponentStrategy {
     const queuedHarvesters = hq.queue.filter(
       (job) => job.kind === "harvester",
     ).length;
-    if (harvesters.length + queuedHarvesters < (hard ? 3 : 2)) {
+    if (harvesters.length + queuedHarvesters < (hard ? 3 : easy ? 1 : 2)) {
       add({
         ...base,
         type: "produce",
@@ -123,7 +124,7 @@ export class NavalOpponent implements OpponentStrategy {
     } else if (
       port.construction === 0 &&
       port.queue.length === 0 &&
-      ships.length < (hard ? 8 : 6)
+      ships.length < (hard ? 8 : easy ? 4 : 6)
     ) {
       let kind = navalRecruit(ships);
       const incomeRemaining = seen.map.deposits.some(

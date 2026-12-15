@@ -11,6 +11,7 @@ import {
   canObserve,
   createGame,
   distance,
+  hashState,
   headquarters,
   isExplored,
   researchComplete,
@@ -114,8 +115,9 @@ function hardResearchUpgrades(opts: {
 describe("opponent difficulty and snapshot persistence", () => {
   it("defaults new games to normal and rejects invalid difficulties", () => {
     expect(createGame().difficulty).toBe("normal");
+    expect(createWithDifficulty(2026, "easy").difficulty).toBe("easy");
     expect(createWithDifficulty(2026, "hard").difficulty).toBe("hard");
-    for (const bad of ["easy", "medium", "", null, 123, {}]) {
+    for (const bad of ["brutal", "medium", "", null, 123, {}]) {
       expect(() => createWithDifficulty(2026, bad as Difficulty)).toThrow();
     }
   });
@@ -572,9 +574,11 @@ describe("opponent difficulty and snapshot persistence", () => {
     const raw = JSON.parse(serialize(normal)) as Record<string, unknown>;
     delete raw.difficulty;
     expect(restore(JSON.stringify(raw))).toEqual(normal);
+    const easy = createWithDifficulty(77, "easy");
+    expect(restore(serialize(easy))).toEqual(easy);
     const hard = createWithDifficulty(77, "hard");
     expect(restore(serialize(hard))).toEqual(hard);
-    for (const bad of ["easy", "medium", "", null, 42, true, {}]) {
+    for (const bad of ["brutal", "medium", "", null, 42, true, {}]) {
       const corrupt = JSON.parse(serialize(normal)) as Record<string, unknown>;
       corrupt.difficulty = bad;
       expect(() => restore(JSON.stringify(corrupt))).toThrow(
@@ -816,4 +820,51 @@ describe("opponent difficulty and snapshot persistence", () => {
       ).toEqual([NEXT_UPGRADE]);
     });
   });
+
+  it("supports legal Easy difficulty with full fog of war, 1-Harvester economy, and snapshot round-trip", () => {
+    const a = createWithDifficulty(2026, "easy");
+    const b = createWithDifficulty(2026, "easy");
+    // Alter hidden blue enemy state outside Red's vision; Easy must emit identical commands.
+    b.players[0].credits = 9999;
+    spawnEntity(b, "tank", 0, tileCenter(4, 4));
+    const opponent = new SkirmishOpponent();
+    expect(opponent.commands(a, 1)).toEqual(opponent.commands(b, 1));
+
+    // Easy decides every 40 ticks, keeps 1 Harvester, and issues only legal commands.
+    const issued = [];
+    for (let t = 0; t < 600; t++) {
+      const cmds = opponent.commands(a, 1);
+      if (t % 40 !== 0) expect(cmds).toEqual([]);
+      for (const cmd of cmds) {
+        expect(submitCommand(a, cmd)).toEqual({ ok: true });
+        issued.push(cmd);
+      }
+      step(a);
+    }
+    expect(issued.length).toBeGreaterThan(0);
+    expect(
+      issued.some(
+        (c) =>
+          c.type === "build" ||
+          c.type === "research" ||
+          c.type === "place-mine" ||
+          c.type === "dig-trench",
+      ),
+    ).toBe(false);
+    expect(
+      a.entities.filter((e) => e.owner === 1 && e.kind === "harvester").length,
+    ).toBe(1);
+
+    // Snapshot round-trip preserves difficulty: "easy" and deterministic continuation.
+    const restored = restore(serialize(a));
+    expect(restored.difficulty).toBe("easy");
+    for (let t = 0; t < 120; t++) {
+      for (const cmd of opponent.commands(a, 1)) submitCommand(a, cmd);
+      for (const cmd of opponent.commands(restored, 1))
+        submitCommand(restored, cmd);
+      step(a);
+      step(restored);
+    }
+    expect(hashState(restored)).toBe(hashState(a));
+  }, 30_000);
 });
