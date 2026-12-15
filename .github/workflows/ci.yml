@@ -11,33 +11,83 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
-  check:
-    name: check
+  static:
+    name: static
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - run: corepack enable
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version-file: .nvmrc
-      - run: corepack enable
+          cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm check
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm format:check
+      - run: pnpm build
       - run: node --test scripts/*.test.mjs
       - run: node --test scripts/maintainer/*.test.mjs
       - run: node --test scripts/ci/*.test.mjs
 
-  ui-screenshots:
-    name: ui-screenshots
+  test-web:
+    name: test-web
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: corepack enable
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:web
+
+  test-sim:
+    name: test-sim (${{ matrix.shard }}/2)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: corepack enable
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec vitest run --project sim --shard=${{ matrix.shard }}/2
+
+  check:
+    name: check
+    needs: [static, test-web, test-sim]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: echo "All CI check jobs passed."
+
+  ui-filter:
+    name: ui-filter
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 5
+    outputs:
+      run_ui: ${{ steps.filter.outputs.run_ui }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -49,24 +99,45 @@ jobs:
       - id: filter
         name: Check whether UI or game files changed
         run: node scripts/ci/ui-changes.mjs HEAD^1 HEAD
-      - if: steps.filter.outputs.run_ui == 'true'
-        run: corepack enable
-      - if: steps.filter.outputs.run_ui == 'true'
-        run: pnpm install --frozen-lockfile
-      - if: steps.filter.outputs.run_ui == 'true'
-        run: pnpm exec playwright install --with-deps chromium
-      - if: steps.filter.outputs.run_ui == 'true'
-        run: pnpm build
+
+  ui-screenshots:
+    name: ui-screenshots (${{ matrix.project }})
+    needs: [ui-filter]
+    if: github.event_name == 'pull_request' && needs.ui-filter.outputs.run_ui == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [desktop, large-desktop]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: corepack enable
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - id: pw-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - run: pnpm exec playwright install-deps chromium
+      - if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: pnpm exec playwright install chromium
+      - run: pnpm build
       - name: Capture production HUD and Start Screen / dialog screenshots
-        if: steps.filter.outputs.run_ui == 'true'
         run: |
-          pnpm test:production
-          pnpm test:browser:feature tests/browser/main-menu-fit.spec.ts tests/browser/dialog-layout.spec.ts
+          pnpm test:production --project=${{ matrix.project }}
+          pnpm test:browser:feature --project=${{ matrix.project }} tests/browser/main-menu-fit.spec.ts tests/browser/dialog-layout.spec.ts
       - name: Upload Playwright UI screenshots
-        if: always() && steps.filter.outputs.run_ui == 'true'
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ui-screenshots-pr-${{ github.event.pull_request.number }}
+          name: ui-screenshots-${{ matrix.project }}-pr-${{ github.event.pull_request.number }}
           path: test-results/**/*.png
           if-no-files-found: warn
           retention-days: 3
