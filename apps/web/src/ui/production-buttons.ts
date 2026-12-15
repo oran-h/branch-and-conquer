@@ -21,6 +21,7 @@ import { groupProductionUnits } from "./production-groups";
 import { keyShortcuts } from "./key-hint";
 import { researchButton } from "./research-button";
 import { scanButton } from "./scan-button";
+import { tunnelMarkup } from "./tunnel-panel";
 
 import { activateProductionTab, type CommandTabId } from "./command-tabs";
 
@@ -99,8 +100,8 @@ export function productionButtons(): string {
     {
       id: "buildings" as const,
       label: "Buildings",
-      count: CONSTRUCTIBLE_KINDS.length,
-      body: buildConstructionButtons(),
+      count: CONSTRUCTIBLE_KINDS.length + 1,
+      body: `${buildConstructionButtons()}${tunnelMarkup()}`,
     },
     {
       id: "abilities" as const,

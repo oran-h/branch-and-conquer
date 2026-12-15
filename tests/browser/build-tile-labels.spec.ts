@@ -125,12 +125,9 @@ test("HQ tunnel control keeps the Buildings grid unclipped (#674)", async ({
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.waitForFunction(() => window.__BAC__?.viewDrawn());
 
-  const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
-  await page.mouse.click(hq.x, hq.y);
-  await expect(page.locator("#selection-title")).toHaveText("Headquarters");
-  await expect(page.locator("#build-tunnel")).toBeVisible();
   await page.locator("#production-group-toggle-buildings").click();
   await expect(page.locator("#build-iron-dome")).toBeVisible();
+  await expect(page.locator("#build-tunnel")).toBeVisible();
   await page.evaluate(async () => {
     await document.fonts.ready;
     await new Promise<void>((resolve) =>
@@ -140,47 +137,38 @@ test("HQ tunnel control keeps the Buildings grid unclipped (#674)", async ({
 
   const geometry = await page.evaluate(() => {
     const panel = document.querySelector<HTMLElement>(".production-panel")!;
-    const heading = panel.querySelector<HTMLElement>(".section-heading")!;
     const tunnel = document.getElementById("build-tunnel")!;
+    const ironDome = document.getElementById("build-iron-dome")!;
     const grid = document.getElementById("production-group-body-buildings")!;
     const panelBox = panel.getBoundingClientRect();
-    const headingBox = heading.getBoundingClientRect();
     const tunnelBox = tunnel.getBoundingClientRect();
+    const ironDomeBox = ironDome.getBoundingClientRect();
     const gridBox = grid.getBoundingClientRect();
     const visibleTop = Math.max(gridBox.top, panelBox.top);
     const visibleBottom = Math.min(gridBox.bottom, panelBox.bottom);
     return {
-      heading: { top: headingBox.top, bottom: headingBox.bottom },
-      tunnel: { top: tunnelBox.top, bottom: tunnelBox.bottom },
+      insideGrid: grid.contains(tunnel),
+      tunnelSize: { width: tunnelBox.width, height: tunnelBox.height },
+      ironDomeSize: { width: ironDomeBox.width, height: ironDomeBox.height },
       gridHeight: grid.clientHeight,
       visibleGridHeight: Math.max(0, visibleBottom - visibleTop),
     };
   });
 
-  // The contextual action shares the fixed heading row instead of inserting
-  // another row that steals height from the production tiles.
-  expect(geometry.tunnel.top).toBeGreaterThanOrEqual(
-    geometry.heading.top - 0.5,
-  );
-  expect(geometry.tunnel.bottom).toBeLessThanOrEqual(
-    geometry.heading.bottom + 0.5,
+  // Tunnel lives inside the Buildings tab as a uniform tile (#555) without
+  // stealing height from the production grid.
+  expect(geometry.insideGrid).toBe(true);
+  expect(geometry.tunnelSize.width).toBeCloseTo(geometry.ironDomeSize.width, 0);
+  expect(geometry.tunnelSize.height).toBeCloseTo(
+    geometry.ironDomeSize.height,
+    0,
   );
   expect(geometry.visibleGridHeight).toBeGreaterThanOrEqual(
     geometry.gridHeight - 0.5,
   );
 
-  // The compact action remains in native keyboard order immediately before
-  // the existing batch controls and still toggles tunnel placement.
-  await page.locator("#batch-1").focus();
-  await page.keyboard.press("Shift+Tab");
-  expect(await page.evaluate(() => document.activeElement?.id)).toBe(
-    "build-tunnel",
-  );
-  expect(
-    await page
-      .locator("#build-tunnel")
-      .evaluate((button) => button.matches(":focus-visible")),
-  ).toBe(true);
+  // Focusing the Tunnel tile toggles tunnel placement via keyboard Enter.
+  await page.locator("#build-tunnel").focus();
   await page.keyboard.press("Enter");
   await expect(page.locator("#build-tunnel")).toHaveAttribute(
     "aria-pressed",
