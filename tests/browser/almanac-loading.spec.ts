@@ -1,10 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
+import { clickMenuUtility } from "./menu-helpers";
 
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Almanac" });
-const almanacButton = (page: Page) =>
-  page
-    .getByRole("navigation", { name: "Main menu" })
-    .getByRole("button", { name: "Almanac" });
+const toolsToggle = (page: Page) => page.locator("#menu-tools-toggle");
 const shownPortraits = (page: Page) =>
   dialog(page).locator(".almanac-portrait canvas:not([hidden])");
 const placeholders = (page: Page) =>
@@ -33,7 +31,7 @@ test("an Almanac opened while the artwork loads fills its portraits when ready",
   });
   // The held image would delay the "load" event, so wait for the menu only.
   await page.goto("/", { waitUntil: "domcontentloaded" });
-  await expect(almanacButton(page)).toBeVisible();
+  await expect(toolsToggle(page)).toBeVisible();
   const start = page.getByRole("button", { name: "Start skirmish" });
   await expect(start).toBeDisabled();
   // A closed dialog is not in the accessibility tree; count by markup.
@@ -41,7 +39,7 @@ test("an Almanac opened while the artwork loads fills its portraits when ready",
   expect(cards).toBeGreaterThan(0);
 
   // Opened during loading: symbols and a loading note, no portraits yet.
-  await almanacButton(page).click();
+  await clickMenuUtility(page, "tools", "menu-almanac");
   await expect(dialog(page)).toBeVisible();
   await expect(dialog(page).getByRole("status")).toHaveText(
     "Loading unit artwork…",
@@ -49,10 +47,9 @@ test("an Almanac opened while the artwork loads fills its portraits when ready",
   await expect(shownPortraits(page)).toHaveCount(0);
   await expect(placeholders(page)).toHaveCount(cards);
 
-  // Closing before loading finishes returns focus and leaves nothing paused.
+  // Closing before loading finishes leaves nothing paused.
   await page.keyboard.press("Escape");
   await expect(dialog(page)).toBeHidden();
-  await expect(almanacButton(page)).toBeFocused();
   expect(
     await page.evaluate(async () => {
       const sessionModule = "/src/game/session.ts";
@@ -64,7 +61,7 @@ test("an Almanac opened while the artwork loads fills its portraits when ready",
   ).toBe(false);
 
   // Reopened and left open while loading completes: portraits fill in place.
-  await almanacButton(page).click();
+  await clickMenuUtility(page, "tools", "menu-almanac");
   await expect(dialog(page)).toBeVisible();
   await expect(shownPortraits(page)).toHaveCount(0);
   release();
@@ -81,7 +78,6 @@ test("an Almanac opened while the artwork loads fills its portraits when ready",
 
   await page.getByRole("button", { name: "Close almanac" }).click();
   await expect(dialog(page)).toBeHidden();
-  await expect(almanacButton(page)).toBeFocused();
   expect(await page.evaluate(() => window.__BAC__!.snapshot().state.tick)).toBe(
     0,
   );

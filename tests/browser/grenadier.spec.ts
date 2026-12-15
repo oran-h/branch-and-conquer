@@ -1,5 +1,4 @@
 import { expect, test, type Page } from "@playwright/test";
-import { mkdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import type { Point } from "../../packages/shared/src";
 import { exploreBattlefield } from "./fog";
@@ -226,9 +225,8 @@ test("produces a Grenadier, orders a native attack in a controlled duel and capt
   expect(blast.x).toBeLessThan(game.x + game.width);
   expect(blast.y).toBeGreaterThan(game.y);
   expect(blast.y).toBeLessThan(game.y + game.height);
-  await mkdir("output/playwright", { recursive: true });
   await page.screenshot({
-    path: `output/playwright/grenadier-blast-${testInfo.project.name}.png`,
+    path: testInfo.outputPath(`grenadier-blast-${testInfo.project.name}.png`),
   });
   expect(errors).toEqual([]);
 });

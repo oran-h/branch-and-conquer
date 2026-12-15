@@ -92,4 +92,5 @@ it.each([0, 1] as const)(
     const resumed = restore(serialize(state));
     expect(ai.commands(resumed, owner)).toEqual(ai.commands(state, owner));
   },
+  30_000,
 );

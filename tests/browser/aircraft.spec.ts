@@ -1,5 +1,4 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
-import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { altitudeOf } from "../../apps/web/src/art/presentation";
 import type { view as View } from "../../apps/web/src/game/session";
@@ -77,7 +76,6 @@ async function evidence(
   name: string,
   around: ScreenPoint,
 ) {
-  await mkdir("output/playwright", { recursive: true });
   // Keep the pause banner out of the captured pictures.
   await page.addStyleTag({ content: "#paused-banner{visibility:hidden}" });
   const size = page.viewportSize()!;
@@ -86,7 +84,7 @@ async function evidence(
   const x = Math.max(0, Math.min(size.width - width, around.x - width / 2));
   const y = Math.max(0, Math.min(size.height - height, around.y - height / 2));
   await page.screenshot({
-    path: `output/playwright/aircraft-${name}-${testInfo.project.name}.png`,
+    path: testInfo.outputPath(`aircraft-${name}-${testInfo.project.name}.png`),
     clip: { x, y, width, height },
   });
 }

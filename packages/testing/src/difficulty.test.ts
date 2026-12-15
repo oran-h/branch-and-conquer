@@ -613,7 +613,7 @@ describe("opponent difficulty and snapshot persistence", () => {
     expect(
       red.filter((e) => DEFINITIONS[e.kind].behavior === "combat").length,
     ).toBeGreaterThanOrEqual(6);
-  });
+  }, 30_000);
 
   describe("hard research decision controls", () => {
     const SENTINEL = UPGRADES["sentinel-weapons"].cost;

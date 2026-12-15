@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import {
   closeAdvancedSetup,
   openAdvancedSetup,
+  openResultDetails,
   selectBattlefield,
   startMode,
 } from "./menu-helpers";
@@ -121,6 +122,7 @@ test("native Economy selection, symmetric deployment, restart and result replay"
     window.__BAC__!.advance(1);
   });
   await expect(page.locator("#result-screen")).toBeVisible();
+  await openResultDetails(page);
   await expect(page.locator("#result-bests-title")).toHaveText(
     "Personal bests · Economy",
   );

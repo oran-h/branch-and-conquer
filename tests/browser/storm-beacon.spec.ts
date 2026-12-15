@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openMoreOrders } from "./menu-helpers";
 import { siteCheck } from "../../packages/simulation/src/index";
 import type { GameState } from "../../packages/shared/src/index";
 
@@ -141,6 +142,7 @@ test("builds a Storm Beacon, shows both players its clock and calls a storm", as
     beaconId,
   );
   await page.mouse.click(beacon.x, beacon.y);
+  await openMoreOrders(page);
   const callStorm = page.getByRole("button", { name: /Call storm/ });
   await expect(callStorm).toBeEnabled();
   await callStorm.click();

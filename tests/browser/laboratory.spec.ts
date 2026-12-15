@@ -46,7 +46,7 @@ test("the combat laboratory builds two squads, plays the fight and reruns it ide
     "2/8 units · 450 credits",
   );
   await page.screenshot({
-    path: `output/playwright/laboratory-picker-${info.project.name}.png`,
+    path: info.outputPath(`laboratory-picker-${info.project.name}.png`),
   });
 
   await page.locator("#laboratory-fight").click();
@@ -56,7 +56,7 @@ test("the combat laboratory builds two squads, plays the fight and reruns it ide
   expect(start.mode).toBe("laboratory");
   expect(start.laboratory!.setup.squads[0]).toEqual(["tank", "grenadier"]);
   await page.screenshot({
-    path: `output/playwright/laboratory-fight-${info.project.name}.png`,
+    path: info.outputPath(`laboratory-fight-${info.project.name}.png`),
   });
 
   const headless = createLaboratory(start.laboratory!.setup);
@@ -70,7 +70,7 @@ test("the combat laboratory builds two squads, plays the fight and reruns it ide
   await expect(page.locator("#result-description")).toContainText("#343");
   await expect(page.locator("#result-bests")).toBeHidden();
   await page.screenshot({
-    path: `output/playwright/laboratory-result-${info.project.name}.png`,
+    path: info.outputPath(`laboratory-result-${info.project.name}.png`),
   });
 
   await page.getByRole("button", { name: "Rerun" }).click();

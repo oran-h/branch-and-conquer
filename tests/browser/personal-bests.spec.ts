@@ -1,4 +1,5 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { openResultDetails } from "./menu-helpers";
 
 const KEY = "bac-records";
 
@@ -225,6 +226,7 @@ test("the result screen still works when storage refuses records", async ({
   });
   await open(page);
   await defeat(page);
+  await openResultDetails(page);
   await expect(page.locator("#result-bests-unavailable")).toBeVisible();
   await expect(page.locator("#result-record")).toBeHidden();
   await expect(page.locator("#clear-records")).toBeHidden();

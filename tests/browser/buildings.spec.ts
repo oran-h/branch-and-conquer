@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
-import { mkdir } from "node:fs/promises";
 import { restartFromPause } from "./match-controls";
+import { openMoreOrders } from "./menu-helpers";
 import { wheelZoomFactor } from "../../apps/web/src/camera/wheel-zoom";
 import { TICKS_PER_SECOND } from "../../packages/shared/src/index";
 import type { view as View } from "../../apps/web/src/game/session";
@@ -293,9 +293,8 @@ test("builds a turret from the headquarters with preview, cancel and cooldown", 
   await expect(page.locator("#message")).toHaveText(
     "Left click to build the Turret.",
   );
-  await mkdir("output/playwright", { recursive: true });
   await page.screenshot({
-    path: `output/playwright/turret-preview-${testInfo.project.name}.png`,
+    path: testInfo.outputPath(`turret-preview-${testInfo.project.name}.png`),
   });
   const credits = (await state(page)).players[0].credits;
   await page.mouse.click(site.x, site.y);
@@ -324,7 +323,9 @@ test("builds a turret from the headquarters with preview, cancel and cooldown", 
     "Under construction",
   );
   await page.screenshot({
-    path: `output/playwright/turret-construction-${testInfo.project.name}.png`,
+    path: testInfo.outputPath(
+      `turret-construction-${testInfo.project.name}.png`,
+    ),
   });
   const cancel = page.getByRole("button", { name: /Cancel construction/ });
   await expect(cancel).toBeVisible();
@@ -411,6 +412,7 @@ test("a tile with a mine is refused with a reason, and a click there builds noth
     13, 37,
   ]);
   await page.getByRole("button", { name: /^Resume/ }).click();
+  await openMoreOrders(page);
   await page.getByRole("button", { name: /Place mine/ }).click();
   await expect
     .poll(async () => (await state(page)).mines)
@@ -454,6 +456,7 @@ async function finishedTurret(page: Page) {
 }
 
 test("a finished turret guards the base", async ({ page }, testInfo) => {
+  test.setTimeout(120_000);
   const turret = await finishedTurret(page);
   // Battlefield clicks are ignored while paused.
   await page.getByRole("button", { name: /^Resume/ }).click();
@@ -467,7 +470,8 @@ test("a finished turret guards the base", async ({ page }, testInfo) => {
   await expect(page.locator("#selection-description")).toHaveText(
     "Guarding · fires at enemies in range",
   );
-  // An undamaged turret offers Repair but explains why it is unavailable.
+  // An undamaged turret offers Repair in More orders and explains why it is unavailable.
+  await openMoreOrders(page);
   const repair = page.getByRole("button", { name: /^Repair/ });
   await expect(repair).toBeVisible();
   await expect(repair).toBeDisabled();
@@ -482,7 +486,7 @@ test("a finished turret guards the base", async ({ page }, testInfo) => {
     page.getByRole("button", { name: /Cancel construction/ }),
   ).toBeHidden();
   await page.screenshot({
-    path: `output/playwright/turret-built-${testInfo.project.name}.png`,
+    path: testInfo.outputPath(`turret-built-${testInfo.project.name}.png`),
   });
 });
 

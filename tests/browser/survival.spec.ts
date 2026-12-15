@@ -35,7 +35,7 @@ test("Survival starts from the main menu, counts down the waves and ends on the 
     start.entities.filter((e) => e.owner === 1).map((e) => e.kind),
   ).toEqual(["headquarters"]);
   await page.screenshot({
-    path: `output/playwright/survival-hud-${info.project.name}.png`,
+    path: info.outputPath(`survival-hud-${info.project.name}.png`),
     clip: { x: 0, y: 0, width: page.viewportSize()!.width, height: 80 },
   });
 

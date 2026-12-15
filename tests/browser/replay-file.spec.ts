@@ -93,7 +93,9 @@ test("a finished Live Sight match downloads as a replay file that opens after a 
   await page.reload();
   await page.waitForFunction(() => !!window.__BAC__);
   await expect(page.locator("#recover-match")).toBeEnabled();
-  const openButton = page.getByRole("button", { name: "Open replay file" });
+  await page.locator("#menu-tools-toggle").click();
+  await expect(page.locator("#menu-tools-menu")).toBeVisible();
+  const openButton = page.locator("#open-replay-file");
   await expect(openButton).toBeEnabled();
   await page.screenshot({
     path: info.outputPath("main-menu-open-replay.png"),

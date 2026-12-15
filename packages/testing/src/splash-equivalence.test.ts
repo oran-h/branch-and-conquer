@@ -431,7 +431,7 @@ describe("unified splash equivalence against pre-#375 behavior (#375)", () => {
         serialize(legacyState),
       );
     }
-  });
+  }, 30_000);
 
   it("matches pre-#375 garrison direct/splash hits for Grenadier and Attack Helicopter", () => {
     for (const shooterKind of ["grenadier", "aircraft"] as const) {

@@ -1,4 +1,3 @@
-import { mkdir } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { exploreBattlefield } from "./fog";
 
@@ -102,9 +101,8 @@ test("researches Sentinel Weapons from headquarters alongside production and upg
     "title",
     "Research is already underway.",
   );
-  await mkdir("output/playwright", { recursive: true });
   await page.screenshot({
-    path: `output/playwright/research-underway-${testInfo.project.name}.png`,
+    path: testInfo.outputPath(`research-underway-${testInfo.project.name}.png`),
   });
 
   // Production stays available while research runs.
@@ -155,7 +153,7 @@ test("researches Sentinel Weapons from headquarters alongside production and upg
   expect(done.players[0].upgrades).toEqual({ "sentinel-weapons": readyTick });
   expect(done.players[1].upgrades).toEqual({});
   await page.screenshot({
-    path: `output/playwright/research-complete-${testInfo.project.name}.png`,
+    path: testInfo.outputPath(`research-complete-${testInfo.project.name}.png`),
   });
 
   // Existing and newly trained Sentinels now show the upgraded damage.
@@ -177,7 +175,7 @@ test("researches Sentinel Weapons from headquarters alongside production and upg
   }
   await page.getByRole("button", { name: /^Pause/ }).click();
   await page.screenshot({
-    path: `output/playwright/research-damage-${testInfo.project.name}.png`,
+    path: testInfo.outputPath(`research-damage-${testInfo.project.name}.png`),
   });
 
   // Stage an observed enemy so this checks damage visibility, independent of scouting.

@@ -1,5 +1,6 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { openGame, TWO_RESTART_BUDGET, ui } from "./keyboard-match";
+import { clickMenuUtility } from "./menu-helpers";
 
 /** A new match starts with the command panel and its lists at the top (#706). */
 
@@ -132,7 +133,7 @@ test.describe("other behaviour", () => {
   }, info) => {
     const errors = await scrolledMatch(page, info);
     await leaveForMenu(page);
-    await page.getByRole("button", { name: "Learn to play" }).click();
+    await clickMenuUtility(page, "help", "start-tutorial");
     await expect(page.getByRole("region", { name: "Tutorial" })).toContainText(
       "STEP 1 OF",
       { timeout: 30000 },

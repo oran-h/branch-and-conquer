@@ -50,3 +50,22 @@ export async function startMode(
   await page.locator(`#mode-${mode}`).click();
   await page.locator("#start").click();
 }
+
+/** Opens the secondary More orders tray when it is currently closed (#939). */
+export async function openMoreOrders(page: Page): Promise<void> {
+  const panel = page.locator("#more-orders-panel");
+  if (await panel.isVisible()) return;
+  const toggle = page.locator("#more-orders-toggle");
+  await expect(toggle).toBeVisible();
+  await toggle.click();
+  await expect(panel).toBeVisible();
+}
+
+/** Expands the post-match details disclosure on the result screen when collapsed. */
+export async function openResultDetails(page: Page): Promise<void> {
+  const details = page.locator("#result-details");
+  await expect(details).toBeVisible();
+  if ((await details.getAttribute("open")) === null) {
+    await details.locator("> summary").click();
+  }
+}

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { mkdir } from "node:fs/promises";
+import { openMoreOrders } from "./menu-helpers";
 
 /** Screen position of a tile centre, derived from two known entity positions. */
 async function tilePoint(page: Page, tileX: number, tileY: number) {
@@ -119,6 +119,7 @@ test("A: selling a stopped, loaded Harvester shows the lost cargo and refunds ex
   expect(cargo).toBeGreaterThan(0);
   expect(cargo).toBeLessThan(100);
 
+  await openMoreOrders(page);
   await expect(sell).toBeVisible();
   await expect(sell).toBeEnabled();
   await expect(page.locator("#sell-label")).toHaveText("Sell Harvester");
@@ -149,11 +150,10 @@ test("A: selling a stopped, loaded Harvester shows the lost cargo and refunds ex
   expect(box.x).toBeGreaterThanOrEqual(panel.x);
   expect(box.x + box.width).toBeLessThanOrEqual(panel.x + panel.width + 0.5);
   expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
-  await mkdir("output/playwright", { recursive: true });
   // The command panel alone: a full-page software-WebGL capture was the
   // slowest step of this scenario.
   await page.locator(".sidebar").screenshot({
-    path: `output/playwright/sell-harvester-${testInfo.project.name}.png`,
+    path: testInfo.outputPath(`sell-harvester-${testInfo.project.name}.png`),
   });
 
   // Paused, the button stays visible but cannot be used: it keeps its label,
@@ -283,7 +283,7 @@ test("B: only the Sentinels near the base are sold; a far one alone explains why
   await expect(page.locator("#sell-reason")).toBeHidden();
   expect(await sellBackground(page)).toBe(enabledBackground);
   await page.screenshot({
-    path: `output/playwright/sell-partial-${testInfo.project.name}.png`,
+    path: testInfo.outputPath(`sell-partial-${testInfo.project.name}.png`),
   });
   const before = await state(page);
   // Two units take a second click (#776).
