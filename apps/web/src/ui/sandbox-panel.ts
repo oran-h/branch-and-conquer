@@ -15,6 +15,7 @@ import { $ } from "./dom";
 const OPPONENT_LABELS: Record<SandboxOpponentSetting, string> = {
   off: "Off",
   passive: "Passive",
+  easy: "Easy",
   normal: "Normal",
   hard: "Hard",
 };
@@ -23,6 +24,7 @@ const OPPONENT_TITLES: Record<SandboxOpponentSetting, string> = {
   off: "Red does nothing; red units you place hold position.",
   passive:
     "Red's units defend in place: they fire at enemies in range but never move.",
+  easy: "The relaxed Easy opponent plans from the current state.",
   normal: "The ordinary Normal opponent plans from the current state.",
   hard: "The ordinary Hard opponent plans from the current state.",
 };

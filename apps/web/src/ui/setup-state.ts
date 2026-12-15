@@ -154,6 +154,7 @@ export class GameSetupState {
       return {
         off: "No red base · Red units you place hold position.",
         passive: "Red's base and units defend in place, never move.",
+        easy: "The relaxed Easy opponent · change it any time in the match.",
         normal:
           "The ordinary Normal opponent · change it any time in the match.",
         hard: "The ordinary Hard opponent · change it any time in the match.",
@@ -163,10 +164,14 @@ export class GameSetupState {
       return "Fixed 3-wave schedule — difficulty applies to Skirmish and Naval Warfare.";
     }
     if (this.mode === "naval") {
+      if (this.difficulty === "easy")
+        return "Relaxed naval pace · 1 Harvester and smaller 4-ship fleets.";
       return this.difficulty === "hard"
         ? "2× faster AI · 3 Harvesters and larger 8-ship Gunboat fleets."
         : "Balanced naval pace · 2 Harvesters and 6-ship Gunboat fleets.";
     }
+    if (this.difficulty === "easy")
+      return "Relaxed pace · 1 Harvester, slower decisions, and gentler ground waves.";
     return this.difficulty === "hard"
       ? "2× faster AI · Medics, Artillery, towers, mines, and economy raids."
       : "Balanced pace · standard economy and periodic ground assaults.";
@@ -187,9 +192,11 @@ export class GameSetupState {
         ? `Opponent ${this.sandboxOpponent.charAt(0).toUpperCase()}${this.sandboxOpponent.slice(1)}`
         : this.mode === "survival"
           ? "3 Waves"
-          : this.difficulty === "hard"
-            ? "Hard"
-            : "Normal";
+          : this.difficulty === "easy"
+            ? "Easy"
+            : this.difficulty === "hard"
+              ? "Hard"
+              : "Normal";
     return `${modeLabel} · ${mapLabel} · ${diffLabel}`;
   }
 }
