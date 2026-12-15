@@ -4,7 +4,10 @@ import { pathToFileURL } from "node:url";
 
 const UI_PATH_PREFIXES = [
   "apps/web/",
-  "packages/",
+  "packages/shared/",
+  "packages/content/",
+  "packages/simulation/",
+  "packages/computer-ai/",
   "tests/browser/",
   "tools/art-registry/",
   "tools/render-studio/",

@@ -11,6 +11,10 @@ test("detects UI and gameplay paths while skipping docs and CI-only changes", ()
   assert.equal(isUiRelevantPath("docs/merge-lane.md"), false);
   assert.equal(isUiRelevantPath("scripts/ci/merge-lane.mjs"), false);
   assert.equal(isUiRelevantPath(".github/workflows/ci.yml"), false);
+  assert.equal(
+    isUiRelevantPath("packages/testing/src/mirror-symmetry.test.ts"),
+    false,
+  );
 
   assert.equal(
     hasUiRelevantChanges(["docs/release-process.md", "scripts/ci/freeze.mjs"]),
