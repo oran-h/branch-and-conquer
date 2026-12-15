@@ -17,6 +17,7 @@ test("shows Flak Truck in Vehicles & Siege, labels Almanac Targets accurately, a
   await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
 
   // 1. Almanac: Flak Truck reads "Air only", Sentinel/Tank/Medic read "Ground only", Turret reads "Ground and air".
+  await page.locator("#menu-tools-toggle").click();
   await page.locator("#menu-almanac").click();
   const almanac = page.locator("#almanac-dialog");
   await expect(almanac).toBeVisible();
@@ -31,6 +32,7 @@ test("shows Flak Truck in Vehicles & Siege, labels Almanac Targets accurately, a
   await expect(almanac).toBeHidden();
 
   // 2. Field manual lists Flak Truck.
+  await page.locator("#menu-help-toggle").click();
   await page.locator("#menu-help").click();
   const manual = page.locator("#help-dialog");
   await expect(manual).toBeVisible();
@@ -79,12 +81,12 @@ test("shows Flak Truck in Vehicles & Siege, labels Almanac Targets accurately, a
       x: 14500,
       y: 34500,
     });
-    enemyTank.nextAttack = 1_000_000;
+    enemyTank.weapon!.nextAttack = 1_000_000;
     const enemyPlane = spawnEntity(view.state, "aircraft", 1, {
       x: 14500,
       y: 37500,
     });
-    enemyPlane.nextAttack = 1_000_000;
+    enemyPlane.weapon!.nextAttack = 1_000_000;
     revealVision(view.state);
     const sentinel = view.state.entities.find(
       (e) => e.owner === 0 && e.kind === "soldier",

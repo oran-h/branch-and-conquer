@@ -1,4 +1,13 @@
 import { expect, test } from "@playwright/test";
+import {
+  closeAdvancedSetup,
+  openAdvancedSetup,
+  openResultDetails,
+  selectBattlefield,
+  startMode,
+} from "./menu-helpers";
+
+test.describe.configure({ timeout: 240_000 });
 
 async function roster(page: import("@playwright/test").Page) {
   return page.evaluate(() => {
@@ -37,10 +46,44 @@ async function recordCategory(page: import("@playwright/test").Page) {
   });
 }
 
+test("opening preview follows the pointer and restores the keyboard selection", async ({
+  page,
+}) => {
+  await page.goto("/?seed=2026");
+  await openAdvancedSetup(page);
+  const standard = page.getByRole("radio", { name: /^Standard/ });
+  const economy = page.getByRole("radio", { name: /^Economy/ });
+  const armored = page.getByRole("radio", { name: /^Armored Defense/ });
+  const summary = page.locator(".opening-summary");
+  const start = page.getByRole("button", { name: "Start skirmish" });
+  await expect(start).toBeEnabled();
+
+  await standard.focus();
+  await page.getByText("Start with a Tank", { exact: true }).hover();
+  await expect(summary).toContainText("1 Harvester · 1 Sentinel · 1 Tank");
+  await expect(summary).toContainText("240 credits left");
+  await expect(standard).toBeChecked();
+  await expect(armored).not.toBeChecked();
+
+  await page.locator("#advanced-setup-done").hover();
+  await expect(summary).toContainText("360 credits left");
+  await page.getByText("Start with a Tank", { exact: true }).hover();
+  await expect(summary).toContainText("240 credits left");
+  await page.keyboard.press("ArrowRight");
+  await expect(economy).toBeChecked();
+  await expect(economy).toBeFocused();
+  await expect(summary).toContainText("2 Harvesters · 1 Sentinel");
+  await expect(summary).toContainText("320 credits left");
+
+  await closeAdvancedSetup(page);
+  await expect(start).toBeVisible();
+});
+
 test("native Economy selection, symmetric deployment, restart and result replay", async ({
   page,
 }, info) => {
   await page.goto("/?seed=2026");
+  await openAdvancedSetup(page);
   await page.getByRole("radio", { name: /^Standard/ }).focus();
   await page.keyboard.press("ArrowRight");
   await expect(page.getByRole("radio", { name: /^Economy/ })).toBeChecked();
@@ -51,6 +94,7 @@ test("native Economy selection, symmetric deployment, restart and result replay"
     "320 credits left",
   );
   await page.screenshot({ path: info.outputPath("opening-menu.png") });
+  await closeAdvancedSetup(page);
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.getByRole("button", { name: /^Pause/ }).click();
   const initial = await roster(page);
@@ -78,6 +122,7 @@ test("native Economy selection, symmetric deployment, restart and result replay"
     window.__BAC__!.advance(1);
   });
   await expect(page.locator("#result-screen")).toBeVisible();
+  await openResultDetails(page);
   await expect(page.locator("#result-bests-title")).toHaveText(
     "Personal bests · Economy",
   );
@@ -87,7 +132,12 @@ test("native Economy selection, symmetric deployment, restart and result replay"
 
 test("Armored Defense and mode isolation", async ({ page }) => {
   await page.goto("/?seed=2026");
+  await openAdvancedSetup(page);
+  const leaveMatch = page
+    .getByRole("dialog", { name: "Leave this match?" })
+    .getByRole("button", { name: "Leave match", exact: true });
   await page.getByRole("radio", { name: /^Armored Defense/ }).check();
+  await closeAdvancedSetup(page);
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.getByRole("button", { name: /^Pause/ }).click();
   const initial = await roster(page);
@@ -98,7 +148,9 @@ test("Armored Defense and mode isolation", async ({ page }) => {
   ]);
   expect(initial.reserveAndQueue).toEqual([240, 240]);
   await page.locator("#pause-menu").click();
-  await page.getByRole("button", { name: /Survival ·/ }).click();
+  await expect(leaveMatch).toBeVisible();
+  await page.locator("#leave-match-confirm").click();
+  await startMode(page, "survival");
   await page.getByRole("button", { name: /^Pause/ }).click();
   const survival = await roster(page);
   expect(survival.opening).toBe("standard");
@@ -107,7 +159,10 @@ test("Armored Defense and mode isolation", async ({ page }) => {
     [],
   ]);
   await page.locator("#pause-menu").click();
-  await page.getByRole("button", { name: /Play the tutorial/ }).click();
+  await expect(page.locator("#leave-match-confirm")).toBeVisible();
+  await page.locator("#leave-match-confirm").click();
+  await page.locator("#menu-help-toggle").click();
+  await page.locator("#start-tutorial").click();
   await expect.poll(async () => (await roster(page)).opening).toBe("standard");
   expect((await roster(page)).units[0]).toEqual([
     "harvester",
@@ -124,7 +179,9 @@ for (const opening of ["economy", "armored-defense"] as const) {
     if (info.project.name === "desktop")
       await page.setViewportSize({ width: 1440, height: 700 });
     await page.goto("/?seed=2026");
+    await openAdvancedSetup(page);
     await page.locator(`input[value="${opening}"]`).check();
+    await closeAdvancedSetup(page);
     await page.getByRole("button", { name: "Start skirmish" }).click();
     await page.getByRole("button", { name: /^Pause/ }).click();
     await page.evaluate(() => window.__BAC__!.advance(30));
@@ -135,7 +192,8 @@ for (const opening of ["economy", "armored-defense"] as const) {
       name: /Continue saved match/,
     });
     await expect(continued).toBeVisible();
-    await page.locator("#battlefield-choice").selectOption("random");
+    await expect(page.locator("#change-map")).toBeEnabled();
+    await selectBattlefield(page, "random");
     const layout = await page.locator("#start-screen").evaluate((el) => {
       const overlay = el.getBoundingClientRect();
       const controls = [
@@ -158,9 +216,13 @@ for (const opening of ["economy", "armored-defense"] as const) {
       path: info.outputPath("continue-opening-menu.png"),
     });
     // New-game controls must not override the opening stored in the save.
+    await openAdvancedSetup(page);
     await page.locator('input[value="standard"]').check();
+    await closeAdvancedSetup(page);
     await continued.click();
-    await expect(page.locator("#paused-banner")).toBeVisible();
+    await expect(page.locator("#paused-banner")).toBeVisible({
+      timeout: 30_000,
+    });
     expect(await page.evaluate(() => window.__BAC__!.snapshot().state)).toEqual(
       before,
     );

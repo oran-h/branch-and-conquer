@@ -1,5 +1,5 @@
-import { mkdir } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
+import { exploreBattlefield } from "./fog";
 
 const READY_TITLE =
   "Sentinels and Shielded Sentinels deal +3 damage per shot (13 → 16). Researches in 30 s alongside production. Bought once; no refund.";
@@ -101,9 +101,8 @@ test("researches Sentinel Weapons from headquarters alongside production and upg
     "title",
     "Research is already underway.",
   );
-  await mkdir("output/playwright", { recursive: true });
   await page.screenshot({
-    path: `output/playwright/research-underway-${testInfo.project.name}.png`,
+    path: testInfo.outputPath(`research-underway-${testInfo.project.name}.png`),
   });
 
   // Production stays available while research runs.
@@ -154,7 +153,7 @@ test("researches Sentinel Weapons from headquarters alongside production and upg
   expect(done.players[0].upgrades).toEqual({ "sentinel-weapons": readyTick });
   expect(done.players[1].upgrades).toEqual({});
   await page.screenshot({
-    path: `output/playwright/research-complete-${testInfo.project.name}.png`,
+    path: testInfo.outputPath(`research-complete-${testInfo.project.name}.png`),
   });
 
   // Existing and newly trained Sentinels now show the upgraded damage.
@@ -176,10 +175,11 @@ test("researches Sentinel Weapons from headquarters alongside production and upg
   }
   await page.getByRole("button", { name: /^Pause/ }).click();
   await page.screenshot({
-    path: `output/playwright/research-damage-${testInfo.project.name}.png`,
+    path: testInfo.outputPath(`research-damage-${testInfo.project.name}.png`),
   });
 
-  // Damage is shown for own units only.
+  // Stage an observed enemy so this checks damage visibility, independent of scouting.
+  await exploreBattlefield(page);
   await selectIds(page, [enemySoldierId]);
   await expect(page.locator("#selection-title")).toContainText("Sentinel");
   await expect(damage).toBeHidden();

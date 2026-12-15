@@ -31,9 +31,7 @@ describe("manual Return cargo status label", () => {
     const h = spawnEntity(state, "harvester", 0, tileCenter(8, 13));
     h.order = { type: "return-cargo", depositId: null };
     h.cargo = 100;
-    expect(describeOrder(h)).toBe(
-      "Returning to headquarters · 100/100 carried",
-    );
+    expect(describeOrder(h)).toBe("Returning cargo · 100/100 carried");
   });
 
   it("shows a partly loaded Harvester's cargo and capacity", () => {
@@ -41,7 +39,7 @@ describe("manual Return cargo status label", () => {
     const h = spawnEntity(state, "harvester", 0, tileCenter(8, 13));
     h.order = { type: "return-cargo", depositId: null };
     h.cargo = 35;
-    expect(describeOrder(h)).toBe("Returning to headquarters · 35/100 carried");
+    expect(describeOrder(h)).toBe("Returning cargo · 35/100 carried");
   });
 
   it("uses the Heavy Harvester's own capacity", () => {
@@ -49,8 +47,6 @@ describe("manual Return cargo status label", () => {
     const h = spawnEntity(state, "heavy-harvester", 0, tileCenter(8, 13));
     h.order = { type: "return-cargo", depositId: null };
     h.cargo = 200;
-    expect(describeOrder(h)).toBe(
-      "Returning to headquarters · 200/300 carried",
-    );
+    expect(describeOrder(h)).toBe("Returning cargo · 200/300 carried");
   });
 });

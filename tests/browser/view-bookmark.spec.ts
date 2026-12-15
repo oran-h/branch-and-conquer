@@ -1,5 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import { restartFromPause } from "./match-controls";
+import { wheelZoomFactor } from "../../apps/web/src/camera/wheel-zoom";
+
+/** One wheel event's zoom factor (#500): `deltaY` > 0 zooms out. */
+const wheelStep = (deltaY: number) =>
+  wheelZoomFactor({ deltaX: 0, deltaY, deltaMode: 0 });
 
 const PLAYER_HQ = 1;
 const ENEMY_HQ = 6;
@@ -93,7 +98,7 @@ async function goToFight(page: Page): Promise<View> {
   await page.mouse.wheel(0, 200);
   await expect
     .poll(async () => (await currentView(page)).zoom, WAIT)
-    .toBeCloseTo(zoom * 0.9, 3);
+    .toBeCloseTo(zoom * wheelStep(200), 3);
   await drawn(page);
   const fight = await currentView(page);
   // A spot well away from both edges, so restoring it is never clamped.
@@ -200,7 +205,7 @@ test("H again at headquarters, then a pan, a zoom and a minimap move keep the bo
   await page.mouse.wheel(0, -200);
   await expect
     .poll(async () => (await currentView(page)).zoom, WAIT)
-    .toBeCloseTo(zoom * 1.1, 3);
+    .toBeCloseTo(zoom * wheelStep(-200), 3);
   await drawn(page);
   // A minimap move elsewhere keeps it too.
   const looked = await currentView(page);
@@ -279,7 +284,7 @@ test("B clamps a saved zoom that the larger window no longer allows", async ({
   let zoom = (await currentView(page)).zoom;
   for (let steps = 0; zoom > limit + 1e-3; steps++) {
     expect(steps).toBeLessThan(25);
-    const expected = Math.max(limit, zoom * 0.9);
+    const expected = Math.max(limit, zoom * wheelStep(200));
     await page.mouse.wheel(0, 200);
     await expect
       .poll(async () => (await currentView(page)).zoom, WAIT)

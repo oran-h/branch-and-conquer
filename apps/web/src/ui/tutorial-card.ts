@@ -6,14 +6,15 @@ import {
   type TutorialStep,
 } from "@bac/computer-ai";
 import { PRODUCTION_SHORTCUTS } from "../input/action-shortcuts";
-import { BATTLEFIELDS, DEFAULT_BATTLEFIELD, DEFINITIONS } from "@bac/content";
+import { DEFINITIONS } from "@bac/content";
 import { headquarters } from "@bac/simulation";
-import type { BattlefieldId, Point } from "@bac/shared";
+import type { Point } from "@bac/shared";
 import { WORLD_TO_SCREEN } from "../rendering/metrics";
 import type { BattleScene } from "../game/BattleScene";
 import { view } from "../game/session";
 import { $ } from "./dom";
 import { openPausingDialog } from "./settings-dialog";
+import { selectedMenuBattlefield } from "./main-menu";
 import { TutorialCommandCue } from "./tutorial-command-cue";
 
 interface StepText {
@@ -128,12 +129,7 @@ export class TutorialCard {
     $("tutorial-end").addEventListener("click", endTutorial);
     // A fresh skirmish on the battlefield chosen in the main menu.
     $("tutorial-skirmish").addEventListener("click", () => {
-      const choice = $<HTMLSelectElement>("battlefield-choice").value;
-      this.battle.startSkirmish(
-        Object.hasOwn(BATTLEFIELDS, choice)
-          ? (choice as BattlefieldId)
-          : DEFAULT_BATTLEFIELD,
-      );
+      this.battle.startSkirmish(selectedMenuBattlefield());
     });
     $("tutorial-continue").addEventListener("click", () => {
       this.battle.continueTutorial();

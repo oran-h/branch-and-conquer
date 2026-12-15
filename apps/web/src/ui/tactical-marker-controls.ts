@@ -1,9 +1,18 @@
-import { tacticalMarkers } from "../game/tactical-markers";
+import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
+import { jumpToPoint } from "../input/view-return";
+import {
+  MAX_TACTICAL_MARKERS,
+  tacticalMarkers,
+} from "../game/tactical-markers";
 import { view } from "../game/session";
 import { enterTargeting, registerTargeting } from "../input/targeting";
 import { $ } from "./dom";
 
-registerTargeting("tactical-marker", () => tacticalMarkers.cancelPlacement());
+registerTargeting(
+  "tactical-marker",
+  () => tacticalMarkers.cancelPlacement(),
+  () => tacticalMarkers.isPlacing,
+);
 
 export function tacticalMarkerMarkup(): string {
   return `<section id="tactical-marker-panel" class="tactical-marker-panel"
@@ -12,7 +21,7 @@ export function tacticalMarkerMarkup(): string {
       <button id="place-tactical-marker" type="button" aria-pressed="false">
         Place marker
       </button>
-      <span id="tactical-marker-count">0 / 5</span>
+      <span id="tactical-marker-count">0 / ${MAX_TACTICAL_MARKERS}</span>
     </div>
     <div id="tactical-marker-list" class="tactical-marker-list"
       role="list" aria-label="Placed markers"></div>
@@ -26,7 +35,7 @@ export class TacticalMarkerControls {
   private readonly list = $("tactical-marker-list");
   private lastRevision = -1;
 
-  constructor() {
+  constructor(camera: () => BattlefieldCamera) {
     this.placeButton.addEventListener("click", () => {
       if (!this.canEdit()) return;
 
@@ -47,7 +56,18 @@ export class TacticalMarkerControls {
     });
 
     this.list.addEventListener("click", (event) => {
-      const button = (event.target as Element).closest<HTMLButtonElement>(
+      const target = event.target as Element;
+      const jump = target.closest<HTMLButtonElement>(
+        "button[data-jump-marker-id]",
+      );
+      if (jump && view.started) {
+        const marker = tacticalMarkers.markers.find(
+          ({ id }) => id === Number(jump.dataset.jumpMarkerId),
+        );
+        if (marker) jumpToPoint(camera(), marker);
+        return;
+      }
+      const button = target.closest<HTMLButtonElement>(
         "button[data-marker-id]",
       );
       if (!button || !this.canEdit()) return;
@@ -87,7 +107,7 @@ export class TacticalMarkerControls {
     if (this.placeButton.textContent?.trim() !== label)
       this.placeButton.textContent = label;
 
-    const count = `${tacticalMarkers.markers.length} / 5`;
+    const count = `${tacticalMarkers.markers.length} / ${MAX_TACTICAL_MARKERS}`;
     if (this.count.textContent !== count) this.count.textContent = count;
 
     if (this.lastRevision === tacticalMarkers.revision) return;
@@ -95,24 +115,31 @@ export class TacticalMarkerControls {
 
     this.list.replaceChildren();
 
-    tacticalMarkers.markers.forEach((marker, index) => {
+    for (const marker of tacticalMarkers.markers) {
       const item = document.createElement("div");
       item.className = "tactical-marker-item";
       item.setAttribute("role", "listitem");
 
-      const label = document.createElement("span");
-      label.textContent = `Flag ${index + 1}`;
+      const label = document.createElement("button");
+      label.type = "button";
+      label.dataset.jumpMarkerId = String(marker.id);
+      label.className = "tactical-marker-jump";
+      label.textContent = `Flag ${marker.slot}`;
+      label.title = "Jump to this flag";
 
       const remove = document.createElement("button");
       remove.type = "button";
       remove.dataset.markerId = String(marker.id);
-      remove.setAttribute("aria-label", `Remove tactical marker ${index + 1}`);
-      remove.title = `Remove flag ${index + 1}`;
+      remove.setAttribute(
+        "aria-label",
+        `Remove tactical marker ${marker.slot}`,
+      );
+      remove.title = `Remove flag ${marker.slot}`;
       remove.textContent = "×";
       remove.disabled = !enabled;
 
       item.append(label, remove);
       this.list.append(item);
-    });
+    }
   }
 }

@@ -14,6 +14,7 @@ import {
   recoil,
 } from "../../apps/web/src/rendering/rifle-hit";
 import { exploreAll } from "../../packages/testing/src/explore";
+import { broadside } from "../../packages/testing/src/broadside";
 
 function duel(kind: EntityKind, shooters = 1, gun: EntityKind = "soldier") {
   const state = exploreAll(createGame());
@@ -22,7 +23,9 @@ function duel(kind: EntityKind, shooters = 1, gun: EntityKind = "soldier") {
     spawnEntity(state, gun, 0, tileCenter(12, 17)),
   );
   const target = spawnEntity(state, kind, 1, tileCenter(14, 17));
-  target.nextAttack = 10000;
+  // Square on its side (#633), so a Tank takes the rifle's ordinary damage.
+  broadside(target, firing[0]!);
+  target.weapon!.nextAttack = 10000;
   for (const unit of firing)
     unit.order = { type: "attack", targetId: target.id };
   return { state, firing, target };
@@ -52,7 +55,9 @@ describe("rifle impact feedback", () => {
       });
       expect(target).toMatchObject({ x, y });
       expect(hp + shield - target.health - target.shield).toBe(damage);
-      expect(firing[0]!.nextAttack).toBe(DEFINITIONS.soldier.cooldown);
+      expect(firing[0]!.weapon!.nextAttack).toBe(
+        DEFINITIONS.soldier.weapon!.cooldown,
+      );
       expect(recoil(hit, false) > 0).toBe(kind === "soldier");
       expect(recoil(hit, true)).toBe(0);
       expect(activeRifleHits(state.events, 8).size).toBe(0);
@@ -61,7 +66,7 @@ describe("rifle impact feedback", () => {
 
   it("records each shot's own shield response during a volley and renders one reaction per target", () => {
     const { state, target } = duel("shielded-sentinel", 3);
-    target.shield = 2 * DEFINITIONS.soldier.damage;
+    target.shield = 2 * DEFINITIONS.soldier.weapon!.damage;
     step(state);
     const shots = state.events.filter((e) => e.type === "shot");
     expect(shots.map((e) => e.hit?.shield)).toEqual([
@@ -69,7 +74,9 @@ describe("rifle impact feedback", () => {
       "broken",
       "none",
     ]);
-    expect(target.health).toBe(target.maxHealth - DEFINITIONS.soldier.damage);
+    expect(target.health).toBe(
+      target.maxHealth - DEFINITIONS.soldier.weapon!.damage,
+    );
     const first = activeRifleHits(shots, state.tick);
     expect(first.size).toBe(1);
     expect(first.get(target.id)).toMatchObject({

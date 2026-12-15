@@ -7,6 +7,7 @@ output/
 .env*
 !.env.example
 .DS_Store
-.wrangler/
 .playwright-cli/
 tools/render-studio/assets/
+tools/audio-preview/sfx-src/
+.vercel/

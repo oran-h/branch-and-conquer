@@ -29,7 +29,7 @@ describe("Base Blast and territory update order", () => {
           tileCenter(x, y),
         );
         attacker.order = { type: "idle" };
-        attacker.nextAttack = Number.MAX_SAFE_INTEGER;
+        attacker.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
         state.territory!.owner[index] = -1;
         state.territory!.progress[index] =
           (blastOwner === 0 ? -1 : 1) * (TERRITORY.neutralThreshold - 1);

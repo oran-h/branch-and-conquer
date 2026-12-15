@@ -10,6 +10,7 @@ import { updateTunnelPanel } from "./tunnel-panel";
 import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
 import { CameraControls } from "./camera-controls";
 import { updateEventFeed } from "./event-feed-panel";
+import { updateGarrisonPanel } from "./garrison-panel";
 export class CommandPanel {
   private readonly match = new MatchPanel();
   private readonly selection: SelectionPanel;
@@ -34,6 +35,7 @@ export class CommandPanel {
       state.entities.filter((e) => view.selected.includes(e.id)),
     );
     this.production.update(state, producer);
+    updateGarrisonPanel();
     this.controlGroups.update();
     updateTunnelPanel();
     this.cameraControls.update();

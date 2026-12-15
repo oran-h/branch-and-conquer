@@ -177,11 +177,25 @@ describe("destinations blocked by construction", () => {
       }
     },
   );
-  it("settles a mixed army along the edge of a multi-tile friendly building", () => {
+  it("settles eight mixed units along a friendly building edge", () => {
     const state = createGame();
     state.entities = state.entities.filter((e) => e.kind === "headquarters");
     const base = headquarters(state, 0)!;
-    const units = GROUND_COMBAT_KINDS.map((kind, index) =>
+    // Keep this mixed-army fixture at its original size. The per-kind cases
+    // above cover every recruit; growing this army with the catalogue turns
+    // each new unit into a different crowd-size test. Larger crowds belong
+    // to crowded-destinations.test.ts and the open #228 follow-up.
+    const kinds = [
+      "soldier",
+      "artillery",
+      "tank",
+      "shielded-sentinel",
+      "medic",
+      "rpg-soldier",
+      "grenadier",
+      "flak-truck",
+    ] as const;
+    const units = kinds.map((kind, index) =>
       spawnEntity(state, kind, 0, tileCenter(6 + index, 33)),
     );
     const destination = { x: base.x, y: base.y };

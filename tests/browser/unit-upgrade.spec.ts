@@ -1,4 +1,3 @@
-import { mkdir } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 
 async function state(page: Page) {
@@ -105,7 +104,6 @@ test("buys a damage upgrade for one Tank and one Artillery, which then deal more
   await page.goto("/");
   await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
   await page.getByRole("button", { name: "Start skirmish" }).click();
-  await mkdir("output/playwright", { recursive: true });
 
   // Build two Tanks and an Artillery through the production buttons.
   await giveCredits(page, 6000);
@@ -178,7 +176,9 @@ test("buys a damage upgrade for one Tank and one Artillery, which then deal more
   await expect(damageValue).toHaveText("60 / shot before armor");
   await page.evaluate(() => window.__BAC__!.advance(100));
   await page.screenshot({
-    path: `output/playwright/unit-upgrade-installing-${testInfo.project.name}.png`,
+    path: testInfo.outputPath(
+      `unit-upgrade-installing-${testInfo.project.name}.png`,
+    ),
   });
 
   // The panel changes on the exact tick: one tick early nothing, then +15.
@@ -194,7 +194,7 @@ test("buys a damage upgrade for one Tank and one Artillery, which then deal more
   );
   await expect(tankButton).toBeDisabled();
   await page.screenshot({
-    path: `output/playwright/unit-upgrade-done-${testInfo.project.name}.png`,
+    path: testInfo.outputPath(`unit-upgrade-done-${testInfo.project.name}.png`),
   });
 
   await resume(page);

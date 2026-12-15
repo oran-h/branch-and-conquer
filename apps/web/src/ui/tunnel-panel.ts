@@ -14,8 +14,10 @@ import {
 } from "../input/tunnels";
 import { $ } from "./dom";
 
+const TUNNEL_ART = `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M10 50V30a22 22 0 0144 0v20h-9V31a13 13 0 00-26 0v19H10z" fill="#6f7a68" stroke="#c8d4be" stroke-width="2" stroke-linejoin="round"/><path d="M22 50V32a10 10 0 0120 0v18H22z" fill="#121814"/><path d="M25 50l4-10h6l4 10" fill="none" stroke="#d8c084" stroke-width="2" stroke-dasharray="3 2"/></svg>`;
+
 export function tunnelMarkup(): string {
-  return `<button id="build-tunnel" class="build-button" type="button" aria-pressed="false" hidden><span>Build shared tunnel</span><span>${TUNNEL_TILE_COST}/block</span></button>`;
+  return `<button id="build-tunnel" class="production-button" type="button" aria-label="Build shared tunnel, ${TUNNEL_TILE_COST} credits per block" aria-pressed="false" hidden><span class="unit-symbol" aria-hidden="true">${TUNNEL_ART}</span><strong>Tunnel</strong><span class="unit-meta"><span class="unit-cost">◆ ${TUNNEL_TILE_COST}</span><span class="unit-time">/block</span></span></button>`;
 }
 
 export function bindTunnelControls(): void {
@@ -25,13 +27,7 @@ export function bindTunnelControls(): void {
 export function updateTunnelPanel(): void {
   const state = observed();
   const button = $<HTMLButtonElement>("build-tunnel");
-  button.hidden =
-    view.state.mode === "naval" ||
-    view.selected.length !== 1 ||
-    !view.state.entities.some(
-      (e) =>
-        e.id === view.selected[0] && e.owner === 0 && e.kind === "headquarters",
-    );
+  button.hidden = view.state.mode === "naval";
   const ready = tunnelReadiness(view.state, 0);
   button.disabled =
     !view.started ||
@@ -61,7 +57,8 @@ export function updateTunnelPanel(): void {
             Math.max(
               1,
               Math.floor(
-                (DEFINITIONS[kind].speed * TUNNEL_SPEED_PERCENT) / 100,
+                (DEFINITIONS[kind].movement!.speed * TUNNEL_SPEED_PERCENT) /
+                  100,
               ),
             ),
         ) +
@@ -109,7 +106,8 @@ export function updateTunnelPanel(): void {
           Math.max(
             1,
             Math.floor(
-              (DEFINITIONS[e.kind].speed * TUNNEL_SPEED_PERCENT) / 100,
+              (DEFINITIONS[e.kind].movement!.speed * TUNNEL_SPEED_PERCENT) /
+                100,
             ),
           ) /
           TICKS_PER_SECOND,

@@ -1,5 +1,5 @@
 import { polygon, type Context } from "../drawing";
-export function drawSoldier(c: Context, accent: string): void {
+export function drawSoldier(c: Context, accent: string, armed = true): void {
   c.fillStyle = "#09100e66";
   c.beginPath();
   c.ellipse(33, 40, 16, 10, 0, 0, Math.PI * 2);
@@ -65,6 +65,7 @@ export function drawSoldier(c: Context, accent: string): void {
   c.fillRect(31, 13, 8, 5);
   c.fillStyle = accent;
   c.fillRect(35, 14, 4, 3);
+  if (!armed) return;
   polygon(
     c,
     [

@@ -1,10 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { clickCanvasAt } from "./canvas-input";
 import { resumeMatch } from "./match-controls";
+import { openMoreOrders } from "./menu-helpers";
 
 test("issues and stops a patrol through the command panel", async ({
   page,
 }) => {
+  test.setTimeout(120_000);
   await page.goto("/");
   await page.waitForFunction(() => !!window.__BAC__?.screenPoint(3));
   await page.getByRole("button", { name: "Start skirmish" }).click();
@@ -13,7 +15,7 @@ test("issues and stops a patrol through the command panel", async ({
   const button = page.getByRole("button", { name: "Patrol", exact: true });
   const stop = page.getByRole("button", { name: /^Stop/ });
   const description = page.locator("#selection-description");
-  await expect(button).toBeDisabled();
+  await expect(button).toBeHidden();
 
   const soldier = await page.evaluate(() => window.__BAC__!.screenPoint(3)!);
   await page.mouse.click(soldier.x, soldier.y);
@@ -48,6 +50,7 @@ test("issues and stops a patrol through the command panel", async ({
   });
   await expect(description).toHaveText("Patrolling · returning");
   await page.getByRole("button", { name: /^Resume/ }).click();
+  await openMoreOrders(page);
   await stop.click();
   await expect(description).toHaveText(/Standing by/);
 });

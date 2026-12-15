@@ -518,3 +518,28 @@ describe("how much water a Port's ships can reach", () => {
     expect(reachableWater(state, 2, 2)).toBe(0);
   });
 });
+
+describe("visible ship launch (#364)", () => {
+  it("launches a new ship on water in front of the Port before tiles behind its sprite", () => {
+    const state = field();
+    const port = finishedPort(state);
+    const px = Math.floor(port.x / TILE);
+    const py = Math.floor(port.y / TILE);
+    // Make water available directly north (behind sprite) and south (in front).
+    state.map.terrain[(py - 1) * state.map.width + px] = 2;
+    state.map.terrain[(py + 1) * state.map.width + px] = 2;
+    expect(
+      submitCommand(state, {
+        type: "produce",
+        playerId: 0,
+        tick: state.tick,
+        headquartersId: port.id,
+        kind: "gunboat",
+      }).ok,
+    ).toBe(true);
+    for (let t = 0; t < DEFINITIONS.gunboat.buildTicks + 2; t++) step(state);
+    const boat = state.entities.find((e) => e.kind === "gunboat")!;
+    expect(boat).toBeDefined();
+    expect(Math.floor(boat.y / TILE)).toBeGreaterThan(py);
+  });
+});

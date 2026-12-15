@@ -1,0 +1,80 @@
+/* Combat laboratory squad picker (#629). Built on the shared tokens in base.css. */
+.laboratory-dialog {
+  width: min(760px, calc(100vw - 32px));
+}
+.laboratory-sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 12px 0;
+}
+.laboratory-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: var(--surface-recessed);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+.laboratory-side h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 18px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.laboratory-side-blue h3 {
+  color: #8fc4ff;
+}
+.laboratory-side-red h3 {
+  color: #ff8f7a;
+}
+dialog p.laboratory-total {
+  margin: 0;
+  color: var(--gold-cost);
+  font-variant-numeric: tabular-nums;
+}
+.laboratory-squad {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 30px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.laboratory-squad li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 2px 2px 8px;
+  font-size: 12px;
+  background: var(--surface-card);
+  border: 1px solid var(--border-panel);
+  border-radius: var(--radius-sm);
+}
+.laboratory-squad .icon-button {
+  width: 22px;
+  height: 22px;
+  font-size: 14px;
+}
+.laboratory-palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.laboratory-add .laboratory-cost {
+  margin-left: 6px;
+  color: var(--gold-cost);
+  font-variant-numeric: tabular-nums;
+}
+.laboratory-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+@media (max-width: 640px) {
+  .laboratory-sides {
+    grid-template-columns: 1fr;
+  }
+}

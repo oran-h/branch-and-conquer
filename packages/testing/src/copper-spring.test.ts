@@ -41,10 +41,14 @@ describe("Copper Spring", () => {
       )!;
       const field = map.deposits[owner]!;
       expect(distance(harvester, field)).toBe(2000);
-      expect(findPath(state, harvester, field).at(-1)).toEqual({
-        x: field.x,
-        y: field.y,
-      });
+      // The field's own tile is solid (#288): the path ends on an open tile
+      // right beside it, which is within mining reach.
+      const end = findPath(state, harvester, field).at(-1)!;
+      expect(walkable(state, end.x / TILE - 0.5, end.y / TILE - 0.5)).toBe(
+        true,
+      );
+      expect(Math.abs(end.x - field.x)).toBeLessThanOrEqual(TILE);
+      expect(Math.abs(end.y - field.y)).toBeLessThanOrEqual(TILE);
     }
     const restored = restore(serialize(state));
     expect(restored.map.id).toBe("copper-spring");

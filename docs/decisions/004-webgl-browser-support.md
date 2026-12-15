@@ -1,6 +1,6 @@
 # 004: Require WebGL for the battlefield
 
-The instructor chose WebGL-only support for the desktop game. Phaser 4 deprecates its Canvas renderer and recommends WebGL for new projects; maintaining both battlefield renderers adds divergent rendering behavior and validation work. See the [Phaser migration guidance](https://github.com/phaserjs/phaser/blob/master/changelog/v4/4.0/MIGRATION-GUIDE.md#2-canvas-renderer-deprecated).
+The maintainers chose WebGL-only support for the desktop game. Phaser 4 deprecates its Canvas renderer and recommends WebGL for new projects; maintaining both battlefield renderers adds divergent rendering behavior and validation work. See the [Phaser migration guidance](https://github.com/phaserjs/phaser/blob/master/changelog/v4/4.0/MIGRATION-GUIDE.md#2-canvas-renderer-deprecated).
 
 Startup selects Phaser.WEBGL and passes the successfully acquired context to the game. A null, rejected or already-lost context shows concise support guidance and a keyboard-accessible Retry before match controls or loops are installed. Existing runtime context-loss handling remains Phaser's responsibility.
 

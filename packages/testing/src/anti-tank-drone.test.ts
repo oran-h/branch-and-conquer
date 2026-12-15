@@ -31,7 +31,7 @@ function setup(owner: PlayerId = 0) {
     owner === 0 ? 1 : 0,
     tileCenter(20, 11),
   );
-  tank.nextAttack = 1000;
+  tank.weapon!.nextAttack = 1000;
   revealVision(state);
   return { state, drone, tank };
 }
@@ -167,7 +167,7 @@ describe("Anti-Tank Drone", () => {
     ];
     state.entities = state.entities.filter((e) => e.id !== drone.id);
     state.entities.push(drone); // Defenders act before the drone this tick.
-    tank.nextAttack = 0;
+    tank.weapon!.nextAttack = 0;
     expect(attack(state, drone, tank).ok).toBe(true);
     advance(state, 40);
     expect(tank.health).toBe(tank.maxHealth);

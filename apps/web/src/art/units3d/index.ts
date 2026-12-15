@@ -22,15 +22,27 @@ import uav0 from "./uav-0.png";
 import uav1 from "./uav-1.png";
 import troopTransport0 from "./troop-transport-0.png";
 import troopTransport1 from "./troop-transport-1.png";
+import attackDog0 from "./attack-dog-0.png";
+import attackDog1 from "./attack-dog-1.png";
+import engineer0 from "./engineer-0.png";
+import engineer1 from "./engineer-1.png";
 import tank1 from "./tank-1.png";
 import medic0 from "./medic-0.png";
 import medic1 from "./medic-1.png";
+import flameTrooper0 from "./flame-trooper-0.png";
+import flameTrooper1 from "./flame-trooper-1.png";
+import machineGunner0 from "./machine-gunner-0.png";
+import machineGunner1 from "./machine-gunner-1.png";
 import rpgSoldier0 from "./rpg-soldier-0.png";
 import rpgSoldier1 from "./rpg-soldier-1.png";
 import grenadier0 from "./grenadier-0.png";
 import grenadier1 from "./grenadier-1.png";
 import gunboat0 from "./gunboat-0.png";
 import gunboat1 from "./gunboat-1.png";
+import jetSki0 from "./jet-ski-0.png";
+import jetSki1 from "./jet-ski-1.png";
+import warship0 from "./warship-0.png";
+import warship1 from "./warship-1.png";
 import port0 from "./port-0.png";
 import port1 from "./port-1.png";
 import shieldedSentinel0 from "./shielded-sentinel-0.png";
@@ -41,6 +53,8 @@ import artillery0 from "./artillery-0.png";
 import artillery1 from "./artillery-1.png";
 import bulldozer0 from "./bulldozer-0.png";
 import bulldozer1 from "./bulldozer-1.png";
+import pontoonBridgelayer0 from "./pontoon-bridgelayer-0.png";
+import pontoonBridgelayer1 from "./pontoon-bridgelayer-1.png";
 import turret0 from "./turret-0.png";
 import turret1 from "./turret-1.png";
 import sniperTower0 from "./sniper-tower-0.png";
@@ -51,6 +65,12 @@ import ironDome0 from "./iron-dome-0.png";
 import ironDome1 from "./iron-dome-1.png";
 import refinery0 from "./refinery-0.png";
 import refinery1 from "./refinery-1.png";
+import repairDepot0 from "./repair-depot-0.png";
+import repairDepot1 from "./repair-depot-1.png";
+import observationTower0 from "./observation-tower-0.png";
+import observationTower1 from "./observation-tower-1.png";
+import crystalExtractor0 from "./crystal-extractor-0.png";
+import crystalExtractor1 from "./crystal-extractor-1.png";
 import terrain from "./terrain.png";
 import mossRocks from "./moss-rocks.png";
 import graniteRocks from "./granite-rocks.png";
@@ -90,11 +110,22 @@ interface EntitySheet {
   /** Height on screen above the position, for the health bar. */
   height: number;
   /**
+   * Where the drawn gun's muzzle is in each direction's frame, as 0..1
+   * fractions like `origin` (from the baker's output), so a shot leaves the
+   * end of the barrel. Without it a shot leaves the position.
+   */
+  muzzles?: readonly (readonly [number, number])[];
+  /**
    * True when a click anywhere on the sprite's visible pixels selects or
    * targets the entity, in addition to its hit radius around the position.
    * Used for a building or vehicle whose drawing rises far above its position.
    */
   silhouette?: boolean;
+  /**
+   * The direction frame a portrait uses when the kind has no dedicated
+   * portrait; 4 by default. A low animal reads best from a 3/4 view (#423).
+   */
+  portraitDirection?: number;
 }
 
 const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
@@ -126,6 +157,30 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
     origin: { x: 0.5, y: 0.725 },
     height: 44,
   },
+  // The Attack Dog (#423): a small animal, baked from a model built in code.
+  "attack-dog": {
+    urls: { 0: attackDog0, 1: attackDog1 },
+    frame: 96,
+    directional: true,
+    standing: false,
+    displaySize: 64,
+    origin: { x: 0.5, y: 0.615 },
+    height: 16,
+    silhouette: true,
+    portraitDirection: 1,
+  },
+  // The Engineer (#142): an unarmed figure in a team-painted vest.
+  engineer: {
+    urls: { 0: engineer0, 1: engineer1 },
+    frame: 96,
+    directional: true,
+    standing: false,
+    displaySize: 70,
+    origin: { x: 0.5, y: 0.643 },
+    height: 34,
+    silhouette: true,
+    portraitDirection: 1,
+  },
   // The Troop Transport (#392): a ground jeep, drawn like the other vehicles.
   "troop-transport": {
     urls: { 0: troopTransport0, 1: troopTransport1 },
@@ -156,6 +211,69 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
     height: 44,
     silhouette: true,
   },
+  // Baked by the render studio from the shared soldier rig (#749), so it
+  // stays upright in every direction like the other infantry. The wider view
+  // fits the flamethrower wand; `muzzles` is where its nozzle ends in each
+  // direction, so the flame starts there.
+  "flame-trooper": {
+    urls: { 0: flameTrooper0, 1: flameTrooper1 },
+    frame: 96,
+    directional: true,
+    standing: true,
+    displaySize: 95,
+    origin: { x: 0.5, y: 0.705 },
+    height: 44,
+    // A three-quarter view shows the fuel tanks beside the figure.
+    portraitDirection: 2,
+    muzzles: [
+      [0.948, 0.478],
+      [0.895, 0.59],
+      [0.781, 0.68],
+      [0.625, 0.734],
+      [0.45, 0.744],
+      [0.282, 0.708],
+      [0.147, 0.632],
+      [0.067, 0.528],
+      [0.052, 0.411],
+      [0.105, 0.298],
+      [0.219, 0.208],
+      [0.375, 0.154],
+      [0.55, 0.144],
+      [0.718, 0.18],
+      [0.853, 0.256],
+      [0.933, 0.361],
+    ],
+  },
+  // Baked by the render studio like the other infantry (#253), with a wider
+  // view for the rotary gun held at the hip; `muzzles` is where its barrel
+  // ends in each direction, so shots start there.
+  "machine-gunner": {
+    urls: { 0: machineGunner0, 1: machineGunner1 },
+    frame: 96,
+    directional: true,
+    standing: true,
+    displaySize: 99,
+    origin: { x: 0.5, y: 0.691 },
+    height: 46,
+    muzzles: [
+      [0.947, 0.547],
+      [0.892, 0.671],
+      [0.776, 0.755],
+      [0.63, 0.81],
+      [0.456, 0.821],
+      [0.293, 0.788],
+      [0.144, 0.707],
+      [0.065, 0.594],
+      [0.063, 0.514],
+      [0.108, 0.408],
+      [0.206, 0.33],
+      [0.349, 0.23],
+      [0.525, 0.21],
+      [0.695, 0.236],
+      [0.875, 0.332],
+      [0.939, 0.435],
+    ],
+  },
   artillery: {
     urls: { 0: artillery0, 1: artillery1 },
     frame: 160,
@@ -174,6 +292,16 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
     displaySize: 138,
     origin: { x: 0.5, y: 0.588 },
     height: 40,
+    silhouette: true,
+  },
+  "pontoon-bridgelayer": {
+    urls: { 0: pontoonBridgelayer0, 1: pontoonBridgelayer1 },
+    frame: 144,
+    directional: true,
+    standing: false,
+    displaySize: 146,
+    origin: { x: 0.5, y: 0.5886 },
+    height: 42,
     silhouette: true,
   },
   // The Attack Helicopter (#328). The game lifts it to its flying height and
@@ -238,6 +366,26 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
     height: 38,
     silhouette: true,
   },
+  "jet-ski": {
+    urls: { 0: jetSki0, 1: jetSki1 },
+    frame: 112,
+    directional: true,
+    standing: false,
+    displaySize: 112,
+    origin: { x: 0.5, y: 0.6101 },
+    height: 39,
+    silhouette: true,
+  },
+  warship: {
+    urls: { 0: warship0, 1: warship1 },
+    frame: 192,
+    directional: true,
+    standing: false,
+    displaySize: 192,
+    origin: { x: 0.5, y: 0.5882 },
+    height: 61,
+    silhouette: true,
+  },
   port: {
     urls: { 0: port0, 1: port1 },
     frame: 288,
@@ -288,6 +436,28 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
     height: 56,
     silhouette: true,
   },
+  // The Observation Tower (#351): a watchtower baked from a model in code.
+  "observation-tower": {
+    urls: { 0: observationTower0, 1: observationTower1 },
+    frame: 160,
+    directional: false,
+    standing: false,
+    displaySize: 112,
+    origin: { x: 0.5, y: 0.681 },
+    height: 70,
+    silhouette: true,
+  },
+  // The Crystal Extractor (#350): a drilling rig baked from a model in code.
+  "crystal-extractor": {
+    urls: { 0: crystalExtractor0, 1: crystalExtractor1 },
+    frame: 128,
+    directional: false,
+    standing: false,
+    displaySize: 80,
+    origin: { x: 0.5, y: 0.6 },
+    height: 30,
+    silhouette: true,
+  },
   refinery: {
     urls: { 0: refinery0, 1: refinery1 },
     frame: 160,
@@ -306,6 +476,17 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
     displaySize: 158,
     origin: { x: 0.5, y: 0.587 },
     height: 46,
+    silhouette: true,
+  },
+  // A 3×3 hangar (#747); frame 0 is empty, frame 1 repairing (door down).
+  "repair-depot": {
+    urls: { 0: repairDepot0, 1: repairDepot1 },
+    frame: 352,
+    directional: false,
+    standing: false,
+    displaySize: 210,
+    origin: { x: 0.5, y: 0.6218 },
+    height: 90,
     silhouette: true,
   },
   headquarters: {
@@ -346,6 +527,23 @@ export const sheetTexture = (
 /** Frame of an entity's sheet that shows it facing a simulation angle. */
 export function sheetFrame(kind: EntityKind, facing: number): number {
   return SHEETS[kind]?.directional ? directionFrame(facing) : 0;
+}
+
+/**
+ * Screen offset at zoom 1 from an entity's position to the muzzle drawn in the
+ * frame that faces `angle`; null when its sheet records no muzzle.
+ */
+export function sheetMuzzle(
+  kind: EntityKind,
+  angle: number,
+): { x: number; y: number } | null {
+  const sheet = SHEETS[kind];
+  const tip = sheet?.muzzles?.[directionFrame(angle)];
+  if (!sheet || !tip) return null;
+  return {
+    x: (tip[0] - sheet.origin.x) * sheet.displaySize,
+    y: (tip[1] - sheet.origin.y) * sheet.displaySize,
+  };
 }
 
 export const ROCK_SHEET = {
@@ -417,6 +615,7 @@ export const DRONE_SHEET = {
 /**
  * Dedicated 128x128 24° 3/4 hero-angle PBR portraits for all units and
  * buildings (exact PR #444 PORTRAIT_KINDS order + tunnel-entrance).
+ * Rebaked atlases: portraits-0/1.png (Render Studio bake-portraits).
  */
 export const PORTRAIT_KINDS: readonly EntityKind[] = [
   "headquarters",
@@ -434,11 +633,28 @@ export const PORTRAIT_KINDS: readonly EntityKind[] = [
   "bulldozer",
   "rpg-soldier",
   "grenadier",
+  "flame-trooper",
+  "cryo-trooper",
   "port",
   "gunboat",
   "tunnel-entrance",
   "iron-dome",
   "refinery",
+  "machine-gunner",
+  "scout",
+  "attack-dog",
+  "flak-truck",
+  "uav",
+  "troop-transport",
+  "wall",
+  "storm-beacon",
+  "observation-tower",
+  "crystal-extractor",
+  "engineer",
+  "attack-jeep",
+  "jet-ski",
+  "warship",
+  "thief",
 ];
 
 export const PORTRAIT_SHEET = {
@@ -648,7 +864,7 @@ export function portraitFrame(
   const size = sheet.frame;
   return {
     image,
-    x: (sheet.directional ? 4 : 0) * size,
+    x: (sheet.directional ? (sheet.portraitDirection ?? 4) : 0) * size,
     y: 0,
     width: size,
     height: size,

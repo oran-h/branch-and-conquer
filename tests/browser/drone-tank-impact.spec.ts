@@ -31,7 +31,7 @@ test("a selected drone shows no repeating shot damage and intercepts the marked 
       y: home.y - 3000,
     });
     for (const entity of view.state.entities)
-      entity.nextAttack = view.state.tick + 5000;
+      if (entity.weapon) entity.weapon.nextAttack = view.state.tick + 5000;
     return { drone: drone.id, tank: tank.id, maxHealth: tank.maxHealth };
   }, simulation);
   await page.getByRole("button", { name: /^Resume/ }).click();

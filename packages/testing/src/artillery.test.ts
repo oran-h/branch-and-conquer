@@ -64,12 +64,12 @@ describe("Artillery", () => {
         }).ok,
       ).toBe(true);
       step(state);
-      expect(target.health).toBe(target.maxHealth - gun.damage);
+      expect(target.health).toBe(target.maxHealth - gun.weapon!.damage);
       expect(artillery).toMatchObject(position);
-      advance(state, gun.cooldown - 1);
-      expect(target.health).toBe(target.maxHealth - gun.damage);
+      advance(state, gun.weapon!.cooldown - 1);
+      expect(target.health).toBe(target.maxHealth - gun.weapon!.damage);
       step(state);
-      expect(target.health).toBe(target.maxHealth - 2 * gun.damage);
+      expect(target.health).toBe(target.maxHealth - 2 * gun.weapon!.damage);
       expect(artillery).toMatchObject(position);
     },
   );

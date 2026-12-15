@@ -22,7 +22,7 @@ it.each(["tank", "harvester", "anti-tank-drone"] as const)(
           }
         : {
             label: "Base damage per shot",
-            value: def.damage ? String(def.damage) : "No attack",
+            value: def.weapon ? String(def.weapon.damage) : "No attack",
           },
     ]);
     expect(almanacEntry(kind).headline.slice(0, stats.length)).toEqual(stats);

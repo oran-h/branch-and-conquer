@@ -29,7 +29,9 @@ import {
 } from "../../apps/web/src/rendering/wakes";
 import type { PreviousPosition } from "../../apps/web/src/rendering/sentinel-stride";
 
-vi.mock("../../apps/web/src/audio", () => ({ sound: vi.fn() }));
+vi.mock("../../apps/web/src/soundscape/event-sound", () => ({
+  playObservedEventSound: vi.fn(),
+}));
 vi.mock("../../apps/web/src/game/session", () => ({
   view: { started: true, paused: false },
 }));
@@ -59,6 +61,7 @@ function makeGraphics() {
 }
 
 beforeEach(() => {
+  vi.stubGlobal("document", { hidden: false });
   vi.stubGlobal("window", {
     matchMedia: () => ({ matches: false }),
   });

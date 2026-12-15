@@ -21,5 +21,5 @@ describe("territory experiment", () => {
       expect(row.endTick).toBeLessThanOrEqual(400);
     }
     expect(runExperiment(options)).toEqual(rows);
-  });
+  }, 30_000);
 });

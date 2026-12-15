@@ -14,11 +14,15 @@ export function fly(
   state: GameState,
   entity: Entity,
   destination: Point,
+  exact = false,
 ): boolean {
-  entity.path = [];
+  const movement = DEFINITIONS[entity.kind].movement;
+  if (!movement || !entity.movement) return false;
+  entity.movement.path = [];
   const length = distance(entity, destination);
-  if (length < ARRIVAL) return true;
-  const speed = Math.min(DEFINITIONS[entity.kind].speed, length);
+  const arrivalDistance = exact ? 1 : ARRIVAL;
+  if (length < arrivalDistance) return true;
+  const speed = Math.min(movement.speed, length);
   const x = Math.round(
     entity.x + ((destination.x - entity.x) / length) * speed,
   );
@@ -31,7 +35,7 @@ export function fly(
   );
   entity.x = Math.max(0, Math.min(state.map.width * TILE - 1, x));
   entity.y = Math.max(0, Math.min(state.map.height * TILE - 1, y));
-  return distance(entity, destination) < ARRIVAL;
+  return distance(entity, destination) < arrivalDistance;
 }
 
 /**

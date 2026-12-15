@@ -166,7 +166,12 @@ describe("harvesting and territory", () => {
       advance(hostile, 3);
       const route = (state: GameState) => {
         const unit = state.entities.find((e) => e.id === worker.id)!;
-        return { x: unit.x, y: unit.y, order: unit.order, path: unit.path };
+        return {
+          x: unit.x,
+          y: unit.y,
+          order: unit.order,
+          path: unit.movement!.path,
+        };
       };
       expect(route(hostile)).toEqual(route(neutral));
       expect(hostile.explored[owner][tileIndex(hostile, target)]).toBe(0);

@@ -18,7 +18,8 @@ test("E cancels airstrike targeting for free and enters attack-move", async ({
   await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
   const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
   await page.mouse.click(hq.x, hq.y);
-  const airstrike = page.getByRole("button", { name: /Airstrike/ });
+  await page.getByRole("button", { name: "Abilities", exact: true }).click();
+  const airstrike = page.getByRole("button", { name: /^Airstrike/ });
   await ui(airstrike).toBeEnabled();
   await airstrike.click();
   await expect(airstrike).toHaveAttribute("aria-pressed", "true");

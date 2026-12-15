@@ -1569,6 +1569,267 @@ export function buildTroopTransport() {
   return jeep;
 }
 
+/**
+ * The Observation Tower (#351): a tall, slim lattice watchtower on a
+ * concrete pad, an enclosed lookout cabin with dark windows and a lens on a
+ * mount, under a pitched roof in team paint. No guns.
+ */
+export function buildObservationTower() {
+  const paint = material("Watch_Paint", 0x4a7d9a, { roughness: 0.5 });
+  const steel = material("Watch_Steel", 0x6b7478, {
+    roughness: 0.45,
+    metalness: 0.5,
+  });
+  const dark = material("Watch_Dark", 0x2b3235, { roughness: 0.7 });
+  const concrete = material("Watch_Concrete", 0x8d8a80, { roughness: 0.9 });
+  const glass = material("Watch_Glass", 0x1b2628, {
+    roughness: 0.1,
+    metalness: 0.3,
+  });
+  const lens = material("Watch_Lens", 0xbfe7ff, {
+    roughness: 0.05,
+    emissive: 0x2a5d7a,
+  });
+  const tower = new THREE.Group();
+  const add = (mesh, x = 0, y = 0, z = 0) => {
+    mesh.position.set(x, y, z);
+    tower.add(mesh);
+    return mesh;
+  };
+  const box = (w, h, d, mat, x, y, z) =>
+    add(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat), x, y, z);
+  box(0.62, 0.05, 0.62, concrete, 0, 0.025, 0);
+  // Four splayed legs and three rings of braces.
+  for (const [sx, sz] of [
+    [-1, -1],
+    [1, -1],
+    [-1, 1],
+    [1, 1],
+  ]) {
+    const leg = box(0.035, 1.0, 0.035, steel, sx * 0.17, 0.52, sz * 0.17);
+    leg.rotation.z = sx * -0.09;
+    leg.rotation.x = sz * 0.09;
+  }
+  for (const [y, half] of [
+    [0.25, 0.21],
+    [0.55, 0.17],
+    [0.85, 0.13],
+  ])
+    for (const side of [-1, 1]) {
+      box(half * 2, 0.02, 0.02, dark, 0, y, side * half);
+      box(0.02, 0.02, half * 2, dark, side * half, y, 0);
+    }
+  // Lookout cabin with a window band and a lens facing out.
+  box(0.36, 0.2, 0.36, steel, 0, 1.12, 0);
+  box(0.37, 0.07, 0.37, glass, 0, 1.15, 0);
+  add(
+    new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.08, 14), lens),
+    0,
+    1.15,
+    0.2,
+  ).rotation.x = Math.PI / 2;
+  // Pitched roof in team paint.
+  const roof = add(
+    new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.18, 4), paint),
+    0,
+    1.31,
+    0,
+  );
+  roof.rotation.y = Math.PI / 4;
+  return tower;
+}
+/**
+ * The Crystal Extractor (#350): a squat drilling rig on a team-painted base
+ * plate, a steel housing, a lattice derrick with its drill bit down, and a
+ * hopper heaped with green crystals. About one tile wide.
+ */
+export function buildCrystalExtractor() {
+  const paint = material("Extractor_Paint", 0x4a7d9a, { roughness: 0.5 });
+  const steel = material("Extractor_Steel", 0x7d878b, {
+    roughness: 0.45,
+    metalness: 0.5,
+  });
+  const dark = material("Extractor_Dark", 0x2b3235, { roughness: 0.7 });
+  const brass = material("Extractor_Brass", 0xc9a13b, {
+    roughness: 0.35,
+    metalness: 0.7,
+  });
+  const crystal = material("Extractor_Crystal", 0x6fe3a1, {
+    roughness: 0.15,
+    emissive: 0x1f7a4a,
+  });
+  const rig = new THREE.Group();
+  const add = (mesh, x = 0, y = 0, z = 0) => {
+    mesh.position.set(x, y, z);
+    rig.add(mesh);
+    return mesh;
+  };
+  const box = (w, h, d, mat, x, y, z) =>
+    add(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat), x, y, z);
+  // Base plate in team paint, with a dark skirt.
+  box(0.9, 0.06, 0.9, dark, 0, 0.03, 0);
+  box(0.84, 0.04, 0.84, paint, 0, 0.08, 0);
+  // Housing and its roof.
+  box(0.46, 0.26, 0.4, steel, -0.1, 0.23, -0.08);
+  box(0.5, 0.04, 0.44, dark, -0.1, 0.38, -0.08);
+  // Lattice derrick: four legs and two rings, over the drill.
+  for (const [x, z] of [
+    [0.12, 0.12],
+    [0.32, 0.12],
+    [0.12, 0.32],
+    [0.32, 0.32],
+  ]) {
+    const leg = box(0.025, 0.62, 0.025, dark, x, 0.4, z);
+    leg.rotation.x = (z - 0.22) * -0.4;
+    leg.rotation.z = (x - 0.22) * 0.4;
+  }
+  for (const y of [0.35, 0.6]) box(0.22, 0.02, 0.22, dark, 0.22, y, 0.22);
+  // Drill string and bit.
+  box(0.03, 0.6, 0.03, steel, 0.22, 0.4, 0.22);
+  add(
+    new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.12, 10), brass),
+    0.22,
+    0.12,
+    0.22,
+  ).rotation.x = Math.PI;
+  // Crystal hopper beside the housing.
+  box(0.22, 0.12, 0.2, steel, -0.24, 0.16, 0.26);
+  for (const [x, z, h] of [
+    [-0.28, 0.24, 0.12],
+    [-0.2, 0.3, 0.1],
+    [-0.24, 0.2, 0.08],
+  ])
+    add(
+      new THREE.Mesh(new THREE.OctahedronGeometry(h * 0.6), crystal),
+      x,
+      0.26,
+      z,
+    );
+  return rig;
+}
+
+/**
+ * The Attack Dog (#423): a lean shepherd-like dog in mid-stride, brown with
+ * a darker saddle, and a harness in team paint. Built facing +Z like the
+ * other units, about a third of a tile long.
+ */
+export function buildAttackDog() {
+  const paint = material("Dog_Paint", 0x4a7d9a, { roughness: 0.5 });
+  const coat = material("Dog_Coat", 0x8a6a46, { roughness: 0.85 });
+  const saddle = material("Dog_Saddle", 0x3b2c20, { roughness: 0.85 });
+  const nose = material("Dog_Nose", 0x141414, { roughness: 0.4 });
+  const dog = new THREE.Group();
+  const add = (mesh, x = 0, y = 0, z = 0) => {
+    mesh.position.set(x, y, z);
+    dog.add(mesh);
+    return mesh;
+  };
+  const box = (w, h, d, mat, x, y, z) =>
+    add(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat), x, y, z);
+  // Body: chest higher than the hips, with a dark saddle on the back.
+  const body = box(0.13, 0.11, 0.36, coat, 0, 0.2, 0);
+  body.rotation.x = -0.08;
+  box(0.135, 0.03, 0.22, saddle, 0, 0.26, -0.03);
+  // Harness in team paint around the chest.
+  box(0.145, 0.12, 0.05, paint, 0, 0.205, 0.09);
+  box(0.03, 0.02, 0.2, paint, 0, 0.27, 0.0);
+  // Neck and head, held high, with a long snout and upright ears.
+  const neck = box(0.08, 0.12, 0.08, coat, 0, 0.29, 0.17);
+  neck.rotation.x = 0.5;
+  box(0.1, 0.09, 0.11, coat, 0, 0.36, 0.22);
+  box(0.06, 0.05, 0.1, coat, 0, 0.34, 0.31);
+  box(0.03, 0.025, 0.02, nose, 0, 0.355, 0.36);
+  for (const side of [-1, 1]) {
+    const ear = add(
+      new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.07, 6), saddle),
+      side * 0.035,
+      0.43,
+      0.2,
+    );
+    ear.rotation.z = side * -0.2;
+  }
+  // Legs in mid-stride.
+  for (const [x, z, swing] of [
+    [-0.045, 0.12, 0.35],
+    [0.045, 0.12, -0.25],
+    [-0.045, -0.13, -0.3],
+    [0.045, -0.13, 0.3],
+  ]) {
+    const leg = box(0.035, 0.17, 0.04, coat, x, 0.09, z);
+    leg.rotation.x = swing;
+  }
+  // Tail, raised behind.
+  const tail = box(0.025, 0.025, 0.14, saddle, 0, 0.27, -0.22);
+  tail.rotation.x = 0.6;
+  return dog;
+}
+
+/**
+ * The Engineer (#142): an unarmed figure in a team-painted work vest and
+ * hard hat, a tool bag on its back and a wrench in hand, walking. Built
+ * facing +Z like the other units, a little shorter than a Sentinel.
+ */
+export function buildEngineer() {
+  const paint = material("Engineer_Paint", 0x4a7d9a, { roughness: 0.55 });
+  const cloth = material("Engineer_Cloth", 0x5b5a4c, { roughness: 0.85 });
+  const skin = material("Engineer_Skin", 0xc8946c, { roughness: 0.7 });
+  const hat = material("Engineer_Hat", 0xe0b532, { roughness: 0.4 });
+  const leather = material("Engineer_Leather", 0x4a3424, { roughness: 0.8 });
+  const steel = material("Engineer_Steel", 0x9aa3a8, {
+    roughness: 0.35,
+    metalness: 0.7,
+  });
+  const man = new THREE.Group();
+  const add = (mesh, x = 0, y = 0, z = 0) => {
+    mesh.position.set(x, y, z);
+    man.add(mesh);
+    return mesh;
+  };
+  const box = (w, h, d, mat, x, y, z) =>
+    add(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat), x, y, z);
+  // Legs in mid-stride, boots below.
+  for (const [x, swing] of [
+    [-0.045, 0.3],
+    [0.045, -0.3],
+  ]) {
+    const leg = box(0.06, 0.24, 0.07, cloth, x, 0.14, 0);
+    leg.rotation.x = swing;
+    box(0.065, 0.04, 0.1, leather, x, 0.025, Math.sin(swing) * 0.07);
+  }
+  // Torso in a team-painted vest with a pale reflective band.
+  box(0.16, 0.2, 0.1, cloth, 0, 0.36, 0);
+  box(0.168, 0.15, 0.108, paint, 0, 0.375, 0);
+  box(0.17, 0.025, 0.11, material("Engineer_Band", 0xd8d8c8, {}), 0, 0.38, 0);
+  // Tool bag on the back.
+  box(0.12, 0.13, 0.06, leather, 0, 0.37, -0.085);
+  // Arms: one swinging, one holding a wrench forward.
+  const left = box(0.045, 0.19, 0.05, cloth, -0.105, 0.35, 0.01);
+  left.rotation.x = -0.35;
+  const right = box(0.045, 0.19, 0.05, cloth, 0.105, 0.36, 0.05);
+  right.rotation.x = 0.7;
+  const wrench = box(0.025, 0.025, 0.15, steel, 0.105, 0.3, 0.15);
+  wrench.rotation.x = 0.2;
+  box(0.05, 0.03, 0.03, steel, 0.105, 0.31, 0.225);
+  // Head under a yellow hard hat with a brim.
+  add(new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 10), skin), 0, 0.51, 0);
+  add(
+    new THREE.Mesh(
+      new THREE.SphereGeometry(0.058, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+      hat,
+    ),
+    0,
+    0.53,
+    0,
+  );
+  add(
+    new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.01, 16), hat),
+    0,
+    0.53,
+    0.01,
+  );
+  return man;
+}
+
 export const PROCEDURAL = {
   drone: buildDrone,
   artillery: buildArtillery,
@@ -1579,6 +1840,10 @@ export const PROCEDURAL = {
   "sniper-tower": buildSniperTower,
   uav: buildUav,
   "troop-transport": buildTroopTransport,
+  "observation-tower": buildObservationTower,
+  "crystal-extractor": buildCrystalExtractor,
+  "attack-dog": buildAttackDog,
+  engineer: buildEngineer,
   "pine-0": () => buildConifer(101, 1.38, 0.52),
   "pine-1": () => buildConifer(207, 1.24, 0.55),
   "pine-2": () => buildConifer(313, 1.48, 0.48),

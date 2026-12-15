@@ -10,13 +10,8 @@ export const tunnelEntranceDefinition: UnitDefinition = {
   health: 350,
   cost: 0,
   buildTicks: TUNNEL_BUILD_TICKS_PER_TILE,
-  speed: 0,
   radius: 400,
-  damage: 0,
-  range: 0,
   vision: 4000,
-  cooldown: 0,
   shield: 0,
   armor: "structure",
-  weapon: null,
 };

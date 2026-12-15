@@ -7,6 +7,7 @@ import {
   transportOf,
   unloadPassengers,
 } from "../systems/passengers";
+import { isFrozen } from "../systems/pin";
 
 type BoardCommand = Extract<GameCommand, { type: "board" }>;
 type UnloadCommand = Extract<GameCommand, { type: "unload" }>;
@@ -24,7 +25,14 @@ export function validateBoard(
   transportId: unknown,
 ): CommandResult {
   const transport = transportOf(state, owner, transportId);
-  if (!transport) return { ok: false, reason: "Select your Troop Transport." };
+  if (!transport)
+    return {
+      ok: false,
+      reason:
+        state.mode === "naval"
+          ? "Select your Gunboat."
+          : "Select your Troop Transport.",
+    };
   if (!Array.isArray(ids) || ids.length === 0 || ids.length > 200)
     return { ok: false, reason: "Select your Sentinels." };
   const seen = new Set<number>();
@@ -35,7 +43,13 @@ export function validateBoard(
     seen.add(unit.id);
   }
   if (freeSeats(transport) <= 0)
-    return { ok: false, reason: "The Troop Transport is full." };
+    return {
+      ok: false,
+      reason:
+        state.mode === "naval"
+          ? "The Gunboat is full."
+          : "The Troop Transport is full.",
+    };
   return { ok: true };
 }
 
@@ -75,6 +89,8 @@ export function validateUnload(
     if (!transport || seen.has(id))
       return { ok: false, reason: "Select your Troop Transport." };
     seen.add(id);
+    if (isFrozen(state, transport))
+      return { ok: false, reason: "The Troop Transport is frozen." };
     if (!transport.passengers?.length)
       return { ok: false, reason: "Nobody is aboard." };
     if (!canUnload(state, transport))

@@ -1,18 +1,22 @@
-import { DEFINITIONS } from "@bac/content";
+import { transportAvailableInMode } from "@bac/content";
 import type { Entity } from "@bac/shared";
 import { validateCommand } from "@bac/simulation";
 import { issue, view } from "../game/session";
 import { $ } from "./dom";
+import { orderSymbol, UNLOAD_ART } from "./order-art";
 
 /** Puts the Sentinels aboard the selected Troop Transports back on the field (#392). */
 export function unloadButton(): string {
-  return `<button id="unload" type="button" hidden disabled><span>Unload</span><span id="unload-detail"></span></button>`;
+  return `<button id="unload" class="production-button order-tile" type="button" hidden disabled>${orderSymbol(UNLOAD_ART)}<strong>Unload</strong><span class="unit-meta"><span id="unload-detail" class="unit-time"></span></span></button>`;
 }
 
 const transportIds = () =>
   view.selected.filter((id) =>
     view.state.entities.some(
-      (e) => e.id === id && e.owner === 0 && DEFINITIONS[e.kind].transport,
+      (e) =>
+        e.id === id &&
+        e.owner === 0 &&
+        transportAvailableInMode(e.kind, view.state.mode),
     ),
   );
 
@@ -26,7 +30,7 @@ export function bindUnloadButton(): void {
 export function updateUnloadButton(selected: readonly Entity[]): void {
   const button = $<HTMLButtonElement>("unload");
   const jeeps = selected.filter(
-    (e) => e.owner === 0 && DEFINITIONS[e.kind].transport,
+    (e) => e.owner === 0 && transportAvailableInMode(e.kind, view.state.mode),
   );
   button.hidden = jeeps.length === 0 || jeeps.length !== selected.length;
   if (button.hidden) return;

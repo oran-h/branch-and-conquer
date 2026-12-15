@@ -100,7 +100,7 @@ describe("land/air targeting rebalance (#429)", () => {
             spawnEntity(state, airKind, enemy, tileCenter(22, 16)),
           );
           // Silence the flyer so only the ground unit's firing is observed.
-          flyer.nextAttack = 1_000_000;
+          if (flyer.weapon) flyer.weapon.nextAttack = 1_000_000;
           const creditsBefore = state.players[owner].credits;
           const hashBefore = hashState(state);
 
@@ -139,7 +139,7 @@ describe("land/air targeting rebalance (#429)", () => {
       const raider = idle(
         spawnEntity(state, "aircraft", other(owner), tileCenter(22, 16)),
       );
-      raider.nextAttack = 1_000_000;
+      raider.weapon!.nextAttack = 1_000_000;
       advance(state, 30);
       expect(raider.health).toBe(raider.maxHealth);
       expect(sentinel.health).toBeGreaterThan(50);
@@ -180,7 +180,7 @@ describe("land/air targeting rebalance (#429)", () => {
         const ground = idle(
           spawnEntity(s, targetKind, enemy, tileCenter(23, 16)),
         );
-        ground.nextAttack = 1_000_000;
+        ground.weapon!.nextAttack = 1_000_000;
         const hashBefore = hashState(s);
         const res = attack(s, aa, ground);
         expect(res, `flak vs ${targetKind}`).toEqual({
@@ -197,19 +197,19 @@ describe("land/air targeting rebalance (#429)", () => {
   it("keeps Turret AA stats unchanged while Flak Truck outranges and out-damages Turret against Aircraft", () => {
     const turret = DEFINITIONS.turret;
     const flak = DEFINITIONS["flak-truck"];
-    expect(turret.damage).toBe(12);
-    expect(turret.cooldown).toBe(10);
-    expect(turret.range).toBe(4000);
-    expect(flak.range).toBeGreaterThan(turret.range);
-    expect(flak.damage / flak.cooldown).toBeGreaterThan(
-      turret.damage / turret.cooldown,
+    expect(turret.weapon!.damage).toBe(12);
+    expect(turret.weapon!.cooldown).toBe(10);
+    expect(turret.weapon!.range).toBe(4000);
+    expect(flak.weapon!.range).toBeGreaterThan(turret.weapon!.range);
+    expect(flak.weapon!.damage / flak.weapon!.cooldown).toBeGreaterThan(
+      turret.weapon!.damage / turret.weapon!.cooldown,
     );
 
     const timeToKill = (defenderKind: "turret" | "flak-truck") => {
       const state = emptyField();
       idle(spawnEntity(state, defenderKind, 0, tileCenter(20, 16)));
       const plane = idle(spawnEntity(state, "aircraft", 1, tileCenter(23, 16)));
-      plane.nextAttack = 1_000_000;
+      plane.weapon!.nextAttack = 1_000_000;
       for (let t = 0; t < 400; t++) {
         step(state);
         if (!state.entities.some((e) => e.id === plane.id)) return t;

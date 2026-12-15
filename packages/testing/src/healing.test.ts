@@ -149,7 +149,7 @@ describe("Medic healing", () => {
     // Both Medics fire on the same tick; the ally is healed only once.
     untilShot(state, medics[0]!);
     expect(ally.health).toBe(ally.maxHealth - 60 + HEAL.amount);
-    advance(state, 4 * DEFINITIONS.medic.cooldown);
+    advance(state, 4 * DEFINITIONS.medic.weapon!.cooldown);
     const shots = Math.floor((state.tick - 1) / HEAL.lockoutTicks);
     expect(ally.health).toBeLessThanOrEqual(
       ally.maxHealth - 60 + (shots + 1) * HEAL.amount,
@@ -183,13 +183,13 @@ describe("Medic healing", () => {
     step(state);
     expect(ally.health).toBe(ally.maxHealth - 80 + HEAL.amount);
     expect(pulses()).toBe(1);
-    advance(state, DEFINITIONS.medic.cooldown);
+    advance(state, DEFINITIONS.medic.weapon!.cooldown);
     expect(ally.health).toBe(ally.maxHealth - 80 + 2 * HEAL.amount);
-    advance(state, 10 * DEFINITIONS.medic.cooldown);
+    advance(state, 10 * DEFINITIONS.medic.weapon!.cooldown);
     expect(ally.health).toBe(ally.maxHealth);
     // Nobody needs healing any more, so no further pulses go out.
     let later = 0;
-    for (let i = 0; i < 3 * DEFINITIONS.medic.cooldown; i++) {
+    for (let i = 0; i < 3 * DEFINITIONS.medic.weapon!.cooldown; i++) {
       step(state);
       later += state.events.filter(
         (e) => e.type === "heal-pulse" && e.tick === state.tick - 1,
@@ -265,7 +265,7 @@ describe("Medic healing", () => {
     const gaps = pulses.slice(1).map((tick, i) => tick - pulses[i]!);
     expect(pulses.length).toBeGreaterThanOrEqual(4);
     expect(Math.min(...gaps)).toBeGreaterThanOrEqual(
-      DEFINITIONS.medic.cooldown,
+      DEFINITIONS.medic.weapon!.cooldown,
     );
   });
 
@@ -306,7 +306,7 @@ describe("Medic healing", () => {
     const state = emptyField();
     const first = wounded(state, "medic", 0, 10, 10, 60);
     const second = wounded(state, "medic", 0, 10, 11, 60);
-    advance(state, 4 * DEFINITIONS.medic.cooldown);
+    advance(state, 4 * DEFINITIONS.medic.weapon!.cooldown);
     // Both Medics recover, one pulse per lockout: the first Medic (lower ID)
     // acts first each time the lockout ends and heals both, so the second
     // finds nobody healable and releases no pulse of its own.

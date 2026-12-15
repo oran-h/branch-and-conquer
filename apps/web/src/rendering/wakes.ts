@@ -21,6 +21,11 @@ export const WAKE_LIFETIME = 18;
  */
 export const GUNBOAT_STERN_OFFSET_X = 1450;
 export const GUNBOAT_STERN_OFFSET_Y = 1050;
+const STERN_OFFSETS: Partial<Record<EntityKind, readonly [number, number]>> = {
+  gunboat: [GUNBOAT_STERN_OFFSET_X, GUNBOAT_STERN_OFFSET_Y],
+  "jet-ski": [1150, 770],
+  warship: [2430, 1630],
+};
 
 /** Computes the stern foam emission point in world units behind a Gunboat. */
 export function gunboatSternPoint(
@@ -113,8 +118,12 @@ export class WakeRenderer {
         const terrain = state.map.terrain[ty * state.map.width + tx];
         const heading = Math.atan2(dy, dx);
 
-        if (e.kind === "gunboat" && terrain === TERRAIN_LAKE) {
-          const stern = gunboatSternPoint(e.x, e.y, heading);
+        const sternOffset = STERN_OFFSETS[e.kind];
+        if (sternOffset && terrain === TERRAIN_LAKE) {
+          const stern = {
+            x: e.x - Math.cos(heading) * sternOffset[0],
+            y: e.y - Math.sin(heading) * sternOffset[1],
+          };
           this.wakes.push({
             kind: "water",
             x: stern.x,

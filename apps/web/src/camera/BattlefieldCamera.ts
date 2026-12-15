@@ -1,9 +1,10 @@
 import type Phaser from "phaser";
-import type { Point } from "@bac/shared";
+import { TILE, type Point } from "@bac/shared";
 import { headquarters, isUnit } from "@bac/simulation";
 import { view } from "../game/session";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "../rendering/metrics";
 import { PAN_SPEED_FACTORS, settings } from "../settings";
+import { coveredBottomOfBattlefield } from "./covered-bottom";
 import { zoomAnchorCenter } from "./zoom-anchor";
 import { restoredZoom, ViewBookmark, type CameraView } from "./view-bookmark";
 
@@ -14,6 +15,12 @@ const MIN_VISIBLE_TILES = 14;
 const MAX_ZOOM = 1.6;
 /** The closest zoom-out limit; small screens may go further to fit the whole map. */
 const MIN_ZOOM = 0.42;
+/**
+ * Phone mode zoom-out limit. Below it a unit is too small to tap with a
+ * finger. It is raised further when needed so the view never shows past the
+ * map edge. The zoom-in limit stays `MAX_ZOOM`, the closest the art is drawn.
+ */
+const PHONE_MIN_ZOOM = 0.5;
 type PanKey = "A" | "D" | "W" | "S" | "LEFT" | "RIGHT" | "UP" | "DOWN";
 const ARROW_KEYS: readonly string[] = ["LEFT", "RIGHT", "UP", "DOWN"];
 
@@ -21,6 +28,12 @@ export class BattlefieldCamera {
   private lastCenter: Point | null = null;
   private fittingMap = false;
   private followedUnitId: number | null = null;
+  /**
+   * Whether the player has moved the view since the starting view was set.
+   * In Phone mode the starting view is set again whenever the layout changes
+   * (the Phone mode toggle, a rotation) until they do.
+   */
+  private viewMoved = false;
 
   private eligibleUnit() {
     if (!Array.isArray(view.selected) || view.selected.length !== 1)
@@ -51,6 +64,7 @@ export class BattlefieldCamera {
   }
 
   toggleFollow(): void {
+    this.viewMoved = true;
     if (this.followState().following) {
       this.followedUnitId = null;
       return;
@@ -98,7 +112,18 @@ export class BattlefieldCamera {
     );
   }
 
+  /** Smallest zoom at which the view still covers the map in both directions. */
+  private coverZoom(): number {
+    const map = this.mapPixels;
+    return Math.max(
+      this.camera.width / map.width,
+      this.camera.height / map.height,
+    );
+  }
+
   private minZoom(): number {
+    if (settings().phoneMode)
+      return Math.min(MAX_ZOOM, Math.max(PHONE_MIN_ZOOM, this.coverZoom()));
     return Math.min(MIN_ZOOM, this.fitZoom());
   }
 
@@ -123,6 +148,19 @@ export class BattlefieldCamera {
     this.camera.setZoom(this.readableZoom());
     this.updateBounds();
     this.focusHeadquarters();
+    // Phone mode: the headquarters in the middle of the part of the battlefield
+    // that is not under the command sheet.
+    if (settings().phoneMode) {
+      const covered = coveredBottomOfBattlefield();
+      if (covered > 0) {
+        const center = this.center();
+        this.centerWithoutCancelling({
+          x: center.x,
+          y: center.y + covered / 2 / this.camera.zoom,
+        });
+      }
+    }
+    this.viewMoved = false;
   }
 
   /** The starting view's zoom: tiles at their natural size, or enough of them across a narrow viewport. */
@@ -163,6 +201,13 @@ export class BattlefieldCamera {
       this.fitMap();
       return;
     }
+    // Phone mode, view not moved yet: frame the headquarters again for the new
+    // layout instead of keeping the old centre, which the layout change (the
+    // toggle, a rotation) may have left on fog.
+    if (settings().phoneMode && !this.viewMoved) {
+      this.reset();
+      return;
+    }
     const center = this.lastCenter ?? this.center();
     this.camera.setZoom(
       Math.max(this.minZoom(), Math.min(MAX_ZOOM, this.camera.zoom)),
@@ -173,6 +218,7 @@ export class BattlefieldCamera {
   }
 
   zoomBy(factor: number, pointer?: Point): void {
+    this.viewMoved = true;
     const camera = this.camera;
     const zoom = Math.max(
       this.minZoom(),
@@ -191,13 +237,31 @@ export class BattlefieldCamera {
     camera.setZoom(zoom);
     this.updateBounds();
     this.centerWithoutCancelling(center);
+    // Phone mode keeps the view on the map right away, rather than at the
+    // next render, so a pinch that arrives before it cannot start from a view
+    // past the edge.
+    if (settings().phoneMode) this.clampScroll();
     this.updateFollow();
+  }
+
+  private clampScroll(): void {
+    const camera = this.camera;
+    camera.scrollX = camera.clampX(camera.scrollX);
+    camera.scrollY = camera.clampY(camera.scrollY);
+  }
+
+  /** Re-applies the zoom limits and keeps the view, e.g. after Phone mode changes. */
+  applyZoomLimits(): void {
+    this.resize();
+    if (settings().phoneMode) this.clampScroll();
   }
 
   /** Whole-map overview, maintained on resize until the next manual navigation. */
   fitMap(): void {
+    this.viewMoved = true;
     this.followedUnitId = null;
     const map = this.mapPixels;
+    // Fit Map shows the whole map even below the Phone mode pinch limit.
     this.camera.setZoom(Math.min(MAX_ZOOM, this.fitZoom()));
     this.updateBounds();
     this.centerOnScreenPoint({ x: map.width / 2, y: map.height / 2 });
@@ -239,6 +303,7 @@ export class BattlefieldCamera {
   }
 
   centerOnScreenPoint(point: Point): void {
+    this.viewMoved = true;
     this.followedUnitId = null;
     this.centerWithoutCancelling(point);
   }
@@ -251,6 +316,13 @@ export class BattlefieldCamera {
   focusHeadquarters(): void {
     const hq = headquarters(view.state, 0);
     if (hq) this.centerOnWorld(hq);
+    // A combat laboratory has no headquarters: its squads face each other
+    // across the middle of the arena (#629).
+    else if (view.state.mode === "laboratory")
+      this.centerOnWorld({
+        x: (view.state.map.width * TILE) / 2,
+        y: (view.state.map.height * TILE) / 2,
+      });
   }
 
   /**
@@ -271,6 +343,17 @@ export class BattlefieldCamera {
     const before = this.currentView();
     this.centerOnWorld(point);
     return this.bookmark.recordJump(before, this.currentView());
+  }
+
+  /**
+   * Centres on an alert's position (U, #641). Consecutive alert jumps keep the
+   * view saved before the first one; see `ViewBookmark.recordAlertJump`.
+   * Returns whether a view to return to was saved or kept.
+   */
+  jumpToAlert(point: Point): boolean {
+    const before = this.currentView();
+    this.centerOnWorld(point);
+    return this.bookmark.recordAlertJump(before, this.currentView());
   }
 
   /**
@@ -297,6 +380,7 @@ export class BattlefieldCamera {
    */
   panByScreenDelta(dx: number, dy: number): void {
     if (!dx && !dy) return;
+    this.viewMoved = true;
     this.fittingMap = false;
     this.followedUnitId = null;
     const camera = this.camera;
@@ -328,6 +412,7 @@ export class BattlefieldCamera {
     const moveX = keyX !== 0 ? keyX : (edge?.x ?? 0);
     const moveY = keyY !== 0 ? keyY : (edge?.y ?? 0);
     if (!moveX && !moveY) return;
+    this.viewMoved = true;
     if (this.fittingMap) this.fittingMap = false;
     this.followedUnitId = null;
     camera.scrollX = camera.clampX(camera.scrollX + moveX * speed);

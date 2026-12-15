@@ -35,7 +35,7 @@ function holdInside(
 ) {
   unit.tunnel = { id: g.t.id, entry: 0, progress };
   Object.assign(unit, tunnelPoint(g.t.route, progress));
-  unit.nextAttack = Number.MAX_SAFE_INTEGER;
+  unit.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
 }
 
 function startBlast(g: ReturnType<typeof tunnelGame>, owner: PlayerId) {
@@ -67,14 +67,14 @@ describe("tunnels and Base Blast", () => {
           y: a.unit.y,
         });
         unit.order = { type: "idle" };
-        unit.nextAttack = Number.MAX_SAFE_INTEGER;
+        unit.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
         return unit;
       });
       const flyer = spawnEntity(g.s, "aircraft", owner, {
         x: a.unit.x,
         y: a.unit.y,
       });
-      flyer.nextAttack = Number.MAX_SAFE_INTEGER;
+      flyer.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
       const hq = startBlast(g, owner),
         initialHealth = hq.health;
       advance(g.s, BASE_BLAST_CHARGE_TICKS / 2);
@@ -129,7 +129,7 @@ describe("tunnels and Base Blast", () => {
     const g = tunnelGame(),
       a = entrant(g, 0, 0);
     const control = spawnEntity(g.s, "tank", 0, { x: a.unit.x, y: a.unit.y });
-    control.nextAttack = Number.MAX_SAFE_INTEGER;
+    control.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
     startBlast(g, 0);
     advance(g.s, BASE_BLAST_CHARGE_TICKS - 1);
     expect(submitCommand(g.s, { ...a.command, tick: g.s.tick }).ok).toBe(true);
@@ -207,7 +207,7 @@ describe("tunnels and Base Blast", () => {
       expect(submitCommand(g.s, a.command).ok).toBe(true);
       step(g.s);
       const control = spawnEntity(g.s, "tank", 1, g.t.route[0]!);
-      control.nextAttack = Number.MAX_SAFE_INTEGER;
+      control.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
       startBlast(g, 0);
       advance(g.s, REACTION_TICKS);
       const retreat = baseBlastRetreat(observe(g.s, 1), 1)!;
@@ -252,7 +252,7 @@ describe("tunnels and Base Blast", () => {
         x: hq.x - 3000,
         y: hq.y + i * 500,
       });
-      unit.nextAttack = Number.MAX_SAFE_INTEGER;
+      unit.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
     }
     const command = siegeBlast(observe(g.s, 1), 1);
     expect(command?.type).toBe("base-blast");

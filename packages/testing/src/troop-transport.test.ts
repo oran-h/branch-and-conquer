@@ -6,6 +6,7 @@ import type {
   PlayerId,
   UnitDefinition,
 } from "@bac/shared";
+import { TERRAIN_RAMP } from "@bac/shared";
 import {
   DEFINITIONS,
   POPULATION_LIMIT,
@@ -59,9 +60,10 @@ describe("the Troop Transport's definition (#392)", () => {
   it("is a fast, fragile, unarmed unit with room for four Sentinels", () => {
     expect(TRANSPORT.behavior).toBe("transport");
     expect(TRANSPORT.transport).toEqual({ capacity: 4 });
-    expect(TRANSPORT.damage).toBe(0);
-    expect(TRANSPORT.weapon).toBeNull();
-    expect(TRANSPORT.speed).toBeGreaterThan(DEFINITIONS.soldier.speed);
+    expect(TRANSPORT.weapon).toBeUndefined();
+    expect(TRANSPORT.movement!.speed).toBeGreaterThan(
+      DEFINITIONS.soldier.movement!.speed,
+    );
     expect(TRANSPORT.layer ?? "ground").toBe("ground");
     expect(() => validateDefinitions(DEFINITIONS)).not.toThrow();
   });
@@ -69,7 +71,9 @@ describe("the Troop Transport's definition (#392)", () => {
   it("rejects a transport that fights, flies, has no room, or is not one", () => {
     expect(() =>
       validateDefinitions(
-        withKind(KIND, { damage: 5, range: 3000, cooldown: 10 }),
+        withKind(KIND, {
+          weapon: { class: "rifle", damage: 5, range: 3000, cooldown: 10 },
+        }),
       ),
     ).toThrow(`Invalid ${KIND}.transport`);
     expect(() => validateDefinitions(withKind(KIND, { layer: "air" }))).toThrow(
@@ -79,9 +83,10 @@ describe("the Troop Transport's definition (#392)", () => {
       expect(() =>
         validateDefinitions(withKind(KIND, { transport: { capacity } })),
       ).toThrow(`Invalid ${KIND}.transport`);
-    expect(() =>
-      validateDefinitions(withKind("soldier", { transport: { capacity: 4 } })),
-    ).toThrow("Invalid soldier.transport");
+    for (const kind of ["soldier", "harvester"] as const)
+      expect(() =>
+        validateDefinitions(withKind(kind, { transport: { capacity: 4 } })),
+      ).toThrow(`Invalid ${kind}.transport`);
     expect(() =>
       validateDefinitions(withKind(KIND, { transport: undefined })),
     ).toThrow(`Invalid ${KIND}.transport`);
@@ -120,7 +125,7 @@ describe("a Troop Transport on the field (#392)", () => {
       hy = Math.floor(hq.y / 1000);
     const jeep = place(state, KIND, 0, hx + 4, hy);
     const enemy = place(state, "tank", 1, hx + 6, hy);
-    enemy.nextAttack = Number.MAX_SAFE_INTEGER;
+    enemy.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
     const point = tileCenter(hx + 10, hy);
     expect(
       submitCommand(state, {
@@ -283,6 +288,98 @@ describe("unloading a Troop Transport (#392)", () => {
       step(state);
     return { state, jeep, crew };
   }
+
+  /** Two potential exits in a rock enclosure: the outer tile must not be
+   * reachable by teleporting over a cliff or a blocked inner tile. */
+  function corridor(owner: PlayerId, connection: "cliff" | "wall" | "ramp") {
+    const fixture = loaded(4, owner);
+    const { state, jeep, crew } = fixture;
+    expect(jeep.passengers).toHaveLength(4);
+    Object.assign(jeep, tileCenter(19, 19));
+    const tile = (x: number, y: number) => y * state.map.width + x;
+    for (let y = 17; y <= 21; y++)
+      for (let x = 17; x <= 21; x++) {
+        state.map.terrain[tile(x, y)] = 1;
+        state.map.elevation![tile(x, y)] = 0;
+      }
+    state.map.terrain[tile(19, 19)] = 0;
+    state.map.terrain[tile(20, 19)] =
+      connection === "wall" ? 1 : connection === "ramp" ? TERRAIN_RAMP : 0;
+    state.map.terrain[tile(21, 19)] = 0;
+    if (connection !== "wall") {
+      state.map.elevation![tile(20, 19)] = 1;
+      state.map.elevation![tile(21, 19)] = 1;
+    }
+    crew[0]!.health = 50;
+    return fixture;
+  }
+
+  it.each([0, 1] as const)(
+    "refuses disconnected cliff/wall exits and accounts for trapped wreck passengers (owner %i, #735)",
+    (owner) => {
+      for (const connection of ["cliff", "wall"] as const) {
+        const { state, jeep, crew } = corridor(owner, connection);
+        const before = hashState(state);
+        expect(unload(state, owner, [jeep.id])).toEqual({
+          ok: false,
+          reason: "No free tile to unload on.",
+        });
+        expect(hashState(state)).toBe(before);
+        expect(jeep.passengers?.map((p) => p.id)).toEqual(
+          crew.map((p) => p.id),
+        );
+        const lost = state.players[owner].lost;
+        jeep.health = 0;
+        step(state);
+        expect(state.players[owner].lost - lost).toBe(5);
+        expect(
+          state.entities.some((e) => crew.some((p) => p.id === e.id)),
+        ).toBe(false);
+      }
+    },
+  );
+
+  it.each([0, 1] as const)(
+    "uses connected ramp exits in stable order, retaining partial-load identity through restore (owner %i, #735)",
+    (owner) => {
+      const { state, jeep, crew } = corridor(owner, "ramp");
+      const copy = restore(serialize(state));
+      const lost = state.players[owner].lost;
+      for (const s of [state, copy]) {
+        expect(unload(s, owner, [jeep.id])).toEqual({ ok: true });
+        step(s);
+      }
+      expect(hashState(copy)).toBe(hashState(state));
+      expect(jeep.passengers?.map((p) => p.id)).toEqual(
+        crew.slice(2).map((p) => p.id),
+      );
+      expect(
+        crew.slice(0, 2).map((p) => ({
+          id: p.id,
+          x: p.x,
+          y: p.y,
+          health: p.health,
+          owner: p.owner,
+        })),
+      ).toEqual([
+        { id: crew[0]!.id, ...tileCenter(20, 19), health: 50, owner },
+        {
+          id: crew[1]!.id,
+          ...tileCenter(21, 19),
+          health: DEFINITIONS.soldier.health,
+          owner,
+        },
+      ]);
+      expect(state.players[owner].lost).toBe(lost);
+      const restored = restore(serialize(state));
+      for (const s of [state, restored]) {
+        s.entities.find((e) => e.id === jeep.id)!.health = 0;
+        step(s);
+        expect(s.players[owner].lost - lost).toBe(3);
+      }
+      expect(hashState(restored)).toBe(hashState(state));
+    },
+  );
 
   it.each([0, 1] as const)(
     "puts every Sentinel back on free tiles around it, idle (owner %i)",
@@ -619,6 +716,39 @@ describe("a Troop Transport in a snapshot (#392)", () => {
     expect(copy.entities.find((e) => e.kind === KIND)!.passengers).toHaveLength(
       1,
     );
+  });
+
+  it("migrates a boarded Sentinel's reload before unloading it", () => {
+    const state = carrying(1);
+    const transport = state.entities.find((e) => e.kind === KIND)!;
+    const passenger = transport.passengers![0]!;
+    const reloadAt = state.tick + 28;
+    passenger.weapon!.nextAttack = reloadAt;
+    const { movement, weapon, ...rest } = passenger;
+    const legacy = {
+      ...rest,
+      ...movement,
+      nextAttack: weapon!.nextAttack,
+    };
+    const copy = restore(
+      JSON.stringify({
+        ...state,
+        entities: state.entities.map((entity) =>
+          entity === transport ? { ...entity, passengers: [legacy] } : entity,
+        ),
+      }),
+    );
+    unloadAll(copy, transport.id);
+    step(copy);
+    const unloaded = copy.entities.find(
+      (entity) => entity.id === passenger.id,
+    )!;
+    expect(unloaded.weapon?.nextAttack).toBe(reloadAt);
+    expect(unloaded.movement).toEqual({
+      path: [],
+      pathGoal: "",
+      blockedTicks: 0,
+    });
   });
 
   it("refuses a snapshot with passengers the game cannot produce", () => {

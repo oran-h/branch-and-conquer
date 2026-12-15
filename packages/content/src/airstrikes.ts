@@ -1,6 +1,8 @@
 import type { AirstrikeFlight, PlayerId } from "@bac/shared";
 
 export const AIRSTRIKE_COST = 150;
+export const SCATTERED_AIRSTRIKE_COST = 225;
+export const SCATTERED_AIRSTRIKE_SPAN = 7;
 // Balanced so one strike leaves a full Sentinel (110) below half health and a
 // wounded one dead, while a Turret (400) survives four strikes: see #201.
 export const AIRSTRIKE_DAMAGE = 80;
@@ -24,12 +26,22 @@ export function airstrikeDuration(width: number): number {
 export function airstrikeDrops(flight: AirstrikeFlight, width: number) {
   const drops = [];
   const direction = flight.owner === 0 ? 1 : -1;
-  for (const offset of [-1, 0, 1]) {
-    const tileX = flight.tileX + offset * direction;
+  const targets =
+    flight.targets ??
+    [-1, 0, 1].map((offset) => ({
+      tileX: flight.tileX + offset * direction,
+      tileY: flight.tileY,
+    }));
+  for (const { tileX, tileY } of targets) {
     if (tileX < 0 || tileX >= width) continue;
     const distance = flight.owner === 0 ? tileX : width - 1 - tileX;
     const releaseAge = (distance + 2) * TICKS_PER_COLUMN;
-    drops.push({ tileX, releaseAge, impactAge: releaseAge + FALL_TICKS });
+    drops.push({
+      tileX,
+      tileY,
+      releaseAge,
+      impactAge: releaseAge + FALL_TICKS,
+    });
   }
   return drops;
 }

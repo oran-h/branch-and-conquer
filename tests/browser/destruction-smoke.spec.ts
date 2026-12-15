@@ -149,7 +149,7 @@ test("a destroyed Tank and airstrike impacts leave smoke that outlasts their eve
      Object.assign(s.entities.find((e) => e.id === arg.tank),
        { x: arg.x, y: arg.y, health: 0 });
      Object.assign(s.entities.find((e) => e.id === arg.sentinel),
-       { x: arg.x, y: arg.y + 300, path: [], order: { type: "idle" } });`,
+       { x: arg.x, y: arg.y + 300, movement: { path: [], pathGoal: "", blockedTicks: 0 }, order: { type: "idle" } });`,
     { tank: tank.id, sentinel: sentinel.id, ...wreck },
   );
   await advance(page, 1);

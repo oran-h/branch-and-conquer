@@ -102,7 +102,7 @@ function dummy(
   y: number,
 ): Entity {
   const target = spawnEntity(state, kind, owner, tileCenter(x, y));
-  target.nextAttack = Number.MAX_SAFE_INTEGER;
+  target.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
   return target;
 }
 
@@ -119,17 +119,17 @@ function measuredShot(state: GameState, shooter: Entity): number {
   shooter.x = spot.x;
   shooter.y = spot.y;
   shooter.order = { type: "idle" };
-  shooter.nextAttack = state.tick;
+  shooter.weapon!.nextAttack = state.tick;
   const target = dummy(state, "artillery", other(shooter.owner), 22, 4);
   const others = state.entities.filter(
-    (e) => e.id !== shooter.id && e.id !== target.id,
+    (e) => e.id !== shooter.id && e.id !== target.id && e.weapon !== undefined,
   );
-  const readiness = others.map((e) => e.nextAttack);
-  for (const e of others) e.nextAttack = Number.MAX_SAFE_INTEGER;
+  const readiness = others.map((e) => e.weapon!.nextAttack);
+  for (const e of others) e.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
   const before = target.health;
   step(state);
   const dealt = before - target.health;
-  others.forEach((e, i) => (e.nextAttack = readiness[i]!));
+  others.forEach((e, i) => (e.weapon!.nextAttack = readiness[i]!));
   state.entities = state.entities.filter((e) => e.id !== target.id);
   shooter.x = home.x;
   shooter.y = home.y;
@@ -155,8 +155,8 @@ describe("unit upgrade definitions", () => {
     expect(Object.isFrozen(UNIT_UPGRADES)).toBe(true);
     for (const kind of UNIT_UPGRADE_KINDS)
       expect(Object.isFrozen(UNIT_UPGRADES[kind])).toBe(true);
-    expect(DEFINITIONS.tank.damage).toBe(60);
-    expect(DEFINITIONS.artillery.damage).toBe(100);
+    expect(DEFINITIONS.tank.weapon!.damage).toBe(60);
+    expect(DEFINITIONS.artillery.weapon!.damage).toBe(100);
   });
 
   it("maps each upgrade to exactly one kind and rejects everything else", () => {

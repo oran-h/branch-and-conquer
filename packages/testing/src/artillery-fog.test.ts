@@ -12,10 +12,13 @@ import type { Entity, GameState, PlayerId } from "@bac/shared";
 import { advance } from "./index";
 import { exploreAll } from "./explore";
 
-const gun = DEFINITIONS.artillery;
-/** One Artillery shell's damage to the target, after its armor (#146). */
+const gun = DEFINITIONS.artillery.weapon!;
+/**
+ * One Artillery shell's damage to the target, after its armor (#146) and,
+ * a direct shot, the side of the Tank it meets (#633).
+ */
 const shell = (state: GameState, from: Entity, to: Entity) =>
-  shotDamage(state, from, to);
+  shotDamage(state, from, to, true);
 
 /**
  * A Blue (or mirrored Red) Artillery 17 tiles from an enemy Tank, on a map

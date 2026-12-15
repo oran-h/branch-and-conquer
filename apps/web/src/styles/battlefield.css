@@ -1,7 +1,8 @@
 .command-layout {
   flex: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 308px;
+  /* --sidebar-width is the player's chosen panel width (#188). */
+  grid-template-columns: minmax(0, 1fr) var(--sidebar-width, 308px);
   min-height: 0;
 }
 .battlefield {
@@ -21,11 +22,18 @@
 #game.attack-cursor canvas {
   cursor: crosshair;
 }
-.map-heading {
+.battlefield-info {
   pointer-events: none;
   position: absolute;
-  left: 23px;
+  left: 22px;
   top: 24px;
+  max-width: calc(100% - 44px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+.map-heading {
   display: flex;
   gap: 10px;
   align-items: flex-start;
@@ -127,17 +135,50 @@
   gap: 3px;
 }
 .minimap-dock {
+  position: relative;
   display: flex;
   align-items: stretch;
   justify-content: space-between;
   gap: 5px;
 }
+/* Coming-wave arrow on the minimap (#811), placed by updateSurvivalHud. */
+.survival-approach {
+  position: absolute;
+  z-index: 2;
+  color: #ffd27d;
+  font-size: 12px;
+  line-height: 1;
+  pointer-events: none;
+  text-shadow: 0 1px 3px #000;
+  animation: survival-approach-pulse 0.9s ease-in-out infinite alternate;
+}
+@keyframes survival-approach-pulse {
+  from {
+    opacity: 0.5;
+  }
+  to {
+    opacity: 1;
+  }
+}
+/* The canvas keeps its drawing's proportions (#786). Its width is the smaller
+   of the dock's width and the height cap times the map's ratio (set by
+   Minimap as --minimap-ratio), plus the 2px borders, and its height follows
+   from the ratio. So every map size fills the available width or height
+   without stretching, and a capped height narrows it and centres it instead.
+   Pointer mapping measures the content box (#331), so clicks still match. */
 .minimap {
+  --minimap-max-height: 170px;
   display: block;
-  flex: 1 1 auto;
+  flex: 0 1 auto;
+  align-self: center;
   min-width: 0;
-  width: 100%;
+  width: min(
+    100%,
+    calc((var(--minimap-max-height) - 4px) * var(--minimap-ratio, 1.5) + 4px)
+  );
   height: auto;
+  max-height: var(--minimap-max-height);
+  margin-inline: auto;
   border: 2px solid #55614f;
   border-radius: 3px;
   background: #111c14;
@@ -161,6 +202,33 @@
   margin: 0 5px;
 }
 
+/*
+ * Supply, attack and Base Blast alerts overlay the battlefield's bottom-right
+ * corner, so showing one never changes the command panel's layout (#675).
+ * The stack sits above the control-group row (see control-groups.css) and
+ * lets clicks through to the battlefield, except on the attack alert's own
+ * button, which jumps to the incident (#752). Empty alerts leave the flow but
+ * stay in the accessibility tree, so their live regions keep announcing.
+ */
+.battlefield-alerts {
+  position: absolute;
+  right: 22px;
+  bottom: 64px;
+  z-index: 3;
+  max-width: calc(100% - 44px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  pointer-events: none;
+}
+.battlefield-alerts > * {
+  box-shadow: 0 2px 8px #0009;
+}
+.battlefield-alerts > :empty {
+  box-shadow: none;
+}
+
 #base-blast-alert {
   max-width: 220px;
   color: #fff4ee;
@@ -178,22 +246,34 @@
 }
 #attack-alert {
   max-width: 180px;
-  color: #ffdb9c;
-  background: #19251df2;
-  border-left: 3px solid #ffc36b;
-  padding: 4px 7px;
   font-size: 12px;
-  font-weight: 600;
   pointer-events: none;
 }
 #attack-alert:empty {
   position: absolute;
-  padding: 0;
-  border: 0;
 }
-#attack-alert[data-loss="true"] {
+/* The button is the whole visible alert, so what is seen is what is hit. */
+#attack-alert button {
+  display: block;
+  width: 100%;
+  color: #ffdb9c;
+  background: #19251df2;
+  border: 0;
+  border-left: 3px solid #ffc36b;
+  border-radius: 0;
+  padding: 4px 7px;
+  font-weight: 600;
+  text-align: left;
+  pointer-events: auto;
+}
+#attack-alert[data-loss="true"] button {
   color: #ffbeb2;
   border-color: #ff8e7a;
+}
+/* A drag or right-drag begun on the battlefield still ends on it: released
+   over a clickable alert, Phaser would drop it as released outside. */
+.battlefield[data-pressed] #attack-alert button {
+  pointer-events: none;
 }
 
 #supply-alert {

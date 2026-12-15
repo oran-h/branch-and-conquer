@@ -201,7 +201,7 @@ function passive(
   tileY: number,
 ): Entity {
   const entity = spawnEntity(state, kind, owner, tileCenter(tileX, tileY));
-  entity.nextAttack = Number.MAX_SAFE_INTEGER;
+  if (entity.weapon) entity.weapon.nextAttack = Number.MAX_SAFE_INTEGER;
   entity.order = { type: "idle" };
   return entity;
 }

@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { defineConfig } from "vite";
 import project from "../../package.json" with { type: "json" };
 
-let revision = "local";
+let revision = process.env.VERCEL_GIT_COMMIT_SHA || "local";
 try {
   revision = execFileSync("git", ["rev-parse", "HEAD"], {
     encoding: "utf8",
