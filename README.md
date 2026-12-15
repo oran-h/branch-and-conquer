@@ -4,7 +4,13 @@ Real screenshots of the deployed game, newest first. Each distinct production co
 
 [Play production](https://branch-and-conquer.vercel.app/) · [Repository](https://github.com/oran-h/branch-and-conquer)
 
-380 captured versions · Pages: **1** · [2](gallery-2.md) · [3](gallery-3.md) · [4](gallery-4.md) · [5](gallery-5.md) · [6](gallery-6.md) · [7](gallery-7.md) · [8](gallery-8.md) · [9](gallery-9.md) · [10](gallery-10.md) · [11](gallery-11.md) · [12](gallery-12.md) · [13](gallery-13.md) · [14](gallery-14.md) · [15](gallery-15.md) · [16](gallery-16.md) · [17](gallery-17.md) · [18](gallery-18.md) · [19](gallery-19.md)
+381 captured versions · Pages: **1** · [2](gallery-2.md) · [3](gallery-3.md) · [4](gallery-4.md) · [5](gallery-5.md) · [6](gallery-6.md) · [7](gallery-7.md) · [8](gallery-8.md) · [9](gallery-9.md) · [10](gallery-10.md) · [11](gallery-11.md) · [12](gallery-12.md) · [13](gallery-13.md) · [14](gallery-14.md) · [15](gallery-15.md) · [16](gallery-16.md) · [17](gallery-17.md) · [18](gallery-18.md) · [19](gallery-19.md) · [20](gallery-20.md)
+
+## 2026-12-15 · 869e596
+
+[Source revision](https://github.com/oran-h/branch-and-conquer/commit/869e59653e45d6cb8a2ed8bf625839f47e68e013) · [Deployment checks](https://github.com/oran-h/branch-and-conquer/actions/runs/49620612015) · [Capture metadata](captures/869e59653e45d6cb8a2ed8bf625839f47e68e013.json)
+
+![Production game at 869e596](images/869e59653e45d6cb8a2ed8bf625839f47e68e013.jpg)
 
 ## 2026-12-15 · efa840c
 
@@ -120,10 +126,4 @@ Real screenshots of the deployed game, newest first. Each distinct production co
 
 ![Production game at d322df0](images/d322df09873daec89bcf85a9cebbe406b9fcb424.jpg)
 
-## 2026-12-05 · 4f798c8
-
-[Source revision](https://github.com/oran-h/branch-and-conquer/commit/4f798c8c88753377719fb88450bee482c9c3da50) · [Deployment checks](https://github.com/oran-h/branch-and-conquer/actions/runs/47535241950) · [Capture metadata](captures/4f798c8c88753377719fb88450bee482c9c3da50.json)
-
-![Production game at 4f798c8](images/4f798c8c88753377719fb88450bee482c9c3da50.jpg)
-
-Pages: **1** · [2](gallery-2.md) · [3](gallery-3.md) · [4](gallery-4.md) · [5](gallery-5.md) · [6](gallery-6.md) · [7](gallery-7.md) · [8](gallery-8.md) · [9](gallery-9.md) · [10](gallery-10.md) · [11](gallery-11.md) · [12](gallery-12.md) · [13](gallery-13.md) · [14](gallery-14.md) · [15](gallery-15.md) · [16](gallery-16.md) · [17](gallery-17.md) · [18](gallery-18.md) · [19](gallery-19.md)
+Pages: **1** · [2](gallery-2.md) · [3](gallery-3.md) · [4](gallery-4.md) · [5](gallery-5.md) · [6](gallery-6.md) · [7](gallery-7.md) · [8](gallery-8.md) · [9](gallery-9.md) · [10](gallery-10.md) · [11](gallery-11.md) · [12](gallery-12.md) · [13](gallery-13.md) · [14](gallery-14.md) · [15](gallery-15.md) · [16](gallery-16.md) · [17](gallery-17.md) · [18](gallery-18.md) · [19](gallery-19.md) · [20](gallery-20.md)
