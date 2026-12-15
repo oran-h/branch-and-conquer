@@ -255,8 +255,10 @@
 .paused-banner {
   position: absolute;
   left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
+  /* Anchor from the top rather than vertical centering so arming Restart
+     expands dramatic options downward without shifting #restart-match (#924). */
+  top: clamp(72px, 24vh, 240px);
+  transform: translateX(-50%);
   width: min(570px, calc(100% - 32px));
   padding: 24px clamp(16px, 3vw, 28px) 28px;
   background: linear-gradient(

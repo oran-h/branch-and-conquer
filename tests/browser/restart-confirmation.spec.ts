@@ -175,9 +175,13 @@ test("Escape, Space, a press or focus elsewhere, a double-click and a resumed ma
   await expectDisarmed(page);
   await expectUnchanged(page, before);
 
-  // An accidental double-click only arms.
+  // An accidental double-click only arms and keeps the button stationary (#924).
+  const beforeDoubleClick = (await restart(page).boundingBox())!;
   await restart(page).dblclick();
   await expectArmed(page);
+  const afterDoubleClick = (await restart(page).boundingBox())!;
+  expect(afterDoubleClick.x).toBeCloseTo(beforeDoubleClick.x, 0);
+  expect(afterDoubleClick.y).toBeCloseTo(beforeDoubleClick.y, 0);
   await expectUnchanged(page, before);
 
   // Resuming and pausing again between two banner refreshes (100 ms) leaves
