@@ -247,7 +247,7 @@ describe("salvage piles from destroyed Harvesters (#136)", () => {
   });
 
   it.each(DIFFICULTIES)(
-    "is never chosen automatically, by a Harvester or by the %s computer opponent",
+    "is never chosen automatically by a Harvester, while the %s computer opponent can explicitly harvest an observed pile (#912)",
     (difficulty) => {
       const { state, wreck } = field(1, difficulty);
       destroy(state, harvester(state, 1, wreck, 50));
@@ -263,16 +263,16 @@ describe("salvage piles from destroyed Harvesters (#136)", () => {
       if (worker.order.type === "harvest")
         expect(worker.order.depositId).not.toBe(pile.id);
 
-      // The opponent sends an idle Harvester to a field, not to the pile. It
-      // decides every 20 ticks.
+      // The opponent issues an explicit legal harvest order for an observed pile (#912).
       worker.order = { type: "idle" };
       while (state.tick % 20 !== 0) step(state);
       const orders = new SkirmishOpponent()
         .commands(state, 1)
         .filter((c) => c.type === "harvest");
       expect(orders.length).toBeGreaterThan(0);
-      for (const c of orders)
-        if (c.type === "harvest") expect(c.depositId).not.toBe(pile.id);
+      expect(
+        orders.some((c) => c.type === "harvest" && c.depositId === pile.id),
+      ).toBe(true);
     },
   );
 
