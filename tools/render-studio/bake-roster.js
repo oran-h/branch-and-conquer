@@ -5,7 +5,10 @@ import {
   buildPbrAntiTankDrone,
   buildPbrArtillery,
   buildPbrAttackHelicopter,
+  buildPbrAttackJeep,
   buildPbrBulldozer,
+  buildPbrCryoTrooper,
+  buildPbrFlakTruck,
   buildPbrPontoonBridgelayer,
   buildPbrGunboat,
   buildPbrHeavyHarvester,
@@ -14,9 +17,12 @@ import {
   buildPbrRefinery,
   buildPbrRepairDepot,
   buildPbrSniperTower,
+  buildPbrStormBeacon,
   buildPbrStrikeDrone,
+  buildPbrThief,
   buildPbrTunnelEntrance,
   buildPbrTurret,
+  buildPbrWall,
 } from "./roster-3d.js";
 import { loadTacticalSoldier } from "./soldier-rig.js";
 import { buildJetSki, buildWarship, navalMaterials } from "./naval-3d.js";
@@ -222,6 +228,13 @@ async function run() {
       columns: 16,
       poses: [{ clip: "Walk_Shoot", time: 0.25 }],
     },
+    {
+      key: "scout",
+      frameSize: 96,
+      frustum: 1.18,
+      lookY: 0.74,
+      columns: 16,
+    },
   ];
 
   const specs = [
@@ -289,12 +302,45 @@ async function run() {
     },
     {
       key: "anti-tank-drone",
-      build: buildPbrAntiTankDrone,
+      build: (mats, _col, row) => buildPbrAntiTankDrone(mats, row),
       frameSize: 96,
       frustum: 1.24,
       lookY: 0.34,
       columns: 16,
+      rows: 2,
       castGroundShadow: false,
+    },
+    {
+      key: "cryo-trooper",
+      build: buildPbrCryoTrooper,
+      frameSize: 96,
+      frustum: 1.28,
+      lookY: 0.74,
+      columns: 16,
+    },
+    {
+      key: "thief",
+      build: buildPbrThief,
+      frameSize: 96,
+      frustum: 1.18,
+      lookY: 0.74,
+      columns: 16,
+    },
+    {
+      key: "attack-jeep",
+      build: buildPbrAttackJeep,
+      frameSize: 96,
+      frustum: 0.95,
+      lookY: 0.24,
+      columns: 16,
+    },
+    {
+      key: "flak-truck",
+      build: buildPbrFlakTruck,
+      frameSize: 128,
+      frustum: 1.72,
+      lookY: 0.56,
+      columns: 16,
     },
     {
       key: "drone",
@@ -375,6 +421,22 @@ async function run() {
       columns: 2,
       states: true,
     },
+    {
+      key: "wall",
+      build: buildPbrWall,
+      frameSize: 96,
+      frustum: 1.28,
+      lookY: 0.48,
+      columns: 1,
+    },
+    {
+      key: "storm-beacon",
+      build: buildPbrStormBeacon,
+      frameSize: 160,
+      frustum: 1.85,
+      lookY: 0.96,
+      columns: 1,
+    },
   ];
 
   const results = {};
@@ -408,14 +470,16 @@ async function run() {
         frustum: s.frustum,
         lookY: s.lookY,
         columns: s.columns,
+        rows: s.rows ?? 1,
         castGroundShadow: s.castGroundShadow ?? true,
         shadowOpacity: s.shadowOpacity ?? 0.38,
-        buildCell: (col) => {
+        buildCell: (col, row) => {
           const obj = s.build(
             s.key === "jet-ski" || s.key === "warship"
               ? navalMaterials(team)
               : mats,
             col,
+            row,
           );
           // A `states` sheet shows one state per column at a fixed yaw.
           if (s.columns > 1 && !s.states) {
