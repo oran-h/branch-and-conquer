@@ -54,6 +54,7 @@ async function build(page: Page, long = false, finish = true) {
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.waitForFunction(() => window.__BAC__?.viewDrawn());
   await clickEntity(page, 1);
+  await page.locator("#production-group-toggle-buildings").click();
   await page.locator("#build-tunnel").click();
   const start = await tilePoint(page, 8, 33),
     end = await tilePoint(page, 14, long ? 38 : 33);

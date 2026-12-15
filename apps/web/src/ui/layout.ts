@@ -22,7 +22,6 @@ import { SELECT_ARMY_SHORTCUT } from "../input/action-shortcuts";
 import { cameraControlsMarkup } from "./camera-controls";
 import { tacticalMarkerMarkup } from "./tactical-marker-controls";
 import { idleHarvestersButton } from "./idle-harvesters-button";
-import { tunnelMarkup } from "./tunnel-panel";
 import { eventFeedSection, eventHistorySection } from "./event-feed-panel";
 import { survivalApproachArrow, survivalHud } from "./survival";
 import { tutorialCard } from "./tutorial-card";
@@ -148,7 +147,7 @@ export function mountLayout(root: HTMLElement): void {
       </section>
       ${moreOrdersMarkup()}
       <section class="production-panel">
-        <div class="section-heading"><h2 id="production-title">Base production</h2><span id="production-active-tab" class="production-active-tab">Infantry</span><div class="production-heading-actions">${tunnelMarkup()}<div class="batch-toggle" role="group" aria-label="Production batch size"><button id="batch-1" type="button" class="batch-choice active" aria-pressed="true" title="Queue 1 unit per click">×1</button><button id="batch-5" type="button" class="batch-choice" aria-pressed="false" title="Queue up to 5 units per click (or Shift+click anytime)">×5</button></div></div></div>
+        <div class="section-heading"><h2 id="production-title">Base production</h2><span id="production-active-tab" class="production-active-tab">Infantry</span><div class="production-heading-actions"><div class="batch-toggle" role="group" aria-label="Production batch size"><button id="batch-1" type="button" class="batch-choice active" aria-pressed="true" title="Queue 1 unit per click">×1</button><button id="batch-5" type="button" class="batch-choice" aria-pressed="false" title="Queue up to 5 units per click (or Shift+click anytime)">×5</button></div></div></div>
         <p id="repeat-status" class="repeat-status" role="status" hidden></p>
         ${productionButtons()}
         <div class="queue-heading"><span>PRODUCTION QUEUE</span><button type="button" class="queue-view-toggle" id="queue-individual" aria-pressed="false" hidden>Show individual orders</button><span id="queue-count">0 / 5</span></div>
