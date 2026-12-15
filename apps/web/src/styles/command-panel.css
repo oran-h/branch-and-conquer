@@ -697,7 +697,7 @@
   flex: 0 0 auto;
 }
 .production-panel:has(.production-groups[data-collapsed])
-  :is(.queue-heading, .queue, .production-detail) {
+  :is(.repeat-status, .queue-heading, .queue, .production-detail) {
   display: none;
 }
 .production-group {
@@ -859,16 +859,18 @@
 }
 .repeat-button {
   position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 26px;
-  height: 26px;
+  top: 3px;
+  left: 3px;
+  z-index: 2;
+  width: 20px;
+  height: 20px;
   padding: 0;
-  border: 1px solid #61706b;
+  border: 1px solid #596954;
   border-radius: 3px;
-  background: #233234;
+  background: #0e140ee6;
   color: #d1ddcf;
-  font-size: 16px;
+  font-size: 12px;
+  line-height: 1;
 }
 .repeat-button:hover:not(:disabled),
 .repeat-button[aria-pressed="true"] {

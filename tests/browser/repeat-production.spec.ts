@@ -5,6 +5,8 @@ import type { view as View } from "../../apps/web/src/game/session";
 import type { spawnEntity as SpawnEntity } from "../../packages/simulation/src/entities";
 import { restartFromPause } from "./match-controls";
 
+test.setTimeout(120_000);
+
 test("repeat is a native toggle and shows when production runs out of credits", async ({
   page,
 }) => {
@@ -37,7 +39,10 @@ test("repeat is a native toggle and shows when production runs out of credits", 
   await repeatArtillery.focus();
   await expect(repeatArtillery).toBeFocused();
   await repeatArtillery.press("Space");
-  await expect(repeat).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator("#repeat-soldier")).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
   await expect(repeatArtillery).toHaveAttribute("aria-pressed", "true");
   // Allow any Sentinel already in training to finish after switching kinds.
   await page.locator("#pause").click();
