@@ -90,6 +90,7 @@ import {
   targetingIronCurtain,
 } from "./iron-curtain";
 import { useCamouflage } from "../ui/camouflage-button";
+import { useScatter } from "../ui/scatter-button";
 import { resetUnitTypeFilter } from "../ui/unit-type-filter";
 import {
   assignControlGroup,
@@ -640,6 +641,9 @@ export class BattlefieldInput {
         break;
       case "camouflage":
         useCamouflage();
+        break;
+      case "scatter":
+        useScatter();
         break;
       case "combat-stim":
         if (view.started && !view.paused && view.state.outcome === "playing")

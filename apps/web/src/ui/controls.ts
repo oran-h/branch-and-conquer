@@ -42,6 +42,7 @@ import { bindRearmButton } from "./rearm-button";
 import { bindUnloadButton } from "./unload-button";
 import { bindCategoryRallyButtons } from "./category-rally-buttons";
 import { bindCamouflageButton } from "./camouflage-button";
+import { bindScatterButton } from "./scatter-button";
 import { bindClearObstacleButton } from "./clear-obstacle-button";
 import { bindPontoonButton } from "./pontoon-button";
 import { bindResultInspection } from "./result-screen";
@@ -205,6 +206,7 @@ export function bindControls(battle: BattleScene): void {
   bindUnloadButton();
   bindCategoryRallyButtons();
   bindCamouflageButton();
+  bindScatterButton();
   bindBaseBlastButton();
   bindClearObstacleButton();
   bindAmbushButtons();

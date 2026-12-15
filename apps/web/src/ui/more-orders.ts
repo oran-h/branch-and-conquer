@@ -27,6 +27,7 @@ import {
 import { pontoonButton } from "./pontoon-button";
 import { rearmButton } from "./rearm-button";
 import { returnCargoButton } from "./return-cargo-button";
+import { scatterButton } from "./scatter-button";
 import { sellButton } from "./sell-button";
 import { stormButton } from "./storm-status";
 import { unitUpgradeButtons } from "./unit-upgrade-button";
@@ -151,7 +152,7 @@ export function primaryOrdersMarkup(): string {
 export function moreOrdersMarkup(): string {
   return `<section id="more-orders-panel" class="more-orders-panel" hidden>
         <div class="more-orders-heading"><span>More orders</span><button id="more-orders-close" type="button" class="icon-button" aria-label="Close more orders">×</button></div>
-        <div class="more-orders-grid">${coreOrderTiles()}${camouflageButton()}<button id="dig-trench" class="production-button order-tile" type="button" aria-pressed="false" hidden>${orderSymbol(DIG_TRENCH_ART)}<strong>Dig trench</strong><span class="unit-meta"><span class="unit-cost">◆ ${TRENCH_COST}</span><span class="unit-time">Fortify</span></span></button><button id="fill-trench" class="production-button order-tile" type="button" aria-pressed="false" hidden>${orderSymbol(FILL_TRENCH_ART)}<strong>Fill trench</strong><span class="unit-meta"><span class="unit-time">Clear</span></span></button>${buildingSelectionButtons()}${stormButton()}${returnCargoButton()}${rearmButton()}${unloadButton()}${clearObstacleButton()}${pontoonButton()}${unitUpgradeButtons()}${sellButton()}${ambushButtons()}<button id="freeze-shot" class="production-button order-tile" type="button" aria-pressed="false" hidden>${orderSymbol(FREEZE_ART)}<strong>Freeze Shot</strong><span class="unit-meta"><span class="unit-time">Disable</span></span></button></div>
+        <div class="more-orders-grid">${coreOrderTiles()}${scatterButton()}${camouflageButton()}<button id="dig-trench" class="production-button order-tile" type="button" aria-pressed="false" hidden>${orderSymbol(DIG_TRENCH_ART)}<strong>Dig trench</strong><span class="unit-meta"><span class="unit-cost">◆ ${TRENCH_COST}</span><span class="unit-time">Fortify</span></span></button><button id="fill-trench" class="production-button order-tile" type="button" aria-pressed="false" hidden>${orderSymbol(FILL_TRENCH_ART)}<strong>Fill trench</strong><span class="unit-meta"><span class="unit-time">Clear</span></span></button>${buildingSelectionButtons()}${stormButton()}${returnCargoButton()}${rearmButton()}${unloadButton()}${clearObstacleButton()}${pontoonButton()}${unitUpgradeButtons()}${sellButton()}${ambushButtons()}<button id="freeze-shot" class="production-button order-tile" type="button" aria-pressed="false" hidden>${orderSymbol(FREEZE_ART)}<strong>Freeze Shot</strong><span class="unit-meta"><span class="unit-time">Disable</span></span></button></div>
       </section>`;
 }
 

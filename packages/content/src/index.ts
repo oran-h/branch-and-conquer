@@ -83,6 +83,7 @@ export * from "./repair-stations";
 export * from "./tunnels";
 export * from "./targets";
 export * from "./rally-categories";
+export * from "./scatter";
 export * from "./upgrades";
 export * from "./combat-stim";
 export * from "./unit-upgrades";

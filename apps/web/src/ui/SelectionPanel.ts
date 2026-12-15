@@ -38,6 +38,7 @@ import { updateRearmButton } from "./rearm-button";
 import { updateUnloadButton } from "./unload-button";
 import { updateCategoryRallyButtons } from "./category-rally-buttons";
 import { updateCamouflageButton } from "./camouflage-button";
+import { updateScatterButton } from "./scatter-button";
 import { settings } from "../settings";
 import { closeMoreOrders } from "./more-orders";
 import { updateClearObstacleButton } from "./clear-obstacle-button";
@@ -399,6 +400,7 @@ export class SelectionPanel {
     updateUnloadButton(selected);
     updateCategoryRallyButtons(selected);
     updateCamouflageButton(selected);
+    updateScatterButton(selected);
     updateClearObstacleButton(selected);
     updatePontoonButton(selected);
     updateAmbushPanel(selected);

@@ -30,6 +30,9 @@ export const SELECT_ARMY_SHORTCUT = "G";
 /** Letter for the Camouflage button: V for "vanish" (#321). */
 export const CAMOUFLAGE_SHORTCUT = "V";
 
+/** Letter for the Scatter button (#756). */
+export const SCATTER_SHORTCUT = "J";
+
 export const COMBAT_STIM_SHORTCUT = "K";
 
 /**
@@ -51,6 +54,7 @@ export type ShortcutAction =
   | { type: "select-army" }
   | { type: "select-idle-combat" }
   | { type: "camouflage" }
+  | { type: "scatter" }
   | { type: "combat-stim" }
   | { type: "clear-obstacle" }
   | { type: "jump-to-alert" }
@@ -71,6 +75,7 @@ const ACTIONS = new Map<string, ShortcutAction>([
   ),
   [`Key${SELECT_ARMY_SHORTCUT}`, { type: "select-army" }],
   [`Key${CAMOUFLAGE_SHORTCUT}`, { type: "camouflage" }],
+  [`Key${SCATTER_SHORTCUT}`, { type: "scatter" }],
   [`Key${COMBAT_STIM_SHORTCUT}`, { type: "combat-stim" }],
   [`Key${ALERT_SHORTCUT}`, { type: "jump-to-alert" }],
 ]);

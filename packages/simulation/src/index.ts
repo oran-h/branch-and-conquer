@@ -83,6 +83,7 @@ export {
   isCamouflaged,
   isSentinel,
 } from "./systems/camouflage";
+export { canScatter } from "./systems/scatter";
 export {
   activePontoonAt,
   anyPontoonAt,
