@@ -218,6 +218,38 @@ describe("Hard Bulldozer planner (planBulldozer)", () => {
     ).toHaveLength(0);
   });
 
+  it("counts a Bulldozer already in the HQ production queue toward maxBulldozers", () => {
+    const { state } = walledField();
+    const hq = headquarters(state, RED)!;
+    const fighters = homeSquad(state, 6);
+    const first = planBulldozer(
+      state,
+      RED,
+      hq,
+      enemyPoint(state),
+      fighters,
+      HARD,
+      state.players[RED].credits,
+      false,
+    );
+    expect(first.commands).toHaveLength(1);
+    expect(submitCommand(state, first.commands[0]!)).toEqual({ ok: true });
+    step(state);
+    expect(hq.queue.some((item) => item.kind === "bulldozer")).toBe(true);
+    expect(
+      planBulldozer(
+        state,
+        RED,
+        hq,
+        enemyPoint(state),
+        fighters,
+        HARD,
+        state.players[RED].credits,
+        false,
+      ).commands,
+    ).toHaveLength(0);
+  });
+
   it("builds nothing under threat, below the fighter floor, or on Normal", () => {
     const base = () => {
       const { state } = walledField();

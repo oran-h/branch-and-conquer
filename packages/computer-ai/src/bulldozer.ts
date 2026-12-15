@@ -173,11 +173,12 @@ export function planBulldozer(
   }
 
   // None yet: build one only if a rock would really shorten the approach.
-  const queued = seen.commands.filter(
+  const inQueue = hq.queue.filter((item) => item.kind === "bulldozer").length;
+  const pending = seen.commands.filter(
     (c) =>
       c.playerId === playerId && c.type === "produce" && c.kind === "bulldozer",
   ).length;
-  if (queued >= profile.maxBulldozers) return none;
+  if (inQueue + pending >= profile.maxBulldozers) return none;
   // Keep a Sentinel's price in hand while nothing is queued, as a tower does.
   const buffer = hq.queue.length > 0 ? 0 : DEFINITIONS.soldier.cost;
   if (
