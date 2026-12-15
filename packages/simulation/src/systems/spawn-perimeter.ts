@@ -28,25 +28,37 @@ export function* productionExitTiles(hq: Entity) {
 }
 
 /**
- * The tiles where a port may put a new ship: the tiles within three of the
- * port, nearest first, ties broken by row and column, so the order is the
- * same for every run. The caller keeps only those a ship can sail on.
+ * The tiles where a port may put a new ship: within three tiles of the port,
+ * preferring water in front of the port sprite (`dy > 0`), then beside it
+ * (`dy === 0`), and only then behind it (`dy < 0`) so newly launched ships
+ * appear clearly visible (#364). Within each tier, nearest tiles come first
+ * with deterministic row/column tie-breaking.
  */
 export function portExitTiles(
   port: Entity,
 ): { tileX: number; tileY: number }[] {
   const { tileX, tileY } = tileOf(port);
-  const tiles: { tileX: number; tileY: number; distance: number }[] = [];
+  const tiles: {
+    tileX: number;
+    tileY: number;
+    tier: number;
+    distance: number;
+  }[] = [];
   for (let dy = -3; dy <= 3; dy++)
     for (let dx = -3; dx <= 3; dx++)
       if (dx !== 0 || dy !== 0)
         tiles.push({
           tileX: tileX + dx,
           tileY: tileY + dy,
+          tier: dy > 0 ? 0 : dy === 0 ? 1 : 2,
           distance: dx * dx + dy * dy,
         });
   tiles.sort(
-    (a, b) => a.distance - b.distance || a.tileY - b.tileY || a.tileX - b.tileX,
+    (a, b) =>
+      a.tier - b.tier ||
+      a.distance - b.distance ||
+      a.tileY - b.tileY ||
+      a.tileX - b.tileX,
   );
   return tiles.map(({ tileX, tileY }) => ({ tileX, tileY }));
 }
