@@ -107,3 +107,19 @@ describe("Field manual crippled vehicles entry", () => {
     expect(text).toContain("neither are ships");
   });
 });
+
+describe("Field manual Opponent difficulty and Tunnel entries", () => {
+  it("documents Easy, Normal, and Hard under shared rules", () => {
+    const text = entry("Opponent difficulty");
+    expect(text).toContain("<b>Easy</b>");
+    expect(text).toContain("<b>Normal</b>");
+    expect(text).toContain("<b>Hard</b>");
+    expect(text).toContain("same economy, unit, and fog-of-war rules");
+  });
+
+  it("places shared tunnel under the Buildings tab", () => {
+    const text = entry("Buildings → Build shared tunnel");
+    expect(text).toContain("Buildings tab");
+    expect(entry("Headquarters: Build shared tunnel")).toBe("");
+  });
+});
