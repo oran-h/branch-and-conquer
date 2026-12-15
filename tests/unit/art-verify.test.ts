@@ -311,13 +311,13 @@ describe("art:verify negative fixtures (#902)", () => {
   });
 
   it("fails when a pending path lacks an exception record", () => {
-    const scoutWithoutException: ArtEntityContract = {
-      ...ART_CONTRACT.scout!,
+    const uavWithoutException: ArtEntityContract = {
+      ...ART_CONTRACT.uav!,
     };
-    delete scoutWithoutException.exception;
+    delete uavWithoutException.exception;
     const contract: Readonly<Record<string, ArtEntityContract>> = {
       ...ART_CONTRACT,
-      scout: scoutWithoutException,
+      uav: uavWithoutException,
     };
     const findings = verifyArtContract(liveInventory(), contract);
     expect(findings.some((f) => f.code === "Missing Exception Record")).toBe(
@@ -328,8 +328,8 @@ describe("art:verify negative fixtures (#902)", () => {
   it("fails when an exception record is malformed", () => {
     const contract: Readonly<Record<string, ArtEntityContract>> = {
       ...ART_CONTRACT,
-      scout: {
-        ...ART_CONTRACT.scout!,
+      uav: {
+        ...ART_CONTRACT.uav!,
         exception: { issue: 0, reason: "   " },
       },
     };
