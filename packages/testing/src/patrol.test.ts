@@ -5,6 +5,7 @@ import {
   hashState,
   restore,
   serialize,
+  spawnEntity,
   step,
   submitCommand,
 } from "@bac/simulation";
@@ -197,4 +198,62 @@ it("holds units already at the destination when the group patrols", () => {
     waypoints: [],
   });
   expect(traveling.order.type).toBe("patrol");
+});
+
+it("lets a Gunboat patrol between water tiles under a bridge and refuses land or mixed-domain patrols (#364)", () => {
+  const state = createGame();
+  state.entities = state.entities.filter((e) => e.kind === "headquarters");
+  // Carve a short river channel with a bridge tile in the middle (terrain 2 = water, 3 = bridge).
+  const y = 10;
+  for (let x = 20; x <= 26; x++)
+    state.map.terrain[y * state.map.width + x] = x === 23 ? 3 : 2;
+  const boat = spawnEntity(state, "gunboat", 0, tileCenter(21, y));
+  const soldier = spawnEntity(state, "soldier", 0, tileCenter(18, y));
+
+  // Land destination is refused for a ship.
+  expect(
+    submitCommand(state, {
+      type: "patrol",
+      playerId: 0,
+      tick: state.tick,
+      entityIds: [boat.id],
+      destination: tileCenter(18, y),
+    }),
+  ).toEqual({ ok: false, reason: "Choose a reachable patrol destination." });
+
+  // Mixed ship + ground selection cannot reach the same tile.
+  for (const destination of [tileCenter(25, y), tileCenter(18, y)]) {
+    expect(
+      submitCommand(state, {
+        type: "patrol",
+        playerId: 0,
+        tick: state.tick,
+        entityIds: [boat.id, soldier.id],
+        destination,
+      }),
+    ).toEqual({ ok: false, reason: "Choose a reachable patrol destination." });
+  }
+
+  // Water-to-water patrol across the bridge turns around on both legs.
+  expect(
+    submitCommand(state, {
+      type: "patrol",
+      playerId: 0,
+      tick: state.tick,
+      entityIds: [boat.id],
+      destination: tileCenter(25, y),
+    }).ok,
+  ).toBe(true);
+  let turns = 0;
+  for (let t = 0; t < 240; t++) {
+    const before = boat.order;
+    step(state);
+    if (
+      before.type === "patrol" &&
+      boat.order.type === "patrol" &&
+      before.returning !== boat.order.returning
+    )
+      turns++;
+  }
+  expect(turns).toBeGreaterThanOrEqual(2);
 });
