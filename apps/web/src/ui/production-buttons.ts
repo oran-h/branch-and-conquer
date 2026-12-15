@@ -8,6 +8,7 @@ import {
   DEFINITIONS,
   DRONE_MAX_STOCK,
   DRONE_START_STOCK,
+  producerKindOf,
   RECON_COST,
   UPGRADE_KINDS,
 } from "@bac/content";
@@ -70,11 +71,16 @@ export function productionButtons(): string {
           const hint = shortcut
             ? `<kbd class="unit-hotkey" title="Headquarters selected">${shortcut}</kbd>`
             : "";
-          return `<button class="production-button" id="produce-${kind}"${shortcut ? keyShortcuts(shortcut) : ""}>
+          const repeat =
+            producerKindOf(kind) === "headquarters"
+              ? `<button type="button" class="repeat-button" id="repeat-${kind}" aria-label="Repeat ${escapeHtml(definition.name)}" aria-pressed="false" disabled>↻</button>`
+              : "";
+          return `<div class="production-choice"><button class="production-button" id="produce-${kind}"${shortcut ? keyShortcuts(shortcut) : ""}>
       ${hint}<span class="unit-symbol" aria-hidden="true"><canvas id="produce-portrait-${kind}"></canvas></span>
       <strong>${escapeHtml(definition.name)}</strong>
       <span class="unit-meta"><span class="unit-cost">◆ ${definition.cost}</span><span class="unit-time">${definition.buildTicks / TICKS_PER_SECOND} sec</span></span>
-      <small id="unavailable-${kind}" class="production-reason" hidden></small></button>`;
+      <small id="unavailable-${kind}" class="production-reason" hidden></small></button>
+      ${repeat}</div>`;
         })
         .join("");
       const expanded = group.defaultExpanded;

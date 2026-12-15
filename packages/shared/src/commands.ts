@@ -160,6 +160,11 @@ export type GameCommand =
     })
   | (CommandBase & { type: "sell"; entityIds: number[] })
   | (CommandBase & {
+      type: "set-repeat";
+      headquartersId: number;
+      kind: UnitKind | null;
+    })
+  | (CommandBase & {
       type: "upgrade-unit";
       upgrade: UnitUpgradeKind;
       entityIds: number[];

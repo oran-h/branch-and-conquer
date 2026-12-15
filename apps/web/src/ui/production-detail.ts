@@ -31,9 +31,8 @@ let latest: Readonly<Record<string, string>> = {};
 let latestShortfalls: Readonly<Record<string, string>> = {};
 
 function kindOf(target: Element | null): UnitKind | null {
-  const kind = target
-    ?.closest(".production-button")
-    ?.id.replace("produce-", "");
+  const id = target?.closest(".production-button, .repeat-button")?.id;
+  const kind = id?.replace(/^(?:produce|repeat)-/, "");
   return kind && isUnitKind(kind) ? kind : null;
 }
 

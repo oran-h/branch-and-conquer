@@ -13,6 +13,9 @@ import {
   productionPrice,
   productionRefund,
   validateCommand,
+  productionCheck,
+  PRODUCTION_CREDIT_REASON,
+  PRODUCTION_CAPACITY_REASON,
 } from "@bac/simulation";
 import {
   DEFINITIONS,
@@ -96,6 +99,8 @@ export class ProductionPanel {
    * Port that is selected. Naval Ports also list their local Harvesters.
    */
   update(state: GameState, hq: Entity | undefined): void {
+    const disabled =
+      view.paused || !view.started || state.outcome !== "playing";
     const atPort = hq?.kind === "port";
     if (atPort && !this.atPort) {
       const activeBase = document.querySelector<HTMLButtonElement>(
@@ -182,6 +187,8 @@ export class ProductionPanel {
       button.hidden =
         !availableInMode(kind, state.mode) ||
         (atPort && !producerSupports(kind, "port", state.mode));
+      const choice = button.closest<HTMLElement>(".production-choice");
+      if (choice) choice.hidden = button.hidden;
       button.disabled = !!reason;
       button.classList.toggle("no-credits", reason === "Not enough credits.");
       const duration = productionDuration(state, hq, kind) / TICKS_PER_SECOND;
@@ -205,6 +212,18 @@ export class ProductionPanel {
           ? `${description}. ${reason}`
           : `${description}. ${timing}. ${stats}`,
       );
+      const repeat = document.querySelector<HTMLButtonElement>(
+        `#repeat-${kind}`,
+      );
+      if (repeat) {
+        const active = hq?.repeat === kind;
+        repeat.disabled =
+          disabled || hq?.kind !== "headquarters" || hq.health <= 0;
+        repeat.setAttribute("aria-pressed", String(active));
+        repeat.title = active
+          ? "Stop repeat production"
+          : `Repeat ${DEFINITIONS[kind].name}`;
+      }
       // The detail line speaks only for the tiles shown: ships at a port,
       // everything else at the headquarters (#347).
       if (
@@ -232,21 +251,41 @@ export class ProductionPanel {
     }
     updateProductionDetail(reasons, shortfalls);
     $("queue-count").textContent = `${hq?.queue.length ?? 0} / ${QUEUE_LIMIT}`;
+    this.updateRepeatStatus(state, hq);
     this.updateQueue(
       (hq?.queue ?? []).map((item) => {
         if (productionHasStarted(item)) return item;
         const total = productionDuration(state, hq, item.kind, item.total);
         return { ...item, total, remaining: total };
       }),
-      view.paused || !view.started || state.outcome !== "playing",
+      disabled,
       hq?.kind === "headquarters",
+      !!hq?.repeat,
     );
+  }
+
+  private updateRepeatStatus(state: GameState, hq: Entity | undefined): void {
+    const element = $("repeat-status");
+    let status = "";
+    if (hq?.repeat) {
+      status = `Repeating ${DEFINITIONS[hq.repeat].name}`;
+      if (hq.queue.length === 0) {
+        const check = productionCheck(state, hq, hq.repeat);
+        if (!check.ok && check.reason === PRODUCTION_CREDIT_REASON)
+          status += ": waiting for credits";
+        if (!check.ok && check.reason === PRODUCTION_CAPACITY_REASON)
+          status += ": waiting for unit capacity";
+      }
+    }
+    element.hidden = !status;
+    if (element.textContent !== status) element.textContent = status;
   }
 
   private updateQueue(
     items: Production[],
     disabled: boolean,
     isHeadquarters: boolean,
+    repeating: boolean,
   ): void {
     const queue = $("queue");
     const focused = document.activeElement;
@@ -320,9 +359,10 @@ export class ProductionPanel {
       const name = DEFINITIONS[kind].name;
       const targetName = count > 1 ? `newest ${name}` : name;
       const refund = productionRefund(newest);
-      const refundLabel = `Cancel ${targetName} · Refund ${refund} credits`;
+      const refundLabel = `Cancel ${targetName}${repeating ? " and stop repeat" : ""} · Refund ${refund} credits`;
       if (row.cancel.getAttribute("aria-label") !== refundLabel)
         row.cancel.setAttribute("aria-label", refundLabel);
+      if (row.cancel.title !== refundLabel) row.cancel.title = refundLabel;
       row.actions.hidden = !individual;
       const earlier =
         individual && firstIndex > 1 ? items[firstIndex - 1] : undefined;

@@ -227,10 +227,20 @@ export function bindControls(battle: BattleScene): void {
   bindProductionDetail();
   $("batch-1").addEventListener("click", () => setProductionBatchSize(1));
   $("batch-5").addEventListener("click", () => setProductionBatchSize(5));
-  for (const kind of UNIT_KINDS)
+  for (const kind of UNIT_KINDS) {
     $(`produce-${kind}`).addEventListener("click", (event) =>
       produceUnit(kind, event.shiftKey),
     );
+    document.getElementById(`repeat-${kind}`)?.addEventListener("click", () => {
+      const hq = activeProducer();
+      if (hq?.kind === "headquarters")
+        issue({
+          type: "set-repeat",
+          headquartersId: hq.id,
+          kind: hq.repeat === kind ? null : kind,
+        });
+    });
+  }
   $("queue").addEventListener("click", (event) => {
     const button = (event.target as Element).closest<HTMLButtonElement>(
       "button[data-production-id]",

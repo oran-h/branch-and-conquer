@@ -24,6 +24,11 @@ export { availableCredits, commandCost } from "./commands/available-credits";
 export { sellCheck, sellRefund, sellSummary } from "./commands/sell";
 export type { SellSummary } from "./commands/sell";
 export {
+  productionCheck,
+  PRODUCTION_CREDIT_REASON,
+  PRODUCTION_CAPACITY_REASON,
+} from "./systems/production-queue";
+export {
   productionRefund,
   productionDuration,
   productionHasStarted,

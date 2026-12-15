@@ -44,6 +44,7 @@ type FieldRule =
   | "strikeTargets"
   | "station"
   | "unitKind"
+  | "nullableUnitKind"
   | "constructibleKind"
   | "upgrade"
   | "sniperPriority"
@@ -121,6 +122,7 @@ const COMMAND_SHAPES: {
   sell: { entityIds: "ids" },
   "upgrade-unit": { upgrade: "unitUpgrade", entityIds: "ids" },
   produce: { headquartersId: "id", kind: "unitKind" },
+  "set-repeat": { headquartersId: "id", kind: "nullableUnitKind" },
   cancel: { headquartersId: "id", productionId: "optionalId" },
   "reorder-production": {
     headquartersId: "id",
@@ -237,6 +239,8 @@ function fieldOk(rule: FieldRule, value: unknown, state: GameState): boolean {
       );
     case "unitKind":
       return isUnitKind(value);
+    case "nullableUnitKind":
+      return value === null || isUnitKind(value);
     case "constructibleKind":
       return isConstructibleKind(value);
     case "upgrade":

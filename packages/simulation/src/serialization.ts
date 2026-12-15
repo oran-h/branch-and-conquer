@@ -40,6 +40,8 @@ import {
   isDepositTier,
   isHarvester,
   isUnitKind,
+  availableInMode,
+  producerSupports,
   POPULATION_LIMIT,
   TERRITORY,
   TRENCH_LIMIT,
@@ -622,6 +624,14 @@ export function restore(snapshot: string): GameState {
       (entity.owner !== 0 && entity.owner !== 1)
     )
       throw new Error("Unsupported or invalid snapshot");
+    if (
+      Object.hasOwn(entity, "repeat") &&
+      (entity.kind !== "headquarters" ||
+        !isUnitKind(entity.repeat) ||
+        !availableInMode(entity.repeat, state.mode) ||
+        !producerSupports(entity.repeat, "headquarters", state.mode))
+    )
+      throw new Error("Invalid repeat production state");
     if (Object.hasOwn(entity, "burn")) {
       const burn = entity.burn;
       if (
@@ -862,6 +872,15 @@ export function restore(snapshot: string): GameState {
       throw new Error("Invalid Storm Beacon charge");
   }
   restoreProductionIds(state);
+  for (const command of state.commands)
+    if (
+      command?.type === "set-repeat" &&
+      command.kind !== null &&
+      (!isUnitKind(command.kind) ||
+        !availableInMode(command.kind, state.mode) ||
+        !producerSupports(command.kind, "headquarters", state.mode))
+    )
+      throw new Error("Invalid repeat production command");
   restoreTunnels(state);
   restoreProductionPrices(state);
   for (const player of state.players) {

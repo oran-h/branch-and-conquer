@@ -88,6 +88,28 @@ describe("headquarters Production Efficiency", () => {
     },
   );
 
+  it("applies completed research to jobs started by repeat production", () => {
+    const { state, hq } = scenario();
+    state.tick = RESEARCH_TICKS;
+    state.players[0].upgrades[UPGRADE] = RESEARCH_TICKS;
+    expect(
+      submitCommand(state, {
+        type: "set-repeat",
+        playerId: 0,
+        tick: state.tick,
+        headquartersId: hq.id,
+        kind: "soldier",
+      }).ok,
+    ).toBe(true);
+    step(state);
+    expect(hq.queue[0]).toMatchObject({
+      started: true,
+      total: 80,
+      remaining: 79,
+    });
+    expect(state.players[0].credits).toBe(10000 - DEFINITIONS.soldier.cost);
+  });
+
   it.each([-1, 0, 1])(
     "fixes duration at job start relative to completion tick %i",
     (offset) => {

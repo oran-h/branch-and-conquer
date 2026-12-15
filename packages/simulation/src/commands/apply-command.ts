@@ -1,28 +1,25 @@
 import { launchFreezeShot } from "../systems/freeze-shot";
 import { applyAmbush } from "../systems/ambush";
 import { applySandboxSettings, sandboxBlocksRedCommand } from "../sandbox";
-import { availableInMode } from "@bac/content";
 import { applyGarrisonEntry, exitGarrison } from "../garrisons/entry";
 import { applyGarrisonAttack } from "../garrisons/combat";
-import { countGarrisonOccupants } from "../garrisons/state";
 import { orderTargetCheck } from "../target-rules";
 import { type Entity, type GameCommand, type GameState } from "@bac/shared";
 import {
+  availableInMode,
   canMove,
   canAttack,
   DEFINITIONS,
-  POPULATION_LIMIT,
   producerSupports,
-  QUEUE_LIMIT,
 } from "@bac/content";
 import { canHoldPosition, escortTarget } from "../entities";
-import { producerOf, queuedUnits } from "./producers";
-import { hasScout } from "./scout-production";
+import { producerOf } from "./producers";
 import { setOrder } from "../orders";
 import { applyMoveOrders } from "./move-orders";
 import { applyPatrol } from "./patrol";
 import { applyScatter } from "../systems/scatter";
 import { applyClearRally, applyRally } from "./rally";
+import { enqueueProduction } from "../systems/production-queue";
 import { productionRefund } from "../systems/production";
 import { placeMine } from "../systems/mines";
 import { applyStim } from "../systems/combat-stim";
@@ -34,7 +31,6 @@ import { startBaseBlast } from "../systems/base-blast";
 import { launchDrone } from "../systems/drones";
 import { launchRecon } from "../systems/recon";
 import { cancelBuilding, placeBuilding } from "../buildings/construction";
-import { isUnit } from "../buildings/occupancy";
 import { canTarget } from "../targeting";
 import { startRepair } from "../buildings/repair";
 import { startResearch } from "../research";
@@ -49,14 +45,8 @@ import { applyReturnCargo } from "./return-cargo";
 import { applyRearm } from "./rearm";
 import { applyBoard, applyUnload } from "./transport";
 import { applyEnterRepairDepot } from "./repair-depot";
-import { countTransportPassengers } from "../systems/passengers";
-import { countRepairDepotOccupants } from "../systems/repair-depot";
 import { applyCamouflage } from "../systems/camouflage";
-import { productionPrice } from "../production-price";
-import {
-  applyCableCarBoarding,
-  countCableCarPassengers,
-} from "../systems/cable-car";
+import { applyCableCarBoarding } from "../systems/cable-car";
 
 import { applyCapture } from "../systems/engineering";
 import { applyInfiltrate } from "../systems/infiltration";
@@ -137,11 +127,25 @@ export function applyCommand(state: GameState, command: GameCommand): void {
   if (
     command.type === "produce" ||
     command.type === "cancel" ||
+    command.type === "set-repeat" ||
     command.type === "reorder-production"
   ) {
     // Production belongs to a headquarters or a port.
     const hq = producerOf(state, command.playerId, command.headquartersId);
     if (!hq) return;
+
+    if (command.type === "set-repeat") {
+      if (hq.kind !== "headquarters") return;
+      if (
+        command.kind !== null &&
+        (!producerSupports(command.kind, hq.kind, state.mode) ||
+          !availableInMode(command.kind, state.mode))
+      )
+        return;
+      if (command.kind === null) delete hq.repeat;
+      else hq.repeat = command.kind;
+      return;
+    }
 
     if (command.type === "reorder-production") {
       // Reordering currently applies only to headquarters production.
@@ -177,40 +181,12 @@ export function applyCommand(state: GameState, command: GameCommand): void {
           ? hq.queue.length - 1
           : hq.queue.findIndex((item) => item.id === command.productionId);
       if (index < 0) return;
+      delete hq.repeat;
       const [item] = hq.queue.splice(index, 1);
       state.players[command.playerId].credits += productionRefund(item!);
       return;
     }
-    if (!availableInMode(command.kind, state.mode)) return;
-    if (command.kind === "scout" && hasScout(state, command.playerId)) return;
-    const def = DEFINITIONS[command.kind];
-    if (!producerSupports(command.kind, hq.kind, state.mode)) return;
-    const population = state.entities.filter(
-      (e) => e.owner === command.playerId && isUnit(e),
-    ).length;
-    // Priced now, after any unit died or finished since it was submitted.
-    const price = productionPrice(state, command.playerId, command.kind);
-    if (
-      state.players[command.playerId].credits < price ||
-      hq.queue.length >= QUEUE_LIMIT ||
-      population +
-        countCableCarPassengers(state, command.playerId) +
-        countTransportPassengers(state, command.playerId) +
-        countRepairDepotOccupants(state, command.playerId) +
-        countGarrisonOccupants(state, command.playerId) +
-        queuedUnits(state, command.playerId) >=
-        POPULATION_LIMIT
-    )
-      return;
-    state.players[command.playerId].credits -= price;
-    hq.queue.push({
-      id: state.nextProductionId++,
-      kind: command.kind,
-      total: def.buildTicks,
-      remaining: def.buildTicks,
-      price,
-      started: false,
-    });
+    enqueueProduction(state, hq, command.kind, false);
     return;
   }
   if (

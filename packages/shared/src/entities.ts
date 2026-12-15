@@ -407,6 +407,8 @@ export interface Entity extends Point {
   cargoValue?: number;
   harvestProgress: number;
   queue: Production[];
+  /** HQ only. Absent when repeat production is off. */
+  repeat?: UnitKind;
   rally: Point;
   /**
    * Per-category rally points (#544) that override `rally` for the units of

@@ -1,13 +1,12 @@
 import { freezeShotCheck } from "../systems/freeze-shot";
 import { ambushCheck } from "../systems/ambush";
 import { canScatter } from "../systems/scatter";
-import { availableInMode, SCATTERED_AIRSTRIKE_COST } from "@bac/content";
+import { SCATTERED_AIRSTRIKE_COST } from "@bac/content";
 import {
   validateGarrisonEntry,
   validateGarrisonExit,
 } from "../garrisons/entry";
 import { validateGarrisonAttack } from "../garrisons/combat";
-import { countGarrisonOccupants } from "../garrisons/state";
 import { validateStim } from "../systems/combat-stim";
 import { orderTargetCheck } from "../target-rules";
 import {
@@ -20,20 +19,16 @@ import {
 } from "@bac/shared";
 import {
   DEFINITIONS,
+  availableInMode,
   canAttack,
-  POPULATION_LIMIT,
-  QUEUE_LIMIT,
   isDroneTarget,
-  isHarvester,
   isUnitKind,
   canMove,
   producerSupports,
 } from "@bac/content";
 import { validateClearRally, validateRally } from "./rally";
-import { isProducer, queuedUnits } from "./producers";
-import { hasScout, SCOUT_LIMIT_REASON } from "./scout-production";
-import { availableCredits } from "./available-credits";
-import { productionPrice } from "../production-price";
+import { isProducer } from "./producers";
+import { productionCheck } from "../systems/production-queue";
 import { validateMine } from "../systems/mines";
 import { validateTrench, validateFillTrench } from "../systems/trenches";
 import {
@@ -53,7 +48,6 @@ import { validateSmokeScreen } from "../systems/smoke";
 import { validateIronCurtain } from "../systems/iron-curtain";
 import { placementCheck } from "../buildings/placement";
 import { validateCancelBuild } from "../buildings/construction";
-import { isUnit } from "../buildings/occupancy";
 import { canTarget, targetLayerRefusal } from "../targeting";
 import { repairCheck } from "../buildings/repair";
 import { canObserve, pointExplored } from "../observation";
@@ -71,14 +65,9 @@ import { validateStorm } from "../systems/storms";
 import { validateRearm } from "./rearm";
 import { validateBoard, validateUnload } from "./transport";
 import { validateEnterRepairDepot } from "./repair-depot";
-import { countTransportPassengers } from "../systems/passengers";
-import { countRepairDepotOccupants } from "../systems/repair-depot";
 import { validateCamouflage } from "../systems/camouflage";
 import { depositKnownOpenTo } from "../systems/territory";
-import {
-  countCableCarPassengers,
-  validateCableCarBoarding,
-} from "../systems/cable-car";
+import { validateCableCarBoarding } from "../systems/cable-car";
 import { validateClearObstacle } from "../systems/clearing";
 import { validateBuildPontoon } from "../systems/pontoons";
 
@@ -97,6 +86,7 @@ export function validateCommand(
     "set-ambush": ["entityIds", "center"],
     "cancel-ambush": ["entityIds"],
     produce: ["headquartersId", "kind"],
+    "set-repeat": ["headquartersId", "kind"],
     "place-mine": ["sentinelId"],
     "combat-stim": ["entityIds"],
     "dig-trench": ["sentinelId", "tileX", "tileY"],
@@ -153,6 +143,7 @@ export function validateCommand(
     "sandbox-settings": ["opponent", "unlimitedCredits", "revealMap"],
   };
   const requiredFields: Record<string, string[]> = {
+    "set-repeat": ["headquartersId", "kind"],
     move: ["entityIds", "destination"],
     "attack-move": ["entityIds", "destination"],
   };
@@ -357,6 +348,7 @@ export function validateCommand(
   if (
     c.type === "produce" ||
     c.type === "cancel" ||
+    c.type === "set-repeat" ||
     c.type === "reorder-production"
   ) {
     // The command field is `headquartersId`, but a port trains units too.
@@ -402,55 +394,25 @@ export function validateCommand(
         ? { ok: true }
         : { ok: false, reason: "Production queue is empty." };
     }
+    if (
+      c.type === "set-repeat" &&
+      (hq.kind !== "headquarters" || hq.health <= 0)
+    )
+      return { ok: false, reason: "Select your headquarters." };
+    // Off is idempotent, including when an earlier toggle is still pending.
+    if (c.type === "set-repeat" && c.kind === null) return { ok: true };
     if (!isUnitKind(c.kind)) return { ok: false, reason: "Unknown unit type." };
-    if (!availableInMode(c.kind, state.mode))
-      return {
-        ok: false,
-        reason: "This unit is unavailable in Naval Warfare.",
-      };
-    if (!producerSupports(c.kind, hq.kind, state.mode))
-      return {
-        ok: false,
-        reason:
-          hq.kind === "port"
-            ? "A port builds ships only."
-            : "Ships are built at a port.",
-      };
-    const pending = state.commands.filter(
-      (cmd) => cmd.type === "produce" && cmd.playerId === c.playerId,
-    );
-    if (
-      c.kind === "scout" &&
-      (hasScout(state, c.playerId) ||
-        pending.some((cmd) => cmd.type === "produce" && cmd.kind === "scout"))
-    )
-      return { ok: false, reason: SCOUT_LIMIT_REASON };
-    const pendingHere = pending.filter(
-      (cmd) => cmd.type === "produce" && cmd.headquartersId === hq.id,
-    );
-    if (hq.queue.length + pendingHere.length >= QUEUE_LIMIT)
-      return { ok: false, reason: "Production queue is full." };
-    // Earlier harvest orders still waiting to apply raise this one's price.
-    const pendingHarvests = pending.filter(
-      (cmd) => cmd.type === "produce" && isHarvester(cmd.kind),
-    ).length;
-    if (
-      availableCredits(state, c.playerId) <
-      productionPrice(state, c.playerId, c.kind, pendingHarvests)
-    )
-      return { ok: false, reason: "Not enough credits." };
-    if (
-      state.entities.filter((e) => e.owner === c.playerId && isUnit(e)).length +
-        countCableCarPassengers(state, c.playerId) +
-        countTransportPassengers(state, c.playerId) +
-        countRepairDepotOccupants(state, c.playerId) +
-        countGarrisonOccupants(state, c.playerId) +
-        queuedUnits(state, c.playerId) +
-        pending.length >=
-      POPULATION_LIMIT
-    )
-      return { ok: false, reason: "Unit capacity reached." };
-    return { ok: true };
+    if (c.type === "set-repeat") {
+      if (!availableInMode(c.kind, state.mode))
+        return {
+          ok: false,
+          reason: "This unit is unavailable in Naval Warfare.",
+        };
+      return producerSupports(c.kind, "headquarters", state.mode)
+        ? { ok: true }
+        : { ok: false, reason: "Ships are built at a port." };
+    }
+    return productionCheck(state, hq, c.kind);
   }
   if (
     ![
