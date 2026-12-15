@@ -309,6 +309,25 @@ describe("repeat production", () => {
     expect(hq.queue[0]).toMatchObject({ kind: "soldier", id: manual!.id + 1 });
   });
 
+  it("respects the one-Scout limit while repeating Scout and resumes after it is lost", () => {
+    const state = scenario();
+    const hq = headquarters(state, 0)!;
+    state.players[0].credits = DEFINITIONS.scout.cost * 3;
+    issue(state, { ...repeat, headquartersId: hq.id, kind: "scout" });
+    step(state);
+    expect(hq.queue.map((item) => item.kind)).toEqual(["scout"]);
+    advance(state, DEFINITIONS.scout.buildTicks);
+    const scouts = state.entities.filter(
+      (e) => e.owner === 0 && e.kind === "scout",
+    );
+    expect(scouts).toHaveLength(1);
+    expect(hq.queue).toHaveLength(0);
+    // Remove the Scout; repeat queues a replacement on the next tick.
+    state.entities = state.entities.filter((e) => e.id !== scouts[0]!.id);
+    step(state);
+    expect(hq.queue.map((item) => item.kind)).toEqual(["scout"]);
+  });
+
   it("uses the same rules for the red headquarters, including Harvesters", () => {
     const state = scenario();
     const red = headquarters(state, 1)!;

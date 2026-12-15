@@ -4,14 +4,18 @@ import {
   availableInMode,
   isHarvester,
   POPULATION_LIMIT,
-  producerKindOf,
+  producerSupports,
   QUEUE_LIMIT,
 } from "@bac/content";
 import { isUnit } from "../buildings/occupancy";
 import { queuedUnits } from "../commands/producers";
 import { availableCredits } from "../commands/available-credits";
+import { hasScout, SCOUT_LIMIT_REASON } from "../commands/scout-production";
 import { productionPrice } from "../production-price";
 import { countCableCarPassengers } from "./cable-car";
+import { countTransportPassengers } from "./passengers";
+import { countRepairDepotOccupants } from "./repair-depot";
+import { countGarrisonOccupants } from "../garrisons/state";
 
 export const PRODUCTION_CREDIT_REASON = "Not enough credits.";
 export const PRODUCTION_CAPACITY_REASON = "Unit capacity reached.";
@@ -24,7 +28,7 @@ export function productionCheck(
 ): CommandResult {
   if (!availableInMode(kind, state.mode))
     return { ok: false, reason: "This unit is unavailable in Naval Warfare." };
-  if (producerKindOf(kind) !== hq.kind)
+  if (!producerSupports(kind, hq.kind, state.mode))
     return {
       ok: false,
       reason:
@@ -38,6 +42,14 @@ export function productionCheck(
           command.type === "produce" && command.playerId === hq.owner,
       )
     : [];
+  if (
+    kind === "scout" &&
+    (hasScout(state, hq.owner) ||
+      pending.some(
+        (command) => command.type === "produce" && command.kind === "scout",
+      ))
+  )
+    return { ok: false, reason: SCOUT_LIMIT_REASON };
   const pendingHere = pending.filter(
     (command) => command.type === "produce" && command.headquartersId === hq.id,
   );
@@ -58,6 +70,9 @@ export function productionCheck(
   if (
     population +
       countCableCarPassengers(state, hq.owner) +
+      countTransportPassengers(state, hq.owner) +
+      countRepairDepotOccupants(state, hq.owner) +
+      countGarrisonOccupants(state, hq.owner) +
       queuedUnits(state, hq.owner) +
       pending.length >=
     POPULATION_LIMIT
