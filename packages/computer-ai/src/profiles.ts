@@ -21,6 +21,9 @@ export const MAX_AI_TURRETS = 2;
 /** Maximum mines Hard keeps on the enemy's route to its headquarters (of the four allowed). */
 export const MAX_AI_MINES = 2;
 
+/** Maximum defensive trenches Hard digs near its headquarters (of the eight allowed). */
+export const MAX_AI_TRENCHES = 2;
+
 /** Bulldozers Hard builds to clear a rock blocking its approach (one is enough). */
 export const MAX_AI_BULLDOZERS = 1;
 
@@ -75,6 +78,10 @@ export interface DifficultyProfile {
    * difficulty.test.ts within its 8,000-tick limit (see #443).
    */
   minFightersForMines: number;
+  /** Defensive trenches dug near the home headquarters (0 disables trenches). */
+  maxTrenches: number;
+  /** Minimum combat units before digging a defensive trench. */
+  minFightersForTrenches: number;
   /** Bulldozers built to clear a rock blocking the approach (0 disables). */
   maxBulldozers: number;
   /** Whether it gathers and spends camouflage (#600). */
@@ -106,6 +113,8 @@ export const DIFFICULTY_PROFILES: Readonly<
     raidSquadSize: 0,
     maxMines: 0,
     minFightersForMines: 0,
+    maxTrenches: 0,
+    minFightersForTrenches: 0,
     maxBulldozers: 0,
     useCamouflage: false,
   },
@@ -131,6 +140,8 @@ export const DIFFICULTY_PROFILES: Readonly<
     raidSquadSize: RAID_SQUAD_SIZE,
     maxMines: MAX_AI_MINES,
     minFightersForMines: 10,
+    maxTrenches: MAX_AI_TRENCHES,
+    minFightersForTrenches: 6,
     maxBulldozers: MAX_AI_BULLDOZERS,
     useCamouflage: true,
   },

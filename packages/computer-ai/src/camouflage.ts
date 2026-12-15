@@ -131,6 +131,29 @@ function inCombat(seen: Readonly<GameState>, playerId: PlayerId, unit: Entity) {
 }
 
 /**
+ * Idle home Sentinels currently gathering camouflage beside a forest (#600),
+ * so sibling planners (such as defensive trenches) do not pull them off.
+ */
+export function camouflageGathererIds(
+  seen: Readonly<GameState>,
+  playerId: PlayerId,
+  hq: Entity,
+  fighters: readonly Entity[],
+): number[] {
+  if (seen.players[playerId].camouflage >= CAMOUFLAGE_TARGET_STOCK) return [];
+  return fighters
+    .filter(
+      (e) =>
+        isSentinel(e) &&
+        e.health > 0 &&
+        e.order.type === "idle" &&
+        distance(e, hq) <= CAMOUFLAGE_HOME_TILES * TILE + TILE &&
+        besideForest(seen, tileOf(e)),
+    )
+    .map((e) => e.id);
+}
+
+/**
  * Gathering (#600): while its stock is below CAMOUFLAGE_TARGET_STOCK, with
  * enough fighters and no threat at home, one idle Sentinel at home that no
  * other command this decision has ordered (`busy`), and that has a path

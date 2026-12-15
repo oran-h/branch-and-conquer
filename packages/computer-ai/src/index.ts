@@ -40,8 +40,14 @@ import { findHomeThreat, planHardCombatOrders } from "./raids";
 import { assessEnemyTurtle } from "./siege";
 import { planBuildingRepairs, planTurretBuild } from "./turrets";
 import { planMines } from "./mines";
+import { planTrenches } from "./trenches";
 import { planBulldozer } from "./bulldozer";
-import { planCamouflageGathering, planCamouflageSpending } from "./camouflage";
+import {
+  camouflageGathererIds,
+  planCamouflageGathering,
+  planCamouflageSpending,
+} from "./camouflage";
+export { camouflageGathererIds } from "./camouflage";
 import { tunnelAssault } from "./tunnel-routes";
 
 export { droneTarget, FIRST_DRONE_TICK } from "./drone-target";
@@ -98,6 +104,7 @@ export {
   MAX_AI_ARTILLERY,
   MAX_AI_BULLDOZERS,
   MAX_AI_MINES,
+  MAX_AI_TRENCHES,
   MAX_AI_TURRETS,
   RAID_SQUAD_SIZE,
   type DifficultyProfile,
@@ -161,6 +168,13 @@ export {
   planMines,
   type MinePlan,
 } from "./mines";
+export {
+  TRENCH_RING_TILES,
+  TRENCH_SPACING_TILES,
+  trenchSites,
+  planTrenches,
+  type TrenchPlan,
+} from "./trenches";
 export {
   BULLDOZER_IMPROVEMENT_TILES,
   BULLDOZER_CORRIDOR_TILES,
@@ -777,6 +791,34 @@ export class SkirmishOpponent implements OpponentStrategy {
     // Anything that spends after the mines sees what they left.
     surplus = minePlan.creditsLeft;
 
+    // A Sentinel the mine plan just set to lay or sent to a site, or an idle
+    // home Sentinel currently gathering camouflage (#600), is reserved so the
+    // trench plan does not steal it or issue a competing order.
+    for (const command of minePlan.commands) {
+      if (command.type === "place-mine") busy.add(command.sentinelId);
+      else if (command.type === "move")
+        for (const id of command.entityIds) busy.add(id);
+    }
+    const trenchBusy = new Set(busy);
+    if (profile.useCamouflage)
+      for (const id of camouflageGathererIds(seen, playerId, hq, fighters))
+        trenchBusy.add(id);
+
+    const trenchPlan = planTrenches(
+      seen,
+      playerId,
+      hq,
+      enemy,
+      fighters,
+      trenchBusy,
+      profile,
+      surplus,
+      Boolean(threat),
+    );
+    result.push(...trenchPlan.commands);
+    // Anything that spends after the trenches sees what they left.
+    surplus = trenchPlan.creditsLeft;
+
     const bulldozerPlan = planBulldozer(
       seen,
       playerId,
@@ -802,7 +844,8 @@ export class SkirmishOpponent implements OpponentStrategy {
       for (const command of result)
         if ("entityIds" in command)
           for (const id of command.entityIds) ordered.add(id);
-        else if (command.type === "place-mine") ordered.add(command.sentinelId);
+        else if (command.type === "place-mine" || command.type === "dig-trench")
+          ordered.add(command.sentinelId);
       result.push(
         ...planCamouflageGathering(
           seen,
