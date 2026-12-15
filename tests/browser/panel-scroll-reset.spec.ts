@@ -1,26 +1,25 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { openGame, TWO_RESTART_BUDGET, ui } from "./keyboard-match";
+import { clickMenuUtility } from "./menu-helpers";
 
 /** A new match starts with the command panel and its lists at the top (#706). */
 
 /**
  * The required sizes and the size the sidebar itself was reported at, with the
- * parts that overflow at each once the headquarters is selected.
+ * parts that overflow at each once the headquarters is selected. Since #861
+ * the sidebar itself fits at 1440×900: the production grid scrolls instead,
+ * so the selection card keeps its top row.
  */
 const SIZES = [
   {
     width: 1366,
     height: 768,
-    overflowing: ["selection-panel", "production-group-body-infantry"],
+    overflowing: ["production-group-body-infantry"],
   },
   {
     width: 1440,
     height: 900,
-    overflowing: [
-      "sidebar",
-      "selection-panel",
-      "production-group-body-infantry",
-    ],
+    overflowing: ["selection-panel", "production-group-body-infantry"],
   },
   {
     width: 1920,
@@ -134,7 +133,7 @@ test.describe("other behaviour", () => {
   }, info) => {
     const errors = await scrolledMatch(page, info);
     await leaveForMenu(page);
-    await page.getByRole("button", { name: "Learn to play" }).click();
+    await clickMenuUtility(page, "help", "start-tutorial");
     await expect(page.getByRole("region", { name: "Tutorial" })).toContainText(
       "STEP 1 OF",
       { timeout: 30000 },

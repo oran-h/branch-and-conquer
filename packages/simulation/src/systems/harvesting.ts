@@ -4,58 +4,26 @@ import {
   type TerritoryRules,
   cargoCapacity,
   crystalCreditValue,
-  DEFINITIONS,
   depositTierOf,
   HARVEST_AMOUNT,
   HARVEST_TICKS,
-  isHarvester,
 } from "@bac/content";
 import { headquarters } from "../entities";
 import { event } from "../events";
 import { setOrder } from "../orders";
-import { distance } from "../geometry";
 import { moveIntoArea } from "./movement";
-import { deliverCargo } from "./crystal-delivery";
+import { deliverCargo, separateParkedUnload } from "./crystal-delivery";
 import { depositKnownOpenTo, depositOpenTo } from "./territory";
 import { canMine, nextHarvestDeposit } from "./harvest-target";
+import {
+  claimedMiningTiles,
+  harvesterBodiesOverlap,
+  miningTileTaken,
+  stackedOnMiningTile,
+  tileIndex,
+} from "./harvester-slots";
 
 export { canMine };
-
-/**
- * Another Harvester of the same side that this one stands on top of, if one
- * with a lower id does. Harvesters pass through each other, so two sent to
- * the same field would otherwise pick the same nearest side and mine stacked
- * on one point, drawn as one, and with every attacker's choice between them
- * a tie (#288). The lower id keeps the spot; the other moves to a free side.
- */
-function stackedOn(state: GameState, entity: Entity): Entity | undefined {
-  const reach = 2 * DEFINITIONS[entity.kind].radius;
-  return state.entities.find(
-    (e) =>
-      e.id < entity.id &&
-      e.owner === entity.owner &&
-      e.health > 0 &&
-      isHarvester(e.kind) &&
-      distance(e, entity) < reach,
-  );
-}
-
-/**
- * Whether another Harvester of the same side stands at `point`, measured by
- * distance rather than by tile: a position exactly on a tile edge rounds to
- * one tile for one side and to the other for its half-turn twin (#343).
- */
-function takenBy(state: GameState, entity: Entity): (point: Point) => boolean {
-  const reach = 2 * DEFINITIONS[entity.kind].radius;
-  const others = state.entities.filter(
-    (e) =>
-      e.id !== entity.id &&
-      e.owner === entity.owner &&
-      e.health > 0 &&
-      isHarvester(e.kind),
-  );
-  return (point) => others.some((e) => distance(e, point) < reach);
-}
 
 /**
  * Credit value of the crystals currently carried by `entity`.
@@ -113,9 +81,17 @@ export function harvesting(
     deliverCargo(state, entity, order);
     return;
   }
-  if (!deposit) return;
+  // No remaining field: keep the valid harvest(null) order, but clear a
+  // parked apron nest left by immediate in-range unload (#908).
+  if (!deposit) {
+    separateParkedUnload(state, entity);
+    return;
+  }
   const field = deposit;
-  if (canMine(entity, field) && !stackedOn(state, entity)) {
+  // Mine only on an exclusive stand: lower id keeps a shared tile or an
+  // overlapping edge body; pass-through still applies while moving (#908 / #226).
+  const stacked = stackedOnMiningTile(state, entity, field);
+  if (canMine(entity, field) && !stacked) {
     if (entity.movement) entity.movement.path = [];
     if (!depositOpenTo(state, entity.owner, field, territory)) {
       entity.harvestProgress = 0;
@@ -150,16 +126,33 @@ export function harvesting(
       event(state, "crystal-pickup", entity, deposit);
     }
   }
-  // A mining goal in #284's movement-goal contract (#288): walk to the
-  // nearest tile it can mine from, on whichever side it approaches, that no
-  // other Harvester of its side stands on.
+  // A mining goal in #284's movement-goal contract (#288 / #908): walk to the
+  // nearest free mining tile for this deposit.
   else {
-    const taken = takenBy(state, entity);
+    // Drop partial progress when leaving a contested stand so a yielding
+    // Harvester is not counted as still mining on the shared tile.
+    if (stacked) entity.harvestProgress = 0;
+    // Snapshot claims once per tick so path search does not rebuild them
+    // at every visited node (that rebuild was the thrash, not path-end itself).
+    const claimed = claimedMiningTiles(state, entity, field);
+    const edgeStacked =
+      stacked !== undefined &&
+      tileIndex(state, stacked) !== tileIndex(state, entity);
+    // Always repath when stacked (including a stuck mid-path body yield) or
+    // when not yet in range. Cross-tile parked body overlap refuses goals that
+    // still overlap the lower-id blocker; ordinary approach stays tile-claim
+    // only so non-overlapping neighbouring stands keep income (#908 / #226).
     const result = moveIntoArea(
       state,
       entity,
-      `mine:${field.id}`,
-      (point) => canMine(point, field) && !taken(point),
+      edgeStacked ? `mine-sep:${field.id}:${stacked.id}` : `mine:${field.id}`,
+      (point: Point) =>
+        canMine(point, field) &&
+        !miningTileTaken(claimed, state, point) &&
+        !(
+          edgeStacked &&
+          harvesterBodiesOverlap({ kind: entity.kind, ...point }, stacked)
+        ),
     );
     if (result === "unreachable") {
       // A once-reachable field may have been cut off. Leave ordinary traffic

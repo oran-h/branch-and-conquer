@@ -67,7 +67,7 @@ test("each selected unit shows a faint ring of its own range, centered on itself
     false,
   );
   await page.screenshot({
-    path: `output/playwright/range-rings-separated-${info.project.name}.png`,
+    path: info.outputPath(`range-rings-separated-${info.project.name}.png`),
   });
 
   // The headquarters has no attack range: no ring.

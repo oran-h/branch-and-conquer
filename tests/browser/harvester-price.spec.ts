@@ -78,32 +78,32 @@ test("the Harvester button shows the escalating price and a cancel refunds what 
     new RegExp(`\\b${BASE + STEP}\\b`),
   );
   await button.click();
-  await expect(rows).toHaveCount(2);
+  await expect(rows.locator("strong")).toHaveText("Harvester X2");
   await expect(cost).toHaveText(shownCost(BASE + 2 * STEP));
 
-  // The rows show refunds of what each order was charged.
+  // The row offers the exact refund for the newest order.
   await page.getByRole("button", { name: /^Pause/ }).click();
   const queue = await blueQueue(page);
   expect(queue.map((item) => [item.kind, item.price])).toEqual([
     ["harvester", BASE],
     ["harvester", BASE + STEP],
   ]);
-  const active = queue[0]!;
-  await expect(rows.nth(0).locator(".queue-cancel")).toHaveAccessibleName(
-    `Cancel Harvester · Refund ${Math.floor((BASE * active.remaining) / active.total)} credits`,
-  );
-  await expect(rows.nth(1).locator(".queue-cancel")).toHaveAccessibleName(
-    `Cancel Harvester · Refund ${BASE + STEP} credits`,
+  const cancel = rows.locator(".queue-cancel");
+  await expect(cancel).toHaveAccessibleName(
+    `Cancel newest Harvester · Refund ${BASE + STEP} credits`,
   );
   await page.locator("#queue").scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath("harvester-price-queue.png") });
 
   // Cancelling the 320 order returns 320 and lowers the next price again.
   await page.getByRole("button", { name: /^Resume/ }).click();
-  await rows.nth(1).locator(".queue-cancel").click();
-  await expect(rows).toHaveCount(1);
+  await cancel.click();
+  await expect(rows.locator("strong")).toHaveText("Harvester");
+  expect((await blueQueue(page)).map((item) => item.id)).toEqual([
+    queue[0]!.id,
+  ]);
   await expect(cost).toHaveText(shownCost(BASE + STEP));
-  await rows.nth(0).locator(".queue-cancel").click();
+  await cancel.click();
   await expect(rows).toHaveCount(0);
   await expect(cost).toHaveText(shownCost(BASE));
   await page.screenshot({ path: info.outputPath("harvester-price-reset.png") });

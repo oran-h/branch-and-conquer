@@ -106,10 +106,15 @@ export function terrainSpeedPercent(tile: number): number {
   return 100;
 }
 
-/** Short HUD label for slowing terrain, or null on open ground. */
+/**
+ * Short HUD label for slowing terrain, or null on open ground. The slowdown
+ * comes from the speed constants, so retuning them keeps the label true (#896).
+ */
 export function terrainLabel(tile: number): string | null {
-  if (tile === TERRAIN_SPARSE_FOREST) return "In sparse forest (−30% speed)";
-  if (tile === TERRAIN_MUD) return "In mud (−45% speed)";
+  if (tile === TERRAIN_SPARSE_FOREST)
+    return `In sparse forest (−${100 - FOREST_SPEED_PERCENT}% speed)`;
+  if (tile === TERRAIN_MUD)
+    return `In mud (−${100 - MUD_SPEED_PERCENT}% speed)`;
   return null;
 }
 

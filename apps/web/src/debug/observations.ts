@@ -20,11 +20,18 @@ import {
 import { drawnSightPreview } from "../rendering/buildings";
 import { drawnExtractorClaim } from "../rendering/buildings";
 import { $ } from "../ui/dom";
+import { damagePontoon } from "../../../../packages/simulation/src/systems/pontoons";
+import { TILE_PIXELS } from "../rendering/metrics";
+import { pontoonPreviewAtHover } from "../input/pontoon";
+import { versionWatch } from "../ui/version-notice";
 declare global {
   interface Window {
     __BAC__?: {
       snapshot: () => { state: typeof view.state; selected: number[] };
       screenPoint: (id: number) => { x: number; y: number } | null;
+      screenTile: (tileX: number, tileY: number) => { x: number; y: number };
+      damagePontoonForTest: (id: number, amount: number) => void;
+      pontoonAim: () => ReturnType<typeof pontoonPreviewAtHover>;
       /** Whether the current camera transform has completed a rendered frame. */
       viewDrawn: () => boolean;
       /**
@@ -38,6 +45,11 @@ declare global {
        * crash screen (#793). For browser tests only; development builds only.
        */
       crashNextFrame: () => void;
+      /**
+       * Checks for a newer live build now, without the usual one-minute and
+       * five-minute spacing (#816). For browser tests only.
+       */
+      checkVersion: () => Promise<void>;
       /** The event-feed lines on show now, newest first. */
       eventFeed: () => FeedLine[];
       /** Tiles the airstrike aiming preview outlined in the last rendered frame. */
@@ -111,6 +123,7 @@ export function installObservations(battle: BattleScene): void {
       structuredClone({ state: view.state, selected: view.selected }),
     advance: (ticks: number) => battle.stepTicks(ticks),
     crashNextFrame: () => battle.crashNextFrame(),
+    checkVersion: async () => versionWatch()?.check(),
     eventFeed: () =>
       eventFeed
         .visible(view.state.tick)
@@ -142,5 +155,22 @@ export function installObservations(battle: BattleScene): void {
         y: rect.top + (e.y * 0.04 - camera.worldView.y) * camera.zoom,
       };
     },
+    screenTile: (tileX: number, tileY: number) => {
+      const camera = battle.cameras.main;
+      const rect = $("game").getBoundingClientRect();
+      return {
+        x:
+          rect.left +
+          ((tileX + 0.5) * TILE_PIXELS - camera.worldView.x) * camera.zoom,
+        y:
+          rect.top +
+          ((tileY + 0.5) * TILE_PIXELS - camera.worldView.y) * camera.zoom,
+      };
+    },
+    damagePontoonForTest: (id: number, amount: number) => {
+      const pontoon = view.state.pontoons?.find((p) => p.id === id);
+      if (pontoon) damagePontoon(view.state, pontoon, amount);
+    },
+    pontoonAim: () => pontoonPreviewAtHover(),
   };
 }

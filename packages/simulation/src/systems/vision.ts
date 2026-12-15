@@ -9,6 +9,7 @@ import type { PlayerId } from "@bac/shared";
 import { DEFINITIONS, DRONE_VISION } from "@bac/content";
 import { rememberSight } from "./sight-memory";
 import { garrisonOccupants } from "../garrisons/state";
+import { playerSlot } from "../geometry";
 
 /** A fresh, fully unexplored tile list for each player. */
 export function unexplored(map: Battlefield): [number[], number[]] {
@@ -25,7 +26,7 @@ export function isExplored(
 ): boolean {
   const { width, height } = state.map;
   if (tileX < 0 || tileY < 0 || tileX >= width || tileY >= height) return false;
-  return state.explored[player][tileY * width + tileX] === 1;
+  return playerSlot(state.explored, player)[tileY * width + tileX] === 1;
 }
 
 /**
@@ -61,7 +62,7 @@ export function sightOf(
   state: Readonly<GameState>,
   player: PlayerId,
 ): readonly number[] {
-  return state.liveSight ? state.visible[player] : state.explored[player];
+  return playerSlot(state.liveSight ? state.visible : state.explored, player);
 }
 
 /** Whether `player` sees the tile on this tick; tiles off the map never are. */
@@ -110,8 +111,8 @@ function see(
   vision: number,
 ): void {
   const { width, height } = state.map;
-  const explored = state.explored[owner],
-    visible = state.visible[owner];
+  const explored = playerSlot(state.explored, owner),
+    visible = playerSlot(state.visible, owner);
   const reach = vision * vision;
   const left = Math.max(0, Math.floor((from.x - vision) / TILE)),
     right = Math.min(width - 1, Math.floor((from.x + vision) / TILE)),

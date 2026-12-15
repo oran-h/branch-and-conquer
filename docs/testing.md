@@ -29,13 +29,13 @@ Add scenarios for a new rule and its interactions with existing systems. For a r
 The `unit` project keeps its ten-second case limit, twenty-second hook/teardown
 limits and existing explicit case deadlines. The separate `skirmish` project
 and its generic scripted victory test were deleted. The real complete-match
-browser check remains mandatory when selected by policy. Instructor-authorized
+browser check remains mandatory when selected by policy. Maintainer-authorized
 coverage reductions in #528 remove low-signal whole-match, balance and generic
 replay sampling; they do not change production code or make an old failure pass.
 The coaching-tip outcome scenarios (`packages/testing/src/match-tip-outcomes.test.ts`,
 #334) follow this: each plays a bounded stretch of real ticks, then stages the end.
 
-The instructor's earlier ×2 finite ceilings from #257 remain for retained tests:
+The maintainer's earlier ×2 finite ceilings from #257 remain for retained tests:
 browser cases/assertions60s/10s, launch60s, server startup120s and the combined
 required-browser budget600s. Fixed retained sleeps, polling/retries and gameplay
 workloads remain. Successful tests finish immediately. Existing explicit
@@ -163,13 +163,13 @@ Use it for deterministic integration checks; it does not measure real-time pacin
 
 `pnpm test:match` runs the accelerated complete-match browser check. It reaches a real engine outcome using the development hook, then tests the actual result screen and native restart. Gameplay/shared-contract/build changes still require it, with a nonempty passing report. It is not evidence that a human played the match at real-time speed. `pnpm test:soak` retains the longer native real-time autoplay scenario as an explicit diagnostic; allow several minutes when choosing it. Both commands accept `--list`.
 
-The autoplay helper gives each real pointer action up to ten seconds to become visible, enabled and stable, including software-rendered frame delays. It returns without a click only when the match result appears or the control becomes unavailable; an unexpected obstruction or other error still fails. Changes or renames to this helper or its regression require additional control review and a complete-match check. A moving-button regression verifies that it waits for a finite layout transition and delivers one trusted click. The instructor also doubled assertion limits and the optional soak deadline to 24 minutes. Its fixed waits, loop bounds and gameplay conditions remain unchanged.
+The autoplay helper gives each real pointer action up to ten seconds to become visible, enabled and stable, including software-rendered frame delays. It returns without a click only when the match result appears or the control becomes unavailable; an unexpected obstruction or other error still fails. Changes or renames to this helper or its regression require additional control review and a complete-match check. A moving-button regression verifies that it waits for a finite layout transition and delivers one trusted click. The maintainer also doubled assertion limits and the optional soak deadline to 24 minutes. Its fixed waits, loop bounds and gameplay conditions remain unchanged.
 
 The Field manual shows the build revision and can download a diagnostic JSON with the current snapshot and up to 200 recent accepted commands. Review it before attaching it to a bug report. The file supports investigation and trusted snapshot continuation; it is not a complete match replay or a validated upload format.
 
-Maintainers run the complete suite in isolated local containers through Codex desktop. GitHub's required `validate` check verifies a maintainer receipt for the exact current PR head, base, and merge candidate; student-reported checks do not replace it. The small routine browser suite preserves both sizes. See [the maintainer workflow](maintainer-workflow.md) for the review loop and evidence format.
+Maintainers run the complete required suite in isolated cloud verification via [`Merge lane`](merge-lane.md). GitHub's required `merge-gate` check verifies the exact current PR head, live `main` base, and synthetic merge candidate; contributor-reported checks do not replace it. The small routine browser suite preserves both desktop sizes.
 
-The local publisher validates the merged `main` build again, publishes that exact artifact, verifies the deployed revision and hosted browser behavior, and takes a real browser screenshot for the [production gallery](production-history.md). Persistent release state preserves freezes and quarantines, while independently healthy main permits integration during release-only recovery and prevents a quarantined revision from being republished. The gallery is protected repository history. Detailed local logs, sources, and artifacts are retained under the instructor's ignored `output/maintainer` directory; safe retention removes obsolete reinstallable dependencies and successful build copies. GitHub does not rerun the expensive suite or store duplicate game builds on each push.
+`CD production` builds and promotes the merged `main` revision on Vercel, verifies the deployed revision and hosted browser behavior, and captures a real browser screenshot for the [production gallery](production-history.md). Persistent release state on `ops-state` preserves freezes until inspected and cleared through [the release process](release-process.md). GitHub does not store duplicate game builds on each push.
 
 Screenshots, traces, and browser reports are local artifacts under `output/playwright/`, `test-results/`, and `playwright-report/`. Attach useful evidence to your PR; these directories are excluded from version control. Curated documentation images belong in `docs/images/`.
 
@@ -218,11 +218,11 @@ are not a claim that every listed path still runs routinely.
 | Standalone skirmish and portrait scenarios                                  | Native selection/orders/portrait/pause/reset journey; production portrait long-task check and production queue/feedback checks; per-kind/team pixel fingerprints and post-restart pixel identity removed  |
 | Three rejected/lost context reload variants and duplicate supported startup | Direct factory boundary unit tests; real disabled-WebGL keyboard Retry and production WebGL smoke                                                                                                         |
 
-The standalone real-time movement/production waits and secondary menu return paths are no longer routine regressions. This is an intentional coverage reduction authorized by the instructor. The optional real-time soak can investigate frame/pacing failures. Focused feature tests remain available; they are not represented as having run unless explicitly recorded.
+The standalone real-time movement/production waits and secondary menu return paths are no longer routine regressions. This is an intentional coverage reduction authorized by the maintainer. The optional real-time soak can investigate frame/pacing failures. Focused feature tests remain available; they are not represented as having run unless explicitly recorded.
 
 ### First-selection performance evidence
 
-The explicit production-performance diagnostic uses the instructor-authorized 800ms long-task guard (previously 400ms) for the first portrait selection; functional production smoke checks the portrait independently. It waits for document fonts and two animation frames before opening that observation window; it does not select or warm the portrait first. The existing native journey still exercises immediate startup controls. This guard measures selection after the initial scene settles, not overlapping cold-start performance or a cross-machine benchmark. Each run attaches the raw bounded long-task observations before asserting the current threshold. Startup overlap was previously indistinguishable from portrait work in that measurement. A passing run alone does not explain an earlier failure.
+The explicit production-performance diagnostic uses the maintainer-authorized 800ms long-task guard (previously 400ms) for the first portrait selection; functional production smoke checks the portrait independently. It waits for document fonts and two animation frames before opening that observation window; it does not select or warm the portrait first. The existing native journey still exercises immediate startup controls. This guard measures selection after the initial scene settles, not overlapping cold-start performance or a cross-machine benchmark. Each run attaches the raw bounded long-task observations before asserting the current threshold. Startup overlap was previously indistinguishable from portrait work in that measurement. A passing run alone does not explain an earlier failure.
 
 ### Portrait and live-capture recovery
 
@@ -232,7 +232,7 @@ The production gallery waits for at least one second of genuine simulation-clock
 
 ## Removed redundant headless match repetitions
 
-The instructor requested removal of low-value test CPU work in #523. A passing
+The maintainer requested removal of low-value test CPU work in #523. A passing
 baseline on the pinned two-CPU maintainer image confirmed all 119 cases in
 `opponent.test.ts` and `supply-drops.test.ts` before this cleanup.
 
@@ -259,7 +259,7 @@ container limits and workload when measuring the result.
 
 ## Major CPU audit (#528)
 
-The instructor requested a broad reduction after the initial13-case cleanup in
+The maintainer requested a broad reduction after the initial13-case cleanup in
 #523. The verified 5d4a8885 baseline used 159 files/2118 passing headless tests and
 304s across required browser commands, including startup. A full JSON baseline
 also records individual case times and Linux cumulative child user+system CPU
@@ -320,7 +320,7 @@ actual UI changes; they are not silently part of every routine gate.
 
 ## Follow-up audit (#551)
 
-The instructor requested another pass over the remaining suite after #528.
+The maintainer requested another pass over the remaining suite after #528.
 This removes 51 executed cases in 27 files: calibrated Medic/Turret/Sniper
 Tower battle winners and kill deadlines; copied aircraft/armor/label/price
 catalogues; nonempty prose command tables; generic feature-by-feature
@@ -348,7 +348,7 @@ failure and cannot clear integration or release quarantine.
 
 ## Remaining matrix and simulation cleanup (#561)
 
-The instructor requested a further broad audit after #551. This removes repeated
+The maintainer requested a further broad audit after #551. This removes repeated
 AI opening symmetry runs, a complete Survival production-order catalogue,
 calibrated drone interception/economy balance trials, generic per-feature
 continuations, manually copied targeting/damage catalogues and exact prose pins.
@@ -378,9 +378,9 @@ retries and recovery records are unchanged. No gameplay code changes. The local
 before/after report on #561 measures this exact revision on the same pinned
 2CPU/4GiB image; it is separate from browser, integration and publication costs.
 
-## Seven-minute maintainer path (policy 5)
+## Required browser scope
 
-See [the workflow](seven-minute-workflow.md) for the end-to-end target and explicit reductions. Required browser work is built-production native controls plus disabled-WebGL recovery at 1366×768 and 1920×1080, followed by the accelerated complete match when policy selects it. Development smoke is an optional diagnostic. Production screenshots now come from the same verified hosted sessions, not an extra browser tour.
+Required browser work is built-production native controls plus disabled-WebGL recovery at `1366×768` and `1920×1080`, followed by the accelerated complete match when policy selects it. Development smoke is an optional diagnostic. Production screenshots come from the hosted verification session in `CD production`.
 
 Removed workloads: two recon full-AI matches, two territory experiment runs, one general four-seed random-map AI run, and three sniper screenshot-only cases per viewport. Focused functional sniper cases and fast boundary tests remain. This reduces broad integration/visual sampling; it does not provide identical coverage with fewer tests. Actual-main verification records whether tests ran fresh or were inherited from the identical tested candidate after a fresh build/equivalence proof. Historical failures are preserved.
 
@@ -453,3 +453,15 @@ case took 4.3–4.5 s (2.0 s alone), and the two owner cases took 4.8–4.9 s an
 exit tiles still fails the Survival case, and recomputing a random map's
 catalogue from current terrain still fails both owner cases. These are local
 measurements, not CPU time or a promise about the maintainer image.
+
+## Replay fixture workload reduction (#933)
+
+File verification keeps one genuinely completed Live Sight Skirmish recording, serializes/parses it and replays it to the exact end tick/outcome/hash, including Live Sight after rewind. Parser size/version/rules/settings/command/scheduling and refused/edited-order checks remain. Two additional full AI matches and three duplicate full replay passes are removed. A synthetic Survival fixture directly crosses the recorder checkpoint interval and verifies file metadata and Classic defaults; it is not a real completed Survival replay. Natural Survival full-file end-to-end coverage and the separate Classic full-file play are intentionally dropped.
+
+The separate replay-engine suite retains its existing Hard/Survival/Naval reconstruction, rewind, corrupt-order, playback/seek/pause/dialog assertions; its capture stops one tick after the second checkpoint (1201 instead of1500), dropping299 extra ticks per capture/play. No timeout, worker, retry, runtime or required command changes. Compare exact same-image required-run stage/file wall reports; concurrent file times are not additive CPU time and fewer workloads do not by themselves prove a seven-minute end-to-end delivery.
+
+### Bounded crowd-arrival fixtures
+
+Positive crowd-arrival cases stop simulation when their units become idle, within the original800/600/900/1500/3000-tick maxima. All28 cases, idle/destination/reach assertions and40-tick position/facing stability checks remain. The first wave is already idle before wave two starts. Fixed snapshot continuation1500+1500, timed combat250/300, initial command tick,39-tick stagger and the distinct600-tick exact-reach traveller case remain unchanged.
+
+This removes long post-success idle/late-weather horizons from the positive arrival fixtures and changes the first-wave setup from an absolute800-tick start. It is a coverage reduction, not an identical soak test. Compare required-log per-file wall times cautiously because Vitest workers overlap and provider/resource conditions vary; do not add them as CPU or claim a whole-suite speedup from one file.

@@ -688,6 +688,8 @@ export async function loadTacticalSoldier(
     mountMachineGun(model);
     mountBoonieHat(model);
     mountBandolier(model);
+  } else if (kind === "scout") {
+    mountBoonieHat(model);
   } else mountTacticalHeadgear(model, kind, team, upgraded);
   // The Flame Trooper (#718, #749): twin fuel tanks on the back and a
   // flamethrower wand in place of the rifle.
@@ -741,13 +743,15 @@ export async function loadTacticalSoldier(
   const hideList =
     kind === "medic"
       ? ["AK", ...SOLDIER_WEAPONS.filter((n) => n !== "Pistol")]
-      : kind === "rpg-soldier"
-        ? ["AK", ...SOLDIER_WEAPONS]
-        : kind === "grenadier"
-          ? ["AK", ...SOLDIER_WEAPONS.filter((n) => n !== "GrenadeLauncher")]
-          : kind === "machine-gunner"
-            ? ["AK", ...SOLDIER_WEAPONS]
-            : SOLDIER_WEAPONS;
+      : kind === "scout"
+        ? ["AK", ...SOLDIER_WEAPONS.filter((n) => n !== "SMG")]
+        : kind === "rpg-soldier"
+          ? ["AK", ...SOLDIER_WEAPONS]
+          : kind === "grenadier"
+            ? ["AK", ...SOLDIER_WEAPONS.filter((n) => n !== "GrenadeLauncher")]
+            : kind === "machine-gunner"
+              ? ["AK", ...SOLDIER_WEAPONS]
+              : SOLDIER_WEAPONS;
 
   model.traverse((node) => {
     if (hideList.includes(node.name)) node.visible = false;
@@ -815,6 +819,9 @@ export async function loadTacticalSoldier(
         } else if (kind === "grenadier" || kind === "machine-gunner") {
           mat.color.set("#424b2d");
           mat.roughness = 0.68;
+        } else if (kind === "scout") {
+          mat.color.set("#3c4c38");
+          mat.roughness = 0.64;
         } else if (kind === "shielded-sentinel") {
           mat.color.set("#25303a");
           mat.roughness = 0.58;

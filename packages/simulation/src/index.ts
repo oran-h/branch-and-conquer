@@ -6,8 +6,14 @@ export {
   headquarters,
   closestDeposit,
 } from "./entities";
-export { distance, other } from "./geometry";
+export { distance, other, playerSlot } from "./geometry";
 export { submitCommand, validateCommand } from "./commands/validation";
+export {
+  isStimmed,
+  stimPrice,
+  stimTargets,
+  weaponCooldown,
+} from "./systems/combat-stim";
 export {
   computeLineDeploymentSlots,
   LINE_GROUND_GAP,
@@ -48,6 +54,15 @@ export {
 } from "./laboratory";
 export type { LaboratoryResult, LaboratorySide } from "./laboratory";
 export {
+  createSandbox,
+  isSandboxOpponentSetting,
+  SANDBOX_CREDITS,
+  SANDBOX_OPPONENT_SETTINGS,
+  sandboxOpponentActive,
+  sandboxOpponentSetting,
+} from "./sandbox";
+export type { SandboxOptions } from "./sandbox";
+export {
   canTarget,
   isAirborne,
   layerOf,
@@ -69,6 +84,13 @@ export {
   isSentinel,
 } from "./systems/camouflage";
 export { canScatter } from "./systems/scatter";
+export {
+  activePontoonAt,
+  anyPontoonAt,
+  playerPontoonCount,
+  resolvePontoonCrossing,
+  validatePontoonSite,
+} from "./systems/pontoons";
 export {
   canEnterTrench,
   hasTrench,
@@ -125,6 +147,7 @@ export {
 } from "./systems/territory";
 export { captureBuildings, isCapturable } from "./systems/capture";
 export { siegeStatus, spotted } from "./systems/siege";
+export { besideRefinery } from "./systems/infiltration";
 export {
   canObserve,
   HIDDEN_SOURCE,

@@ -41,6 +41,8 @@ export function resolveOutcome(state: GameState): void {
     if (state.outcome !== "playing") state.commands = [];
     return;
   }
+  // A Sandbox is practice (#725): losing a headquarters never ends it.
+  if (state.mode === "sandbox") return;
   const blue = !!headquarters(state, 0),
     red = !!headquarters(state, 1);
   if (!blue || !red) {

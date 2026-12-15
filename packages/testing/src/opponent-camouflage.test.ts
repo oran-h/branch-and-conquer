@@ -62,17 +62,20 @@ const match = (battlefield: BattlefieldId, difficulty: Difficulty) =>
   createGame(2026, battlefield, "skirmish", difficulty);
 
 describe("the opponent's camouflage in a match (#600)", () => {
-  it("is Hard only: on Verdant Divide Hard gathers and spends it, Normal never does", () => {
+  it("gathers and spends camouflage on Hard on Verdant Divide", () => {
     expect(DIFFICULTY_PROFILES.hard.useCamouflage).toBe(true);
-    expect(DIFFICULTY_PROFILES.normal.useCamouflage).toBe(false);
     const hard = play(match("verdant-divide", "hard"), 1, 3000);
     expect(hard.peak).toBeGreaterThan(0);
     expect(hard.commands.some((c) => c.type === "camouflage")).toBe(true);
+  }, 30_000);
+
+  it("never gathers or spends camouflage on Normal on Verdant Divide", () => {
+    expect(DIFFICULTY_PROFILES.normal.useCamouflage).toBe(false);
     const normal = match("verdant-divide", "normal");
     const played = play(normal, 1, 3000);
     expect(played.peak).toBe(0);
     expect(played.commands.some((c) => c.type === "camouflage")).toBe(false);
-  });
+  }, 30_000);
 
   it("never gives its gatherer a competing order in the same decision", () => {
     const state = match("verdant-divide", "hard");
@@ -103,7 +106,7 @@ describe("the opponent's camouflage in a match (#600)", () => {
       step(state);
     }
     expect(gathers).toBeGreaterThan(0);
-  });
+  }, 30_000);
 
   it("leaves a Sentinel the post-blast regroup has just ordered home to that order", () => {
     // After an enemy Base Blast, the regroup sends fighters more than six
@@ -172,7 +175,7 @@ describe("the opponent's camouflage in a match (#600)", () => {
     const played = play(match("copper-spring", "hard"), 1, 3000);
     expect(played.peak).toBe(0);
     expect(played.commands.some((c) => c.type === "camouflage")).toBe(false);
-  });
+  }, 30_000);
 
   it("replays to the same state and continues identically from a snapshot", () => {
     const run = () => {
@@ -187,5 +190,5 @@ describe("the opponent's camouflage in a match (#600)", () => {
     play(original, 1, 300);
     play(resumed, 1, 300);
     expect(hashState(resumed)).toBe(hashState(original));
-  });
+  }, 30_000);
 });

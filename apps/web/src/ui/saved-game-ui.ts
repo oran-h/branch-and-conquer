@@ -2,13 +2,16 @@ import { BATTLEFIELDS } from "@bac/content";
 import type { Difficulty, GameMode } from "@bac/shared";
 import type { BattleScene } from "../game/BattleScene";
 import { view } from "../game/session";
+import { exportControlGroups } from "../input/control-groups";
 import {
+  browserSaveStore,
   canSave,
   clearSave,
   deleteSavedGame,
   parseSavedGame,
   SAVE_KEY,
   SAVE_SLOTS as SLOTS,
+  saveSlotKey,
   saveSlotStore as slotStore,
   type SaveSlot as Slot,
   peekSavedGame,
@@ -26,6 +29,7 @@ const MODE_NAMES: Record<GameMode, string> = {
   survival: "Survival",
   naval: "Naval Warfare",
   laboratory: "Combat Laboratory",
+  sandbox: "Sandbox",
 };
 const DIFFICULTY_NAMES: Record<Difficulty, string> = {
   normal: "Normal",
@@ -154,6 +158,7 @@ function readSlot(slot: Slot): string | null | undefined {
 /** Save and Save and leave in the pause banner, and Continue on the main menu. */
 export function bindSavedGame(battle: BattleScene, toMenu: () => void): void {
   const continueButton = $<HTMLButtonElement>("continue-game");
+  const manageButton = $("manage-saves");
   const saveButton = $("pause-save");
   // Save (#722) stores a checkpoint and keeps the player in the paused match.
   const checkpointButton = $("pause-checkpoint");
@@ -203,7 +208,7 @@ export function bindSavedGame(battle: BattleScene, toMenu: () => void): void {
     }
     $("continue-note").textContent = "";
     $("start-screen").hidden = true;
-    battle.loadSaved(result.state);
+    battle.loadSaved(result.state, result.saved.controlGroups);
     loaded = { slot, contents: contents! };
     if (picker.open) picker.close();
     disarmRestart();
@@ -212,7 +217,9 @@ export function bindSavedGame(battle: BattleScene, toMenu: () => void): void {
     view.started && view.paused && canSave(view.state, view.practice);
   const saveAndLeave = (slot: Slot) => {
     // The previous slot stays until the new one is stored.
-    if (saveGame(view.state, slotStore(slot))) {
+    if (
+      saveGame(view.state, slotStore(slot), Date.now(), exportControlGroups())
+    ) {
       toMenu();
       return;
     }
@@ -221,7 +228,13 @@ export function bindSavedGame(battle: BattleScene, toMenu: () => void): void {
   };
 
   const saveAndStay = (slot: Slot) => {
-    const result = saveCheckpoint(view.state, view.practice, slotStore(slot));
+    const result = saveCheckpoint(
+      view.state,
+      view.practice,
+      slotStore(slot),
+      Date.now(),
+      exportControlGroups(),
+    );
     if (result.ok) {
       checkpoint = { state: view.state, slot, contents: result.contents };
       view.message = `Saved to Slot ${slot} at ${formatMatchTime(result.tick)}.`;
@@ -387,7 +400,7 @@ export function bindSavedGame(battle: BattleScene, toMenu: () => void): void {
     if (occupied.length > 1) openPicker("continue");
     else continueFrom(occupied[0] ?? 1);
   });
-  $("manage-saves").addEventListener("click", () =>
+  manageButton.addEventListener("click", () =>
     openPicker("continue", "Saved matches"),
   );
   saveButton.addEventListener("click", () => {
@@ -429,6 +442,31 @@ export function bindSavedGame(battle: BattleScene, toMenu: () => void): void {
     }
     dialog.close();
     finishSave(slot, leave);
+  });
+  window.addEventListener("storage", (event) => {
+    if (event.storageArea !== browserSaveStore()) return;
+    if (
+      event.key !== null &&
+      !SLOTS.some((slot) => saveSlotKey(slot) === event.key)
+    )
+      return;
+
+    const focused = document.activeElement;
+    refreshContinue();
+    if (picker.open) {
+      showSlots();
+      if (
+        focused instanceof HTMLButtonElement &&
+        picker.contains(focused) &&
+        (focused.hidden || focused.disabled)
+      )
+        $("save-slots-cancel").focus();
+    } else if (
+      (focused === continueButton && continueButton.hidden) ||
+      (focused === manageButton && manageButton.hidden)
+    ) {
+      $(manageButton.hidden ? "start" : "manage-saves").focus();
+    }
   });
   refreshContinue();
 }

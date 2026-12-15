@@ -4,9 +4,8 @@ import { TILE } from "@bac/shared";
 import {
   DEFINITIONS,
   FOOTPRINT,
-  SPLASH,
   tileCenter,
-  validateSplash,
+  validateDefinitions,
 } from "@bac/content";
 import {
   createGame,
@@ -21,7 +20,7 @@ import { advance } from "./index";
 import { exploreAll } from "./explore";
 
 const grenadier = DEFINITIONS.grenadier;
-const blast = SPLASH.grenadier!.radius;
+const blast = grenadier.splash!.radius;
 const sentinelReach = blast + DEFINITIONS.soldier.radius;
 
 /**
@@ -382,17 +381,40 @@ describe("Grenadier", () => {
     expect(sentinel.health).toBe(sentinel.maxHealth - grenadier.weapon!.damage);
   });
 
-  it("rejects a blast without a positive whole radius or without a weapon", () => {
+  it("rejects a blast without a positive whole radius, valid mode, or weapon", () => {
     expect(() =>
-      validateSplash(DEFINITIONS, { grenadier: { radius: 0 } }),
-    ).toThrow();
+      validateDefinitions({
+        ...DEFINITIONS,
+        grenadier: {
+          ...grenadier,
+          splash: { ...grenadier.splash!, radius: 0 },
+        },
+      }),
+    ).toThrow("Invalid grenadier.splash");
     expect(() =>
-      validateSplash(DEFINITIONS, { grenadier: { radius: 7.5 } }),
-    ).toThrow();
+      validateDefinitions({
+        ...DEFINITIONS,
+        grenadier: {
+          ...grenadier,
+          splash: { ...grenadier.splash!, radius: 7.5 },
+        },
+      }),
+    ).toThrow("Invalid grenadier.splash");
     expect(() =>
-      validateSplash(DEFINITIONS, { harvester: { radius: 750 } }),
-    ).toThrow();
-    expect(() => validateSplash(DEFINITIONS, SPLASH)).not.toThrow();
+      validateDefinitions({
+        ...DEFINITIONS,
+        harvester: {
+          ...DEFINITIONS.harvester,
+          splash: {
+            radius: 750,
+            reach: "body",
+            primary: "included",
+            percent: 100,
+          },
+        },
+      }),
+    ).toThrow("Invalid harvester.splash");
+    expect(() => validateDefinitions(DEFINITIONS)).not.toThrow();
   });
 
   it.each([0, 1] as const)(

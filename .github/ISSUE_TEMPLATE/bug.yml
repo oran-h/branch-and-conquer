@@ -1,6 +1,6 @@
 name: Bug report
 labels: [bug]
-description: Give classmates enough evidence to reproduce and investigate a problem.
+description: Give other contributors enough evidence to reproduce and investigate a problem.
 title: "[Bug] "
 body:
   - type: textarea

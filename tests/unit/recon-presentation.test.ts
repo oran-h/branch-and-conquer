@@ -127,6 +127,7 @@ describe("recon contacts on the minimap", () => {
       height: 0,
       getContext: () => context,
       addEventListener: () => undefined,
+      style: { setProperty: () => undefined },
     });
     vi.stubGlobal("document", {
       getElementById: () => ({ textContent: "", dataset: {} }),

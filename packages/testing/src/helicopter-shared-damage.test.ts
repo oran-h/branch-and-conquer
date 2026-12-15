@@ -63,7 +63,7 @@ const damaged = (e: Entity) => e.health < e.maxHealth;
 describe("rocket splash and protected tunnel entrances", () => {
   it("is configured as the tests assume", () => {
     expect(SPLASH.maxTargets).toBe(3);
-    expect(SPLASH.tileRadius).toBe(1);
+    expect(SPLASH.radius).toBe(TILE);
   });
 
   it.each([0, 1] as const)(
@@ -119,7 +119,7 @@ describe("rocket splash and protected tunnel entrances", () => {
       expect(damaged(target)).toBe(true);
       // The entrance took one of the three slots, the nearest-first order is
       // unchanged, and the cap still holds.
-      expect(neighbours.filter(damaged)).toHaveLength(SPLASH.maxTargets - 1);
+      expect(neighbours.filter(damaged)).toHaveLength(SPLASH.maxTargets! - 1);
     },
   );
 });

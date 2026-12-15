@@ -14,6 +14,7 @@ import { walkable } from "../pathfinding";
 import { canTraverseElevation } from "../topography";
 import { setOrder } from "../orders";
 import { holdAndFire } from "./combat";
+import type { CombatPhase } from "./combat-queue";
 import { moveIntoArea } from "./movement";
 import { pointFree } from "./passengers";
 import { releasePin } from "./pin";
@@ -70,10 +71,24 @@ export function approachRepairDepot(
   state: GameState,
   unit: Entity,
   observer?: DamageObserver,
+  phase: CombatPhase = "all",
 ): void {
   const order = unit.order;
   if (order.type !== "enter-repair-depot") return;
   const depot = repairDepotOf(state, unit.owner, order.depotId);
+  if (phase === "fire") {
+    if (!depot || !canEnterRepairDepot(unit) || unit.health >= unit.maxHealth) {
+      return;
+    }
+    const reach = DEFINITIONS[depot.kind].radius + TILE;
+    if (
+      depot.repairBay &&
+      Math.hypot(unit.x - depot.x, unit.y - depot.y) <= reach
+    ) {
+      holdAndFire(state, unit, observer, "fire");
+    }
+    return;
+  }
   if (!depot || !canEnterRepairDepot(unit) || unit.health >= unit.maxHealth) {
     setOrder(unit, { type: "idle" });
     return;
@@ -91,7 +106,10 @@ export function approachRepairDepot(
   }
   // Another vehicle is inside: wait here, defending this spot, and take the
   // next turn.
-  if (depot.repairBay) return holdAndFire(state, unit, observer);
+  if (depot.repairBay) {
+    if (phase === "all") holdAndFire(state, unit, observer, "all");
+    return;
+  }
   setOrder(unit, { type: "idle" });
   // Going inside leaves the field, as boarding does (#392, #423), and ends
   // an Iron Curtain (#810).
@@ -265,6 +283,10 @@ export function restoreRepairBays(state: GameState): void {
       (Array.isArray(unit.waypoints) && unit.waypoints.length > 0) ||
       unit.repairBay !== undefined ||
       unit.passengers !== undefined ||
+      // Entering clears a burn (approachRepairDepot), so a vehicle inside
+      // never carries one (#915). An Iron Curtain is refused for every
+      // contained unit by the general entity checks in serialization.ts.
+      Object.hasOwn(unit, "burn") ||
       !Number.isSafeInteger(unit.id) ||
       unit.id < 1 ||
       unit.id >= state.nextId ||

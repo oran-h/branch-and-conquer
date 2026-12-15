@@ -2,7 +2,7 @@
 
 ## Context
 
-About 70 students will extend and change the same game. Concentrating simulation rules, browser controls, presentation, and content in a few large files makes unrelated work compete for the same edit locations.
+Many contributors will extend and change the same game. Concentrating simulation rules, browser controls, presentation, and content in a few large files makes unrelated work compete for the same edit locations.
 
 ## Decision
 

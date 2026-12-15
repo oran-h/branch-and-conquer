@@ -27,6 +27,7 @@ import { stormBeaconDefinition } from "./storm-beacon";
 import { machineGunnerDefinition } from "./machine-gunner";
 import { tunnelEntranceDefinition } from "./tunnel-entrance";
 import { bulldozerDefinition } from "./bulldozer";
+import { pontoonBridgelayerDefinition } from "./pontoon-bridgelayer";
 import { antiTankDroneDefinition } from "./anti-tank-drone";
 import { ironDomeDefinition } from "./iron-dome";
 import { uavDefinition } from "./uav";
@@ -68,6 +69,7 @@ export const DEFINITIONS: Record<EntityKind, UnitDefinition> = {
   refinery: refineryDefinition,
   "tunnel-entrance": tunnelEntranceDefinition,
   bulldozer: bulldozerDefinition,
+  "pontoon-bridgelayer": pontoonBridgelayerDefinition,
   "rpg-soldier": rpgSoldierDefinition,
   grenadier: grenadierDefinition,
   "cryo-trooper": cryoTrooperDefinition,

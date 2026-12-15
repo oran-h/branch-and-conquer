@@ -2,6 +2,7 @@ import type { GameState } from "@bac/shared";
 import { view } from "../game/session";
 import { $ } from "./dom";
 import { isRestartEffectPending } from "./restart-effects";
+import { preloadRestartTsunamiWaves } from "./restart-tsunami";
 
 /**
  * The pause banner's Restart skirmish asks for a second, deliberate
@@ -28,6 +29,7 @@ let swallowingEscape = false;
 const button = () => $<HTMLButtonElement>("restart-match");
 const nukeButton = () => $<HTMLButtonElement>("restart-nuke");
 const lavaButton = () => $<HTMLButtonElement>("restart-lava");
+const tsunamiButton = () => $<HTMLButtonElement>("restart-tsunami");
 const restartCluster = () => $<HTMLElement>("pause-restart-cluster");
 
 /**
@@ -50,6 +52,8 @@ function syncArmedDramaticButtons(): void {
     !isRestartEffectPending();
   nukeButton().hidden = !show;
   lavaButton().hidden = !show;
+  tsunamiButton().hidden = !show;
+  if (show) preloadRestartTsunamiWaves();
 }
 
 export function syncRestartNukeButton(): void {
@@ -94,7 +98,12 @@ function stillArmed(): boolean {
 }
 
 function bindRestartClusterFocusOut(disarm: () => void): void {
-  for (const control of [button(), nukeButton(), lavaButton()]) {
+  for (const control of [
+    button(),
+    nukeButton(),
+    lavaButton(),
+    tsunamiButton(),
+  ]) {
     control.addEventListener("focusout", (event) => {
       if (focusWithinRestartCluster(event.relatedTarget)) return;
       disarm();
@@ -200,6 +209,27 @@ export function bindRestartLava(onLava: () => void): void {
       return;
     disarmRestart();
     onLava();
+  });
+  control.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && event.repeat) {
+      event.preventDefault();
+    }
+  });
+}
+
+/** Skirmish-only tsunami restart while the ordinary control is armed. */
+export function bindRestartTsunami(onTsunami: () => void): void {
+  const control = tsunamiButton();
+  control.addEventListener("click", (event) => {
+    if (event.detail > 1) return;
+    if (
+      !stillArmed() ||
+      !dramaticSkirmishRestartEligible() ||
+      isRestartEffectPending()
+    )
+      return;
+    disarmRestart();
+    onTsunami();
   });
   control.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && event.repeat) {

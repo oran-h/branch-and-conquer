@@ -88,12 +88,9 @@ test("a full event feed leaves headquarters access clear in the lower-left", asy
   await expect(page.locator("#selection-title")).toHaveText("Headquarters");
   // Main's expandable history must still accept pointer input inside the
   // relocated container, whose heading and gaps pass through to the canvas.
+  await page.locator("#event-history-toggle").click();
   const history = page.locator("#event-history");
-  await history.locator("summary").click();
-  await expect(page.locator("#event-history-details")).toHaveAttribute(
-    "open",
-    "",
-  );
+  await expect(page.locator("#event-history-popover")).toBeVisible();
   await expect(history.locator("ol button")).toHaveCount(4);
   await page.locator("#event-history-filter").selectOption("economy");
   await expect(page.locator("#event-history-empty")).toBeVisible();

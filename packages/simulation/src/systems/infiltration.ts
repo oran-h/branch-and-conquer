@@ -87,6 +87,9 @@ export function validateInfiltrate(
     return { ok: false, reason: "Choose an enemy Refinery you can see." };
   if (refinery.construction > 0)
     return { ok: false, reason: "It is still being built." };
+  // Curtains are public (#810), so this precise reason reveals nothing.
+  if (refinery.ironCurtain)
+    return { ok: false, reason: "The Iron Curtain protects it." };
   return { ok: true };
 }
 
@@ -105,6 +108,19 @@ export function applyInfiltrate(
     return;
   for (const thief of thievesOf(state, command.playerId, command.entityIds))
     setOrder(thief, { type: "infiltrate", refineryId: command.refineryId });
+}
+
+/**
+ * Whether `point` is close enough to `refinery` for a Thief to steal (#830):
+ * within one tile of its edge. The selection panel uses the same reach to
+ * tell a waiting Thief from one still on its way (#867).
+ */
+export function besideRefinery(
+  refinery: Readonly<Entity>,
+  point: { x: number; y: number },
+): boolean {
+  const reach = DEFINITIONS[refinery.kind].radius + TILE;
+  return Math.hypot(point.x - refinery.x, point.y - refinery.y) <= reach;
 }
 
 /**
@@ -127,9 +143,7 @@ export function approachInfiltration(state: GameState, thief: Entity): void {
     setOrder(thief, { type: "idle" });
     return;
   }
-  const reach = DEFINITIONS[refinery.kind].radius + TILE;
-  const beside = (p: { x: number; y: number }) =>
-    Math.hypot(p.x - refinery.x, p.y - refinery.y) <= reach;
+  const beside = (p: { x: number; y: number }) => besideRefinery(refinery, p);
   if (!beside(thief)) {
     if (
       moveIntoArea(state, thief, `infiltrate:${id}`, beside) === "unreachable"
@@ -137,6 +151,10 @@ export function approachInfiltration(state: GameState, thief: Entity): void {
       setOrder(thief, { type: "idle" });
     return;
   }
+  // The Iron Curtain protects a Refinery from theft like from capture
+  // (#810, #862). The Thief waits beside it, as it does when there is
+  // nothing to take, and tries again once the curtain drops.
+  if (refinery.ironCurtain) return;
   const victim = state.players[refinery.owner];
   const amount = thiefTake(victim.credits);
   if (amount <= 0) return;

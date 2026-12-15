@@ -76,7 +76,7 @@ test("completes a skirmish through the real interface", async ({
     }),
   );
   await page.screenshot({
-    path: `output/playwright/full-match-${testInfo.project.name}.png`,
+    path: testInfo.outputPath(`full-match-${testInfo.project.name}.png`),
     fullPage: true,
   });
   await page.getByRole("button", { name: "Play again" }).click();

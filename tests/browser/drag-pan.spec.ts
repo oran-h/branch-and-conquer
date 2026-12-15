@@ -51,15 +51,17 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-for (const [name, button, alt] of [
-  ["a middle-button drag", "middle", false],
-  ["Alt + a left drag", "left", true],
+for (const [name, button, alt, panMode] of [
+  ["a middle-button drag", "middle", false, false],
+  ["Alt + a left drag", "left", true, false],
+  ["a left drag in Pan mode", "left", false, true],
 ] as const)
   test(`${name} pans the camera with the pointer and selects nothing`, async ({
     page,
   }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
+    if (panMode) await page.getByRole("button", { name: "Pan mode" }).click();
     const { x, y } = await centre(page);
     const before = await snapshot(page);
     const hq = await hqOnScreen(page);
@@ -84,8 +86,188 @@ test("the Field manual and camera guide explain the pan drag", async ({
 }) => {
   await expect(page.locator(".camera-guide")).toContainText("ALT+DRAG");
   await expect(page.locator("#help-dialog")).toContainText(
-    "Middle drag / Alt + drag",
+    "Middle drag / Alt + drag / Pan mode",
   );
+});
+
+test("the Pan mode button toggles from the mouse and the keyboard (#679)", async ({
+  page,
+}) => {
+  const pan = page
+    .getByRole("group", { name: "Camera controls" })
+    .getByRole("button", { name: "Pan mode", exact: true });
+  await expect(pan).toHaveAttribute("aria-pressed", "false");
+  await pan.click();
+  await expect(pan).toHaveAttribute("aria-pressed", "true");
+  await pan.click();
+  await expect(pan).toHaveAttribute("aria-pressed", "false");
+  await pan.focus();
+  await page.keyboard.press("Enter");
+  await expect(pan).toHaveAttribute("aria-pressed", "true");
+  await expect(pan).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(pan).toHaveAttribute("aria-pressed", "false");
+  // Space on the focused button toggles it instead of pausing the match.
+  await expect(page.locator("#paused-banner")).toBeHidden();
+});
+
+test("in Pan mode a left click selects nothing and a right click still orders (#679)", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: "Pan mode" }).click();
+  const sentinel = await page.evaluate(() => window.__BAC__!.screenPoint(3)!);
+  await page.mouse.click(sentinel.x, sentinel.y);
+  expect((await snapshot(page)).selected).toEqual([]);
+
+  // Select with Pan mode off, then turn it on: right click still moves.
+  await page.getByRole("button", { name: "Pan mode" }).click();
+  await page.mouse.click(sentinel.x, sentinel.y);
+  await expect.poll(async () => (await snapshot(page)).selected).toEqual([3]);
+  await page.getByRole("button", { name: "Pan mode" }).click();
+  const before = (await snapshot(page)).commands;
+  await page.mouse.click(sentinel.x + 80, sentinel.y + 40, { button: "right" });
+  await expect
+    .poll(async () => (await snapshot(page)).commands)
+    .toBeGreaterThan(before);
+  expect((await snapshot(page)).selected).toEqual([3]);
+});
+
+test("Pan mode shows grab/grabbing cursors, exits on Escape without clearing selection, and stops on pause (#679)", async ({
+  page,
+}) => {
+  const sentinel = await page.evaluate(() => window.__BAC__!.screenPoint(3)!);
+  await page.mouse.click(sentinel.x, sentinel.y);
+  await expect.poll(async () => (await snapshot(page)).selected).toEqual([3]);
+
+  const pan = page.getByRole("button", { name: "Pan mode", exact: true });
+  await pan.click();
+  await expect(page.locator("#game canvas")).toHaveCSS("cursor", "grab");
+
+  const { x, y } = await centre(page);
+  await page.mouse.move(x, y);
+  await page.mouse.down({ button: "left" });
+  await expect(page.locator("#game canvas")).toHaveCSS("cursor", "grabbing");
+
+  // Pausing mid-drag ends the active drag and clears the grabbing cursor.
+  await page.keyboard.press("Space");
+  await expect(page.locator("#paused-banner")).toBeVisible();
+  await expect(page.locator("#game canvas")).not.toHaveCSS(
+    "cursor",
+    "grabbing",
+  );
+  await page.mouse.up({ button: "left" });
+  await page.keyboard.press("Space");
+  await expect(page.locator("#paused-banner")).toBeHidden();
+  await expect(page.locator("#game canvas")).toHaveCSS("cursor", "grab");
+
+  // First Escape exits Pan mode without clearing selection; second Escape clears it.
+  await page.keyboard.press("Escape");
+  await expect(pan).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator("#game canvas")).not.toHaveCSS("cursor", "grab");
+  expect((await snapshot(page)).selected).toEqual([3]);
+  await page.keyboard.press("Escape");
+  await expect.poll(async () => (await snapshot(page)).selected).toEqual([]);
+});
+
+test("Escape during an active held Pan-mode drag stops panning, clears grabbing, retains selection, and leaves normal controls working (#679)", async ({
+  page,
+}) => {
+  const sentinel = await page.evaluate(() => window.__BAC__!.screenPoint(3)!);
+  await page.mouse.click(sentinel.x, sentinel.y);
+  await expect.poll(async () => (await snapshot(page)).selected).toEqual([3]);
+
+  const pan = page.getByRole("button", { name: "Pan mode", exact: true });
+  await pan.click();
+  const { x, y } = await centre(page);
+  const hqBefore = await hqOnScreen(page);
+
+  await page.mouse.move(x, y);
+  await page.mouse.down({ button: "left" });
+  await page.mouse.move(x - 60, y, { steps: 4 });
+  await expect
+    .poll(async () => Math.round((await hqOnScreen(page)).x - hqBefore.x))
+    .toBe(-60);
+  await expect(page.locator("#game canvas")).toHaveCSS("cursor", "grabbing");
+
+  // Press Escape while still holding the left button down.
+  await page.keyboard.press("Escape");
+  await expect(pan).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator("#game canvas")).not.toHaveCSS(
+    "cursor",
+    "grabbing",
+  );
+  await expect(page.locator("#game canvas")).not.toHaveCSS("cursor", "grab");
+  expect((await snapshot(page)).selected).toEqual([3]);
+
+  // Moving the still-held pointer must not pan the camera further.
+  const hqAtEscape = await hqOnScreen(page);
+  await page.mouse.move(x - 160, y, { steps: 4 });
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 150)));
+  const hqAfterMove = await hqOnScreen(page);
+  expect({
+    x: Math.round(hqAfterMove.x),
+    y: Math.round(hqAfterMove.y),
+  }).toEqual({
+    x: Math.round(hqAtEscape.x),
+    y: Math.round(hqAtEscape.y),
+  });
+
+  // Release and verify ordinary selection and right-click orders still work.
+  await page.mouse.up({ button: "left" });
+  // After the pan, an offset near the Sentinel can land on HQ or the unit.
+  // Click open ground from the canvas centre, same idea as the Attack-move case.
+  await page.mouse.click(x - 400, y + 170, { button: "right" });
+  await expect
+    .poll(async () =>
+      page.evaluate(
+        () =>
+          window
+            .__BAC__!.snapshot()
+            .state.entities.find((unit) => unit.id === 3)?.order.type,
+      ),
+    )
+    .toBe("move");
+});
+
+test("Attack move ends a held Pan-mode drag without losing selection (#679)", async ({
+  page,
+}) => {
+  const sentinel = await page.evaluate(() => window.__BAC__!.screenPoint(3)!);
+  await page.mouse.click(sentinel.x, sentinel.y);
+  await expect.poll(async () => (await snapshot(page)).selected).toEqual([3]);
+  const pan = page.getByRole("button", { name: "Pan mode", exact: true });
+  await pan.click();
+  const { x, y } = await centre(page);
+  await page.mouse.move(x, y);
+  await page.mouse.down({ button: "left" });
+  await page.mouse.move(x - 60, y, { steps: 4 });
+  await expect(page.locator("#game canvas")).toHaveCSS("cursor", "grabbing");
+  await page.keyboard.press("e");
+  await expect(pan).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator("#attack-move")).toHaveClass(/active/);
+  await expect(page.locator("#game canvas")).not.toHaveCSS(
+    "cursor",
+    "grabbing",
+  );
+  await expect(page.locator("#game canvas")).not.toHaveCSS("cursor", "grab");
+  expect((await snapshot(page)).selected).toEqual([3]);
+  const stopped = await hqOnScreen(page);
+  await page.mouse.move(x - 150, y, { steps: 4 });
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 150)));
+  expect(await hqOnScreen(page)).toEqual(stopped);
+  await page.mouse.up({ button: "left" });
+  // Main's wider start camera can place the old click over our Headquarters,
+  // which consumes the armed click instead of issuing a ground order.
+  await page.mouse.click(x - 400, y + 170);
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const { state } = window.__BAC__!.snapshot();
+        return state.entities.find((unit) => unit.id === 3)?.order.type;
+      }),
+    )
+    .toBe("attack-move");
+  await expect(page.locator("#attack-move")).not.toHaveClass(/active/);
 });
 
 test("a pan ends when the pointer leaves the battlefield, and a plain drag still box-selects", async ({

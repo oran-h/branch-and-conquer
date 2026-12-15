@@ -13,6 +13,8 @@ import { matchSeed } from "./match-seed";
 export interface GameView {
   state: GameState;
   selected: number[];
+  /** Monotonic UI counter incremented only when `selected` changes (#565). */
+  readonly selectionVersion: number;
   inspectingResult: boolean;
   paused: boolean;
   tutorialCompletionHold: boolean;
@@ -39,9 +41,44 @@ export interface GameView {
    */
   resumedFromSave: boolean;
 }
+let selectedIds: number[] = [];
+let selectionVersion = 0;
+
+/**
+ * Replaces the UI selection only when its ordered IDs actually change (#565).
+ * Returns true when `view.selected` changed and `view.selectionVersion` rose.
+ */
+export function setSelection(ids: readonly number[]): boolean {
+  if (
+    ids.length === selectedIds.length &&
+    ids.every((id, index) => id === selectedIds[index])
+  )
+    return false;
+  selectedIds = [...ids];
+  selectionVersion += 1;
+  return true;
+}
+
+/**
+ * Clears the UI selection and unconditionally advances `view.selectionVersion`
+ * so match resets and replay transitions invalidate cached selection state.
+ */
+export function resetSelection(): void {
+  selectedIds = [];
+  selectionVersion += 1;
+}
+
 export const view: GameView = {
   state: createGame(matchSeed()),
-  selected: [],
+  get selected(): number[] {
+    return selectedIds;
+  },
+  set selected(ids: number[]) {
+    setSelection(ids);
+  },
+  get selectionVersion(): number {
+    return selectionVersion;
+  },
   inspectingResult: false,
   paused: false,
   tutorialCompletionHold: false,
@@ -71,6 +108,24 @@ export function observed(): GameState {
   // own decisions still go through `observe` in their policy.
   if (view.state.mode === "laboratory") return spectated(view.state);
   return observe(view.state, 0);
+}
+type RefusalListener = (reason: string) => void;
+const refusalListeners = new Set<RefusalListener>();
+
+/**
+ * Shows why the player's action was refused (a rejected command, or a check
+ * the interface runs before submitting one) and tells listeners such as the
+ * voice announcer.
+ */
+export function refuse(reason: string): void {
+  view.message = reason;
+  for (const listener of refusalListeners) listener(reason);
+}
+
+/** Calls `listener` with every refusal reason; returns an unsubscribe. */
+export function onRefusal(listener: RefusalListener): () => void {
+  refusalListeners.add(listener);
+  return () => refusalListeners.delete(listener);
 }
 
 let openArena: { tiles: number; explored: GameState["explored"] } | null = null;
@@ -128,7 +183,7 @@ export function issue(
   const spends = commandCost(view.state, command) > 0;
   const result = submitCommand(view.state, input);
   if (!result.ok) {
-    view.message = result.reason;
+    refuse(result.reason);
     if (!options?.silent) sound("error");
   } else {
     recordCommand(input);

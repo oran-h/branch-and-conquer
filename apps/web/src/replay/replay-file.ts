@@ -111,17 +111,25 @@ export function replayFileName(record: ReplayRecord, now = new Date()): string {
  * battlefield, mode, difficulty and opening go together.
  */
 function startOf(record: Record<string, unknown>): GameState | null {
-  const { seed, battlefield, mode, difficulty, opening } = record;
+  const { seed, battlefield, mode, difficulty, opening, liveSight } = record;
   if (
     !isUint32(seed) ||
     !isBattlefieldId(battlefield) ||
     !REPLAYABLE_MODES.includes(mode as GameMode) ||
     !isDifficulty(difficulty) ||
-    (opening !== undefined && !isOpeningKind(opening))
+    (opening !== undefined && !isOpeningKind(opening)) ||
+    (liveSight !== undefined && liveSight !== true)
   )
     return null;
   try {
-    return createGame(seed, battlefield, mode as GameMode, difficulty, opening);
+    return createGame(
+      seed,
+      battlefield,
+      mode as GameMode,
+      difficulty,
+      opening,
+      liveSight,
+    );
   } catch {
     return null;
   }
@@ -249,6 +257,7 @@ export function parseReplayFile(
       ...(record.opening === undefined
         ? {}
         : { opening: record.opening as NonNullable<ReplayRecord["opening"]> }),
+      ...(record.liveSight === true ? { liveSight: true } : {}),
       commands,
       checkpoints: record.checkpoints as [number, string][],
       endTick,

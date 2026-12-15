@@ -19,6 +19,7 @@ export type EntityKind =
   | "tunnel-entrance"
   | "medic"
   | "bulldozer"
+  | "pontoon-bridgelayer"
   | "rpg-soldier"
   | "grenadier"
   | "cryo-trooper"
@@ -76,6 +77,15 @@ export type RallyCategory = "infantry" | "vehicles";
 export type Layer = "ground" | "air";
 
 /** A damage upgrade bought for individual units (see `UNIT_UPGRADES`). */
+/** Optional player-selected fire priority for Sniper Towers. */
+export type SniperTargetPriority = "nearest" | "light" | "heavy";
+
+export function isSniperTargetPriority(
+  value: unknown,
+): value is SniperTargetPriority {
+  return value === "nearest" || value === "light" || value === "heavy";
+}
+
 export type UnitUpgradeKind = "tank-cannon" | "siege-shells";
 
 /**
@@ -105,6 +115,24 @@ export interface WeaponCapability {
   burst?: { shots: number; interval: number };
 }
 
+/**
+ * Area blast carried by a unit's main weapon (#375). Every shot bursts around
+ * its impact point according to `reach`, `primary`, `percent`, and optional
+ * `maxTargets`.
+ */
+export interface SplashProfile {
+  /** Blast radius around the impact point, in world units. */
+  radius: number;
+  /** Whether the blast reaches a victim's body/footprint or center-to-center. */
+  reach: "body" | "centre";
+  /** Whether the blast replaces the direct hit or hits neighbors in addition. */
+  primary: "included" | "excluded";
+  /** Percentage of a direct shot dealt to blast victims (1–100). */
+  percent: number;
+  /** Maximum victims hit (nearest first, ties by id); omitted hits every match in state order. */
+  maxTargets?: number;
+}
+
 export interface UnitDefinition {
   name: string;
   description: string;
@@ -121,6 +149,7 @@ export interface UnitDefinition {
     | "defense"
     | "beacon"
     | "clear"
+    | "bridge"
     | "intercept"
     | "transport"
     | "extract"
@@ -201,17 +230,8 @@ export interface UnitDefinition {
    * enemies that one of its owner's units or buildings currently sees.
    */
   needsSpotter?: boolean;
-  /**
-   * Each shot also hits up to `maxTargets` other enemies on the target's
-   * layer within `tileRadius` tiles of the target, nearest first, for
-   * `percent` of the damage a direct shot would deal each of them.
-   *
-   * This is the Attack Helicopter's rocket splash: a few nearby victims for a
-   * share of the damage. It is separate from the Grenadier's blast (`SPLASH`
-   * in content), which hits every enemy in a radius for full damage. No kind
-   * uses both.
-   */
-  splash?: { percent: number; tileRadius: number; maxTargets: number };
+  /** Area blast rule for the unit's main weapon (#375). */
+  splash?: SplashProfile;
   /**
    * A secondary gun for flyers: against a target in the air a shot deals
    * this percent of its damage and never splashes (the splash belongs to the
@@ -281,7 +301,8 @@ export type Order =
       depositId: number | null;
       delivery?: { buildingId: number; destination: Point };
     }
-  | { type: "clear"; tileX: number; tileY: number };
+  | { type: "clear"; tileX: number; tileY: number }
+  | { type: "build-pontoon"; tileX: number; tileY: number };
 
 export interface Production {
   id: number;
@@ -327,6 +348,8 @@ export interface PassageMove {
 }
 
 export interface Entity extends Point {
+  /** Missing means nearest (compatible with old match snapshots). */
+  sniperTargetPriority?: SniperTargetPriority;
   /** The one-time Fortification health increase has been applied. */
   fortificationApplied?: true;
   /** Private one-shot squad trigger. Absent means ordinary combat. */
@@ -451,8 +474,19 @@ export interface Entity extends Point {
    */
   lastAttackerId: number | null;
   lastAttackedTick: number;
+  /**
+   * Original idle position before chasing an attacker (#843). The optional
+   * elapsed return ticks count only while attempting to walk back.
+   * Cleared on arrival, abandonment, or a new order.
+   */
+  retaliationPost?: Point & { returnTicks?: number };
   /** Ticks accumulated toward clearing the current obstacle tile. */
   clearProgress: number;
+  /**
+   * First tick at which a Combat Stim boost (#349) no longer applies. Absent
+   * on a unit that was never boosted, so older snapshots load unchanged.
+   */
+  stimUntil?: number;
   /**
    * The tick at which this unit's bought damage upgrade takes effect; absent
    * until one is bought. Before that tick the unit is still upgrading.

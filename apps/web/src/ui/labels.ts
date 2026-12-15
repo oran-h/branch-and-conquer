@@ -1,5 +1,6 @@
 import { TICKS_PER_SECOND, type Entity, type GameState } from "@bac/shared";
 import {
+  besideRefinery,
   carriedCreditValue,
   constructionTotal,
   depositKnownOpenTo,
@@ -38,6 +39,25 @@ export function crippledNote(entity: Entity): string {
 }
 
 /**
+ * A Thief's infiltrate order (#830). Once it has arrived beside a Refinery
+ * the player can see, it is waiting: it steals as soon as there is something
+ * to take (#867). Nothing here reads the victim's bank, so the text never
+ * reveals it; only the public Iron Curtain (#810) is named as a reason.
+ */
+function describeInfiltration(
+  thief: Entity,
+  refineryId: number,
+  state: GameState | undefined,
+): string {
+  const refinery = state?.entities.find((e) => e.id === refineryId);
+  if (refinery && besideRefinery(refinery, thief))
+    return refinery.ironCurtain
+      ? "Waiting beside the enemy Refinery · the Iron Curtain protects it"
+      : "Waiting beside the enemy Refinery · steals as soon as there are credits to take";
+  return `Slipping into the enemy Refinery · steals ${THIEF_STEAL_PERCENT}% of their credits, up to ${THIEF_STEAL_CAP} · waits if they have none`;
+}
+
+/**
  * The selected entity's activity. With `state`, a siege weapon's attack
  * order also says why it is or is not firing.
  */
@@ -72,7 +92,7 @@ export function describeOrder(entity: Entity, state?: GameState): string {
     return "Capturing · takes the building once it is below half health";
   // A Thief on its way to, or waiting beside, an enemy Refinery (#830).
   if (entity.order.type === "infiltrate")
-    return `Slipping into the enemy Refinery · steals ${THIEF_STEAL_PERCENT}% of their credits, up to ${THIEF_STEAL_CAP} · waits if they have none`;
+    return describeInfiltration(entity, entity.order.refineryId, state);
   // A vehicle on its way to, or waiting at, a Repair Depot (#747).
   if (entity.order.type === "enter-repair-depot")
     return "Heading to the Repair Depot · waits its turn if another vehicle is inside";

@@ -35,6 +35,7 @@ function canvas(context: unknown) {
     height: 0,
     getContext: () => context,
     addEventListener: () => undefined,
+    style: { setProperty: () => undefined },
   };
 }
 

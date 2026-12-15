@@ -1,5 +1,13 @@
 #almanac-dialog {
-  width: min(780px, 92vw);
+  width: min(980px, calc(100vw - 32px));
+}
+#almanac-dialog .almanac-intro {
+  margin: 4px 0 12px;
+  padding: 10px 12px;
+  border: 1px solid #3c4738;
+  border-radius: 3px;
+  background: #0e120e80;
+  color: #b9c8ae;
 }
 .almanac-note {
   margin: 6px 0 0;
@@ -12,22 +20,19 @@
   font-size: 13px;
   color: #9fb08f;
 }
-.almanac-intro {
-  margin: 4px 0 6px;
-}
 .almanac-section h3 {
   font-family: "Barlow Condensed", Arial, sans-serif;
   font-size: 13px;
   font-weight: 600;
   letter-spacing: 2px;
   text-transform: uppercase;
-  color: #94a785;
+  color: #a5b69a;
   margin: 18px 0 10px;
 }
 .almanac-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 12px;
 }
 .almanac-card {
   display: grid;

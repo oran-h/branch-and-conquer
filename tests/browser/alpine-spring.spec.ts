@@ -129,15 +129,9 @@ test("boards Alpine Spring infantry from the real battlefield and unloads across
     return false;
   }, firstId);
   expect(aboard).toBe(true);
-  const captureBattlefield = (file: string) =>
-    page.screenshot({
-      path: testInfo.outputPath(file),
-      style: "#paused-banner { visibility: hidden; }",
-    });
   await page.screenshot({
     path: testInfo.outputPath("alpine-boarding-raw.png"),
   });
-  await captureBattlefield("alpine-boarding.png");
 
   const travel = await page.evaluate(
     ({ firstId, tile }) => {
@@ -167,5 +161,4 @@ test("boards Alpine Spring infantry from the real battlefield and unloads across
   await page.screenshot({
     path: testInfo.outputPath("alpine-landing-raw.png"),
   });
-  await captureBattlefield("alpine-landing.png");
 });

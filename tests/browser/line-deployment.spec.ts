@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openMoreOrders } from "./menu-helpers";
 
 test("right-drag cancels Ambush instead of starting line deployment, while short right-click and E+Shift right-drag work (#576)", async ({
   page,
@@ -96,6 +97,7 @@ test("right-drag cancels Ambush instead of starting line deployment, while short
     .toBeGreaterThanOrEqual(1);
 
   // The visible alternative commits only after the second native click.
+  await openMoreOrders(page);
   const deploy = page.locator("#deploy-line");
   await deploy.click();
   await expect(deploy).toHaveAttribute("aria-pressed", "true");

@@ -25,7 +25,22 @@ node tools/render-studio/bake-portraits.mjs  # 24° hero portraits (portraits-0/
 node tools/render-studio/bake-props.mjs      # pines, granite-rocks, crystals
 ```
 
-The bakers start local Vite servers and use Playwright Chromium/WebGL. Source textures live in ignored tools/render-studio/assets; generated images ship in apps/web/src/art. `tools/sprite-baker` (`pnpm bake:sprites` and `pnpm bake:sprites --check`) explicitly excludes all PBR-owned sheets and rejects `--only` for them, leaving only `recon`, `moss-rocks`, and `terrain` under the legacy baker so each shipped sheet has exactly one active bake pipeline. `bake-units.mjs` covers only `headquarters`, `tank`, and `harvester`, while rigged `soldier` is owned exclusively by `bake-roster.mjs`. The Repair Depot (`repair-depot`, #747) is a two-state structure sheet baked by `bake-roster.mjs repair-depot`: its spec sets `states: true`, so its two columns are built as state 0 (empty, door open) and state 1 (repairing, door down) at the fixed structure yaw instead of as rotations; the game shows column 1 only to the owner while a vehicle is inside. The newly merged `flak-truck` unit is outside this PBR roster/portrait bake list and uses its dedicated canvas art until a follow-up art pass adds it. Raster bytes may differ between browser/GPU versions; verify geometry, framing and texture inputs as well as image appearance.
+The bakers start local Vite servers and use Playwright Chromium/WebGL. Source textures live in ignored tools/render-studio/assets; generated images ship in apps/web/src/art. `tools/sprite-baker` (`pnpm bake:sprites` and `pnpm bake:sprites --check`) excludes every sheet listed in `PBR_OWNED_SHEETS` (`tools/sprite-baker/selection.mjs`), including naval `jet-ski` / `warship`, and rejects `--only` for those names. Remaining legacy baker outputs include `uav`, `troop-transport`, `attack-dog`, `observation-tower`, `crystal-extractor`, `engineer`, plus non-entity `recon`, `moss-rocks`, and `terrain`. `bake-units.mjs` covers only `headquarters`, `tank`, and `harvester`; rigged `soldier` and the wider roster (including `repair-depot` two-state sheets) are owned by `bake-roster.mjs`. Canvas-only kinds such as `flak-truck` remain documented pending migrations in `tools/art-registry/contract.mjs`. Raster bytes may differ between browser/GPU versions; verify geometry, framing and texture inputs as well as image appearance.
+
+## Adding a new unit or building
+
+1. Add the `EntityKind` / content definition.
+2. Register the kind in `tools/art-registry/contract.mjs` (bake owner, battlefield + hero requirements, or an explicit pending exception with issue link).
+3. Add or reuse a Render Studio builder; bake 42° battlefield sheets for both teams and a 24° hero portrait when required.
+4. Wire sheets and portraits in `apps/web/src/art/units3d` and keep `PRESENTATION` metadata in sync.
+5. Run `pnpm art:verify` (also part of `pnpm test`) and play the unit in-game at `1366×768` and `1920×1080`.
+6. Attach screenshots and complete the PR template **PBR Asset Compliance** section.
+
+Silent 2D `PRESENTATION.draw` fallbacks may keep the game from crashing, but they are not compliance for `required-pbr` kinds. Pending canvas/legacy paths must stay listed with exception records until migrated.
+
+## Art verification (#902)
+
+`tools/art-registry/` is the catalogue contract. `pnpm art:verify` checks that every live `EntityKind` is registered, required team PNGs are readable with matching battlefield frame geometry, required hero cells fit both team portrait atlases, Render Studio sheets stay out of the legacy baker, and incomplete paths carry explicit exception records (positive issue + nonempty reason). Negative fixtures in `tests/unit/art-verify.test.ts` prove the gate fails on missing registry entries, portraits, team variants, wrong frame/atlas metadata, malformed exceptions, battlefield registration gaps, and ownership gaps.
 
 ## Validation and completion
 

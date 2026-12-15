@@ -15,7 +15,7 @@ function siteHint(kind: ConstructibleKind): string {
     : `Choose a site for the ${DEFINITIONS[kind].name} near your headquarters. Escape or right click cancels.`;
 }
 import { buildReadiness, reachableWater, siteCheck } from "@bac/simulation";
-import { issue, view } from "../game/session";
+import { issue, refuse, view } from "../game/session";
 import { sound } from "../audio";
 import { enterTargeting, registerTargeting } from "./targeting";
 import { buildShortcutDecision } from "./action-shortcuts";
@@ -44,7 +44,11 @@ export function cancelPlacement(): void {
   hover = undefined;
   hoverMessage = undefined;
 }
-registerTargeting("placement", cancelPlacement);
+registerTargeting(
+  "placement",
+  cancelPlacement,
+  () => placingBuilding() !== undefined,
+);
 
 /** Starts or stops choosing a site for `kind`. */
 export function togglePlacement(kind: ConstructibleKind): void {
@@ -58,7 +62,7 @@ export function togglePlacement(kind: ConstructibleKind): void {
   // Credits and cooldown are checked before choosing a site; the site later.
   const ready = buildReadiness(view.state, 0, kind);
   if (!ready.ok) {
-    view.message = ready.reason;
+    refuse(ready.reason);
     sound("error");
     return;
   }

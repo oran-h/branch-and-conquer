@@ -18,7 +18,7 @@
    would push the actions below 768px. Only then, the title uses the size
    responsive.css gives it below 730px, which fits it on one line. */
 @media (max-height: 800px) {
-  #result-screen > .start-card:has(> #result-tip:not([hidden])) h2 {
+  #result-screen > .start-card:has(#result-tip:not([hidden])) h2 {
     font-size: 53px;
   }
 }

@@ -1,6 +1,7 @@
 import { availableInMode } from "@bac/content";
 import { pieceStatsText } from "./piece-stats";
 import { keyShortcuts } from "./key-hint";
+import { CANCEL_BUILD_ART, orderSymbol, REPAIR_ART } from "./order-art";
 import {
   TICKS_PER_SECOND,
   type ConstructibleKind,
@@ -78,11 +79,11 @@ export function buildConstructionButtons(): string {
   ).join("");
 }
 
-/** Per-selected-building actions shown in the Selection panel. */
+/** Per-selected-building actions shown in the More-orders tray. */
 export function buildingSelectionButtons(): string {
   return (
-    `<button id="cancel-build" hidden><span>Cancel construction</span><span id="cancel-build-refund"></span></button>` +
-    `<button id="repair" hidden><span>Repair</span><span id="repair-cost"></span></button>`
+    `<button id="cancel-build" class="production-button order-tile" type="button" hidden>${orderSymbol(CANCEL_BUILD_ART)}<strong>Cancel build</strong><span class="unit-meta"><span id="cancel-build-refund" class="unit-cost"></span><span class="unit-time">Refund</span></span></button>` +
+    `<button id="repair" class="production-button order-tile" type="button" hidden>${orderSymbol(REPAIR_ART)}<strong>Repair</strong><span class="unit-meta"><span id="repair-cost" class="unit-cost"></span><span class="unit-time">Restore</span></span></button>`
   );
 }
 

@@ -1,5 +1,6 @@
 import { resolve } from "node:path";
 import { expect, test } from "@playwright/test";
+import { openMoreOrders } from "./menu-helpers";
 import { clickCanvasAt } from "./canvas-input";
 import { KEYBOARD_TEST_BUDGET, startMatch, viewFlags } from "./keyboard-match";
 
@@ -66,6 +67,7 @@ test("only the last chosen targeting action handles a click", async ({
       ids.cryo,
     );
 
+  await openMoreOrders(page);
   await freeze.click();
   await page.keyboard.press("Escape");
   await expect(freeze).toHaveAttribute("aria-pressed", "false");
