@@ -7,7 +7,12 @@ import {
   hasWeapon,
   isHarvester,
 } from "@bac/content";
-import { canEnterRepairDepot, distance, placementCheck } from "@bac/simulation";
+import {
+  authorizedBuildTiles,
+  canEnterRepairDepot,
+  distance,
+  placementCheck,
+} from "@bac/simulation";
 import { findHomeThreat } from "./raids";
 
 /** It builds one only after this tick: the opening is for the army. */
@@ -72,12 +77,13 @@ export function planRepairDepot(
   const ex = Math.floor(enemy.x / TILE),
     ey = Math.floor(enemy.y / TILE);
   const sites: { x: number; y: number; away: number }[] = [];
+  const allowed = authorizedBuildTiles(seen, playerId, "repair-depot");
   const owned = (x: number, y: number) =>
     x >= 0 &&
     y >= 0 &&
     x < seen.map.width &&
     y < seen.map.height &&
-    seen.territory?.owner[y * seen.map.width + x] === playerId;
+    allowed[y * seen.map.width + x] === 1;
   for (let dy = -FARTHEST_RING; dy <= FARTHEST_RING; dy++)
     for (let dx = -FARTHEST_RING; dx <= FARTHEST_RING; dx++) {
       if (Math.max(Math.abs(dx), Math.abs(dy)) < NEAREST_RING) continue;

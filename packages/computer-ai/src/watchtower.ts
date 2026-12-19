@@ -1,6 +1,6 @@
 import type { Entity, GameCommand, GameState, PlayerId } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
-import { placementCheck } from "@bac/simulation";
+import { authorizedBuildTiles, placementCheck } from "@bac/simulation";
 import { TILE } from "@bac/shared";
 
 /** It builds one only after this tick: the opening is for the army. */
@@ -47,20 +47,19 @@ export function planWatchtower(
   const ex = Math.floor(enemyHq.x / TILE),
     ey = Math.floor(enemyHq.y / TILE);
   const sites: { x: number; y: number; toward: number }[] = [];
+  const allowed = authorizedBuildTiles(seen, playerId, "observation-tower");
   for (let dy = -10; dy <= 10; dy++)
     for (let dx = -10; dx <= 10; dx++) {
       const ring = Math.max(Math.abs(dx), Math.abs(dy));
       if (ring < 4) continue;
       const x = hx + dx,
         y = hy + dy;
-      // Only its own ground can take a building (#365): a cheap filter
-      // before the full placement check.
       if (
         x < 0 ||
         y < 0 ||
         x >= seen.map.width ||
         y >= seen.map.height ||
-        seen.territory?.owner[y * seen.map.width + x] !== playerId
+        allowed[y * seen.map.width + x] !== 1
       )
         continue;
       sites.push({ x, y, toward: (x - ex) ** 2 + (y - ey) ** 2 });

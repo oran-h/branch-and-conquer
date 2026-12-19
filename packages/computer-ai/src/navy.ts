@@ -13,9 +13,9 @@ import {
   isHarvester,
 } from "@bac/content";
 import {
+  authorizedBuildTiles,
   canStand,
   canTarget,
-  connectedTerritory,
   distance,
   siteCheck,
 } from "@bac/simulation";
@@ -70,7 +70,7 @@ function portBanks(
 ): { x: number; y: number; reach: number }[] {
   const { width, height, terrain } = seen.map;
   const explored = seen.explored[playerId];
-  const connected = connectedTerritory(seen, playerId);
+  const allowed = authorizedBuildTiles(seen, playerId, "port");
   const home = { x: hq.x / TILE, y: hq.y / TILE };
   const wet = (x: number, y: number) =>
     x >= 0 && y >= 0 && x < width && y < height && terrain[y * width + x] === 2;
@@ -78,7 +78,7 @@ function portBanks(
   for (let y = 0; y < height; y++)
     for (let x = 0; x < width; x++) {
       const i = y * width + x;
-      if (terrain[i] !== 0 || explored[i] !== 1 || connected[i] !== 1) continue;
+      if (terrain[i] !== 0 || explored[i] !== 1 || allowed[i] !== 1) continue;
       if (!SIDES.some(([dx, dy]) => wet(x + dx, y + dy))) continue;
       banks.push({
         x,
