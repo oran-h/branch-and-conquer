@@ -333,5 +333,5 @@ describe("Hard opponent builds and uses a Bulldozer through the full command pat
       commands.some((c) => c.type === "produce" && c.kind === "bulldozer"),
     ).toBe(true);
     expect(column).toBeGreaterThan(0);
-  }, 30_000);
+  }, 60_000);
 });

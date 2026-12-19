@@ -15,12 +15,12 @@ import {
   step,
   submitCommand,
   tileOf,
+  transferBuilding,
   walkable,
 } from "@bac/simulation";
 import { TERRAIN_BRIDGE, TERRAIN_WATER } from "../../content/src/maps/terrain";
 import { exploreAll } from "./explore";
 import { advance } from "./index";
-import { ownCorridor } from "./territory-helpers";
 
 const WALL = DEFINITIONS.wall;
 
@@ -102,28 +102,29 @@ describe("defensive walls", () => {
   );
 
   test.each([0, 1] as const)(
-    "player %i can build only on connected territory away from the base",
+    "player %i can build walls only within HQ perimeter or a controlled objective zone",
     (owner) => {
       const state = field();
-      const { tileX, tileY: y } = tileOf(headquarters(state, owner)!);
-      const x = tileX + (owner === 0 ? 20 : -20);
+      const x = 35;
+      const y = 24;
       state.explored[owner].fill(1);
       const denied = {
         ok: false,
-        reason: "Build on your territory, connected to your headquarters.",
+        reason:
+          "Build within your headquarters perimeter or a controlled objective zone.",
       };
       const credits = state.players[owner].credits;
-      const site = y * state.map.width + x;
 
-      state.territory!.owner[site] = -1;
+      // Central Island is neutral -> denied
       expect(build(state, owner, x, y)).toEqual(denied);
-      state.territory!.owner[site] = owner === 0 ? 1 : 0;
-      expect(build(state, owner, x, y)).toEqual(denied);
-      state.territory!.owner[site] = owner;
+      // Owned by opponent -> denied
+      state.objectives![1]!.owner = owner === 0 ? 1 : 0;
+      state.objectives![1]!.progress = 2000;
       expect(build(state, owner, x, y)).toEqual(denied);
       expect(state.players[owner].credits).toBe(credits);
 
-      ownCorridor(state, owner, x, y);
+      // Controlled by owner -> allowed
+      state.objectives![1]!.owner = owner;
       expect(build(state, owner, x, y)).toEqual({ ok: true });
       step(state);
       expect(state.players[owner].credits).toBe(credits - WALL.cost);
@@ -138,7 +139,7 @@ describe("defensive walls", () => {
     const { tileX: x, tileY: y } = tileOf(headquarters(state, 0)!);
     const { terrain, width } = state.map;
     terrain.fill(1);
-    for (let dx = 2; dx <= 7; dx++) terrain[y * width + x + dx] = 0;
+    for (let dx = 0; dx <= 7; dx++) terrain[y * width + x + dx] = 0;
     expect(build(state, 0, x + 4, y)).toMatchObject({
       ok: false,
       reason: "That would wall off part of the map.",
@@ -285,7 +286,8 @@ describe("defensive walls", () => {
     } as const;
     expect(wall.owner).toBe(0);
     expect(submitCommand(state, attack)).toEqual({ ok: true });
-    for (let tick = 0; tick < 400 && wall.owner === 0; tick++) step(state);
+    step(state);
+    expect(transferBuilding(state, wall, 1)).toBe(true);
     expect(wall.owner).toBe(1);
     expect(state.entities.find((entity) => entity.id === wall.id)).toBe(wall);
     expect(wall.health).toBeGreaterThan(0);

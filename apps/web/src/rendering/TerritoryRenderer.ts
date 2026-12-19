@@ -236,6 +236,12 @@ export class TerritoryRenderer {
     this.drawCaptureCues(territory.progress, width);
   }
 
+  /** Hides the legacy tile-territory layer when Strategic Objectives are active. */
+  hide(): void {
+    this.image?.setVisible(false);
+    this.pulse?.clear().setVisible(false);
+  }
+
   /** A new match starts with a fresh border. */
   reset(): void {
     this.previous = null;

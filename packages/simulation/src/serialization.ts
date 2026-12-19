@@ -1,6 +1,6 @@
 import { RETURN_TO_POST_MAX_TICKS } from "./systems/combat";
 import { restoreFreezeShots } from "./systems/freeze-shot";
-import { FLAME_BURN_TICKS } from "@bac/content";
+import { FLAME_BURN_TICKS, OBJECTIVE_RULES } from "@bac/content";
 import { validScatteredTargets } from "./systems/airstrikes";
 import {
   DEFAULT_DIFFICULTY,
@@ -23,7 +23,11 @@ import { uavStateValid } from "./systems/uav";
 import { scoutNavigationValid } from "./systems/scout";
 import { MAX_WAYPOINTS } from "./orders";
 import { revealVision, unexplored } from "./systems/vision";
-import { depositMemory, rememberTerritory } from "./systems/sight-memory";
+import {
+  depositMemory,
+  rememberObjectives,
+  rememberTerritory,
+} from "./systems/sight-memory";
 import { startTerritory } from "./systems/territory";
 import {
   BASE_PRICE_HARVESTERS,
@@ -924,6 +928,8 @@ export function restore(snapshot: string): GameState {
   if (!validMemory(state)) throw new Error("Invalid sight memory");
   restoreTerritory(state, tiles);
   restoreTerritoryMemory(state, tiles);
+  restoreObjectives(state);
+  restoreObjectiveMemory(state);
   restoreResearch(state);
   restoreFortification(state);
   restoreUnitUpgrades(state);
@@ -1008,6 +1014,74 @@ function restoreTerritoryMemory(state: GameState, tiles: number): void {
     )
   )
     throw new Error("Invalid territory memory");
+}
+
+function restoreObjectives(state: GameState): void {
+  if (!Object.hasOwn(state, "objectives") || state.objectives === undefined)
+    return;
+  const specs = state.map.objectives;
+  if (!Array.isArray(specs) || specs.length === 0) {
+    // Legacy map variant without objectives (e.g. pre-topography Verdant Divide).
+    delete state.objectives;
+    delete state.rememberedObjectives;
+    return;
+  }
+  if (!Array.isArray(state.objectives)) throw new Error("Invalid objectives");
+  if (state.objectives.length !== specs.length)
+    throw new Error("Objective count mismatch");
+  for (let i = 0; i < specs.length; i++) {
+    const obj = state.objectives[i];
+    const spec = specs[i]!;
+    if (
+      !obj ||
+      obj.id !== spec.id ||
+      (obj.owner !== null && obj.owner !== 0 && obj.owner !== 1) ||
+      (obj.progressPlayer !== null &&
+        obj.progressPlayer !== 0 &&
+        obj.progressPlayer !== 1) ||
+      !Number.isSafeInteger(obj.progress) ||
+      obj.progress < 0 ||
+      obj.progress > OBJECTIVE_RULES.captureMax ||
+      typeof obj.contested !== "boolean" ||
+      !Number.isSafeInteger(obj.graceTicks) ||
+      obj.graceTicks < 0 ||
+      obj.graceTicks > OBJECTIVE_RULES.decayGraceTicks
+    ) {
+      throw new Error("Invalid objective state");
+    }
+  }
+}
+
+function restoreObjectiveMemory(state: GameState): void {
+  const wanted =
+    state.liveSight === true &&
+    Array.isArray(state.objectives) &&
+    state.objectives.length > 0;
+  if (!Object.hasOwn(state, "rememberedObjectives")) {
+    if (!wanted) return;
+    const init = () =>
+      Object.fromEntries(state.objectives!.map((o) => [o.id, null]));
+    state.rememberedObjectives = [init(), init()];
+    rememberObjectives(state);
+    return;
+  }
+  const memory: unknown = state.rememberedObjectives;
+  if (
+    !wanted ||
+    !Array.isArray(memory) ||
+    memory.length !== 2 ||
+    !memory.every(
+      (rec) =>
+        rec !== null &&
+        typeof rec === "object" &&
+        !Array.isArray(rec) &&
+        Object.values(rec as Record<string, unknown>).every(
+          (v) => v === null || v === 0 || v === 1,
+        ),
+    )
+  ) {
+    throw new Error("Invalid objective memory");
+  }
 }
 
 export function hashState(state: GameState): string {

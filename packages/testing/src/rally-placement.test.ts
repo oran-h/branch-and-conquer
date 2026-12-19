@@ -103,7 +103,8 @@ describe("building near the rally point", () => {
     expect(siteCheck(s, 0, "turret", blue.x, blue.y).ok).toBe(false);
     expect(siteCheck(s, 1, "turret", blue.x, blue.y)).toEqual({
       ok: false,
-      reason: "Build on your territory, connected to your headquarters.",
+      reason:
+        "Build within your headquarters perimeter or a controlled objective zone.",
     });
   });
 

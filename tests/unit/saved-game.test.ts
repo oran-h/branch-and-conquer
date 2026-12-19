@@ -974,7 +974,7 @@ describe("loading refuses what it cannot trust", () => {
   it("accepts the untouched record (control)", () => {
     expect(parseSavedGame(memoryStoreText()).ok).toBe(true);
     expect(SAVE_FORMAT).toBe(1);
-    expect(SAVE_BEHAVIOR_VERSION).toBe(3);
+    expect(SAVE_BEHAVIOR_VERSION).toBe(4);
     expect(SAVE_KEY).toBe("bac-saved-game");
   });
 });

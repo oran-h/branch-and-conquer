@@ -7,6 +7,7 @@ import {
   ELEVATION_VALLEY,
   VANTAGE_AURA_RADIUS,
   type Battlefield,
+  type ObjectiveSpec,
   type VantagePoint,
 } from "@bac/shared";
 import { tileCenter } from "../coordinates";
@@ -351,6 +352,48 @@ export function createBattlefield(
     makeVantage(6, "North Flank Ridge", 46, 11),
   ];
 
+  const objectives: ObjectiveSpec[] = [
+    {
+      id: "west-overlook",
+      label: "A",
+      name: "West Bridge Overlook",
+      type: "vantage",
+      tileX: 20,
+      tileY: 21,
+      ...tileCenter(20, 21),
+      captureRadiusTiles: 3,
+      buildPrivilege: "defensive",
+      buildRadiusTiles: 3,
+      vantagePointId: 3,
+    },
+    {
+      id: "central-island",
+      label: "B",
+      name: "Central Island",
+      type: "crossing",
+      tileX: 36,
+      tileY: 23,
+      ...tileCenter(36, 23),
+      captureRadiusTiles: 4,
+      buildPrivilege: "forward",
+      buildRadiusTiles: 6,
+      linkedDepositIds: [3, 4],
+    },
+    {
+      id: "east-overlook",
+      label: "C",
+      name: "East Bridge Overlook",
+      type: "vantage",
+      tileX: 51,
+      tileY: 26,
+      ...tileCenter(51, 26),
+      captureRadiusTiles: 3,
+      buildPrivilege: "defensive",
+      buildRadiusTiles: 3,
+      vantagePointId: 4,
+    },
+  ];
+
   return {
     width,
     height,
@@ -358,5 +401,6 @@ export function createBattlefield(
     deposits,
     elevation,
     vantagePoints,
+    objectives,
   };
 }

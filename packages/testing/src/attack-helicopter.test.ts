@@ -767,6 +767,11 @@ describe("flyers are above the hills (#225 terrain, #328)", () => {
   it("keeps a ground unit's own vantage bonus, but gives a flyer none", () => {
     const s = createGame();
     const vantage = s.map.vantagePoints!.find((vp) => vp.id === 3)!;
+    const obj = s.objectives?.find((o) => o.id === "west-overlook");
+    if (obj) {
+      obj.owner = 0;
+      obj.progress = 2000;
+    }
     const soldier = spawnEntity(s, "soldier", 0, vantage);
     const heli = spawnEntity(s, "aircraft", 0, vantage);
     expect(hasVantageBonus(s, soldier)).toBe(true);

@@ -39,6 +39,7 @@ import { AlpineTransit } from "./AlpineTransit";
 import { ShroudRenderer } from "./ShroudRenderer";
 import { RememberedBuildings } from "./RememberedBuildings";
 import { TerritoryRenderer } from "./TerritoryRenderer";
+import { ObjectiveRenderer } from "./ObjectiveRenderer";
 import { SceneryRenderer, drawnScenery, scenerySmoke } from "./scenery";
 import { drawPlacementPreview } from "./buildings";
 import { hoveredTile, placingBuilding } from "../input/building";
@@ -76,6 +77,7 @@ export class BattlefieldRenderer {
   private readonly terrain: TerrainRenderer;
   private readonly shroud: ShroudRenderer;
   private readonly territory: TerritoryRenderer;
+  private readonly objectives: ObjectiveRenderer;
   private readonly alpine: AlpineTransit;
   private readonly effects = new EffectsRenderer();
   private readonly decals = new DecalRenderer();
@@ -112,6 +114,7 @@ export class BattlefieldRenderer {
     }));
     this.remembered = new RememberedBuildings(scene);
     this.territory = new TerritoryRenderer(scene);
+    this.objectives = new ObjectiveRenderer(scene);
     this.overlays = scene.add.graphics().setDepth(10000);
     this.groundMarks = scene.add.graphics().setDepth(-0.5);
     this.scenery = new SceneryRenderer(scene);
@@ -177,7 +180,8 @@ export class BattlefieldRenderer {
       reduced,
     );
     this.terrain.render(state);
-    this.territory.render(state, !!placingBuilding());
+    this.territory.hide();
+    this.objectives.render(state, placingBuilding() ?? null, reduced);
     this.alpine.render(state, interpolation, reduced);
     this.shroud.render(state);
     this.remembered.render(state);
@@ -404,6 +408,7 @@ export class BattlefieldRenderer {
     this.recons.reset();
     this.shroud.reset();
     this.territory.reset();
+    this.objectives.reset();
     this.health.reset();
     this.pins.reset();
     this.effects.reset();

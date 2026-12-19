@@ -23,7 +23,7 @@ function beachhead(owner: PlayerId) {
   )!;
   Object.assign(soldier, tile(34, 24));
   const boat = spawnEntity(state, "gunboat", owner, tile(31, 24));
-  for (let i = 0; i < 100; i++) step(state);
+  for (let i = 0; i < 205; i++) step(state);
   const site = NAVAL_ISLAND_PORT_SITES[owner];
   return { state, home, boat, soldier, site, tile };
 }

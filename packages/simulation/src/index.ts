@@ -1,3 +1,16 @@
+export {
+  objectiveBuildTiles,
+  objectiveCaptureTiles,
+  objectiveDepositOpenTo,
+  objectiveForVantage,
+  objectivePhase,
+  objectivesEnabled,
+  startObjectives,
+  terrainClippedTiles,
+  updateObjectives,
+} from "./systems/objectives";
+export { authorizedBuildTiles } from "./buildings/authorization";
+export { transferBuilding } from "./systems/capture";
 export { ambushCheck, canAmbush } from "./systems/ambush";
 export { createGame } from "./create-game";
 export {

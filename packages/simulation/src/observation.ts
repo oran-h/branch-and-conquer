@@ -467,7 +467,16 @@ export function observe(
           rememberedTerritory: own(state.rememberedTerritory[player], []),
         }
       : {}),
-    ...observedTerritory(state, player),
+    ...observedTerritory(view, player),
+    ...(state.rememberedObjectives
+      ? {
+          rememberedObjectives: own(
+            { ...state.rememberedObjectives[player] },
+            {},
+          ),
+        }
+      : {}),
+    ...observedObjectives(view, player),
     // Survival (#230): the wave schedule and credited budgets are public, but
     // which red units exist is hidden information. Only red, which owns the
     // wave units, sees their ids; the player sees enemies through `entities`.
@@ -524,5 +533,62 @@ function observedTerritory(
       owner: territory.owner.map((o, i) => (explored[i] === 1 ? o : -1)),
       progress: territory.progress.map((p, i) => (explored[i] === 1 ? p : 0)),
     },
+  };
+}
+
+/**
+ * Strategic Objectives under Fog of War and Map Scan (`view` includes active
+ * scans). A player always sees full live state for visible objectives, and
+ * keeps ownership + contested alerts for objectives they currently control
+ * without leaking unseen enemy progress on neutral/enemy points under Live Sight.
+ */
+function observedObjectives(
+  state: Readonly<GameState>,
+  player: PlayerId,
+): Pick<GameState, "objectives"> {
+  const objectives = state.objectives;
+  const specs = state.map.objectives;
+  if (!objectives || !specs || objectives.length === 0) return {};
+  const { width } = state.map;
+  const explored = state.explored[player];
+  const visible = state.visible[player];
+  const memory = state.rememberedObjectives?.[player];
+
+  return {
+    objectives: objectives.map((obj, i) => {
+      const spec = specs[i];
+      if (!spec) return { ...obj };
+      const idx = spec.tileY * width + spec.tileX;
+      const inSight = state.liveSight
+        ? visible[idx] === 1
+        : explored[idx] === 1;
+      if (inSight) return { ...obj };
+      if (obj.owner === player) {
+        return {
+          ...obj,
+          progress: state.liveSight ? obj.progress : obj.progress,
+          contested: obj.contested,
+        };
+      }
+      if (state.liveSight && memory) {
+        const lastOwner = memory[spec.id] ?? null;
+        return {
+          id: obj.id,
+          owner: lastOwner,
+          progress: lastOwner !== null ? 2000 : 0,
+          progressPlayer: lastOwner,
+          contested: false,
+          graceTicks: 0,
+        };
+      }
+      return {
+        id: obj.id,
+        owner: null,
+        progress: 0,
+        progressPlayer: null,
+        contested: false,
+        graceTicks: 0,
+      };
+    }),
   };
 }

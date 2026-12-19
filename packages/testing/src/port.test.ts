@@ -39,7 +39,7 @@ function field(): GameState {
 }
 
 const OFF_TERRITORY =
-  "Build on your territory, connected to your headquarters.";
+  "Build within your headquarters perimeter or a controlled objective zone.";
 
 /** Open land tiles that touch water, nearest to the headquarters first. */
 function banks(state: GameState): { x: number; y: number; reach: number }[] {
@@ -83,14 +83,14 @@ function finishedPort(state: GameState): Entity {
 }
 
 describe("where a Port may be built", () => {
-  it("is possible on a river bank of the player's connected territory, which on Verdant Divide lies beyond the starting territory", () => {
+  it("is possible on an explored river bank within Port reach, which on Verdant Divide lies beyond the 8-tile HQ core", () => {
     const state = field();
     const nearest = banks(state)[0]!;
-    // No bank lies within the 8-tile starting territory on this map.
+    // No bank lies within the 8-tile starting HQ core on this map.
     expect(nearest.reach).toBeGreaterThan(BUILD_RADIUS_TILES);
     expect(
       reason(siteCheck(createGame(1), 0, "port", nearest.x, nearest.y)),
-    ).toBe(OFF_TERRITORY);
+    ).toBe("Explore that ground first.");
     const sites = banks(state).filter((b) => b.reach <= PORT_RADIUS_TILES);
     expect(sites.length).toBeGreaterThan(0);
     for (const site of sites)

@@ -329,40 +329,34 @@ describe("a Crystal Extractor in a snapshot (#350)", () => {
   });
 });
 
-describe("a Crystal Extractor and territory rights (#350, #365)", () => {
-  /** Steps `ticks` times, holding the field's tile for `holder` each tick. */
-  function stepHeld(
-    state: GameState,
-    tile: number,
-    holder: PlayerId,
-    ticks: number,
-  ) {
+describe("a Crystal Extractor and objective resource rights (#350)", () => {
+  /** Steps `ticks` times, holding Central Island for `holder` each tick. */
+  function stepHeld(state: GameState, holder: PlayerId, ticks: number) {
+    const island = state.objectives!.find((o) => o.id === "central-island")!;
     for (let i = 0; i < ticks; i++) {
-      state.territory!.owner[tile] = holder;
+      island.owner = holder;
+      island.progress = 2000;
       step(state);
     }
   }
 
   it.each([0, 1] as const)(
-    "pauses while its field is enemy ground and resumes without losing or duplicating crystals (owner %i)",
+    "pauses while its field's objective is enemy-owned and resumes without losing or duplicating crystals (owner %i)",
     (owner) => {
       const { state, field, extractor } = built(owner, owner === 0 ? 2 : 3);
       const enemy = (1 - owner) as PlayerId;
-      const tile =
-        Math.floor(field.y / TILE) * state.map.width +
-        Math.floor(field.x / TILE);
       const player = state.players[owner];
       const amount = field.amount,
         credits = player.credits,
         gathered = player.gathered;
-      // Due to take a load next tick, but the field has just been lost.
+      // Due to take a load next tick, but the objective has just been lost.
       extractor.harvestProgress = RULES.intervalTicks - 1;
-      stepHeld(state, tile, enemy, RULES.intervalTicks * 3);
+      stepHeld(state, enemy, RULES.intervalTicks * 3);
       expect(field.amount).toBe(amount);
       expect(player.credits).toBe(credits);
       expect(player.gathered).toBe(gathered);
       // Regained: a full interval later it takes exactly one load.
-      stepHeld(state, tile, owner, RULES.intervalTicks);
+      stepHeld(state, owner, RULES.intervalTicks);
       const taken = amount - field.amount;
       expect(taken).toBe(RULES.amount);
       const earned = crystalCreditValue(taken, field.tier ?? "standard");
@@ -371,12 +365,12 @@ describe("a Crystal Extractor and territory rights (#350, #365)", () => {
     },
   );
 
-  it("refuses a site whose only field in reach is enemy ground", () => {
+  it("refuses a site whose only field in reach is locked by an enemy objective", () => {
     const state = match(0);
-    const { field, tileX, tileY } = siteBy(state, 0, 2);
-    state.territory!.owner[
-      Math.floor(field.y / TILE) * state.map.width + Math.floor(field.x / TILE)
-    ] = 1;
+    const { tileX, tileY } = siteBy(state, 0, 2);
+    const island = state.objectives!.find((o) => o.id === "central-island")!;
+    island.owner = 1;
+    island.progress = 2000;
     expect(siteCheck(state, 0, "crystal-extractor", tileX, tileY)).toEqual({
       ok: false,
       reason: "That crystal field is in enemy territory.",

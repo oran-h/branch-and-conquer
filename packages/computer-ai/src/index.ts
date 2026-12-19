@@ -66,6 +66,8 @@ import {
 import { withGarrisonPlan } from "./garrisons";
 import { navyPlan } from "./navy";
 import { frontierPlan } from "./frontier";
+import { objectiveCommands } from "./objectives";
+export { objectiveCommands };
 import { planWatchtower } from "./watchtower";
 import { planExtractor } from "./extractor";
 import { planPontoons } from "./pontoons";
@@ -505,7 +507,9 @@ function normalCommands(
   const destination = pressure ?? (normalAssault ? enemy : undefined);
   if (destination)
     result.push(...tunnelAssault(seen, playerId, attackers, destination));
-  else if (
+  else if (!threat && seen.objectives?.length) {
+    result.push(...objectiveCommands(seen, playerId, hq, idle, base));
+  } else if (
     !threat &&
     state.tick >= 600 &&
     state.tick % 300 === 0 &&

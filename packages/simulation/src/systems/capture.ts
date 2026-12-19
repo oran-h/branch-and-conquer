@@ -51,6 +51,11 @@ export function transferBuilding(
   building.rally = defaultRally(owner);
   building.owner = owner;
   building.facing = owner === 0 ? 0 : Math.PI;
+  if (building.charge !== undefined) building.charge = 0;
+  if (building.sniperTargetPriority !== undefined)
+    delete building.sniperTargetPriority;
+  if (building.extractsDepositId !== undefined)
+    delete building.extractsDepositId;
   return true;
 }
 

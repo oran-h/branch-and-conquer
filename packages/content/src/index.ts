@@ -2,6 +2,7 @@ import { DEFINITIONS } from "./units";
 import { validateDefinitions, validateTargetRules } from "./validation";
 import { TARGET_RULES } from "./targets";
 import { TERRITORY, validateTerritory } from "./territory";
+import { OBJECTIVE_RULES, validateObjectiveRules } from "./objectives";
 import { REPAIR_STATIONS, validateRepairStations } from "./repair-stations";
 import { createBattlefield } from "./maps/verdant-divide";
 import { BATTLEFIELDS } from "./maps";
@@ -13,6 +14,7 @@ import {
 validateDefinitions(DEFINITIONS);
 validateTargetRules(DEFINITIONS, TARGET_RULES);
 validateTerritory(TERRITORY);
+validateObjectiveRules(OBJECTIVE_RULES);
 validateRepairStations(DEFINITIONS, REPAIR_STATIONS);
 for (const [id, sites] of Object.entries(SUPPLY_SITES)) {
   const map = BATTLEFIELDS[id as keyof typeof BATTLEFIELDS].create();
@@ -58,6 +60,7 @@ export { COPPER_MESA } from "./maps/copper-spring";
 export { BATTLEFIELDS, DEFAULT_BATTLEFIELD, isBattlefieldId } from "./maps";
 export { createAlpineSpring } from "./maps/alpine-spring";
 export * from "./maps/supply-sites";
+export * from "./objectives";
 export {
   TERRAIN_RAMP,
   ELEVATION_VALLEY,

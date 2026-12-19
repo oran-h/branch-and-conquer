@@ -1,8 +1,8 @@
 import type { Entity, GameCommand, GameState, PlayerId } from "@bac/shared";
 import { DEFINITIONS, TERRITORY } from "@bac/content";
 import {
+  authorizedBuildTiles,
   buildCooldownRemaining,
-  connectedTerritory,
   headquarters,
   other,
   placementCheck,
@@ -81,7 +81,7 @@ export function frontierPlan(
   if (forward.length >= MAX_FORWARD_TURRETS) return [];
 
   const { width } = seen.map;
-  const connected = connectedTerritory(seen, playerId);
+  const connected = authorizedBuildTiles(seen, playerId, "turret");
   const enemyHq = headquarters(seen, other(playerId));
   const enemy = enemyHq
     ? tileOf(enemyHq)

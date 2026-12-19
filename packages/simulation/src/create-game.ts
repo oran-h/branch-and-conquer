@@ -2,11 +2,13 @@ import {
   DEFAULT_DIFFICULTY,
   isDifficulty,
   isOpeningKind,
+  isStrategicObjectivesSetting,
   type OpeningKind,
   type BattlefieldId,
   type Difficulty,
   type GameMode,
   type GameState,
+  type StrategicObjectivesSetting,
 } from "@bac/shared";
 import {
   BATTLEFIELDS,
@@ -22,6 +24,7 @@ import {
 import { spawnEntity } from "./entities";
 import { revealVision, unexplored } from "./systems/vision";
 import { startTerritory } from "./systems/territory";
+import { startObjectives } from "./systems/objectives";
 import { createGarrisons } from "./garrisons/state";
 
 /**
@@ -37,11 +40,14 @@ export function createGame(
   difficulty: Difficulty = DEFAULT_DIFFICULTY,
   opening: OpeningKind = "standard",
   liveSight = false,
+  objectivesSetting: StrategicObjectivesSetting = "recommended",
 ): GameState {
   if (!isDifficulty(difficulty))
     throw new RangeError("Unsupported opponent difficulty");
   if (!isOpeningKind(opening))
     throw new RangeError("Unsupported Skirmish opening");
+  if (!isStrategicObjectivesSetting(objectivesSetting))
+    throw new RangeError("Unsupported Strategic Objectives setting");
   if (mode !== "skirmish" && opening !== "standard")
     throw new RangeError("Custom openings require Skirmish");
   if (!["skirmish", "survival", "naval"].includes(mode))
@@ -133,6 +139,15 @@ export function createGame(
       );
   }
   state.territory = startTerritory(state);
+  const objectives = startObjectives(state, objectivesSetting);
+  if (objectives) {
+    state.objectives = objectives;
+    if (liveSight) {
+      const initMemory = (): Record<string, 0 | 1 | null> =>
+        Object.fromEntries(objectives.map((o) => [o.id, null]));
+      state.rememberedObjectives = [initMemory(), initMemory()];
+    }
+  }
   state.garrisons = createGarrisons(state);
   // Live sight remembers the border as last seen; the starting territory is
   // public, since it follows from where the headquarters stand (#365).

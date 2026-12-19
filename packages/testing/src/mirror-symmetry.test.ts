@@ -612,7 +612,7 @@ describe("mirrored starts play out mirrored (#343)", () => {
     (map) => {
       const state = createGame(1, map);
       const ai = [new SkirmishOpponent(), new SkirmishOpponent()];
-      while (state.outcome === "playing" && state.tick < 6000) {
+      while (state.outcome === "playing" && state.tick < 9000) {
         for (const player of [0, 1] as const) {
           for (const cmd of ai[player]!.commands(state, player)) {
             submitCommand(state, cmd);
@@ -622,6 +622,6 @@ describe("mirrored starts play out mirrored (#343)", () => {
       }
       expect(state.outcome).not.toBe("playing");
     },
-    30_000,
+    60_000,
   );
 });

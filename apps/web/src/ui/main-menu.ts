@@ -16,6 +16,11 @@ import {
   renderSightChoice,
   SIGHT_CHOICE_MARKUP,
 } from "./sight-choice";
+import {
+  bindObjectivesChoice,
+  OBJECTIVES_CHOICE_MARKUP,
+  renderObjectivesChoice,
+} from "./objectives-choice";
 import { bindLaboratory } from "./laboratory";
 import { startScreenBrand } from "./brand-logo";
 import {
@@ -81,6 +86,7 @@ function advancedSetupDialogMarkup(): string {
     <div class="advanced-setup-body">
       ${skirmishOpenings()}
       ${SIGHT_CHOICE_MARKUP}
+      ${OBJECTIVES_CHOICE_MARKUP}
     </div>
     <div class="advanced-setup-footer">
       <button id="advanced-setup-done" type="button" class="primary-button">Done</button>
@@ -174,7 +180,7 @@ export function mainMenu(): string {
             </div>
             <button id="open-advanced-setup" type="button" class="secondary-button open-advanced-setup">
               Advanced setup
-              <span class="open-advanced-hint">Openings · Fog of war</span>
+              <span class="open-advanced-hint">Openings · Fog of war · Objectives</span>
             </button>
             <div class="start-cta-block">
               <p id="setup-summary" class="setup-summary" aria-live="polite"></p>
@@ -321,6 +327,7 @@ export function bindMainMenu(battle: BattleScene): void {
   const difficultyHint = $("difficulty-hint");
   bindSkirmishOpenings();
   bindSightChoice(battle);
+  bindObjectivesChoice(battle, () => syncMenuUi?.());
   bindMenuPopovers();
   closeAdvancedSetup = bindAdvancedSetupDialog();
   const difficultyButtons = document.querySelectorAll<HTMLButtonElement>(
@@ -371,6 +378,7 @@ export function bindMainMenu(battle: BattleScene): void {
     $("sight-section").hidden = !setup.sightApplies();
     difficultyHint.textContent = setup.difficultyDescription();
     renderSightChoice(battle);
+    renderObjectivesChoice(battle, setup.battlefield, setup.mode);
     setupSummary.textContent = setup.summaryText();
     startLabel.textContent = startingMatch
       ? "Preparing battlefield…"

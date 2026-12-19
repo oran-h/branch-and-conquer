@@ -34,6 +34,7 @@ import { disarmRestart } from "./restart-confirmation";
 import { restartBannerSuppressed } from "./restart-effects";
 import { updateSurvivalHud } from "./survival";
 import { updateSandboxPanel } from "./sandbox-panel";
+import { updateObjectiveStrip } from "./objective-strip";
 import { settleSavedGame } from "./saved-game-ui";
 export class MatchPanel {
   private map: Battlefield | null = null;
@@ -79,6 +80,7 @@ export class MatchPanel {
           : `${state.map.width} × ${state.map.height} · ${state.mode === "naval" ? "NAVAL WARFARE" : laboratory ? "COMBAT LABORATORY" : sandbox ? "SANDBOX" : "FOG OF WAR"}`;
     }
     updateSandboxPanel(state);
+    updateObjectiveStrip(state);
     updateIdleHarvestersButton(units);
     const idleCount = idleCombatUnits(state.entities).length;
     $("idle-combat-count").textContent = String(idleCount).padStart(2, "0");
