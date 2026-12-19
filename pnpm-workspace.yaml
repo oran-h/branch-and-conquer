@@ -3,9 +3,6 @@ packages:
   - packages/*
 allowBuilds:
   esbuild: true
-# Temporary release-age exemption for Vite 8.3.7 and its Rolldown 1.2.18
-# platform bindings; remove once these releases exceed pnpm's minimum release
-# age or on the next Vite/Rolldown upgrade.
 minimumReleaseAgeExclude:
   - "@rolldown/binding-android-arm-eabi@1.2.18"
   - "@rolldown/binding-android-arm64@1.2.18"
