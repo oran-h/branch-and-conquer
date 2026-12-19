@@ -74,16 +74,29 @@ export function knownBuild(build: string): boolean {
   return !UNKNOWN_BUILDS.has(build);
 }
 
+const serializedSizeCache = new WeakMap<ReplayRecord, number>();
+
+function serializedReplaySize(record: ReplayRecord): number {
+  let size = serializedSizeCache.get(record);
+  if (size === undefined) {
+    size = serializeReplayFile(record).length;
+    serializedSizeCache.set(record, size);
+  }
+  return size;
+}
+
 /** Whether a finished recording can be offered as a file at all. */
 export function canExportReplay(
   record: ReplayRecord | null,
   build: string,
+  maxSize: number = MAX_REPLAY_FILE_SIZE,
 ): record is ReplayRecord {
   return (
     record !== null &&
     record.build === build &&
     knownBuild(record.build) &&
-    record.endTick <= MAX_REPLAY_TICKS
+    record.endTick <= MAX_REPLAY_TICKS &&
+    serializedReplaySize(record) <= maxSize
   );
 }
 
@@ -204,6 +217,10 @@ export function parseReplayFile(
 ): ReplayFileResult {
   if (text.length > MAX_REPLAY_FILE_SIZE)
     return fail("This replay file is too large.");
+  // Reject non-replay JSON payloads before running a multi-megabyte JSON.parse.
+  const lead = text.slice(0, 512).trimStart();
+  if (!lead.startsWith("{") || !lead.includes(REPLAY_FILE_KIND))
+    return fail(DAMAGED);
   let value: unknown;
   try {
     value = JSON.parse(text);
