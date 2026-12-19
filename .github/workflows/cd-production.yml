@@ -38,9 +38,6 @@ jobs:
     timeout-minutes: 45
     environment: production
     env:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
       VERCEL_API_ORIGIN: https://api.vercel.com
       PRODUCTION_HOST: branch-and-conquer.vercel.app
     steps:
@@ -59,6 +56,10 @@ jobs:
         run: node scripts/ci/freeze.mjs check-main-head
       - name: Read-only Vercel preflight
         if: steps.head-precheck.outputs.superseded != 'true'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
         run: node scripts/vercel-cd.mjs preflight
       - if: steps.head-precheck.outputs.superseded != 'true'
         run: corepack enable
@@ -66,6 +67,10 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Link and pull production settings
         if: steps.head-precheck.outputs.superseded != 'true'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
         run: |
           npx --yes vercel@68.4.0 pull --yes --environment=production
           node scripts/vercel-cd.mjs verify-link
@@ -84,6 +89,10 @@ jobs:
       # --skip-domain keeps the production domains on the current live deployment.
       - name: Upload staged deployment (not promoted)
         if: steps.head-precheck.outputs.superseded != 'true'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
         run: |
           npx --yes vercel@68.4.0 deploy --prebuilt --prod --skip-domain --yes --format=json > "$RUNNER_TEMP/vercel-deploy.json"
           node scripts/vercel-cd.mjs parse-deploy "$RUNNER_TEMP/vercel-deploy.json"
@@ -100,12 +109,20 @@ jobs:
         if: >-
           steps.head-precheck.outputs.superseded != 'true' &&
           steps.head-promote-check.outputs.superseded != 'true'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
         run: node scripts/vercel-cd.mjs record
       - id: promote
         name: Promote the staged deployment to production
         if: >-
           steps.head-precheck.outputs.superseded != 'true' &&
           steps.head-promote-check.outputs.superseded != 'true'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
         run: node scripts/vercel-cd.mjs promote
       - id: verify-live
         name: Verify the live site serves this commit
@@ -117,6 +134,10 @@ jobs:
         run: node scripts/verify-live.mjs
       - name: Restore the recorded production deployment
         if: failure() && steps.record.outcome == 'success'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
         run: node scripts/vercel-cd.mjs rollback
       - id: freeze-token
         name: Mint release bot token to freeze ops-state
