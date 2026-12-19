@@ -3,6 +3,7 @@ import {
   BATTLEFIELDS,
   DAMAGE_PERCENT,
   DEFINITIONS,
+  OBJECTIVE_RULES,
   crystalCreditValue,
   depositTierOf,
   isClearableTerrain,
@@ -35,8 +36,9 @@ export const SAVE_FORMAT = 1;
  * narrow explicit migrations (`savedRulesMatch`, `restore`) compatible.
  */
 // #843 changes where idle combat units end a retaliation; #343 runs
-// same-tick combat simultaneously across a deferred fire phase before moving.
-export const SAVE_BEHAVIOR_VERSION = 3;
+// same-tick combat simultaneously across a deferred fire phase before moving;
+// Strategic Objective Control replaces automatic tile-painting territory.
+export const SAVE_BEHAVIOR_VERSION = 4;
 /** Longest accepted slot text, in characters (browser quotas are about 5M). */
 export const MAX_SAVE_CHARS = 3_000_000;
 /**
@@ -106,6 +108,7 @@ export function rulesFingerprint(): string {
       format: SAVE_FORMAT,
       definitions: DEFINITIONS,
       damage: DAMAGE_PERCENT,
+      objectives: OBJECTIVE_RULES,
       maps: Object.fromEntries(
         Object.entries(BATTLEFIELDS).map(([id, layout]) => [
           id,

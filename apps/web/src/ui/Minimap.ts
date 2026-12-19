@@ -16,7 +16,7 @@ import {
 import { BASE_BLAST_RADIUS, DEFINITIONS } from "@bac/content";
 import {
   chargingBaseBlasts,
-  connectedTerritory,
+  objectivesEnabled,
   sightOf,
   vantageOwner,
 } from "@bac/simulation";
@@ -28,10 +28,7 @@ import {
   REMEMBERED_ALPHA,
   SHROUD_COLOR,
 } from "../rendering/ShroudRenderer";
-import {
-  MINIMAP_TERRITORY_ALPHA,
-  territorySignature,
-} from "../rendering/TerritoryRenderer";
+import { territorySignature } from "../rendering/TerritoryRenderer";
 import { isReconContact } from "../rendering/recon-contacts";
 import { drawMinimapTeamMarker } from "../rendering/team-markers";
 import { settings } from "../settings";
@@ -238,10 +235,18 @@ export class Minimap {
     let obstacles = 0;
     for (let i = 0; i < state.map.terrain.length; i++)
       if (state.map.terrain[i] !== 0) obstacles++;
-    // Territory (#365) can also be staged without a tick.
-    const border = state.territory
-      ? territorySignature(state.territory.owner)
-      : 0;
+    // Territory (#365) or Strategic Objectives can also be staged without a tick.
+    const useObjectives = objectivesEnabled(state);
+    const border = useObjectives
+      ? state
+          .objectives!.map(
+            (o) =>
+              `${o.owner ?? "n"}:${o.contested ? 1 : 0}:${Math.floor(o.progress / 200)}`,
+          )
+          .join(",")
+      : state.territory
+        ? territorySignature(state.territory.owner)
+        : 0;
     const key = `${state.tick}|${sight}|${obstacles}|${view}|${border}`;
     const sameMap =
       this.terrainMap?.terrain === state.map.terrain &&
@@ -278,24 +283,7 @@ export class Minimap {
     const toMini = TILE_SIZE / TILE;
     c.drawImage(this.terrain!, 0, 0);
 
-    // Territory (#365): a team tint under everything else; the shroud below
-    // still covers unexplored ground.
-    const owner = state.territory?.owner;
-    if (owner) {
-      // Own ground cut off from the headquarters is drawn at half strength.
-      const connected = connectedTerritory(state, 0);
-      for (let y = 0; y < map.height; y++)
-        for (let x = 0; x < map.width; x++) {
-          const i = y * map.width + x;
-          const o = owner[i];
-          if (o !== 0 && o !== 1) continue;
-          const cut = o === 0 && connected[i] === 0;
-          c.globalAlpha = MINIMAP_TERRITORY_ALPHA * (cut ? 0.5 : 1);
-          c.fillStyle = TEAM_COLORS[o];
-          c.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
-        }
-      c.globalAlpha = 1;
-    }
+    // Legacy tile-territory wash is retired globally under Strategic Objective Control.
 
     for (const trench of state.trenches) {
       c.fillStyle = "#4b3826";
@@ -389,6 +377,50 @@ export class Minimap {
       for (let x = 0; x < map.width; x++)
         if (visible[y * map.width + x] !== 1)
           c.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+
+    if (useObjectives) {
+      const specs = map.objectives!;
+      const objs = state.objectives!;
+      for (let i = 0; i < specs.length; i++) {
+        const spec = specs[i]!;
+        const obj = objs[i];
+        if (!obj) continue;
+        const ox = spec.x * toMini;
+        const oy = spec.y * toMini;
+        const color = obj.owner !== null ? TEAM_COLORS[obj.owner] : "#cbd5e1";
+        if (obj.contested) {
+          c.strokeStyle = "#f59e0b";
+          c.lineWidth = 2;
+          c.beginPath();
+          c.arc(ox, oy, 7, 0, Math.PI * 2);
+          c.stroke();
+        }
+        c.fillStyle = color;
+        c.strokeStyle = "#0b1410";
+        c.lineWidth = 1.5;
+        c.beginPath();
+        if (obj.owner === null) {
+          c.moveTo(ox, oy - 5);
+          c.lineTo(ox + 5, oy);
+          c.lineTo(ox, oy + 5);
+          c.lineTo(ox - 5, oy);
+          c.closePath();
+        } else if (obj.owner === 0) {
+          c.arc(ox, oy, 4.5, 0, Math.PI * 2);
+        } else {
+          for (let k = 0; k < 6; k++) {
+            const a = (Math.PI / 3) * k - Math.PI / 6;
+            const px = ox + Math.cos(a) * 5;
+            const py = oy + Math.sin(a) * 5;
+            if (k === 0) c.moveTo(px, py);
+            else c.lineTo(px, py);
+          }
+          c.closePath();
+        }
+        c.fill();
+        c.stroke();
+      }
+    }
 
     // Enemy buildings remembered where last seen, faded as on the field.
     c.globalAlpha = REMEMBERED_ALPHA;

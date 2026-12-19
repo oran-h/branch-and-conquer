@@ -49,7 +49,11 @@ import {
   resetEventHistoryFilter,
 } from "../ui/event-feed-panel";
 import { resetUnitTypeFilter } from "../ui/unit-type-filter";
-import type { BattlefieldId, Point } from "@bac/shared";
+import type {
+  BattlefieldId,
+  Point,
+  StrategicObjectivesSetting,
+} from "@bac/shared";
 export class BattleScene extends Phaser.Scene {
   private markReady!: () => void;
   readonly ready = new Promise<void>((resolve) => {
@@ -71,6 +75,8 @@ export class BattleScene extends Phaser.Scene {
    * choice rather than switched to it.
    */
   private liveSightChoice = false;
+  private objectivesChoice: StrategicObjectivesSetting = "recommended";
+  private lastObjectivesChoice: StrategicObjectivesSetting = "recommended";
   /** The settings dialog, looked up once rather than on every frame. */
   private settingsDialog: HTMLDialogElement | null = null;
   constructor() {
@@ -222,6 +228,13 @@ export class BattleScene extends Phaser.Scene {
   get liveSight(): boolean {
     return this.liveSightChoice;
   }
+  setObjectivesSetting(setting: StrategicObjectivesSetting): void {
+    if (view.started) return;
+    this.objectivesChoice = setting;
+  }
+  get objectivesSetting(): StrategicObjectivesSetting {
+    return this.objectivesChoice;
+  }
   /** The guided first match in progress, or null in a skirmish (#182). */
   get tutorial(): Tutorial | null {
     return this.loop.tutorial;
@@ -287,12 +300,17 @@ export class BattleScene extends Phaser.Scene {
       this.mode !== "tutorial" &&
       this.mode !== "laboratory" &&
       this.liveSightChoice !== (view.state.liveSight === true);
+    const objectivesChanged =
+      this.mode !== "tutorial" &&
+      this.mode !== "laboratory" &&
+      this.objectivesChoice !== this.lastObjectivesChoice;
     if (
       modeChanged ||
       next !== active ||
       seedChanged ||
       openingChanged ||
-      sightChanged
+      sightChanged ||
+      objectivesChanged
     ) {
       if (mode) this.mode = mode;
       this.reset(
@@ -407,6 +425,7 @@ export class BattleScene extends Phaser.Scene {
                     : matchSeed(),
                 battlefield,
                 opponent: this.sandboxOpponent,
+                objectives: this.objectivesChoice,
               })
             : createGame(
                 battlefield === "random" && seed !== undefined
@@ -417,7 +436,9 @@ export class BattleScene extends Phaser.Scene {
                 difficulty,
                 this.mode === "skirmish" ? opening : "standard",
                 liveSight,
+                this.objectivesChoice,
               ));
+    this.lastObjectivesChoice = this.objectivesChoice;
     resetSelection();
     tacticalMarkers.reset();
     clearControlGroups();
