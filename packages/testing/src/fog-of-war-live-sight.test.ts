@@ -154,11 +154,11 @@ describe("fog of war: what each player may know, with live sight", () => {
     // Staged: everything in Blue's sight.
     state.visible[0].fill(1);
     const shown = observe(state, 0);
-    expect(shown.entities).toContain(enemyHq);
+    expect(shown.entities.some((e) => e.id === enemyHq.id)).toBe(true);
     expect(shown.entities.find((e) => e.id === enemyHq.id)!.health).toBe(
       enemyHq.maxHealth - 100,
     );
-    expect(shown.entities).toContain(harvester);
+    expect(shown.entities.some((e) => e.id === harvester.id)).toBe(true);
     for (const type of kinds)
       expect(shown.events.some((e) => e.owner === 1 && e.type === type)).toBe(
         true,
@@ -367,7 +367,9 @@ describe("fog of war: live sight (#358)", () => {
     enemy.order = { type: "idle" };
     step(state);
     expect(canObserve(state, 0, enemy)).toBe(true);
-    expect(observe(state, 0).entities).toContain(enemy);
+    expect(observe(state, 0).entities.some((e) => e.id === enemy.id)).toBe(
+      true,
+    );
     // The scout walks away: the enemy's tile is explored, but out of sight.
     moveTo(state, scout.id, 12, 14);
     expect(isExplored(state, 0, 24, 14)).toBe(true);
@@ -376,7 +378,9 @@ describe("fog of war: live sight (#358)", () => {
     expect(observe(state, 0).entities).not.toContain(enemy);
     moveTo(state, scout.id, 20, 14);
     expect(canObserve(state, 0, enemy)).toBe(true);
-    expect(observe(state, 0).entities).toContain(enemy);
+    expect(observe(state, 0).entities.some((e) => e.id === enemy.id)).toBe(
+      true,
+    );
   });
 
   it("rebuilds sight every tick: a destroyed entity sees nothing", () => {
@@ -453,7 +457,9 @@ describe("fog of war: live sight (#358)", () => {
     step(state);
     expect(state.rememberedBuildings[0]).toEqual([memory]);
     // While in sight it is a real entity, not a memory.
-    expect(observe(state, 0).entities).toContain(turret);
+    expect(observe(state, 0).entities.some((e) => e.id === turret.id)).toBe(
+      true,
+    );
     expect(observe(state, 0).rememberedBuildings[0]).toEqual([]);
 
     moveTo(state, scout.id, 12, 14);

@@ -7,7 +7,12 @@ import {
   hasWeapon,
   isHarvester,
 } from "@bac/content";
-import { canEnterRepairDepot, distance, placementCheck } from "@bac/simulation";
+import {
+  buildCooldownRemaining,
+  canEnterRepairDepot,
+  distance,
+  placementCheck,
+} from "@bac/simulation";
 import { findHomeThreat } from "./raids";
 
 /** It builds one only after this tick: the opening is for the army. */
@@ -59,6 +64,7 @@ export function planRepairDepot(
   const own = seen.entities.filter((e) => e.owner === playerId);
   if (
     building ||
+    buildCooldownRemaining(seen, playerId) > 0 ||
     seen.tick < REPAIR_DEPOT_FROM_TICK ||
     seen.tick % EVERY_TICKS !== 0 ||
     credits < DEFINITIONS["repair-depot"].cost + RESERVE ||

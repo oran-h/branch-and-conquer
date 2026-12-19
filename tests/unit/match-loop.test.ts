@@ -172,3 +172,25 @@ test("diagnostic snapshots retain Hard difficulty metadata", () => {
   expect(report.state.difficulty).toBe("hard");
   expect(restore(JSON.stringify(report.state)).difficulty).toBe("hard");
 });
+
+test("advance yields once the per-frame CPU budget expires and finishes remaining ticks next frame", () => {
+  view.started = true;
+  let fakeNow = 0;
+  const nowSpy = vi.spyOn(performance, "now").mockImplementation(() => {
+    const current = fakeNow;
+    fakeNow += 25;
+    return current;
+  });
+  try {
+    const loop = new MatchLoop();
+    // 250ms delta = 5 ticks queued; with +25ms per call, 2 ticks exhaust the 40ms budget.
+    loop.advance(250, 1, 40);
+    expect(view.state.tick).toBeGreaterThanOrEqual(1);
+    expect(view.state.tick).toBeLessThan(5);
+    // Remaining ticks complete across subsequent frames without skipping any tick.
+    for (let i = 0; i < 4 && view.state.tick < 5; i++) loop.advance(0, 1, 40);
+    expect(view.state.tick).toBe(5);
+  } finally {
+    nowSpy.mockRestore();
+  }
+});

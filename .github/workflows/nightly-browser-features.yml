@@ -1,0 +1,38 @@
+name: Weekly browser feature specs
+
+# Non-blocking regression sweep over the full browser feature suite so spec rot
+# is caught early without adding latency to every pull request.
+on:
+  schedule:
+    - cron: "0 3 * * 0"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: nightly-browser-features
+  cancel-in-progress: true
+
+jobs:
+  feature-specs:
+    name: feature-specs (${{ matrix.shard }}/4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: corepack enable
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright test --config playwright.feature.config.ts --project=desktop --shard=${{ matrix.shard }}/4

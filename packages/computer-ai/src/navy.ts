@@ -13,6 +13,7 @@ import {
   isHarvester,
 } from "@bac/content";
 import {
+  buildCooldownRemaining,
   canStand,
   canTarget,
   connectedTerritory,
@@ -129,7 +130,10 @@ export function navyPlan(
       return { saving: credits < DEFINITIONS.port.cost, commands };
     const site = portSite(seen, playerId, hq);
     if (!site) return { saving: false, commands };
-    if (credits >= DEFINITIONS.port.cost)
+    if (
+      credits >= DEFINITIONS.port.cost &&
+      buildCooldownRemaining(seen, playerId) === 0
+    )
       commands.push({ ...base, type: "build", buildingKind: "port", ...site });
     return { saving: credits < DEFINITIONS.port.cost, commands };
   }

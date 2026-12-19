@@ -133,6 +133,40 @@ test("checks HUD geometry above the fold and verifies visible native focus on VI
   );
   expect(fitsWithoutScroll).toBe(true);
 
+  // Outer layout and topbar must stay free of horizontal overflow, including
+  // when Idle Harvesters and History appear alongside Pause at 1366×768.
+  const topbarFit = await page.evaluate(() => {
+    const idle = document.getElementById("idle-harvesters");
+    const hist = document.getElementById("history");
+    const prevIdle = idle?.hidden;
+    const prevHist = hist?.hidden;
+    if (idle) idle.hidden = false;
+    if (hist) hist.hidden = false;
+    const docOverflow =
+      document.documentElement.scrollWidth > window.innerWidth;
+    const telemetry = document
+      .querySelector(".topbar-telemetry")
+      ?.getBoundingClientRect();
+    const actions = document
+      .querySelector(".top-actions")
+      ?.getBoundingClientRect();
+    const pause = document.getElementById("pause")?.getBoundingClientRect();
+    const pauseRight = pause ? pause.right : 0;
+    const telemetryOverlapsActions =
+      Boolean(telemetry && actions) && telemetry!.right > actions!.left + 0.5;
+    if (idle && prevIdle !== undefined) idle.hidden = prevIdle;
+    if (hist && prevHist !== undefined) hist.hidden = prevHist;
+    return {
+      docOverflow,
+      telemetryOverlapsActions,
+      pauseRight,
+      innerWidth: window.innerWidth,
+    };
+  });
+  expect(topbarFit.docOverflow).toBe(false);
+  expect(topbarFit.telemetryOverlapsActions).toBe(false);
+  expect(topbarFit.pauseRight).toBeLessThanOrEqual(topbarFit.innerWidth);
+
   // Selecting combat units reveals primary orders inside the fold; secondary
   // orders open in a tray under the selection card (#939).
   await page.locator("#select-army").click();
