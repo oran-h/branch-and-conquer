@@ -124,6 +124,92 @@ function knownTunnel(
 }
 
 /**
+ * Allow-listed public view of a visible enemy entity. Every field not
+ * explicitly projected here (orders, waypoints, paths, production queues,
+ * repeat mode, rally points, guard/retaliation posts, crowd stall, passage
+ * plans, scout navigation, passengers, repair bays, ambush, and any future
+ * private planner state) stays hidden by default.
+ */
+function observedEnemyEntity(
+  state: Readonly<GameState>,
+  view: Readonly<GameState>,
+  player: PlayerId,
+  entity: Entity,
+): Entity {
+  let lastAttackerId = entity.lastAttackerId;
+  let lastAttackedTick = entity.lastAttackedTick;
+  if (lastAttackerId !== null) {
+    const attacker = state.entities.find((a) => a.id === lastAttackerId);
+    if (!attacker || !canObserve(view, player, attacker)) {
+      lastAttackerId = null;
+      lastAttackedTick = -1;
+    }
+  }
+  const projected: Entity = {
+    id: entity.id,
+    owner: entity.owner,
+    kind: entity.kind,
+    x: entity.x,
+    y: entity.y,
+    health: entity.health,
+    maxHealth: entity.maxHealth,
+    shield: entity.shield,
+    maxShield: entity.maxShield,
+    order: { type: "idle" },
+    facing: entity.facing,
+    cargo: entity.cargo,
+    harvestProgress: entity.harvestProgress,
+    queue: [],
+    rally: { x: entity.x, y: entity.y },
+    construction: entity.construction,
+    repair: entity.repair,
+    nextRepairTick: entity.nextRepairTick,
+    nextHealTick: entity.nextHealTick,
+    camouflagedUntil: entity.camouflagedUntil,
+    camouflageProgress: entity.camouflageProgress,
+    lastAttackerId,
+    lastAttackedTick,
+    clearProgress: entity.clearProgress,
+    ...(entity.sniperTargetPriority !== undefined && {
+      sniperTargetPriority: entity.sniperTargetPriority,
+    }),
+    ...(entity.fortificationApplied && { fortificationApplied: true as const }),
+    ...(entity.tunnel !== undefined && { tunnel: entity.tunnel }),
+    ...(entity.ironCurtain && { ironCurtain: true as const }),
+    ...(entity.movement !== undefined && {
+      movement: { path: [], pathGoal: "", blockedTicks: 0 },
+    }),
+    ...(entity.weapon !== undefined && { weapon: entity.weapon }),
+    ...(entity.movedAt !== undefined && { movedAt: entity.movedAt }),
+    ...(entity.hullFacing !== undefined && { hullFacing: entity.hullFacing }),
+    ...(entity.cargoValue !== undefined && { cargoValue: entity.cargoValue }),
+    ...(entity.charge !== undefined && { charge: entity.charge }),
+    ...(entity.uav !== undefined && { uav: entity.uav }),
+    ...(entity.pinnedUntil !== undefined && {
+      pinnedUntil: entity.pinnedUntil,
+    }),
+    ...(entity.frozenUntil !== undefined && {
+      frozenUntil: entity.frozenUntil,
+    }),
+    ...(entity.freezeImmuneUntil !== undefined && {
+      freezeImmuneUntil: entity.freezeImmuneUntil,
+    }),
+    ...(entity.burn !== undefined && { burn: entity.burn }),
+    ...(entity.pinImmuneUntil !== undefined && {
+      pinImmuneUntil: entity.pinImmuneUntil,
+    }),
+    ...(entity.extractsDepositId !== undefined && {
+      extractsDepositId: entity.extractsDepositId,
+    }),
+    ...(entity.stimUntil !== undefined && { stimUntil: entity.stimUntil }),
+    ...(entity.upgradeReadyTick !== undefined && {
+      upgradeReadyTick: entity.upgradeReadyTick,
+    }),
+  };
+  return observedUnitUpgrade(state, projected);
+}
+
+/**
  * Everything `player` is allowed to know, as a game state: the opponent and
  * the screen both read this, so neither sees more than the other could.
  *
@@ -212,44 +298,16 @@ export function observe(
   const entities = state.entities
     .filter((e) => canObserve(view, player, e))
     .map((e) => {
-      let visible = e;
+      if (e.owner !== player)
+        return observedEnemyEntity(state, view, player, e);
       // Own units remember who shot them; keep that id only while the
       // attacker itself is observable, so it reveals nothing hidden.
       if (e.lastAttackerId !== null) {
         const attacker = state.entities.find((a) => a.id === e.lastAttackerId);
         if (!attacker || !canObserve(view, player, attacker))
-          visible = { ...visible, lastAttackerId: null, lastAttackedTick: -1 };
+          return { ...e, lastAttackerId: null, lastAttackedTick: -1 };
       }
-      // A formation's private plan can identify members still in the shroud.
-      if (e.owner !== player && e.passageMove) {
-        visible = { ...visible };
-        delete visible.passageMove;
-      }
-      if (e.owner !== player && e.scoutNavigation) {
-        visible = { ...visible };
-        delete visible.scoutNavigation;
-      }
-      // Where the enemy gathers each category (#544) is its own plan.
-      if (e.owner !== player && e.rallyOverrides) {
-        visible = { ...visible };
-        delete visible.rallyOverrides;
-      }
-      // Who rides in an enemy Troop Transport (#392) is hidden.
-      if (e.owner !== player && e.passengers) {
-        visible = { ...visible };
-        delete visible.passengers;
-      }
-      // So is the vehicle inside an enemy Repair Depot (#747).
-      if (e.owner !== player && e.repairBay) {
-        visible = { ...visible };
-        delete visible.repairBay;
-      }
-      if (e.owner !== player) visible = observedUnitUpgrade(state, visible);
-      if (e.owner !== player && visible.ambush) {
-        visible = { ...visible };
-        delete visible.ambush;
-      }
-      return visible;
+      return e;
     });
   const memory = state.rememberedDeposits[player];
   return {

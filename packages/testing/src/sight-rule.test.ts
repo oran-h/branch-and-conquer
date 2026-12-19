@@ -49,13 +49,17 @@ describe("the fog-of-war rule chosen for a match", () => {
     const left = scoutAndLeave(classic);
     expect(left.seen).toBe(true);
     expect(canObserve(classic, 0, left.enemy)).toBe(true);
-    expect(observe(classic, 0).entities).toContainEqual(left.enemy);
+    expect(
+      observe(classic, 0).entities.some((e) => e.id === left.enemy.id),
+    ).toBe(true);
 
     const live = createLiveGame();
     const gone = scoutAndLeave(live);
     expect(gone.seen).toBe(true);
     expect(canObserve(live, 0, gone.enemy)).toBe(false);
-    expect(observe(live, 0).entities).not.toContainEqual(gone.enemy);
+    expect(observe(live, 0).entities.some((e) => e.id === gone.enemy.id)).toBe(
+      false,
+    );
   });
 
   it("shows crystal fields only on explored ground under the permanent shroud, and all of them with live sight", () => {

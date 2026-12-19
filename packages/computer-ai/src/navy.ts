@@ -14,6 +14,7 @@ import {
 } from "@bac/content";
 import {
   authorizedBuildTiles,
+  buildCooldownRemaining,
   canStand,
   canTarget,
   distance,
@@ -129,7 +130,10 @@ export function navyPlan(
       return { saving: credits < DEFINITIONS.port.cost, commands };
     const site = portSite(seen, playerId, hq);
     if (!site) return { saving: false, commands };
-    if (credits >= DEFINITIONS.port.cost)
+    if (
+      credits >= DEFINITIONS.port.cost &&
+      buildCooldownRemaining(seen, playerId) === 0
+    )
       commands.push({ ...base, type: "build", buildingKind: "port", ...site });
     return { saving: credits < DEFINITIONS.port.cost, commands };
   }

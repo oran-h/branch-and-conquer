@@ -34,6 +34,7 @@ import {
   SAVE_KEY,
   canSave,
   clearSave,
+  computeRulesFingerprint,
   loadSavedGame,
   parseSavedGame,
   peekSavedGame,
@@ -42,6 +43,7 @@ import {
   savedRulesMatch,
   saveGame,
   saveSlotStore,
+  simulationRulesSnapshot,
   type SaveStore,
 } from "../../apps/web/src/saved-game";
 import { saveCheckpoint } from "../../apps/web/src/save-checkpoint";
@@ -715,6 +717,17 @@ describe("saved game round trip", () => {
   it("identifies the rules with a stable fingerprint", () => {
     expect(rulesFingerprint()).toMatch(/^[0-9a-f]{8}$/);
     expect(rulesFingerprint()).toBe(rulesFingerprint());
+  });
+
+  it("changes the rules fingerprint when economy or gameplay rule constants change", () => {
+    const base = simulationRulesSnapshot();
+    expect(computeRulesFingerprint(base)).toBe(rulesFingerprint());
+    expect(computeRulesFingerprint({ ...base, populationLimit: 999 })).not.toBe(
+      rulesFingerprint(),
+    );
+    expect(computeRulesFingerprint({ ...base, harvestAmount: 99 })).not.toBe(
+      rulesFingerprint(),
+    );
   });
 });
 

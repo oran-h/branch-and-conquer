@@ -34,6 +34,14 @@ const pausingDialogOpen = (): boolean =>
   document.querySelector("dialog[open]") !== null;
 /** Longest a frame spends jumping through a replay before drawing again. */
 const SEEK_BUDGET_MS = 40;
+/**
+ * Maximum wall-clock time a single real-time frame spends running simulation
+ * ticks before yielding to draw and process input. At least one tick still runs
+ * when enough game time has accumulated, so ticks are never skipped.
+ */
+export const FRAME_SIM_BUDGET_MS = 40;
+const defaultFrameBudget = (): number =>
+  typeof requestAnimationFrame === "function" ? FRAME_SIM_BUDGET_MS : Infinity;
 
 export interface StepResult {
   advanced: number;
@@ -161,9 +169,13 @@ export class MatchLoop {
    * half as many ticks, 1.5 half again as many); every tick is unchanged.
    * A tutorial's fast-forward multiplies it.
    */
-  advance(delta: number, speed = 1): boolean {
+  advance(
+    delta: number,
+    speed = 1,
+    budgetMs: number = defaultFrameBudget(),
+  ): boolean {
     if (view.replay) {
-      this.advanceReplay(view.replay, delta);
+      this.advanceReplay(view.replay, delta, budgetMs);
       return true;
     }
     if (view.started && !view.paused && view.state.outcome === "playing") {
@@ -172,20 +184,28 @@ export class MatchLoop {
         return false;
       }
       const factor = Number.isFinite(speed) && speed > 0 ? speed : 1;
+      const tickMs = 1000 / TICKS_PER_SECOND;
+      const maxAccumulated = 250 * factor * (this.tutorial?.speed ?? 1);
       // A tutorial fast-forwards its waits for training, construction and the
       // enemy's approach on top of the chosen game speed (Fast × 4 = 6×).
-      this.accumulator +=
-        Math.min(delta, 250) * factor * (this.tutorial?.speed ?? 1);
-      while (
-        this.accumulator >= 1000 / TICKS_PER_SECOND &&
-        view.state.outcome === "playing"
-      ) {
+      this.accumulator = Math.min(
+        this.accumulator +
+          Math.min(delta, 250) * factor * (this.tutorial?.speed ?? 1),
+        maxAccumulated,
+      );
+      const deadline = Number.isFinite(budgetMs)
+        ? performance.now() + budgetMs
+        : Infinity;
+      let ran = 0;
+      while (this.accumulator >= tickMs && view.state.outcome === "playing") {
         if (this.holding) {
           this.accumulator = 0;
           break;
         }
         this.tick();
-        this.accumulator -= 1000 / TICKS_PER_SECOND;
+        this.accumulator -= tickMs;
+        ran++;
+        if (ran > 0 && performance.now() >= deadline) break;
       }
     }
     return true;
@@ -196,7 +216,11 @@ export class MatchLoop {
    * towards the tick a seek asked for. Every tick goes through `tick`, so the
    * feed, alerts and effects behave as in the match.
    */
-  private advanceReplay(replay: ReplayPlayback, delta: number): void {
+  private advanceReplay(
+    replay: ReplayPlayback,
+    delta: number,
+    budgetMs: number,
+  ): void {
     if (document.hidden || pausingDialogOpen()) {
       // A dialog that pauses the match (Field manual, Settings, Almanac) holds
       // the replay too; it carries on from the same tick when the dialog closes,
@@ -212,10 +236,19 @@ export class MatchLoop {
       this.accumulator = 0;
       return;
     }
-    this.accumulator += Math.min(delta, 250) * replay.speed;
-    while (this.accumulator >= 1000 / TICKS_PER_SECOND && !replay.ended) {
+    const tickMs = 1000 / TICKS_PER_SECOND;
+    const maxAccumulated = 250 * replay.speed;
+    this.accumulator = Math.min(
+      this.accumulator + Math.min(delta, 250) * replay.speed,
+      maxAccumulated,
+    );
+    const deadline = Number.isFinite(budgetMs)
+      ? performance.now() + budgetMs
+      : Infinity;
+    while (this.accumulator >= tickMs && !replay.ended) {
       this.tick();
-      this.accumulator -= 1000 / TICKS_PER_SECOND;
+      this.accumulator -= tickMs;
+      if (performance.now() >= deadline) break;
     }
     if (replay.ended) this.accumulator = 0;
   }

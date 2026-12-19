@@ -9,6 +9,7 @@ import {
 } from "@bac/content";
 import {
   authorizedBuildTiles,
+  buildCooldownRemaining,
   canEnterRepairDepot,
   distance,
   placementCheck,
@@ -64,6 +65,7 @@ export function planRepairDepot(
   const own = seen.entities.filter((e) => e.owner === playerId);
   if (
     building ||
+    buildCooldownRemaining(seen, playerId) > 0 ||
     seen.tick < REPAIR_DEPOT_FROM_TICK ||
     seen.tick % EVERY_TICKS !== 0 ||
     credits < DEFINITIONS["repair-depot"].cost + RESERVE ||

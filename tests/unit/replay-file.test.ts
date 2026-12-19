@@ -357,6 +357,18 @@ describe("exporting", () => {
     expect(
       canExportReplay({ ...skirmish, endTick: MAX_REPLAY_TICKS + 1 }, BUILD),
     ).toBe(false);
+    expect(
+      canExportReplay(
+        skirmish,
+        BUILD,
+        serializeReplayFile(skirmish).length - 1,
+      ),
+    ).toBe(false);
+  });
+
+  test("rejects large non-replay JSON objects early before full parse", () => {
+    const bogus = `{"kind":"not-a-replay","pad":"${"x".repeat(50_000)}"}`;
+    expect(parseReplayFile(bogus, BUILD).ok).toBe(false);
   });
 
   test("the file name names the mode and battlefield", () => {

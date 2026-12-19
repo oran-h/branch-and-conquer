@@ -278,7 +278,7 @@ export class EntityRenderer {
         g.strokeEllipse(x, y, 52, 38);
       }
       drawRepair(g, entity, x, y);
-      if (entity.order.type === "clear" && entity.clearProgress > 0) {
+      if (entity.clearProgress > 0) {
         const progress = Math.min(
           1,
           entity.clearProgress / OBSTACLE_CLEAR_TICKS,

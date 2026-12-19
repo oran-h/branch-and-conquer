@@ -1,6 +1,10 @@
 import type { Entity, GameCommand, GameState, PlayerId } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
-import { authorizedBuildTiles, placementCheck } from "@bac/simulation";
+import {
+  authorizedBuildTiles,
+  buildCooldownRemaining,
+  placementCheck,
+} from "@bac/simulation";
 import { TILE } from "@bac/shared";
 
 /** It builds one only after this tick: the opening is for the army. */
@@ -32,6 +36,7 @@ export function planWatchtower(
 ): GameCommand[] {
   if (
     building ||
+    buildCooldownRemaining(seen, playerId) > 0 ||
     seen.tick < WATCHTOWER_FROM_TICK ||
     seen.tick % EVERY_TICKS !== 0 ||
     harvesters < 2 ||

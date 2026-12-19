@@ -2,6 +2,7 @@ import type { Entity, GameCommand, GameState, PlayerId } from "@bac/shared";
 import { DEFINITIONS, TERRITORY } from "@bac/content";
 import {
   authorizedBuildTiles,
+  buildCooldownRemaining,
   headquarters,
   other,
   placementCheck,
@@ -61,6 +62,7 @@ export function frontierPlan(
   if (
     portFirst ||
     !surplus ||
+    buildCooldownRemaining(seen, playerId) > 0 ||
     seen.tick < NAVY_FROM_TICK ||
     seen.tick % BUILD_EVERY !== 0 ||
     groundFighters < NAVY_MIN_FIGHTERS ||
