@@ -122,10 +122,11 @@ describe("sell button and message text", () => {
       refund: "◆ 195",
     });
     expect(sellMessage(s, summary)).toBe("Sold 2 units for 195 credits.");
-    // A far building next to an in-range unit is not counted either: the
-    // noun follows the sold entities, so this is one Sentinel, not "selected".
-    const farTurret = idle(s, "turret", 23, 44);
-    const one = sellSummary(s, 0, [near.id, farTurret.id]);
+    // An under-construction building next to an in-range unit is not counted either:
+    // the noun follows the sold entities, so this is one Sentinel, not "selected".
+    const siteTurret = idle(s, "turret", 13, 39);
+    siteTurret.construction = 60;
+    const one = sellSummary(s, 0, [near.id, siteTurret.id]);
     expect(one.ids).toEqual([near.id]);
     expect(sellButtonText(s, one)).toEqual({
       label: "Sell Sentinel",

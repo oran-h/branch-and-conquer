@@ -24,7 +24,15 @@ import type { Entity, GameState } from "@bac/shared";
  * 1200 apart, which is outside the 1000 camouflage reveal distance.
  */
 function contestedVantage() {
-  const state = createGame(42);
+  const state = createGame(
+    42,
+    "verdant-divide",
+    "skirmish",
+    "normal",
+    "standard",
+    false,
+    "disabled",
+  );
   state.entities = state.entities.filter((e) => e.kind === "headquarters");
   const vantage = state.map.vantagePoints!.find((vp) => vp.id === 3)!;
   const blue = spawnEntity(state, "soldier", 0, { x: vantage.x, y: vantage.y });
@@ -112,7 +120,15 @@ describe("camouflage and vantage control (#819)", () => {
   });
 
   it("does not let a lone hidden Sentinel hold a point for its owner", () => {
-    const state = createGame(42);
+    const state = createGame(
+      42,
+      "verdant-divide",
+      "skirmish",
+      "normal",
+      "standard",
+      false,
+      "disabled",
+    );
     state.entities = state.entities.filter((e) => e.kind === "headquarters");
     const vantage = state.map.vantagePoints!.find((vp) => vp.id === 3)!;
     const red = spawnEntity(state, "soldier", 1, vantage);

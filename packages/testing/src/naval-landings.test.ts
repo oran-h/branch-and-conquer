@@ -259,7 +259,7 @@ describe("Naval landing parties", () => {
           destination: tile(34, 24),
         }).ok,
       ).toBe(true);
-      ticks(state, 110);
+      ticks(state, 260);
       const site =
         owner === 0 ? { tileX: 32, tileY: 24 } : { tileX: 39, tileY: 23 };
       expect(siteCheck(state, owner, "port", site.tileX, site.tileY)).toEqual({

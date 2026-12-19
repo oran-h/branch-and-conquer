@@ -138,7 +138,7 @@ describe("unit, building, and status labels", () => {
 
   test("a Crystal Extractor says how many crystals are left, or that its field is empty (#350)", () => {
     const state = createGame();
-    const field = state.map.deposits.find((d) => !d.salvage)!;
+    const field = state.map.deposits.find((d) => d.id === 3)!;
     const extractor = spawnEntity(state, "crystal-extractor", 0, {
       x: field.x + 1000,
       y: field.y,
@@ -149,14 +149,13 @@ describe("unit, building, and status labels", () => {
       "Extracting · 1,240 crystals left",
     );
     state.explored[0]!.fill(1);
-    const tile =
-      Math.floor(field.y / 1000) * state.map.width + Math.floor(field.x / 1000);
-    const holder = state.territory!.owner[tile];
-    state.territory!.owner[tile] = 1;
+    const islandObj = state.objectives!.find((o) => o.id === "central-island")!;
+    islandObj.owner = 1;
+    islandObj.progress = 2000;
     expect(describeOrder(extractor, state)).toBe(
       "Paused · its crystal field is in enemy territory",
     );
-    state.territory!.owner[tile] = holder!;
+    islandObj.owner = 0;
     field.amount = 0;
     expect(describeOrder(extractor, state)).toBe(
       "Depleted · its crystal field is empty",

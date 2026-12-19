@@ -1,14 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFINITIONS, REPAIR_TICKS, repairCost } from "@bac/content";
 import type { Entity, GameState, PlayerId } from "@bac/shared";
-import {
-  spawnEntity,
-  step,
-  territoryOwner,
-  updateTerritory,
-  validateCommand,
-} from "@bac/simulation";
-import { stageFlip } from "./building-capture-helpers";
+import { spawnEntity, step, validateCommand } from "@bac/simulation";
 import { OWNERS, capture, field, other } from "./engineer-helpers";
 
 // What changes hands with a building an Engineer takes (#142): the same
@@ -102,9 +95,9 @@ describe("what an Engineer's capture hands over (#142)", () => {
   );
 
   it.each(OWNERS)(
-    "leaves territory alone: on enemy ground it cannot be sold, and a later flip hands it on (owner %i)",
+    "keeps ownership after capture without territory auto-flip and allows selling the captured building (owner %i)",
     (owner) => {
-      const { state, turret, engineer, tile } = ready(owner);
+      const { state, turret, engineer } = ready(owner);
       take(state, owner, engineer, turret);
       const sell = () =>
         validateCommand(state, {
@@ -113,25 +106,11 @@ describe("what an Engineer's capture hands over (#142)", () => {
           tick: state.tick,
           entityIds: [turret.id],
         });
-      // The capture flips no ground: the tile is still the enemy's.
-      expect(territoryOwner(state, tile.x, tile.y)).toBe(other(owner));
-      expect(sell()).toEqual({
-        ok: false,
-        reason: "Only units and buildings on your territory can be sold.",
-      });
-      // Its own side takes the ground: now it may be sold.
-      stageFlip(state, tile, owner);
-      updateTerritory(state);
-      expect(territoryOwner(state, tile.x, tile.y)).toBe(owner);
       expect(turret.owner).toBe(owner);
       expect(sell().ok).toBe(true);
-      // The enemy takes the ground back, and the building with it.
-      state.entities = state.entities.filter(
-        (e) => !(e.kind === "tank" && e.owner === owner),
-      );
-      stageFlip(state, tile, other(owner));
-      updateTerritory(state);
-      expect(turret.owner).toBe(other(owner));
+      // Advancing ticks with enemy units nearby never auto-flips the building back.
+      for (let i = 0; i < 60; i++) step(state);
+      expect(turret.owner).toBe(owner);
     },
   );
 });

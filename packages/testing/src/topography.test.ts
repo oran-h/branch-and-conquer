@@ -137,14 +137,33 @@ describe("tactical topography", () => {
     );
 
     // Live combat verification: high-ground Sentinel hits a target 5000 units away (beyond 4400 base range)
-    const hillSoldier = spawnEntity(state, "soldier", 0, tileCenter(21, 22));
-    const plainTarget = spawnEntity(state, "harvester", 1, tileCenter(21, 27));
-    revealVision(state);
+    const liveState = createGame(
+      2026,
+      "verdant-divide",
+      "skirmish",
+      "normal",
+      "standard",
+      false,
+      "disabled",
+    );
+    const hillSoldier = spawnEntity(
+      liveState,
+      "soldier",
+      0,
+      tileCenter(21, 22),
+    );
+    const plainTarget = spawnEntity(
+      liveState,
+      "harvester",
+      1,
+      tileCenter(21, 27),
+    );
+    revealVision(liveState);
     const initialHealth = plainTarget.health;
-    step(state);
+    step(liveState);
     expect(plainTarget.health).toBe(initialHealth - 15);
-    expect(entityElevation(state, hillSoldier)).toBe(ELEVATION_HIGH_GROUND);
-    expect(state.events).toContainEqual(
+    expect(entityElevation(liveState, hillSoldier)).toBe(ELEVATION_HIGH_GROUND);
+    expect(liveState.events).toContainEqual(
       expect.objectContaining({
         type: "shot",
         entityId: hillSoldier.id,
@@ -162,7 +181,15 @@ describe("tactical topography", () => {
     "%s cannot capture or contest for either player",
     (kind) => {
       for (const owner of [0, 1] as const) {
-        const state = createGame();
+        const state = createGame(
+          2026,
+          "verdant-divide",
+          "skirmish",
+          "normal",
+          "standard",
+          false,
+          "disabled",
+        );
         const vantage = state.map.vantagePoints!.find((vp) => vp.id === 3)!;
         const opponent = owner === 0 ? 1 : 0;
         spawnEntity(state, kind, owner, vantage);
@@ -179,17 +206,26 @@ describe("tactical topography", () => {
   );
 
   it("captures vantage points, grants +1000 aura range, and unlocks 3-tile forward turret construction", () => {
-    const state = createGame();
+    const state = createGame(
+      2026,
+      "verdant-divide",
+      "skirmish",
+      "normal",
+      "standard",
+      false,
+      "disabled",
+    );
     state.players[0].credits = 2000;
     const westBridgeVp = state.map.vantagePoints!.find((vp) => vp.id === 3)!;
     expect(westBridgeVp.tileX).toBe(20);
     expect(westBridgeVp.tileY).toBe(21);
 
-    // Uncontrolled initially: the hill (22, 21) is outside blue territory, so building there fails.
+    // Uncontrolled initially: the hill (22, 21) is outside blue perimeter, so building there fails.
     expect(vantageOwner(state, westBridgeVp)).toBeNull();
     expect(siteCheck(state, 0, "turret", 22, 21)).toEqual({
       ok: false,
-      reason: "Build on your territory, connected to your headquarters.",
+      reason:
+        "Build within your headquarters perimeter or an expansion anchor zone.",
     });
 
     // Harvesters alone do not capture vantage points
@@ -259,7 +295,15 @@ describe("tactical topography", () => {
   });
 
   it("keeps observed and authoritative forward sites identical after a legacy mine and a control swap", () => {
-    const legacy = createGame();
+    const legacy = createGame(
+      2026,
+      "verdant-divide",
+      "skirmish",
+      "normal",
+      "standard",
+      false,
+      "disabled",
+    );
     const west = legacy.map.vantagePoints!.find((vp) => vp.id === 3)!;
     const empty = restore(serialize(legacy));
     legacy.mines.push({ owner: 1, tileX: 22, tileY: 21 });

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { GameState, PlayerId } from "../../packages/shared/src/index";
-import { observe, step } from "../../packages/simulation/src/index";
+import type { PlayerId } from "../../packages/shared/src/index";
+import {
+  observe,
+  step,
+  transferBuilding,
+} from "../../packages/simulation/src/index";
 import { EventFeed } from "../../apps/web/src/game/event-feed";
 import { spriteTexture } from "../../apps/web/src/rendering/sprite-texture";
 import { exploreAll } from "../../packages/testing/src/explore";
@@ -8,7 +12,6 @@ import {
   battlefield,
   buildingOn,
   farTile,
-  stageFlip,
 } from "../../packages/testing/src/building-capture-helpers";
 
 /**
@@ -16,15 +19,6 @@ import {
  * 2): the sprite is redrawn in the new owner's colour and the event feed gets
  * one line, derived only from what player 0 observes.
  */
-
-/** Steps until `done`, recording each tick's observation of player 0. */
-function run(state: GameState, feed: EventFeed, done: () => boolean) {
-  for (let t = 0; t < 40 && !done(); t++) {
-    step(state);
-    feed.record(observe(state, 0));
-  }
-  expect(done()).toBe(true);
-}
 
 /** A turret of `owner` on a far tile, captured by the other player. */
 function scene(owner: PlayerId) {
@@ -37,8 +31,9 @@ function scene(owner: PlayerId) {
   const turret = buildingOn(state, "turret", owner, tile);
   step(state);
   feed.record(observe(state, 0));
-  stageFlip(state, tile, owner === 0 ? 1 : 0);
-  run(state, feed, () => turret.owner !== owner);
+  expect(transferBuilding(state, turret, owner === 0 ? 1 : 0)).toBe(true);
+  step(state);
+  feed.record(observe(state, 0));
   return { state, feed, turret };
 }
 
@@ -69,8 +64,7 @@ describe("the screen after a capture", () => {
     const feed = new EventFeed();
     const tile = farTile(state);
     const turret = buildingOn(state, "turret", 1, tile);
-    state.tick = 100; // a territory update tick, so the flip happens at once
-    stageFlip(state, tile, 0);
+    expect(transferBuilding(state, turret, 0)).toBe(true);
     step(state);
     feed.record(observe(state, 0));
     expect(turret.owner).toBe(0);

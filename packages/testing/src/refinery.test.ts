@@ -19,7 +19,7 @@ import {
 } from "@bac/simulation";
 import { TILE, type PlayerId, type Point } from "@bac/shared";
 import { applyDamage } from "../../simulation/src/entities";
-import { ownCorridor, ownEverything } from "./territory-helpers";
+import { ownEverything } from "./territory-helpers";
 
 function setup(owner: PlayerId = 0) {
   const state = createGame();
@@ -60,16 +60,17 @@ function deliveredAt(point: Point) {
 }
 
 describe("Refinery expansion", () => {
-  it("requires connected ground to build and own ground to sell a Refinery", () => {
+  it("blocks Refinery placement beside an enemy-controlled objective deposit and allows selling own Refinery", () => {
     const { state } = setup();
-    state.territory!.owner.fill(-1);
-    const path = ownCorridor(state, 0, 31, 24);
+    const island = state.objectives!.find((o) => o.id === "central-island")!;
+    island.owner = 0;
+    island.progress = 2000;
     expect(siteCheck(state, 0, "refinery", 31, 24).ok).toBe(true);
-    const cut = path[Math.floor(path.length / 2)]!;
-    state.territory!.owner[cut.y * state.map.width + cut.x] = 1;
+    island.owner = 1;
     expect(siteCheck(state, 0, "refinery", 31, 24)).toEqual({
       ok: false,
-      reason: "Build on your territory, connected to your headquarters.",
+      reason:
+        "Build within your headquarters perimeter or a controlled objective zone.",
     });
     const refinery = spawnEntity(state, "refinery", 0, tileCenter(31, 24));
     const sell = {
@@ -79,26 +80,23 @@ describe("Refinery expansion", () => {
       tick: state.tick,
     } as const;
     expect(submitCommand(state, sell).ok).toBe(true);
-    state.commands = [];
-    state.territory!.owner[24 * state.map.width + 31] = 1;
-    expect(submitCommand(state, sell).ok).toBe(false);
-    expect(refinery.owner).toBe(0); // Phase 1 never captures buildings.
+    expect(refinery.owner).toBe(0);
   });
 
-  it("delivers carried cargo to a Refinery without loading from enemy ground", () => {
+  it("delivers carried cargo to a Refinery without loading from an enemy-controlled objective deposit", () => {
     const { state, deposit, harvester } = setup();
     const refinery = spawnEntity(state, "refinery", 0, tileCenter(31, 24));
     state.map.deposits = [deposit];
-    state.territory!.owner[24 * state.map.width + 32] = 1;
+    const island = state.objectives!.find((o) => o.id === "central-island")!;
+    island.owner = 1;
+    island.progress = 2000;
     harvester.cargo = HARVEST_CAPACITY;
     const crystals = deposit.amount;
     expect(runToDelivery(state, harvester.id).to).toEqual(
       deliveredAt(refinery),
     );
-    // Exercise several loading intervals before the completed outpost's
-    // own presence has time to retake the hostile tile.
     for (let i = 0; i < 20; i++) step(state);
-    expect(state.territory!.owner[24 * state.map.width + 32]).toBe(1);
+    expect(island.owner).toBe(1);
     expect(deposit.amount).toBe(crystals);
     expect(harvester.cargo).toBe(0);
     expect(state.players[0].gathered).toBe(HARVEST_CAPACITY);
@@ -111,6 +109,9 @@ describe("Refinery expansion", () => {
     "builds by mid-map crystals and shortens the delivery trip for player $owner",
     ({ owner, x, y }) => {
       const { state, hq, harvester } = setup(owner);
+      const island = state.objectives!.find((o) => o.id === "central-island")!;
+      island.owner = owner;
+      island.progress = 2000;
       const credits = state.players[owner].credits;
       const command = {
         type: "build",
@@ -334,6 +335,12 @@ describe.each([
         state.map.terrain[(y + dy) * state.map.width + x + dx] = 0;
       };
       for (let dx = -1; dx <= 1; dx++) open(dx, 0);
+      // Keep the shifted deposit tile ownable so deposit authorization reaches the corridor.
+      for (const deposit of state.map.deposits)
+        state.map.terrain[
+          Math.floor(deposit.y / TILE) * state.map.width +
+            Math.floor(deposit.x / TILE)
+        ] = 0;
       expect(preview(state)).toEqual({
         ok: false,
         reason: "Leave a walkable route around the site on explored ground.",
