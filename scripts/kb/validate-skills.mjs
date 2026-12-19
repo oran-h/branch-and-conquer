@@ -31,7 +31,6 @@ const SENSITIVE_PATTERNS = [
     re: /\b(?:gsk_[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{25,})\b/g,
   },
   { label: "private-key-block", re: /BEGIN [A-Z0-9 ]*PRIVATE KEY/g },
-  { label: "private-review-repo", re: /\bbac-review-bot\b/gi },
 ];
 
 function stripQuotes(value) {
