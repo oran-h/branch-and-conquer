@@ -31,9 +31,9 @@ import { maintainTunnels, updateTunnelUnit } from "./tunnels/transit";
 import { maintainPontoons } from "./systems/pontoons";
 import { resolveSupplyDrops } from "./systems/supply-drops";
 import { revealVision } from "./systems/vision";
-import { rememberTerritory } from "./systems/sight-memory";
+import { rememberObjectives } from "./systems/sight-memory";
 import { updateCamouflage } from "./systems/camouflage";
-import { updateTerritory } from "./systems/territory";
+import { objectivesEnabled, updateObjectives } from "./systems/objectives";
 import { withSpatialIndex } from "./spatial-index";
 import { withCombatPhase } from "./systems/combat-queue";
 import { passageActions, updatePassageMove } from "./systems/passage-move";
@@ -131,10 +131,9 @@ export function step(
     updateCamouflage(state);
     revealVision(state);
     resolveBaseBlasts(state, observer);
-    if (state.tick % territory.updateIntervalTicks === 0) {
-      updateTerritory(state, territory);
-      // A border change the player saw this tick is remembered (#358).
-      rememberTerritory(state);
+    if (objectivesEnabled(state)) {
+      updateObjectives(state);
+      rememberObjectives(state);
     }
     recordSurvivalUnits(state);
     protectSurvivalHeadquarters(state);

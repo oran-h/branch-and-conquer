@@ -14,10 +14,10 @@ import {
 import { headquarters } from "../entities";
 import { tileOf } from "../buildings/occupancy";
 import { captureBuildings } from "./capture";
-import { isExplored } from "./vision";
 import { isCamouflaged } from "./camouflage";
 import { canTraverseElevation } from "../topography";
 import { playerSlot } from "../geometry";
+import { objectiveDepositOpenTo } from "./objectives";
 
 /** Each player's headquarters tile, or undefined when either is missing. */
 function hqTiles(
@@ -312,14 +312,8 @@ export function depositOpenTo(
   deposit: Readonly<ResourceDeposit>,
   rules: TerritoryRules = TERRITORY,
 ): boolean {
-  // Salvage is a contested dropped load, collected only by an explicit order.
   if (deposit.salvage || !rules.restrictEnemyDeposits) return true;
-  const holder = territoryOwner(
-    state,
-    Math.floor(deposit.x / TILE),
-    Math.floor(deposit.y / TILE),
-  );
-  return holder === null || holder === owner;
+  return objectiveDepositOpenTo(state, owner, deposit, false);
 }
 
 /**
@@ -336,17 +330,8 @@ export function depositKnownOpenTo(
   deposit: Readonly<ResourceDeposit>,
   rules: TerritoryRules = TERRITORY,
 ): boolean {
-  const x = Math.floor(deposit.x / TILE),
-    y = Math.floor(deposit.y / TILE);
-  if (!isExplored(state, owner, x, y)) return true;
-  const memory = state.rememberedTerritory?.[owner];
-  const i = y * state.map.width + x;
-  if (state.liveSight && memory && state.visible[owner][i] !== 1) {
-    if (deposit.salvage || !rules.restrictEnemyDeposits) return true;
-    const holder = memory[i] ?? -1;
-    return holder === -1 || holder === owner;
-  }
-  return depositOpenTo(state, owner, deposit, rules);
+  if (deposit.salvage || !rules.restrictEnemyDeposits) return true;
+  return objectiveDepositOpenTo(state, owner, deposit, true);
 }
 
 /**

@@ -49,6 +49,7 @@ export interface SandboxOptions {
   seed?: number;
   battlefield?: BattlefieldId;
   opponent?: SandboxOpponentSetting;
+  objectives?: import("@bac/shared").StrategicObjectivesSetting;
 }
 
 /**
@@ -66,7 +67,15 @@ export function createSandbox(options: SandboxOptions = {}): GameState {
   const difficulty: Difficulty = isDifficulty(setting)
     ? setting
     : DEFAULT_DIFFICULTY;
-  const state = createGame(options.seed, battlefield, "skirmish", difficulty);
+  const state = createGame(
+    options.seed,
+    battlefield,
+    "skirmish",
+    difficulty,
+    "standard",
+    false,
+    options.objectives ?? "recommended",
+  );
   state.mode = "sandbox";
   state.sandbox = {
     opponent: isDifficulty(setting) ? "active" : setting,

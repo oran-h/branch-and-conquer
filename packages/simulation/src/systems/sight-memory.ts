@@ -88,6 +88,34 @@ export function rememberSight(state: GameState): void {
     }
   }
   rememberTerritory(state);
+  rememberObjectives(state);
+}
+
+/**
+ * Live sight: records the owner of every Strategic Objective each player sees
+ * now (or currently controls) into `rememberedObjectives`.
+ */
+export function rememberObjectives(state: GameState): void {
+  const memory = state.rememberedObjectives;
+  const objectives = state.objectives;
+  const specs = state.map.objectives;
+  if (!state.liveSight || !memory || !objectives || !specs) return;
+  const { width } = state.map;
+  for (const player of [0, 1] as const) {
+    const visible = state.visible[player];
+    const seen = memory[player];
+    for (let i = 0; i < specs.length; i++) {
+      const spec = specs[i]!;
+      const obj = objectives[i];
+      if (!obj) continue;
+      if (
+        obj.owner === player ||
+        visible[spec.tileY * width + spec.tileX] === 1
+      ) {
+        seen[spec.id] = obj.owner;
+      }
+    }
+  }
 }
 
 /**

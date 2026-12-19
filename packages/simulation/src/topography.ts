@@ -1,4 +1,4 @@
-import { DEFINITIONS, isHarvester } from "@bac/content";
+import { DEFINITIONS, WORKER_BEHAVIORS, isHarvester } from "@bac/content";
 import {
   ELEVATION_PLAIN,
   ELEVATION_VALLEY,
@@ -82,16 +82,33 @@ export function vantageOwner(
   state: Readonly<GameState>,
   vantage: VantagePoint,
 ): PlayerId | null {
+  // Single source of truth: when Strategic Objectives are active and this
+  // VantagePoint is unified with an objective, its ownership is the objective's.
+  if (state.objectives?.length && state.map.objectives?.length) {
+    const idx = state.map.objectives.findIndex(
+      (spec) => spec.vantagePointId === vantage.id,
+    );
+    if (idx >= 0) return state.objectives[idx]?.owner ?? null;
+  }
   const rSq = VANTAGE_CONTROL_RADIUS * VANTAGE_CONTROL_RADIUS;
   let bluePresent = false;
   let redPresent = false;
   for (const entity of state.entities) {
-    if (entity.health <= 0 || entity.tunnel || isHarvester(entity.kind))
+    if (
+      entity.health <= 0 ||
+      entity.construction > 0 ||
+      entity.tunnel ||
+      isHarvester(entity.kind)
+    )
+      continue;
+    const def = DEFINITIONS[entity.kind];
+    if (
+      def.layer === "air" ||
+      def.domain === "water" ||
+      WORKER_BEHAVIORS.includes(def.behavior)
+    )
       continue;
     // A camouflaged unit neither holds nor contests a vantage point (#819).
-    // Observation removes hidden enemies, so counting them here would let
-    // combat and each player's displayed control disagree. The check is
-    // `isCamouflaged` inlined, keeping topography free of system imports.
     if (entity.camouflagedUntil > state.tick) continue;
     const dx = entity.x - vantage.x;
     const dy = entity.y - vantage.y;

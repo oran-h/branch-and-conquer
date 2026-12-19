@@ -4,7 +4,6 @@ import {
   TERRAIN_RAMP,
   TICKS_PER_SECOND,
   TILE,
-  VANTAGE_BUILD_RADIUS_TILES,
   type BuildingKind,
   type CommandResult,
   type ConstructibleKind,
@@ -22,17 +21,14 @@ import {
   REFINERY_RADIUS_TILES,
 } from "@bac/content";
 import { headquarters } from "../entities";
-import { connectedTerritory, isOwnable } from "../systems/territory";
+import { isOwnable } from "../systems/territory";
+import { objectivesEnabled } from "../systems/objectives";
+import { authorizedBuildTiles } from "./authorization";
 import { walkable } from "../pathfinding";
 import { isExplored } from "../systems/vision";
 import { canObserve, pointExplored } from "../observation";
 import { availableCredits } from "../commands/available-credits";
-import {
-  canTraverseElevation,
-  controlledVantagePoints,
-  isVantageTile,
-  tileElevation,
-} from "../topography";
+import { canTraverseElevation, isVantageTile } from "../topography";
 import {
   blockedByStructure,
   depositAt,
@@ -172,38 +168,22 @@ export function siteCheck(
     return { ok: false, reason: "Terrain blocks construction there." };
   if (kind === "tunnel-entrance" && !isExplored(state, owner, tileX, tileY))
     return { ok: false, reason: "Explore that ground first." };
-  // Territory (#365): every footprint tile on the builder's own territory,
-  // connected to its headquarters. The cheap ownership test comes first, so
-  // the flood fill runs only for owned sites.
-  const owned = tiles.every(
-    ({ x, y }) => state.territory?.owner[y * width + x] === owner,
-  );
-  const islandPort = state.mode === "naval" && kind === "port" && owned;
-  const connected =
-    owned && !islandPort ? connectedTerritory(state, owner) : undefined;
-  const onTerritory =
-    islandPort ||
-    (!!connected && tiles.every(({ x, y }) => connected[y * width + x] === 1));
-  const siteElevation = tileElevation(state, tileX, tileY);
-  const withinVantage =
-    kind !== "refinery" &&
-    kind !== "port" &&
-    kind !== "tunnel-entrance" &&
-    controlledVantagePoints(state, owner).some(
-      (vp) =>
-        Math.hypot(tileX - vp.tileX, tileY - vp.tileY) <=
-          VANTAGE_BUILD_RADIUS_TILES &&
-        (tileElevation(state, vp.tileX, vp.tileY) === siteElevation ||
-          terrain[tileY * width + tileX] === TERRAIN_RAMP),
-    );
-  if (withinBuildRadius && !onTerritory && !withinVantage)
-    return {
-      ok: false,
-      reason:
-        state.mode === "naval" && kind === "port"
-          ? "Secure the island coast with your Sentinels before building a Port."
-          : "Build on your territory, connected to your headquarters.",
-    };
+  if (withinBuildRadius) {
+    const authorized = authorizedBuildTiles(state, owner, kind);
+    const allowed = tiles.every(({ x, y }) => authorized[y * width + x] === 1);
+    if (!allowed)
+      return {
+        ok: false,
+        reason:
+          state.mode === "naval" && kind === "port"
+            ? objectivesEnabled(state)
+              ? "Secure the island objective before building a Port."
+              : "Land Sentinels on the island coast before building a Port."
+            : objectivesEnabled(state)
+              ? "Build within your headquarters perimeter or a controlled objective zone."
+              : "Build within your headquarters perimeter or an expansion anchor zone.",
+      };
+  }
   if (kind === "port") {
     // A port needs a river bank, which can be far from home: the player must
     // have seen the ground (so building does not reveal unexplored terrain),

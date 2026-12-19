@@ -6,7 +6,8 @@ import type {
   PlayerId,
 } from "@bac/shared";
 import { DEFINITIONS, SELL_REFUND_RATIO } from "@bac/content";
-import { territoryOwner } from "../systems/territory";
+import { objectivesEnabled } from "../systems/objectives";
+import { authorizedBuildTiles } from "../buildings/authorization";
 import { headquarters } from "../entities";
 import { tileOf } from "../buildings/occupancy";
 import { productionRefund } from "../systems/production";
@@ -76,14 +77,19 @@ export function sellCheck(
     };
   const hq = headquarters(state, owner);
   if (!hq) return { ok: false, reason: "Your headquarters is required." };
-  // Territory (#365): anything standing on its owner's territory, connected
-  // to the headquarters or not.
-  const here = tileOf(entity);
-  if (territoryOwner(state, here.tileX, here.tileY) !== owner)
-    return {
-      ok: false,
-      reason: "Only units and buildings on your territory can be sold.",
-    };
+  // Unified authorization: players may always sell their own buildings;
+  // units may be sold within their HQ perimeter, controlled objective, or expansion anchor.
+  if (DEFINITIONS[entity.kind].category !== "building") {
+    const here = tileOf(entity);
+    const zone = authorizedBuildTiles(state, owner, "turret");
+    if (zone[here.tileY * state.map.width + here.tileX] !== 1)
+      return {
+        ok: false,
+        reason: objectivesEnabled(state)
+          ? "Units can only be sold within your headquarters perimeter or a controlled objective zone."
+          : "Units can only be sold within your headquarters perimeter or an expansion zone.",
+      };
+  }
   return { ok: true };
 }
 
