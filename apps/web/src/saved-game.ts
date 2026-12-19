@@ -1,8 +1,34 @@
 import { createGame, restore, serialize, step } from "@bac/simulation";
 import {
+  BASE_PRICE_HARVESTERS,
   BATTLEFIELDS,
+  CAMOUFLAGE_GATHER_TICKS,
+  CAMOUFLAGE_REVEAL_DISTANCE,
+  CAMOUFLAGE_STOCK_LIMIT,
+  CAMOUFLAGE_TICKS,
+  CAMOUFLAGE_UNITS_PER_USE,
   DAMAGE_PERCENT,
   DEFINITIONS,
+  DEPOSIT_YIELD_PERCENT,
+  FOREST_SPEED_PERCENT,
+  HARVESTER_PRICE_STEP,
+  HARVEST_AMOUNT,
+  HARVEST_CAPACITY,
+  HARVEST_TICKS,
+  MINE_COST,
+  MINE_DAMAGE,
+  MINE_LIMIT,
+  MUD_SPEED_PERCENT,
+  OBSTACLE_CLEAR_TICKS,
+  POPULATION_LIMIT,
+  QUEUE_LIMIT,
+  RETALIATION_TICKS,
+  SELL_REFUND_RATIO,
+  TERRITORY,
+  TRENCH_COST,
+  TRENCH_COVER_PERCENT,
+  TRENCH_LIMIT,
+  TRENCH_RANGE_TILES,
   crystalCreditValue,
   depositTierOf,
   isClearableTerrain,
@@ -93,19 +119,52 @@ function fnv1a(text: string): string {
 
 let fingerprint: string | undefined;
 
+/** Authoritative gameplay rule constants hashed into `rulesFingerprint()`. */
+export function simulationRulesSnapshot(): Record<string, unknown> {
+  return {
+    harvestCapacity: HARVEST_CAPACITY,
+    harvestAmount: HARVEST_AMOUNT,
+    harvestTicks: HARVEST_TICKS,
+    depositYieldPercent: DEPOSIT_YIELD_PERCENT,
+    populationLimit: POPULATION_LIMIT,
+    queueLimit: QUEUE_LIMIT,
+    mineCost: MINE_COST,
+    mineDamage: MINE_DAMAGE,
+    mineLimit: MINE_LIMIT,
+    trenchCost: TRENCH_COST,
+    trenchLimit: TRENCH_LIMIT,
+    trenchRangeTiles: TRENCH_RANGE_TILES,
+    trenchCoverPercent: TRENCH_COVER_PERCENT,
+    sellRefundRatio: SELL_REFUND_RATIO,
+    retaliationTicks: RETALIATION_TICKS,
+    basePriceHarvesters: BASE_PRICE_HARVESTERS,
+    harvesterPriceStep: HARVESTER_PRICE_STEP,
+    forestSpeedPercent: FOREST_SPEED_PERCENT,
+    mudSpeedPercent: MUD_SPEED_PERCENT,
+    camouflageGatherTicks: CAMOUFLAGE_GATHER_TICKS,
+    camouflageStockLimit: CAMOUFLAGE_STOCK_LIMIT,
+    camouflageTicks: CAMOUFLAGE_TICKS,
+    camouflageUnitsPerUse: CAMOUFLAGE_UNITS_PER_USE,
+    camouflageRevealDistance: CAMOUFLAGE_REVEAL_DISTANCE,
+    obstacleClearTicks: OBSTACLE_CLEAR_TICKS,
+    territory: TERRITORY,
+  };
+}
+
 /**
- * Identifies the game data a snapshot's outcome depends on: unit and
- * building definitions, the damage table and every battlefield layout, plus
- * the save format. A save survives a release that changes none of them when
- * `behaviorVersion` also matches `SAVE_BEHAVIOR_VERSION`, and is refused once
- * balance, maps, or behavior-incompatible engine rules change.
+ * Computes the deterministic 8-hex rules fingerprint for a given rule snapshot.
+ * Exposed for regression tests so changes to economy, territory, or combat
+ * constants are proven to invalidate incompatible saves.
  */
-export function rulesFingerprint(): string {
-  fingerprint ??= fnv1a(
+export function computeRulesFingerprint(
+  rules: Record<string, unknown> = simulationRulesSnapshot(),
+): string {
+  return fnv1a(
     JSON.stringify({
       format: SAVE_FORMAT,
       definitions: DEFINITIONS,
       damage: DAMAGE_PERCENT,
+      rules,
       maps: Object.fromEntries(
         Object.entries(BATTLEFIELDS).map(([id, layout]) => [
           id,
@@ -114,6 +173,18 @@ export function rulesFingerprint(): string {
       ),
     }),
   );
+}
+
+/**
+ * Identifies the game data a snapshot's outcome depends on: unit and
+ * building definitions, the damage table, simulation rule constants, and every
+ * battlefield layout, plus the save format. A save survives a release that
+ * changes none of them when `behaviorVersion` also matches
+ * `SAVE_BEHAVIOR_VERSION`, and is refused once balance, maps, or
+ * behavior-incompatible engine rules change.
+ */
+export function rulesFingerprint(): string {
+  fingerprint ??= computeRulesFingerprint();
   return fingerprint;
 }
 
