@@ -2,6 +2,7 @@ import {
   TILE,
   type Battlefield,
   type BattlefieldSupplySites,
+  type ObjectiveSpec,
   type ResourceDeposit,
   type SupplySite,
 } from "@bac/shared";
@@ -852,6 +853,95 @@ function ensurePlayableFallback(seed: number): Battlefield {
 }
 
 /**
+ * Deterministically selects 3 fair, reachable, 180-degree symmetric Strategic
+ * Objectives (1 center + 1 mirrored flank pair) from verified `supplySites`.
+ * Returns `undefined` (0-objective fallback) if a seed cannot guarantee
+ * reachability, symmetry, and minimum separation.
+ */
+function buildRandomObjectives(
+  map: Battlefield,
+  sites: BattlefieldSupplySites,
+): ObjectiveSpec[] | undefined {
+  if (sites.region.length === 0) return undefined;
+  const { width, height } = map;
+  const siteKey = (x: number, y: number) => `${x},${y}`;
+  const validSet = new Set(sites.region.map((s) => siteKey(s.tileX, s.tileY)));
+  const center = sites.centre;
+  if (!validSet.has(siteKey(center.tileX, center.tileY))) return undefined;
+
+  const [bhx, bhy] = RANDOM_MAP_HEADQUARTERS[0];
+  const [rhx, rhy] = RANDOM_MAP_HEADQUARTERS[1];
+  const dist = (ax: number, ay: number, bx: number, by: number) =>
+    Math.hypot(ax - bx, ay - by);
+
+  // Find mirrored flank candidates >= 14 tiles from center and >= 16 from HQs.
+  const candidates = sites.region
+    .filter((s) => {
+      if (s.tileX >= width / 2) return false;
+      const mx = width - 1 - s.tileX;
+      const my = height - 1 - s.tileY;
+      if (!validSet.has(siteKey(mx, my))) return false;
+      if (dist(s.tileX, s.tileY, center.tileX, center.tileY) < 12) return false;
+      if (dist(s.tileX, s.tileY, mx, my) < 20) return false;
+      if (
+        dist(s.tileX, s.tileY, bhx, bhy) < 16 ||
+        dist(s.tileX, s.tileY, rhx, rhy) < 16
+      )
+        return false;
+      return true;
+    })
+    .sort(
+      (a, b) => dist(a.tileX, a.tileY, 24, 14) - dist(b.tileX, b.tileY, 24, 14),
+    );
+
+  const west = candidates[0];
+  if (!west) return undefined;
+  const east = {
+    tileX: width - 1 - west.tileX,
+    tileY: height - 1 - west.tileY,
+  };
+
+  return [
+    {
+      id: "random-west",
+      label: "A",
+      name: "West Sector Outpost",
+      type: "outpost",
+      tileX: west.tileX,
+      tileY: west.tileY,
+      ...tileCenter(west.tileX, west.tileY),
+      captureRadiusTiles: 3,
+      buildPrivilege: "defensive",
+      buildRadiusTiles: 4,
+    },
+    {
+      id: "random-center",
+      label: "B",
+      name: "Central Crossroads",
+      type: "crossing",
+      tileX: center.tileX,
+      tileY: center.tileY,
+      ...tileCenter(center.tileX, center.tileY),
+      captureRadiusTiles: 4,
+      buildPrivilege: "forward",
+      buildRadiusTiles: 5,
+    },
+    {
+      id: "random-east",
+      label: "C",
+      name: "East Sector Outpost",
+      type: "outpost",
+      tileX: east.tileX,
+      tileY: east.tileY,
+      ...tileCenter(east.tileX, east.tileY),
+      captureRadiusTiles: 3,
+      buildPrivilege: "defensive",
+      buildRadiusTiles: 4,
+    },
+  ];
+}
+
+/**
  * Generates a deterministic, 180-degree rotationally symmetric 72x48 battlefield
  * in the Verdant meadow biome from an integer seed.
  */
@@ -861,10 +951,17 @@ export function createRandomBattlefield(seed = 2026): Battlefield {
     const candidate = generateAttempt(normalized, attempt);
     if (verifyRandomBattlefield(candidate).ok) {
       candidate.supplySites = buildRandomSupplySites(candidate);
+      const objectives = buildRandomObjectives(
+        candidate,
+        candidate.supplySites,
+      );
+      if (objectives) candidate.objectives = objectives;
       return candidate;
     }
   }
   const fallback = ensurePlayableFallback(normalized);
   fallback.supplySites = buildRandomSupplySites(fallback);
+  const objectives = buildRandomObjectives(fallback, fallback.supplySites);
+  if (objectives) fallback.objectives = objectives;
   return fallback;
 }

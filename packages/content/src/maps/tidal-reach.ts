@@ -1,4 +1,4 @@
-import type { Battlefield } from "@bac/shared";
+import type { Battlefield, ObjectiveSpec } from "@bac/shared";
 import { tileCenter } from "../coordinates";
 import { TERRAIN_OPEN, TERRAIN_WATER, TERRAIN_FOREST } from "./terrain";
 
@@ -43,5 +43,20 @@ export function createTidalReach(): Battlefield {
       { id: 5, ...tileCenter(34, 22), amount: 4000 },
       { id: 6, ...tileCenter(37, 25), amount: 4000 },
     ],
+    objectives: [
+      {
+        id: "central-atoll",
+        label: "A",
+        name: "Central Island Beachhead",
+        type: "naval",
+        tileX: 36,
+        tileY: 23,
+        ...tileCenter(36, 23),
+        captureRadiusTiles: 4,
+        buildPrivilege: "naval",
+        buildRadiusTiles: 5,
+        linkedDepositIds: [5, 6],
+      },
+    ] satisfies ObjectiveSpec[],
   };
 }

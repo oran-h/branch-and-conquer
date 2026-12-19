@@ -70,6 +70,34 @@ export interface VantagePoint extends Point {
   radius: number;
 }
 
+export type ObjectiveType =
+  | "vantage"
+  | "crossing"
+  | "outpost"
+  | "resource"
+  | "urban"
+  | "logistics"
+  | "naval";
+
+export type ObjectiveBuildPrivilege =
+  "none" | "defensive" | "forward" | "naval";
+
+export interface ObjectiveSpec extends Point {
+  id: string;
+  label: string;
+  name: string;
+  type: ObjectiveType;
+  tileX: number;
+  tileY: number;
+  captureRadiusTiles: number;
+  buildPrivilege: ObjectiveBuildPrivilege;
+  buildRadiusTiles: number;
+  /** Optional VantagePoint.id unified with this objective's ownership. */
+  vantagePointId?: number;
+  /** Optional crystal deposit IDs whose access follows this objective's owner. */
+  linkedDepositIds?: number[];
+}
+
 export type BattlefieldId =
   | "verdant-divide"
   | "copper-spring"
@@ -107,4 +135,6 @@ export interface Battlefield {
   deposits: ResourceDeposit[];
   elevation?: number[];
   vantagePoints?: VantagePoint[];
+  /** Predefined strategic objectives on this battlefield (omitted on 0-objective maps). */
+  objectives?: ObjectiveSpec[];
 }

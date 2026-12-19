@@ -62,6 +62,9 @@ export type BattleEvent = {
   from: Point;
   to: Point;
   owner: PlayerId;
+  /** Optional objective metadata for strategic objective events. */
+  objectiveId?: string;
+  label?: string;
 } & (
   | {
       type: "delivered";
@@ -107,7 +110,10 @@ export type BattleEvent = {
         | "pontoon-built"
         | "pontoon-destroyed"
         | "pontoon-blocked"
-        | "combat-stim";
+        | "combat-stim"
+        | "objective-captured"
+        | "objective-lost"
+        | "objective-contested";
     }
 );
 
@@ -312,6 +318,36 @@ export interface TerritoryState {
   progress: number[];
 }
 
+export type ObjectivePhase =
+  | "neutral"
+  | "capturing"
+  | "controlled"
+  | "contested"
+  | "neutralizing"
+  | "recovering";
+
+/** Match-setup choice for Strategic Objective Control under Advanced Setup. */
+export type StrategicObjectivesSetting = "recommended" | "enabled" | "disabled";
+
+export function isStrategicObjectivesSetting(
+  value: unknown,
+): value is StrategicObjectivesSetting {
+  return value === "recommended" || value === "enabled" || value === "disabled";
+}
+
+/**
+ * Single source of truth for one Strategic Objective's runtime control state.
+ * `progress` is in `0..CAPTURE_MAX` (integer fixed-tick units).
+ */
+export interface ObjectiveState {
+  id: string;
+  owner: PlayerId | null;
+  progress: number;
+  progressPlayer: PlayerId | null;
+  contested: boolean;
+  graceTicks: number;
+}
+
 export interface FreezeShot {
   owner: PlayerId;
   targetId: number;
@@ -363,6 +399,16 @@ export interface GameState {
   supplyDrop: SupplyDrop | null;
   /** Absent only in snapshots made before territory; `restore` fills it. */
   territory?: TerritoryState;
+  /** Strategic objective control states; omitted or empty when objectives are disabled. */
+  objectives?: ObjectiveState[];
+  /**
+   * Live sight memory of last observed owner per objective id for each player.
+   * Absent in Classic sight or when objectives are disabled.
+   */
+  rememberedObjectives?: [
+    Record<string, PlayerId | null>,
+    Record<string, PlayerId | null>,
+  ];
   version: 1;
   seed: number;
   difficulty: Difficulty;
