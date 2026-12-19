@@ -130,7 +130,9 @@ describe("fog of war: what each player may know", () => {
     const { tileX, tileY } = tileOf(enemyHq);
     moveTo(state, scout.id, tileX - 2, tileY);
     expect(canObserve(state, 0, enemyHq)).toBe(true);
-    expect(observe(state, 0).entities).toContain(enemyHq);
+    expect(observe(state, 0).entities.some((e) => e.id === enemyHq.id)).toBe(
+      true,
+    );
   });
 
   it("sees a large building once any tile of its footprint is explored", () => {
@@ -273,11 +275,11 @@ describe("fog of war: what each player may know", () => {
 
     state.explored[0].fill(1);
     const shown = observe(state, 0);
-    expect(shown.entities).toContain(enemyHq);
+    expect(shown.entities.some((e) => e.id === enemyHq.id)).toBe(true);
     expect(shown.entities.find((e) => e.id === enemyHq.id)!.health).toBe(
       enemyHq.maxHealth - 100,
     );
-    expect(shown.entities).toContain(harvester);
+    expect(shown.entities.some((e) => e.id === harvester.id)).toBe(true);
     for (const type of kinds)
       expect(shown.events.some((e) => e.owner === 1 && e.type === type)).toBe(
         true,

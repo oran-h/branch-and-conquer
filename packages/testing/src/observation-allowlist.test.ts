@@ -39,6 +39,7 @@ const PUBLIC_ENEMY_KEYS = new Set([
   "fortificationApplied",
   "tunnel",
   "ironCurtain",
+  "movement",
   "weapon",
   "movedAt",
   "hullFacing",
@@ -153,7 +154,11 @@ describe("enemy observation allow-list contract", () => {
 
       expect(seenUnit.order).toEqual({ type: "idle" });
       expect(seenUnit.waypoints).toBeUndefined();
-      expect(seenUnit.movement).toBeUndefined();
+      expect(seenUnit.movement).toEqual({
+        path: [],
+        pathGoal: "",
+        blockedTicks: 0,
+      });
       expect(seenUnit.guardPost).toBeUndefined();
       expect(seenUnit.retaliationPost).toBeUndefined();
       expect(seenUnit.crowdStall).toBeUndefined();

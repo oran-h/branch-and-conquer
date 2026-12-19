@@ -176,6 +176,9 @@ function observedEnemyEntity(
     ...(entity.fortificationApplied && { fortificationApplied: true as const }),
     ...(entity.tunnel !== undefined && { tunnel: entity.tunnel }),
     ...(entity.ironCurtain && { ironCurtain: true as const }),
+    ...(entity.movement !== undefined && {
+      movement: { path: [], pathGoal: "", blockedTicks: 0 },
+    }),
     ...(entity.weapon !== undefined && { weapon: entity.weapon }),
     ...(entity.movedAt !== undefined && { movedAt: entity.movedAt }),
     ...(entity.hullFacing !== undefined && { hullFacing: entity.hullFacing }),
