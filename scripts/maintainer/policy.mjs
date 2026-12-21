@@ -53,8 +53,10 @@ export function isControl(path) {
   return (
     controlFiles.has(path) ||
     path.startsWith(".github/") ||
+    path.startsWith(".agents/") ||
     path.startsWith("scripts/maintainer/") ||
     path.startsWith("scripts/ci/") ||
+    path.startsWith("scripts/kb/") ||
     /(^|\/)(package\.json|wrangler\.(jsonc?|toml)|vercel\.json|(?:vite|vitest|playwright|eslint)\.config\.[^/]+|playwright\.[^/]+\.config\.[^/]+|tsconfig(?:\.[^/]+)?\.json|\.npmrc|\.nvmrc)$/.test(
       path,
     )
