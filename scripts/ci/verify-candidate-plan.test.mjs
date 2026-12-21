@@ -57,10 +57,25 @@ test("validatePlaywrightVersion strips prefix and rejects unsafe version strings
   assert.throws(() => validatePlaywrightVersion("1.56.0 && rm -rf /"));
   assert.throws(() => validatePlaywrightVersion("latest"));
 
-  const lockfileText = readFileSync("pnpm-lock.yaml", "utf8");
+  const syntheticLockfile = [
+    "importers:",
+    "  .:",
+    "    devDependencies:",
+    "      '@playwright/test':",
+    "        specifier: ^1.56.0",
+    "        version: 1.65.0",
+  ].join("\n");
   assert.equal(
-    resolvePlaywrightVersion({ lockfileText, versionRange: "^1.56.0" }),
+    resolvePlaywrightVersion({
+      lockfileText: syntheticLockfile,
+      versionRange: "^1.56.0",
+    }),
     "1.65.0",
+  );
+  const lockfileText = readFileSync("pnpm-lock.yaml", "utf8");
+  assert.match(
+    resolvePlaywrightVersion({ lockfileText, versionRange: "^1.56.0" }),
+    /^\d+\.\d+\.\d+$/,
   );
   assert.equal(
     resolvePlaywrightVersion({ lockfileText: "", versionRange: "^1.56.0" }),

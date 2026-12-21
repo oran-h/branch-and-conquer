@@ -42,8 +42,9 @@ How a change reaches `https://branch-and-conquer.vercel.app/` through [`Merge la
      polls `lastAliasRequest` until `succeeded`, and confirms
      `branch-and-conquer.vercel.app` resolves to the new deployment.
    - **Live check** (`node scripts/verify-live.mjs`) checks that
-     `build-info.json` reports the deployed commit SHA and that the hashed
-     entry script keeps the immutable cache header from `vercel.json`.
+     `build-info.json` reports the deployed commit SHA, that the hashed entry
+     script keeps the immutable cache header from `vercel.json`, and that `/`
+     serves every security header declared for `/(.*)` in `vercel.json`.
    - **Rollback on failure** (`node scripts/vercel-cd.mjs rollback`) inspects
      whether `branch-and-conquer.vercel.app` left the recorded deployment; if so,
      it restores the recorded deployment via
