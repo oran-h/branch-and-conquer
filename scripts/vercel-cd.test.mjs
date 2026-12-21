@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  isMainGitDeploymentDisabled,
   resolveApiOrigin,
   runParseDeploy,
   runPreflight,
@@ -157,7 +158,7 @@ test("preflight succeeds read-only for both team-scoped and project-scoped token
     const result = await runPreflight(baseCtx(), {
       fetchImpl,
       sleep: async () => {},
-      vercelJson: { git: { deploymentEnabled: { main: false } } },
+      vercelJson: { git: { deploymentEnabled: false } },
       log: () => {},
     });
     assert.equal(result.resolvedProjectId, PROJECT_ID);
@@ -521,4 +522,26 @@ test("rollback waits for an in-progress promote before deciding whether to roll 
   );
   assert.deepEqual(res, { rolledBack: false, liveId: "dpl_live" });
   assert.ok(calls.every((call) => call.method === "GET"));
+});
+
+test("isMainGitDeploymentDisabled accepts boolean false and main:false, rejecting enabled configs", () => {
+  assert.equal(
+    isMainGitDeploymentDisabled({ git: { deploymentEnabled: false } }),
+    true,
+  );
+  assert.equal(
+    isMainGitDeploymentDisabled({
+      git: { deploymentEnabled: { main: false } },
+    }),
+    true,
+  );
+  assert.equal(
+    isMainGitDeploymentDisabled({ git: { deploymentEnabled: true } }),
+    false,
+  );
+  assert.equal(
+    isMainGitDeploymentDisabled({ git: { deploymentEnabled: {} } }),
+    false,
+  );
+  assert.equal(isMainGitDeploymentDisabled({}), false);
 });
