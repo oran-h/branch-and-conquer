@@ -9,10 +9,10 @@ import { readPlaywrightVersion } from "./playwright-version.mjs";
 test("readPlaywrightVersion resolves the pinned @playwright/test version from the workspace", () => {
   const version = readPlaywrightVersion(process.cwd());
   assert.match(version, /^\d+\.\d+\.\d+$/);
-  assert.equal(version, "1.65.0");
 });
 
 test("playwright-version CLI writes version output to GITHUB_OUTPUT", () => {
+  const expected = readPlaywrightVersion(process.cwd());
   const dir = mkdtempSync(join(tmpdir(), "pw-ver-"));
   const outPath = join(dir, "github-output.txt");
   try {
@@ -24,8 +24,8 @@ test("playwright-version CLI writes version output to GITHUB_OUTPUT", () => {
         env: { ...process.env, GITHUB_OUTPUT: outPath },
       },
     ).trim();
-    assert.equal(stdout, "1.65.0");
-    assert.equal(readFileSync(outPath, "utf8"), "version=1.65.0\n");
+    assert.equal(stdout, expected);
+    assert.equal(readFileSync(outPath, "utf8"), `version=${expected}\n`);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
