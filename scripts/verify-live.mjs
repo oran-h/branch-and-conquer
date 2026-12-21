@@ -24,10 +24,32 @@ export function expectedAssetCacheControl(vercelJson) {
   return cacheHeader.value;
 }
 
+/** Extracts the security headers declared for `/(.*)` in `vercel.json`. */
+export function expectedRootSecurityHeaders(vercelJson) {
+  const rootRule = (vercelJson?.headers ?? []).find(
+    (rule) => rule?.source === "/(.*)",
+  );
+  const entries = (rootRule?.headers ?? []).filter(
+    (header) =>
+      typeof header?.key === "string" &&
+      header.key.trim() !== "" &&
+      typeof header?.value === "string" &&
+      header.value.trim() !== "",
+  );
+  if (entries.length === 0) {
+    throw new Error("vercel.json lacks security headers for /(.*)");
+  }
+  return Object.fromEntries(
+    entries.map((header) => [header.key.toLowerCase(), header.value]),
+  );
+}
+
 /**
  * Returns problems with the live site; an empty list means it is correct.
  * @param {{ buildInfoText: string, indexHtml: string, assetCacheControl: string | null,
- *   expectedRevision: string, expectedCacheControl: string }} input
+ *   expectedRevision: string, expectedCacheControl: string,
+ *   rootHeaders?: Record<string, string | null> | null,
+ *   expectedRootHeaders?: Record<string, string> | null }} input
  */
 export function liveProblems({
   buildInfoText,
@@ -35,6 +57,8 @@ export function liveProblems({
   assetCacheControl,
   expectedRevision,
   expectedCacheControl,
+  rootHeaders = null,
+  expectedRootHeaders = null,
 }) {
   const problems = [];
   let buildInfo;
@@ -56,16 +80,39 @@ export function liveProblems({
       `${asset} has Cache-Control ${assetCacheControl ?? "(none)"}, expected ${expectedCacheControl}`,
     );
   }
+  if (expectedRootHeaders) {
+    const normalized = new Map(
+      Object.entries(rootHeaders ?? {}).map(([k, v]) => [k.toLowerCase(), v]),
+    );
+    for (const [key, expectedValue] of Object.entries(expectedRootHeaders)) {
+      const actual = normalized.get(key.toLowerCase()) ?? null;
+      if (actual !== expectedValue) {
+        problems.push(
+          `/ has ${key} ${actual ?? "(none)"}, expected ${expectedValue}`,
+        );
+      }
+    }
+  }
   return problems;
 }
 
-async function readLive(origin, expectedRevision, expectedCacheControl) {
+async function readLive(
+  origin,
+  expectedRevision,
+  expectedCacheControl,
+  expectedRootHeaders,
+) {
   const buildInfoText = await (
     await fetch(`${origin}/build-info.json`, { cache: "no-store" })
   ).text();
-  const indexHtml = await (
-    await fetch(`${origin}/`, { cache: "no-store" })
-  ).text();
+  const indexResponse = await fetch(`${origin}/`, { cache: "no-store" });
+  const indexHtml = await indexResponse.text();
+  const rootHeaders = Object.fromEntries(
+    Object.keys(expectedRootHeaders).map((key) => [
+      key,
+      indexResponse.headers.get(key),
+    ]),
+  );
   const asset = INDEX_SCRIPT.exec(indexHtml)?.[0];
   const assetCacheControl = asset
     ? (
@@ -78,6 +125,8 @@ async function readLive(origin, expectedRevision, expectedCacheControl) {
     assetCacheControl,
     expectedRevision,
     expectedCacheControl,
+    rootHeaders,
+    expectedRootHeaders,
   });
 }
 
@@ -89,6 +138,7 @@ async function main() {
   }
   const vercelJson = JSON.parse(readFileSync("vercel.json", "utf8"));
   const expectedCacheControl = expectedAssetCacheControl(vercelJson);
+  const expectedRootHeaders = expectedRootSecurityHeaders(vercelJson);
   let problems = ["not checked yet"];
   for (let attempt = 1; attempt <= 12 && problems.length > 0; attempt++) {
     try {
@@ -96,6 +146,7 @@ async function main() {
         LIVE_ORIGIN,
         expectedRevision,
         expectedCacheControl,
+        expectedRootHeaders,
       );
     } catch (error) {
       problems = [`live request failed: ${error.message}`];

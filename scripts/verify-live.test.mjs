@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { expectedAssetCacheControl, liveProblems } from "./verify-live.mjs";
+import {
+  expectedAssetCacheControl,
+  expectedRootSecurityHeaders,
+  liveProblems,
+} from "./verify-live.mjs";
 
 const REVISION = "a".repeat(40);
 const CACHE = "public, max-age=31536000, immutable";
@@ -67,4 +72,39 @@ test("reads the /assets/(.*) Cache-Control policy regardless of rule order", () 
     }),
     CACHE,
   );
+});
+
+test("expectedRootSecurityHeaders extracts all 8 security headers from vercel.json and liveProblems enforces them", () => {
+  const vercelJson = JSON.parse(readFileSync("vercel.json", "utf8"));
+  const expected = expectedRootSecurityHeaders(vercelJson);
+  for (const key of [
+    "content-security-policy",
+    "x-content-type-options",
+    "x-frame-options",
+    "referrer-policy",
+    "permissions-policy",
+    "strict-transport-security",
+    "cross-origin-opener-policy",
+    "cross-origin-resource-policy",
+  ]) {
+    assert.ok(expected[key], `missing expected header ${key}`);
+  }
+
+  assert.deepEqual(
+    liveProblems({
+      ...good,
+      rootHeaders: expected,
+      expectedRootHeaders: expected,
+    }),
+    [],
+  );
+
+  const missingHsts = { ...expected, "strict-transport-security": null };
+  const problems = liveProblems({
+    ...good,
+    rootHeaders: missingHsts,
+    expectedRootHeaders: expected,
+  });
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /strict-transport-security \(none\)/);
 });
