@@ -46,6 +46,7 @@ import {
   isUnitKind,
   availableInMode,
   producerSupports,
+  MINE_LIMIT,
   POPULATION_LIMIT,
   TERRITORY,
   TRENCH_LIMIT,
@@ -321,15 +322,24 @@ function restoreProductionPrices(state: GameState): void {
   }
 }
 
+const MAX_SNAPSHOT_CHARS = 3_000_000;
+const MAX_SNAPSHOT_ENTITIES = 2_000;
+
 export function restore(snapshot: string): GameState {
+  if (typeof snapshot !== "string" || snapshot.length > MAX_SNAPSHOT_CHARS)
+    throw new Error("Unsupported or invalid snapshot");
   const state = JSON.parse(snapshot) as GameState;
   if (
+    !state ||
+    typeof state !== "object" ||
     state.version !== 1 ||
     !Array.isArray(state.players) ||
     state.players.length !== 2 ||
     !Array.isArray(state.entities) ||
+    state.entities.length > MAX_SNAPSHOT_ENTITIES ||
     !Array.isArray(state.commands) ||
     !Number.isSafeInteger(state.tick) ||
+    state.tick < 0 ||
     !state.map ||
     typeof state.map !== "object" ||
     !Number.isSafeInteger(state.map.width) ||
@@ -404,16 +414,29 @@ export function restore(snapshot: string): GameState {
     );
   // Version 1 snapshots made before mine placement have no mine list.
   if (!Object.hasOwn(state, "mines")) state.mines = [];
-  if (
-    !Array.isArray(state.mines) ||
-    state.mines.some(
-      (mine) =>
-        !mine ||
-        typeof mine !== "object" ||
-        (mine.owner !== 0 && mine.owner !== 1),
+  if (!Array.isArray(state.mines)) throw new Error("Invalid mine list");
+  const mineCounts = [0, 0];
+  const mineTiles = [new Set<number>(), new Set<number>()];
+  for (const mine of state.mines) {
+    if (
+      !mine ||
+      typeof mine !== "object" ||
+      (mine.owner !== 0 && mine.owner !== 1) ||
+      !Number.isSafeInteger(mine.tileX) ||
+      !Number.isSafeInteger(mine.tileY) ||
+      mine.tileX < 0 ||
+      mine.tileY < 0 ||
+      mine.tileX >= state.map.width ||
+      mine.tileY >= state.map.height
     )
-  )
-    throw new Error("Invalid mine list");
+      throw new Error("Invalid mine list");
+    const key = mine.tileY * state.map.width + mine.tileX;
+    if (mineTiles[mine.owner]!.has(key)) throw new Error("Invalid mine list");
+    mineTiles[mine.owner]!.add(key);
+    mineCounts[mine.owner]!++;
+    if (mineCounts[mine.owner]! > MINE_LIMIT)
+      throw new Error("Invalid mine list");
+  }
   if (!Object.hasOwn(state, "trenches")) state.trenches = [];
   if (!Array.isArray(state.trenches)) throw new Error("Invalid trench list");
   const trenchCounts = [0, 0];
@@ -515,12 +538,29 @@ export function restore(snapshot: string): GameState {
     )
   )
     throw new Error("Invalid iron curtains");
+  const airstrikeCounts = [0, 0];
+  const maxStrikeAge = airstrikeDuration(state.map.width);
   for (const strike of state.airstrikes) {
     if (
       !strike ||
       typeof strike !== "object" ||
-      (strike.owner !== 0 && strike.owner !== 1)
+      (strike.owner !== 0 && strike.owner !== 1) ||
+      !Number.isSafeInteger(strike.headquartersId) ||
+      strike.headquartersId <= 0 ||
+      !Number.isSafeInteger(strike.tileX) ||
+      strike.tileX < 0 ||
+      strike.tileX >= state.map.width ||
+      !Number.isSafeInteger(strike.tileY) ||
+      strike.tileY < 0 ||
+      strike.tileY >= state.map.height ||
+      !Number.isSafeInteger(strike.startTick) ||
+      strike.startTick < 0 ||
+      strike.startTick > state.tick ||
+      state.tick - strike.startTick >= maxStrikeAge
     )
+      throw new Error("Invalid pending airstrikes");
+    airstrikeCounts[strike.owner]!++;
+    if (airstrikeCounts[strike.owner]! > 1)
       throw new Error("Invalid pending airstrikes");
     if (
       strike.targets !== undefined &&
@@ -537,7 +577,7 @@ export function restore(snapshot: string): GameState {
       !(
         Number.isSafeInteger(strike.downedAge) &&
         strike.downedAge! >= 1 &&
-        strike.downedAge! <= airstrikeDuration(state.map.width) &&
+        strike.downedAge! <= maxStrikeAge &&
         strike.downedAge! <= state.tick - strike.startTick
       )
     )

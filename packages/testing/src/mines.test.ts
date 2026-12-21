@@ -236,4 +236,30 @@ describe("crystal mines", () => {
     delete legacy.mines;
     expect(restore(JSON.stringify(legacy))).toEqual(createGame());
   });
+
+  it("rejects out-of-bounds, duplicate-tile, and over-limit mines during restore", () => {
+    const outOfBounds = createGame();
+    outOfBounds.mines.push({ owner: 0, tileX: -1, tileY: 5 });
+    expect(() => restore(serialize(outOfBounds))).toThrow("Invalid mine list");
+
+    const duplicate = createGame();
+    duplicate.mines.push(
+      { owner: 0, tileX: 10, tileY: 10 },
+      { owner: 0, tileX: 10, tileY: 10 },
+    );
+    expect(() => restore(serialize(duplicate))).toThrow("Invalid mine list");
+
+    const overLimit = createGame();
+    for (let i = 0; i <= MINE_LIMIT; i++)
+      overLimit.mines.push({ owner: 0, tileX: 10 + i, tileY: 10 });
+    expect(() => restore(serialize(overLimit))).toThrow("Invalid mine list");
+
+    // Opposing players may legally hold mines on the same open tile.
+    const opposing = createGame();
+    opposing.mines.push(
+      { owner: 0, tileX: 11, tileY: 36 },
+      { owner: 1, tileX: 11, tileY: 36 },
+    );
+    expect(restore(serialize(opposing)).mines).toHaveLength(2);
+  });
 });
