@@ -193,6 +193,18 @@ test("preparePrebuiltFromDist preserves every security header from the real verc
     assert.ok(globalRoute, "expected catch-all security header route");
     assert.ok(globalRoute.headers["Content-Security-Policy"]);
     assert.equal(globalRoute.headers["X-Frame-Options"], "DENY");
+    assert.equal(
+      globalRoute.headers["Strict-Transport-Security"],
+      "max-age=63072000; includeSubDomains",
+    );
+    assert.equal(
+      globalRoute.headers["Cross-Origin-Opener-Policy"],
+      "same-origin",
+    );
+    assert.equal(
+      globalRoute.headers["Cross-Origin-Resource-Policy"],
+      "same-origin",
+    );
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }

@@ -12,7 +12,7 @@ import {
   toggleTunnelPlacement,
   tunnelPlacement,
 } from "../input/tunnels";
-import { $ } from "./dom";
+import { $, escapeHtml } from "./dom";
 
 const TUNNEL_ART = `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M10 50V30a22 22 0 0144 0v20h-9V31a13 13 0 00-26 0v19H10z" fill="#6f7a68" stroke="#c8d4be" stroke-width="2" stroke-linejoin="round"/><path d="M22 50V32a10 10 0 0120 0v18H22z" fill="#121814"/><path d="M25 50l4-10h6l4 10" fill="none" stroke="#d8c084" stroke-width="2" stroke-dasharray="3 2"/></svg>`;
 
@@ -93,8 +93,8 @@ export function updateTunnelPanel(): void {
           : tunnelOpen(view.state, t)
             ? "Open · shared access"
             : "Closed";
-    markup += `<div class="tunnel-summary" data-tunnel-id="${t.id}"><strong>${t.owner === 0 ? "Blue" : "Red"}-built tunnel · shared</strong><p>${status} · ${t.route.length - 2} blocks · ${t.cost} credits · ${units.length} inside</p>`;
-    markup += `<p>(${Math.floor(first.x / TILE)},${Math.floor(first.y / TILE)}) ↔ (${Math.floor(last.x / TILE)},${Math.floor(last.y / TILE)}) · ~${estimate} underground. Approach, fighting and exit queues add time.</p>`;
+    markup += `<div class="tunnel-summary" data-tunnel-id="${t.id}"><strong>${t.owner === 0 ? "Blue" : "Red"}-built tunnel · shared</strong><p>${escapeHtml(status)} · ${t.route.length - 2} blocks · ${t.cost} credits · ${units.length} inside</p>`;
+    markup += `<p>(${Math.floor(first.x / TILE)},${Math.floor(first.y / TILE)}) ↔ (${Math.floor(last.x / TILE)},${Math.floor(last.y / TILE)}) · ~${escapeHtml(estimate)} underground. Approach, fighting and exit queues add time.</p>`;
     for (const e of units.slice(0, 3)) {
       const transit = e.tunnel!;
       const left =
@@ -112,7 +112,7 @@ export function updateTunnelPanel(): void {
           ) /
           TICKS_PER_SECOND,
       );
-      markup += `<p class="tunnel-traveler">${e.owner === 0 ? "Blue" : "Red"} ${DEFINITIONS[e.kind].name} · ${Math.max(0, e.health)} HP · ${t.collapsed ? "Waiting for space at original entrance" : left === 0 ? "Waiting for exit" : `~${seconds} s to exit, excluding combat/waiting`}</p>`;
+      markup += `<p class="tunnel-traveler">${e.owner === 0 ? "Blue" : "Red"} ${escapeHtml(DEFINITIONS[e.kind].name)} · ${Math.max(0, e.health)} HP · ${t.collapsed ? "Waiting for space at original entrance" : left === 0 ? "Waiting for exit" : `~${seconds} s to exit, excluding combat/waiting`}</p>`;
     }
     if (units.length > 3)
       markup += `<p>+${units.length - 3} more underground</p>`;
