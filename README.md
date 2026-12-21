@@ -4,7 +4,13 @@ Real screenshots of the deployed game, newest first. Each distinct production co
 
 [Play production](https://branch-and-conquer.vercel.app/) · [Repository](https://github.com/oran-h/branch-and-conquer)
 
-387 captured versions · Pages: **1** · [2](gallery-2.md) · [3](gallery-3.md) · [4](gallery-4.md) · [5](gallery-5.md) · [6](gallery-6.md) · [7](gallery-7.md) · [8](gallery-8.md) · [9](gallery-9.md) · [10](gallery-10.md) · [11](gallery-11.md) · [12](gallery-12.md) · [13](gallery-13.md) · [14](gallery-14.md) · [15](gallery-15.md) · [16](gallery-16.md) · [17](gallery-17.md) · [18](gallery-18.md) · [19](gallery-19.md) · [20](gallery-20.md)
+388 captured versions · Pages: **1** · [2](gallery-2.md) · [3](gallery-3.md) · [4](gallery-4.md) · [5](gallery-5.md) · [6](gallery-6.md) · [7](gallery-7.md) · [8](gallery-8.md) · [9](gallery-9.md) · [10](gallery-10.md) · [11](gallery-11.md) · [12](gallery-12.md) · [13](gallery-13.md) · [14](gallery-14.md) · [15](gallery-15.md) · [16](gallery-16.md) · [17](gallery-17.md) · [18](gallery-18.md) · [19](gallery-19.md) · [20](gallery-20.md)
+
+## 2026-12-21 · 0c722f7
+
+[Source revision](https://github.com/oran-h/branch-and-conquer/commit/0c722f726a910a5f3175e9f2487569f13b97c019) · [Deployment checks](https://github.com/oran-h/branch-and-conquer/actions/runs/50894651107) · [Capture metadata](captures/0c722f726a910a5f3175e9f2487569f13b97c019.json)
+
+![Production game at 0c722f7](images/0c722f726a910a5f3175e9f2487569f13b97c019.jpg)
 
 ## 2026-12-21 · ffab468
 
@@ -119,11 +125,5 @@ Real screenshots of the deployed game, newest first. Each distinct production co
 [Source revision](https://github.com/oran-h/branch-and-conquer/commit/3b950a3e38134ee420e61f6eb33c41472ca0f5ac) · [Deployment checks](https://github.com/oran-h/branch-and-conquer/actions/runs/47945702303) · [Capture metadata](captures/3b950a3e38134ee420e61f6eb33c41472ca0f5ac.json)
 
 ![Production game at 3b950a3](images/3b950a3e38134ee420e61f6eb33c41472ca0f5ac.jpg)
-
-## 2026-12-07 · 610e3c9
-
-[Source revision](https://github.com/oran-h/branch-and-conquer/commit/610e3c9d444e608ff2aa54328da15d05f7a617ca) · [Deployment checks](https://github.com/oran-h/branch-and-conquer/actions/runs/47934634596) · [Capture metadata](captures/610e3c9d444e608ff2aa54328da15d05f7a617ca.json)
-
-![Production game at 610e3c9](images/610e3c9d444e608ff2aa54328da15d05f7a617ca.jpg)
 
 Pages: **1** · [2](gallery-2.md) · [3](gallery-3.md) · [4](gallery-4.md) · [5](gallery-5.md) · [6](gallery-6.md) · [7](gallery-7.md) · [8](gallery-8.md) · [9](gallery-9.md) · [10](gallery-10.md) · [11](gallery-11.md) · [12](gallery-12.md) · [13](gallery-13.md) · [14](gallery-14.md) · [15](gallery-15.md) · [16](gallery-16.md) · [17](gallery-17.md) · [18](gallery-18.md) · [19](gallery-19.md) · [20](gallery-20.md)
