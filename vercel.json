@@ -5,9 +5,7 @@
   "buildCommand": "npx --yes pnpm@11.25.0 build",
   "outputDirectory": "apps/web/dist",
   "git": {
-    "deploymentEnabled": {
-      "main": false
-    }
+    "deploymentEnabled": false
   },
   "headers": [
     {

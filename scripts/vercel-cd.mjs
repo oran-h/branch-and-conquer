@@ -292,9 +292,9 @@ export async function runPreflight(
     tokenScope = "project-scoped";
   }
 
-  if (vercelJson && vercelJson.git?.deploymentEnabled?.main !== false) {
+  if (vercelJson && !isMainGitDeploymentDisabled(vercelJson)) {
     throw new Error(
-      "vercel.json must keep git.deploymentEnabled.main set to false",
+      "vercel.json must keep git.deploymentEnabled (or git.deploymentEnabled.main) set to false",
     );
   }
 
@@ -308,6 +308,11 @@ export async function runPreflight(
     liveDeployment: live,
     tokenScope,
   };
+}
+
+export function isMainGitDeploymentDisabled(vercelJson) {
+  const enabled = vercelJson?.git?.deploymentEnabled;
+  return enabled === false || enabled?.main === false;
 }
 
 export function verifyLinkedProject(ctx, linkData) {

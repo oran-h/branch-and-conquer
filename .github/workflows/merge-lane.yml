@@ -10,7 +10,7 @@ on:
     workflows: [CI, PR guard, Owner approval]
     types: [completed]
   schedule:
-    - cron: "*/15 * * * *"
+    - cron: "0 * * * *"
   workflow_dispatch:
 
 permissions: {}

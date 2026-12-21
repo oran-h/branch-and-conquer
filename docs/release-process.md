@@ -75,9 +75,11 @@ found.` for Team- and Project-scoped tokens) and ignore `VERCEL_ORG_ID` when
 
 ## What prevents other routes to production
 
-- **Vercel Git deployments are off for `main`.** `git.deploymentEnabled` in
-  [`vercel.json`](../vercel.json) is `{ "main": false }`. Other branches keep their
-  automatic Preview deployments. The setting is read from the pushed commit, and
+- **Vercel Git deployments are off for all branches.** `git.deploymentEnabled`
+  in [`vercel.json`](../vercel.json) is `false`, so neither `main` nor
+  auxiliary/dependency branches trigger automatic Vercel Git deployments;
+  controlled releases go through `CD production` and isolated previews go
+  through `PR preview`. The setting is read from the pushed commit, and
   `vercel.json` is a control file: the PR guard flags changes to it and
   `CODEOWNERS` requires the maintainer's review.
 - **No approval, no secrets.** The Vercel token and IDs exist only as secrets of

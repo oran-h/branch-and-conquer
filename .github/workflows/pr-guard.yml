@@ -10,6 +10,10 @@ on:
 
 permissions: {}
 
+concurrency:
+  group: pr-guard-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
 jobs:
   guard:
     if: github.event.workflow_run.event == 'pull_request'
