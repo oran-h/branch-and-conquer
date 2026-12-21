@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { test } from "node:test";
 import {
   assertOpenPullAtHead,
@@ -141,4 +147,65 @@ test("verifyPreviewDeploymentJson rejects production targets and mismatched org/
       ),
     /projectId mismatch/,
   );
+});
+
+test("preparePrebuiltFromDist preserves every security header from the real vercel.json", () => {
+  const realVercelJson = JSON.parse(
+    readFileSync(resolve("vercel.json"), "utf8"),
+  );
+  const scratch = mkdtempSync(join(tmpdir(), "bac-preview-real-vercel-"));
+  try {
+    const distDir = join(scratch, "dist");
+    const outDir = join(scratch, "out");
+    mkdirSync(join(distDir, "assets"), { recursive: true });
+    writeFileSync(
+      join(distDir, "index.html"),
+      "<!doctype html><title>ok</title>",
+    );
+    writeFileSync(
+      join(distDir, "build-info.json"),
+      JSON.stringify({ version: "0.1.0", revision: SHA }),
+    );
+    writeFileSync(
+      join(distDir, "assets", "index-AbCd1234.js"),
+      "console.log(1);",
+    );
+
+    const prepared = preparePrebuiltFromDist({
+      distDir,
+      outDir,
+      expectedRevision: SHA,
+      vercelJson: realVercelJson,
+    });
+    assert.equal(prepared.fileCount, 3);
+
+    const verified = verifyPrebuiltOutputDir({
+      outputDir: outDir,
+      expectedRevision: SHA,
+      vercelJson: realVercelJson,
+    });
+    assert.equal(verified.staticFiles, 3);
+
+    const config = JSON.parse(
+      readFileSync(join(outDir, "config.json"), "utf8"),
+    );
+    const globalRoute = config.routes.find((r) => r.src === "^(?:/(.*))$");
+    assert.ok(globalRoute, "expected catch-all security header route");
+    assert.ok(globalRoute.headers["Content-Security-Policy"]);
+    assert.equal(globalRoute.headers["X-Frame-Options"], "DENY");
+    assert.equal(
+      globalRoute.headers["Strict-Transport-Security"],
+      "max-age=63072000; includeSubDomains",
+    );
+    assert.equal(
+      globalRoute.headers["Cross-Origin-Opener-Policy"],
+      "same-origin",
+    );
+    assert.equal(
+      globalRoute.headers["Cross-Origin-Resource-Policy"],
+      "same-origin",
+    );
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
 });

@@ -4,7 +4,9 @@ name: Merge lane
 # merge commit under an unprivileged runner user with zero tokens or secrets, and
 # lands it via bac-merge-bot when MERGE_LANE_MODE is 'active'.
 on:
-  workflow_run:
+  # Trusted control-plane trigger: plan/land check out main only, and verify
+  # executes untrusted PR commits as an unprivileged OS user with zero secrets.
+  workflow_run: # zizmor: ignore[dangerous-triggers]
     workflows: [CI, PR guard, Owner approval]
     types: [completed]
   schedule:
@@ -25,7 +27,7 @@ jobs:
       (vars.MERGE_LANE_MODE == 'dry-run' || vars.MERGE_LANE_MODE == 'active') &&
       (github.event_name != 'workflow_dispatch' ||
        github.actor_id == '229341262' ||
-       github.actor == 'bac-merge-bot[bot]')
+       github.actor_id == '364572785')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

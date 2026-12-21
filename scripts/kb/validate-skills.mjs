@@ -28,9 +28,18 @@ const SENSITIVE_PATTERNS = [
   { label: "github-pat", re: /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9_]{20,}\b/g },
   {
     label: "api-key-prefix",
-    re: /\b(?:gsk_[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{25,})\b/g,
+    re: /\b(?:gsk_[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{25,}|nvapi-[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9_-]{20,})\b/g,
   },
   { label: "private-key-block", re: /BEGIN [A-Z0-9 ]*PRIVATE KEY/g },
+  {
+    label: "hidden-unicode",
+    re: /[\u061C\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]|\uDB40[\uDC00-\uDC7F]/g,
+  },
+  { label: "hidden-html-comment", re: /<!--[\s\S]*?-->/g },
+  {
+    label: "prompt-override",
+    re: /\bignore\s+(?:all\s+)?(?:previous|prior|above)\s+instructions\b/gi,
+  },
 ];
 
 function stripQuotes(value) {

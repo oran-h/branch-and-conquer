@@ -329,4 +329,38 @@ describe("headquarters airstrikes", () => {
     strike(state, 9, 10);
     expect(turret.health).toBeLessThanOrEqual(0);
   });
+
+  it("rejects malformed, expired, and duplicate-owner airstrikes during restore", () => {
+    const base = battlefield();
+    base.tick = 100;
+
+    const badTile = JSON.parse(serialize(base));
+    badTile.airstrikes = [
+      { owner: 0, headquartersId: 1, tileX: -1, tileY: 10, startTick: 100 },
+    ];
+    expect(() => restore(JSON.stringify(badTile))).toThrow(
+      "Invalid pending airstrikes",
+    );
+
+    const futureTick = JSON.parse(serialize(base));
+    futureTick.airstrikes = [
+      { owner: 0, headquartersId: 1, tileX: 10, tileY: 10, startTick: 101 },
+    ];
+    expect(() => restore(JSON.stringify(futureTick))).toThrow(
+      "Invalid pending airstrikes",
+    );
+
+    const duplicateOwner = JSON.parse(serialize(base));
+    duplicateOwner.airstrikes = [
+      { owner: 0, headquartersId: 1, tileX: 10, tileY: 10, startTick: 99 },
+      { owner: 0, headquartersId: 1, tileX: 11, tileY: 10, startTick: 100 },
+    ];
+    expect(() => restore(JSON.stringify(duplicateOwner))).toThrow(
+      "Invalid pending airstrikes",
+    );
+
+    expect(() => restore(" ".repeat(3_000_001))).toThrow(
+      "Unsupported or invalid snapshot",
+    );
+  });
 });

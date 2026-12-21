@@ -64,9 +64,10 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           REPOSITORY: ${{ github.repository }}
+          FREEZE_ACTION: ${{ inputs.action }}
           FREEZE_REASON: ${{ inputs.reason }}
           UPDATED_BY: ${{ github.actor }}
           QUARANTINED_SHA: ${{ inputs.quarantined_sha }}
           REPAIR_PR: ${{ inputs.repair_pr }}
           REPAIR_HEAD_SHA: ${{ inputs.repair_head_sha }}
-        run: node scripts/ci/freeze.mjs "${{ inputs.action }}"
+        run: node scripts/ci/freeze.mjs "$FREEZE_ACTION"
