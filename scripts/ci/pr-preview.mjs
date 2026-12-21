@@ -40,19 +40,64 @@ export function assertOpenPullAtHead(pr, expectedHeadSha) {
   return { prNumber: assertPrNumber(pr.number), headSha: sha };
 }
 
-export function buildVercelPrebuiltConfig() {
+function vercelSourceToRouteSrc(source) {
+  const raw = String(source ?? "");
+  if (raw === "/(.*)") return "^(?:/(.*))$";
+  if (raw.endsWith("/(.*)")) {
+    const prefix = raw.slice(0, -"/(.*)".length);
+    const escaped = prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return `^${escaped}(?:/(.*))$`;
+  }
+  const escaped = raw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return `^${escaped}$`;
+}
+
+export function buildVercelPrebuiltConfig(vercelJson = null) {
+  const headerRules = Array.isArray(vercelJson?.headers)
+    ? vercelJson.headers
+    : null;
+  if (!headerRules || headerRules.length === 0) {
+    return {
+      version: 3,
+      routes: [
+        {
+          src: "^/assets(?:/(.*))$",
+          headers: {
+            "Cache-Control": "public, max-age=31536000, immutable",
+          },
+          continue: true,
+        },
+        { handle: "filesystem" },
+      ],
+    };
+  }
+  const routes = [];
+  for (const rule of headerRules) {
+    if (!rule || typeof rule !== "object" || !Array.isArray(rule.headers)) {
+      continue;
+    }
+    const headers = {};
+    for (const entry of rule.headers) {
+      if (
+        entry &&
+        typeof entry.key === "string" &&
+        typeof entry.value === "string"
+      ) {
+        headers[entry.key] = entry.value;
+      }
+    }
+    if (Object.keys(headers).length > 0) {
+      routes.push({
+        src: vercelSourceToRouteSrc(rule.source),
+        headers,
+        continue: true,
+      });
+    }
+  }
+  routes.push({ handle: "filesystem" });
   return {
     version: 3,
-    routes: [
-      {
-        src: "^/assets(?:/(.*))$",
-        headers: {
-          "Cache-Control": "public, max-age=31536000, immutable",
-        },
-        continue: true,
-      },
-      { handle: "filesystem" },
-    ],
+    routes,
   };
 }
 
@@ -127,7 +172,7 @@ export function preparePrebuiltFromDist({
     copiedFiles.push(entry.relPosix);
   }
 
-  const config = buildVercelPrebuiltConfig();
+  const config = buildVercelPrebuiltConfig(vercelJson);
   writeFileSync(
     join(outDir, "config.json"),
     `${JSON.stringify(config, null, 2)}\n`,

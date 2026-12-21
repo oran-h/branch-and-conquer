@@ -3,12 +3,12 @@ name: PR guard
 # Trusted: runs on the default branch after CI completes for a pull request.
 # It checks out only main, never the pull request, and reads PR data via the API.
 on:
-  workflow_run:
+  # Trusted control-plane trigger: checks out main only and inspects PR metadata via API.
+  workflow_run: # zizmor: ignore[dangerous-triggers]
     workflows: [CI]
     types: [completed]
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   guard:
