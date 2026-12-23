@@ -20,13 +20,17 @@ import {
   HARVEST_TICKS,
   HEADQUARTERS_CLEARANCE_TILES,
   HARVESTER_PRICE_STEP,
+  HARVEST_CAPACITY,
   HEALERS,
+  OBSTACLE_CLEAR_TICKS,
   REFINERY_RADIUS_TILES,
   REPAIR_STATIONS,
   isBuildingKind,
   isConstructibleKind,
   SCAN_COST,
   SCAN_TICKS,
+  STORM_CHARGE_TICKS,
+  STORM_RADIUS_TILES,
   TUNNEL_TILE_COST,
   TUNNEL_BUILD_TICKS_PER_TILE,
   isHarvester,
@@ -77,15 +81,13 @@ const ROLES: Partial<Record<EntityKind, string>> = {
   tank: "Your heavy ground hitter. Costs over three times as much as a Sentinel and takes three times as long to build, but takes much more damage and lands far heavier shots: lead an assault with it or break a turret, and bring anti-air escort against flyers. Keep its front toward the enemy: direct shots at its rear hit twice as hard as at its front, so a second squad that reaches its flank or rear wins the trade. While moving, it crushes enemy foot soldiers it touches along its path, including shielded ones. Infantry can escape its path or shelter in trenches; friendly and contained units and Attack Dogs are safe. Standing still never crushes.",
   "anti-tank-drone":
     "Flies over terrain. Right-click an enemy Tank for a single-target hit, or an enemy Sentinel, Shielded Sentinel or Medic to hit a cluster of infantry. Flak Trucks and Turrets can shoot it down; the drone is consumed on contact.",
-  "shielded-sentinel":
-    "A durable ground Sentinel variant. Its 100-point shield never recharges and overflow damages health, making it ideal for absorbing the opening volley.",
+  "shielded-sentinel": `A durable ground Sentinel variant. Its ${DEFINITIONS["shielded-sentinel"].shield}-point shield never recharges and overflow damages health, making it ideal for absorbing the opening volley.`,
   aircraft:
     "A heavy gunship that flies over rocks, buildings and ground units and fires rocket salvos that also hit the enemies next to its target. It hunts unescorted Tanks and Harvesters well, and fights other flyers with a weaker chin gun. General ground units cannot shoot it down: units and defenses with air listed in their Targets row, such as Flak Trucks, Gunboats and Turrets, can answer it, and mines and airstrikes miss it. When it is shot down it spins to the ground, and the falling wreck damages everything beneath it, yours included.",
   "flak-truck":
     "Your mobile anti-air escort. Fast enough to travel with ground armies and long-ranged enough to shut down Attack Helicopters, Anti-Tank Drones and Strike Drones. It hits air targets only and has light armor, so ground units and RPG Soldiers can eliminate it to open your force to air raids.",
-  uav: "A high-flying watcher with a strike: send it to an area and it circles there, revealing what it overflies. It never fires by itself: right-click a ground target and it spends one of its 15 munitions per shot. When they run out it flies home, rearms at your headquarters and returns to its circle; Return to rearm sends it early. Only Attack Helicopters and Iron Domes can reach it.",
-  "troop-transport":
-    "A fast, fragile, unarmed jeep that carries up to four Sentinels across the map. Right-click it with Sentinels selected and they walk aboard; select it and press Unload to put them down on free tiles around it. It never fights, and if it is destroyed its Sentinels come out with half their health, or are lost if there is no room.",
+  uav: `A high-flying watcher with a strike: send it to an area and it circles there, revealing what it overflies. It never fires by itself: right-click a ground target and it spends one of its ${DEFINITIONS.uav.munitions!.load} munitions per shot. When they run out it flies home, rearms at your headquarters and returns to its circle; Return to rearm sends it early. Only Attack Helicopters and Iron Domes can reach it.`,
+  "troop-transport": `A fast, fragile, unarmed jeep that carries up to ${countWord(DEFINITIONS["troop-transport"].transport!.capacity)} Sentinels across the map. Right-click it with Sentinels selected and they walk aboard; select it and press Unload to put them down on free tiles around it. It never fights, and if it is destroyed its Sentinels come out with half their health, or are lost if there is no room.`,
   artillery:
     "A mobile siege gun that can hit the enemy base from friendly territory. Right-click an enemy to prioritize it during the long reload cycle.",
   "machine-gunner":
@@ -96,8 +98,7 @@ const ROLES: Partial<Record<EntityKind, string>> = {
     "Turns the enemy's defenses against them. A cheap, slow, unarmed foot soldier that captures an enemy building once it is below half health: right-click it, and the first Engineer to arrive is used up and the building changes sides with its health. It cannot take the headquarters, a tunnel entrance or a building still under construction, and a tower taken on enemy ground cannot be sold there. Weaken the target first and escort the Engineers.",
   // The Thief (#830): a raid on the economy, separate from capture.
   thief: `Raids the enemy economy. A cheap, fragile, unarmed foot soldier: right-click a completed enemy Refinery and it slips inside, taking ${THIEF_STEAL_PERCENT}% of that player's credits, up to ${THIEF_STEAL_CAP}, and is used up. If they have nothing, it waits beside the Refinery until they do. Any armed unit or an Attack Dog stops it on the way, so guard your Refineries. It never captures buildings; that is the Engineer's job.`,
-  "attack-dog":
-    "A cheap, fast, fragile dog that bites enemy infantry. A bite does little damage but pins the soldier for 3 seconds: it cannot move, though it keeps firing. Then no dog can pin that soldier again for 8 seconds. Send it at a dangerous infantry unit so your troops can focus it down or slip past; it never bites vehicles or buildings.",
+  "attack-dog": `A cheap, fast, fragile dog that bites enemy infantry. A bite does little damage but pins the soldier for ${DEFINITIONS["attack-dog"].pin!.ticks / TICKS_PER_SECOND} seconds: it cannot move, though it keeps firing. Then no dog can pin that soldier again for ${DEFINITIONS["attack-dog"].pin!.immunityTicks / TICKS_PER_SECOND} seconds. Send it at a dangerous infantry unit so your troops can focus it down or slip past; it never bites vehicles or buildings.`,
   "rpg-soldier":
     "Hunts vehicles. Its rockets hit only Tanks, Flak Trucks, Artillery and Harvesters by themselves, and buildings when you order it, but it never fires at infantry, so keep Sentinels around it. It outranges a Tank yet reloads slowly: a Tank that charges it, or infantry, still wins.",
   "cryo-trooper":
@@ -106,26 +107,21 @@ const ROLES: Partial<Record<EntityKind, string>> = {
     "Breaks up crowds. Each grenade bursts on its target and hurts every enemy in the blast, units and buildings alike, but never your own troops. It throws as far as a Sentinel shoots, while Tanks, Medics, Turrets, Sniper Towers and Artillery outrange it, and it reloads slowly, so send it at clustered infantry and keep it away from Tanks and defenses.",
   harvester:
     "Your income. Gathers crystals and delivers them automatically, so each extra Harvester raises your credits per minute. It cannot fight, so protect it.",
-  bulldozer:
-    "Heavy engineering vehicle. Right-click a rock obstacle or enemy trench (or press C) to clear it after three seconds of work. Opens routes for vehicles; troops in a cleared trench stay put and lose cover. Unarmed, so escort it near the front.",
+  bulldozer: `Heavy engineering vehicle. Right-click a rock obstacle or enemy trench (or press C) to clear it after ${countWord(OBSTACLE_CLEAR_TICKS / TICKS_PER_SECOND)} seconds of work. Opens routes for vehicles; troops in a cleared trench stay put and lose cover. Unarmed, so escort it near the front.`,
   "pontoon-bridgelayer":
     "Tactical bridging vehicle. Deploys temporary floating pontoon bridges across narrow water channels so ground forces can flank or bypass destroyed crossings. Unarmed and vulnerable while deploying.",
-  "heavy-harvester":
-    "The Harvester 3000 Pro Max, a Heavy Harvester. It carries three loads per trip, so it makes fewer of the slow trips to a far crystal field, and its heavy armor shrugs off rifle fire. It is slower and much more expensive, and it fills up no faster than a Harvester, so close to your base a regular Harvester earns as much for far less.",
+  "heavy-harvester": `The Harvester 3000 Pro Max, a Heavy Harvester. It carries ${countWord(cargoCapacity("heavy-harvester") / HARVEST_CAPACITY)} loads per trip, so it makes fewer of the slow trips to a far crystal field, and its heavy armor shrugs off rifle fire. It is slower and much more expensive, and it fills up no faster than a Harvester, so close to your base a regular Harvester earns as much for far less.`,
   headquarters:
     "Your base. Produces every unit and receives crystal deliveries. If it falls, the match is lost.",
   "observation-tower":
     "Eyes, not guns. It reveals a wide circle around it once built, so a raid on your Harvesters or base is seen well before it arrives. It cannot fight back, so put it where your army can answer what it spots. What it has revealed stays revealed after it falls.",
-  "repair-depot":
-    "A 3×3 hangar, big enough for an Artillery, that keeps your vehicles in the fight. Right-click it with damaged Tanks, Harvesters or other ground vehicles: one at a time drives in, is repaired for free out of sight, and drives out whole while the rest wait beside it. Build it away from the front: a vehicle inside is lost if the Depot falls.",
-  "crystal-extractor":
-    "An exposed money machine. Build it within 2 tiles of a crystal field no other extractor mines, and once finished it takes 10 crystals from that field every 2 seconds and credits them straight away, with no Harvester trips. It never moves to another field: when its field is empty it stands depleted, so sell it then. It costs a lot and cannot flee, so guard it or expect raids.",
+  "repair-depot": `A ${FOOTPRINT["repair-depot"] * 2 + 1}×${FOOTPRINT["repair-depot"] * 2 + 1} hangar, big enough for an Artillery, that keeps your vehicles in the fight. Right-click it with damaged Tanks, Harvesters or other ground vehicles: one at a time drives in, is repaired for free out of sight, and drives out whole while the rest wait beside it. Build it away from the front: a vehicle inside is lost if the Depot falls.`,
+  "crystal-extractor": `An exposed money machine. Build it within ${DEFINITIONS["crystal-extractor"].extractor!.rangeTiles} tiles of a crystal field no other extractor mines, and once finished it takes ${DEFINITIONS["crystal-extractor"].extractor!.amount} crystals from that field every ${DEFINITIONS["crystal-extractor"].extractor!.intervalTicks / TICKS_PER_SECOND} seconds and credits them straight away, with no Harvester trips. It never moves to another field: when its field is empty it stands depleted, so sell it then. It costs a lot and cannot flee, so guard it or expect raids.`,
   refinery:
     "A forward drop-off for your Harvesters. Build near crystals to shorten their trips and escort them if the expansion is exposed.",
   turret:
     "A fixed gun that guards your base against both ground and air. Place it where attacks arrive; it provides baseline base anti-air, though Flak Trucks outrange and out-damage it against flyers, and a large enough ground group still overwhelms it.",
-  "storm-beacon":
-    "Your late-game trump card. Once built it charges for three minutes, then calls a lightning storm on any 3×3 square of the map. Both sides see its countdown and the marked square, so the enemy can scatter, or rush to destroy it first.",
+  "storm-beacon": `Your late-game trump card. Once built it charges for ${countWord(STORM_CHARGE_TICKS / (60 * TICKS_PER_SECOND))} minutes, then calls a lightning storm on any ${STORM_RADIUS_TILES * 2 + 1}×${STORM_RADIUS_TILES * 2 + 1} square of the map. Both sides see its countdown and the marked square, so the enemy can scatter, or rush to destroy it first.`,
   "iron-dome":
     "The answer to the air. One shot destroys an Attack Helicopter, and it shoots down an enemy airstrike's plane, so the plane drops no more missiles (any already falling still land). The plane arrives from the enemy's side, so place it toward that approach: it protects what lies behind it. It cannot hit anything on the ground, so pair it with a Turret or Sentinels.",
   gunboat:
