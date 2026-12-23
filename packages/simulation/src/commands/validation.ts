@@ -294,8 +294,6 @@ export function validateCommand(
       ? { ok: true }
       : { ok: false, reason: "Invalid Sniper Tower target priority." };
   }
-  if (c.type === "place-mine")
-    return validateMine(state, c.playerId, c.sentinelId);
   if (c.type === "combat-stim")
     return validateStim(state, c.playerId, c.entityIds);
   if (c.type === "dig-trench")

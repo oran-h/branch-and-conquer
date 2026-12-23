@@ -1,7 +1,7 @@
 import { DEFINITIONS, domainOf } from "@bac/content";
 import type { CommandResult, Entity, GameState, Point } from "@bac/shared";
 import { tileOf } from "../buildings/occupancy";
-import { setOrder } from "../orders";
+import { forgetLastAttacker, setOrder } from "../orders";
 import { canStand, findPath } from "../pathfinding";
 import { isAirborne } from "../targeting";
 
@@ -63,6 +63,7 @@ export function applyPatrol(
   const travelers = units.filter((unit) => needsPatrol(unit, destination));
   if (!travelers.length || !canReach(state, travelers, destination)) return;
   for (const unit of units) {
+    forgetLastAttacker(unit);
     if (!needsPatrol(unit, destination)) {
       setOrder(unit, { type: "idle" });
       continue;

@@ -12,7 +12,7 @@ import { FLYER_SPACING } from "../systems/flight";
 import { redirectBlockedDestinations } from "../buildings/blocked-destinations";
 import { structureAt, tileOf } from "../buildings/occupancy";
 import { footprintTiles } from "../buildings/placement";
-import { queueWaypoint, setOrder } from "../orders";
+import { forgetLastAttacker, queueWaypoint, setOrder } from "../orders";
 import { canStand, mirroredFor, nearestWalkable } from "../pathfinding";
 import { planPassageMove } from "../systems/passage-move";
 import { computeLineDeploymentSlots } from "./line-deployment";
@@ -61,6 +61,7 @@ export function applyMoveOrders(
       ? units.filter((unit) => DEFINITIONS[unit.kind].behavior !== "intercept")
       : units;
   const applyDestination = (unit: Entity, destination: Point) => {
+    forgetLastAttacker(unit);
     const next = { type: command.type, destination };
     if (command.queued) queueWaypoint(unit, next);
     else setOrder(unit, next);
@@ -82,6 +83,7 @@ export function applyMoveOrders(
     return;
   }
 
+  for (const unit of moving) forgetLastAttacker(unit);
   if (
     command.type === "move" &&
     !command.queued &&

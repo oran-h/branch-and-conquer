@@ -14,7 +14,7 @@ import {
 } from "@bac/content";
 import { canHoldPosition, escortTarget } from "../entities";
 import { producerOf } from "./producers";
-import { setOrder } from "../orders";
+import { forgetLastAttacker, setOrder } from "../orders";
 import { applyMoveOrders } from "./move-orders";
 import { applyPatrol } from "./patrol";
 import { applyScatter } from "../systems/scatter";
@@ -200,18 +200,10 @@ export function applyCommand(state: GameState, command: GameCommand): void {
       (e): e is Entity =>
         !!e && !e.tunnel && e.owner === command.playerId && canMove(e.kind),
     );
-  // Scatter decides per unit: ineligible units in a mixed selection keep
-  // their orders and their attacker memory untouched (#756).
+  // Scatter, move/attack-move, patrol, and specialized unit commands clear
+  // attacker memory only on units that actually accept the order, leaving
+  // ineligible bystanders in mixed selections untouched (#756, #1044).
   if (command.type === "scatter") return applyScatter(state, entities);
-  // A new order is the player's decision: forget the last attacker, so a
-  // unit that was told to stop or to retreat does not turn back to chase it.
-  // For hold-position, only combat units are affected; non-combat units keep
-  // their existing orders and state untouched.
-  for (const entity of entities) {
-    if (command.type === "hold-position" && !canHoldPosition(entity)) continue;
-    entity.lastAttackerId = null;
-    entity.lastAttackedTick = -1;
-  }
   if (command.type === "move" || command.type === "attack-move")
     return applyMoveOrders(state, command, entities);
   if (command.type === "patrol")
@@ -219,6 +211,7 @@ export function applyCommand(state: GameState, command: GameCommand): void {
   for (const entity of entities) {
     switch (command.type) {
       case "stop":
+        forgetLastAttacker(entity);
         setOrder(entity, { type: "idle" });
         // A UAV sent home early (#589) also idles on the way, so the system
         // cannot tell Stop from the return's own idle. Stop is the player's
@@ -232,8 +225,10 @@ export function applyCommand(state: GameState, command: GameCommand): void {
           entity.uav.returning = false;
         break;
       case "hold-position":
-        if (canHoldPosition(entity))
+        if (canHoldPosition(entity)) {
+          forgetLastAttacker(entity);
           setOrder(entity, { type: "hold-position" });
+        }
         break;
       case "attack": {
         const target = state.entities.find((e) => e.id === command.targetId);
@@ -246,32 +241,41 @@ export function applyCommand(state: GameState, command: GameCommand): void {
               !protectedTunnel(state, target) &&
               canTarget(entity, target) &&
               orderTargetCheck(entity.kind, target.kind).ok))
-        )
+        ) {
+          forgetLastAttacker(entity);
           setOrder(entity, { type: "attack", targetId: command.targetId });
+        }
         break;
       }
       case "escort":
+        forgetLastAttacker(entity);
         setOrder(entity, { type: "escort", targetId: command.targetId });
         break;
       case "harvest":
-        if (DEFINITIONS[entity.kind].behavior === "harvest")
+        if (DEFINITIONS[entity.kind].behavior === "harvest") {
+          forgetLastAttacker(entity);
           setOrder(entity, { type: "harvest", depositId: command.depositId });
+        }
         break;
       case "clear-obstacle":
-        if (DEFINITIONS[entity.kind].behavior === "clear")
+        if (DEFINITIONS[entity.kind].behavior === "clear") {
+          forgetLastAttacker(entity);
           setOrder(entity, {
             type: "clear",
             tileX: command.tileX,
             tileY: command.tileY,
           });
+        }
         break;
       case "build-pontoon":
-        if (DEFINITIONS[entity.kind].behavior === "bridge")
+        if (DEFINITIONS[entity.kind].behavior === "bridge") {
+          forgetLastAttacker(entity);
           setOrder(entity, {
             type: "build-pontoon",
             tileX: command.tileX,
             tileY: command.tileY,
           });
+        }
         break;
     }
   }
