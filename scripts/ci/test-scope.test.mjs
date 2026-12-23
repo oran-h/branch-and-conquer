@@ -88,7 +88,7 @@ test("enforces maxFeatureSpecs cap (<= 4 by default), direct spec priority, and 
   assert.ok(broadPlan.recommendedCommands.includes("pnpm test:match"));
 });
 
-test("validates inputs strictly", () => {
+test("validates inputs strictly and ignores parent-traversal path segments", () => {
   assert.throws(
     () => resolveBrowserTestScope("not-an-array"),
     /changedPaths must be an array/,
@@ -97,4 +97,10 @@ test("validates inputs strictly", () => {
     () => resolveBrowserTestScope([], { maxFeatureSpecs: 0 }),
     /maxFeatureSpecs must be an integer between 1 and 12/,
   );
+  const traversalPlan = resolveBrowserTestScope([
+    "../outside/secret.ts",
+    "apps/web/../../etc/passwd",
+  ]);
+  assert.deepEqual(traversalPlan.featureSpecs, []);
+  assert.equal(traversalPlan.runProductionSmoke, false);
 });

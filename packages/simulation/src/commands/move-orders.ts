@@ -83,13 +83,14 @@ export function applyMoveOrders(
     return;
   }
 
-  for (const unit of moving) forgetLastAttacker(unit);
   if (
     command.type === "move" &&
     !command.queued &&
     planPassageMove(state, command.playerId, moving, command.destination)
-  )
+  ) {
+    for (const unit of moving) forgetLastAttacker(unit);
     return;
+  }
   const columns = Math.ceil(Math.sqrt(moving.length));
   const center = tileOf(command.destination);
   const targeted = structureAt(state, center.tileX, center.tileY);
@@ -147,6 +148,7 @@ export function applyMoveOrders(
       !command.queued ||
       (unit.order.type !== "move" && unit.order.type !== "attack-move");
     if (structure && activeOrder) {
+      forgetLastAttacker(unit);
       setOrder(unit, { type: command.type, destination });
       const group = blocked.get(structure);
       if (group) group.push(unit);

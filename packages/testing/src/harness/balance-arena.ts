@@ -92,6 +92,7 @@ export interface PlayerMatchTelemetry {
   readonly gatheredCredits: number;
   readonly lostEntities: number;
   readonly producedEntities: number;
+  readonly rejectedCommands: number;
   readonly exploredShareEnd: number;
   readonly territoryShareEnd: number;
   readonly objectivesHeldEnd: number;
@@ -195,12 +196,17 @@ class TelemetryTracker {
   private firstDelivery: [number | null, number | null] = [null, null];
   private firstProduced: [number | null, number | null] = [null, null];
   private firstCombat: [number | null, number | null] = [null, null];
+  private rejected: [number, number] = [0, 0];
   private readonly peakCounts: [Map<UnitKind, number>, Map<UnitKind, number>] =
     [new Map(), new Map()];
   private readonly creditSums: [
     Record<MatchPhaseId, { sum: number; count: number; peak: number }>,
     Record<MatchPhaseId, { sum: number; count: number; peak: number }>,
   ] = [this.initBuckets(), this.initBuckets()];
+
+  recordRejection(player: PlayerId): void {
+    this.rejected[player] += 1;
+  }
 
   private initBuckets(): Record<
     MatchPhaseId,
@@ -291,6 +297,7 @@ class TelemetryTracker {
       gatheredCredits: pl.gathered,
       lostEntities: pl.lost,
       producedEntities: pl.produced,
+      rejectedCommands: this.rejected[player],
       exploredShareEnd: exploredShare(state, player),
       territoryShareEnd: shares[player],
       objectivesHeldEnd,
@@ -349,7 +356,8 @@ function runSingleHeadlessMatch(params: {
   while (state.tick < params.maxTicks && state.outcome === "playing") {
     for (const p of [0, 1] as const) {
       for (const cmd of policies[p].commands(state, p)) {
-        submitCommand(state, cmd);
+        const sub = submitCommand(state, cmd);
+        if (!sub.ok) tracker.recordRejection(p);
       }
     }
     step(state, undefined, params.territoryRules);

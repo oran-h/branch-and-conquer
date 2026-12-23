@@ -13,6 +13,7 @@ import {
   canAttack,
   domainOf,
   isBuildingKind,
+  isDroneTarget,
   isHarvester,
   tileCenter,
 } from "@bac/content";
@@ -122,6 +123,11 @@ export function collectContainedEntities(
 ): Map<number, { entity: Entity; container: string }> {
   const contained = new Map<number, { entity: Entity; container: string }>();
   const record = (entity: Entity, container: string) => {
+    if (!Number.isSafeInteger(entity.health) || entity.health <= 0) {
+      throw new Error(
+        `[I-16] Non-living entity #${entity.id} (${entity.kind}, health=${entity.health}) inside ${container}`,
+      );
+    }
     if (contained.has(entity.id)) {
       throw new Error(
         `[I-16] Entity #${entity.id} (${entity.kind}) exists in multiple off-surface containers (${contained.get(entity.id)!.container} and ${container})`,
@@ -308,9 +314,9 @@ export function assertWorldInvariants(
       !Number.isSafeInteger(entity.x) ||
       !Number.isSafeInteger(entity.y) ||
       entity.x < 0 ||
-      entity.x > worldW ||
+      entity.x >= worldW ||
       entity.y < 0 ||
-      entity.y > worldH
+      entity.y >= worldH
     ) {
       throw new Error(
         `[I-04] Entity #${entity.id} (${entity.kind}) out-of-bounds or non-integer coords (${entity.x}, ${entity.y})`,
@@ -406,6 +412,8 @@ export function assertWorldInvariants(
       if (target && target.health > 0 && !isBuildingKind(entity.kind)) {
         if (
           !canTarget(entity, target) ||
+          (DEFINITIONS[entity.kind].behavior === "intercept" &&
+            !isDroneTarget(target.kind)) ||
           !orderTargetCheck(entity.kind, target.kind).ok
         ) {
           throw new Error(

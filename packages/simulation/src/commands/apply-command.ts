@@ -10,6 +10,7 @@ import {
   canMove,
   canAttack,
   DEFINITIONS,
+  isDroneTarget,
   producerSupports,
 } from "@bac/content";
 import { canHoldPosition, escortTarget } from "../entities";
@@ -232,14 +233,16 @@ export function applyCommand(state: GameState, command: GameCommand): void {
         break;
       case "attack": {
         const target = state.entities.find((e) => e.id === command.targetId);
-        // The layer rule (#131) and a restricted weapon's target rule both
-        // have to allow the target.
+        // The layer rule (#131), interceptor target rule, and restricted weapon
+        // target rules all have to allow the target.
         if (
           canAttack(entity.kind) &&
           (!target ||
             (sameBattlefield(entity, target) &&
               !protectedTunnel(state, target) &&
               canTarget(entity, target) &&
+              (DEFINITIONS[entity.kind].behavior !== "intercept" ||
+                isDroneTarget(target.kind)) &&
               orderTargetCheck(entity.kind, target.kind).ok))
         ) {
           forgetLastAttacker(entity);
@@ -248,8 +251,13 @@ export function applyCommand(state: GameState, command: GameCommand): void {
         break;
       }
       case "escort":
-        forgetLastAttacker(entity);
-        setOrder(entity, { type: "escort", targetId: command.targetId });
+        if (
+          entity.health > 0 &&
+          DEFINITIONS[entity.kind].behavior === "combat"
+        ) {
+          forgetLastAttacker(entity);
+          setOrder(entity, { type: "escort", targetId: command.targetId });
+        }
         break;
       case "harvest":
         if (DEFINITIONS[entity.kind].behavior === "harvest") {

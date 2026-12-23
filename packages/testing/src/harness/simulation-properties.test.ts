@@ -26,6 +26,7 @@ import {
   restore,
   revealVision,
   serialize,
+  spatialIndexFor,
   spawnEntity,
   step,
   submitCommand,
@@ -492,6 +493,21 @@ describe("WorldInvariantOracle, Stateful Property Runner & Metamorphic Suites (#
         assertWorldInvariants(null, s1);
       }),
     ).toThrow(/\[I-05\] Active SpatialIndex desync/);
+
+    // 2b. Reverse ghost-bucket corruption: stale entity reference left in old bucket -> caught immediately by I-05!
+    expect(() =>
+      withSpatialIndex(s1, () => {
+        const idx = spatialIndexFor(s1)!;
+        idx.unitBuckets[0] = [unit];
+        assertWorldInvariants(null, s1);
+      }),
+    ).toThrow(/\[I-05\] Active SpatialIndex desync.*Stale entity/);
+
+    // 2c. Exact upper world boundary `x === width * TILE` -> caught immediately by I-04!
+    const sBounds = createGame(504);
+    const edgeUnit = spawnEntity(sBounds, "aircraft", 0, tileCenter(10, 10));
+    edgeUnit.x = sBounds.map.width * TILE;
+    expect(() => assertWorldInvariants(null, sBounds)).toThrow(/\[I-04\]/);
 
     // 3. #688 class: Iron Curtain unit left alive on unbridged water tile -> caught immediately by I-05/I-12!
     const s2 = createGame(502);

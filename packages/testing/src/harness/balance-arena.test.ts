@@ -62,6 +62,8 @@ describe("PairedBalanceArena, Cost-Normalized Counter Matrix & Multi-Phase Telem
     );
 
     for (const match of report.matches) {
+      expect(match.policyATelemetry.rejectedCommands).toBe(0);
+      expect(match.policyBTelemetry.rejectedCommands).toBe(0);
       expect(match.policyATelemetry.firstHarvestDeliveryTick).not.toBeNull();
       expect(match.policyATelemetry.firstUnitProducedTick).not.toBeNull();
       expect(match.policyATelemetry.phaseCredits.early.samples).toBeGreaterThan(

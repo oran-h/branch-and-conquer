@@ -303,6 +303,40 @@ describe("Command acceptance, execution & mixed-selection bystander audit (#1044
       expect(bystanderSoldier.lastAttackerId).toBeNull();
       expect(bystanderTank.order.type).toBe("hold-position");
       expect(bystanderTank.lastAttackerId).toBe(enemyAttacker.id);
+
+      // 8. Mixed `move` when no standable ground tile exists (`nearestWalkable === null`):
+      // flyer accepts move and clears attacker memory, stranded ground bystander preserves order & lastAttackerId
+      const waterOnlyState = prepareOpenArena("skirmish");
+      waterOnlyState.map.terrain.fill(TERRAIN_ROCK);
+      const flyer = spawnEntity(
+        waterOnlyState,
+        "aircraft",
+        owner,
+        tileCenter(10, 10),
+      );
+      const boxedSoldier = spawnEntity(
+        waterOnlyState,
+        "soldier",
+        owner,
+        tileCenter(11, 10),
+      );
+      boxedSoldier.order = { type: "hold-position" };
+      armRetaliationMemory(flyer, enemyAttacker.id, waterOnlyState.tick);
+      armRetaliationMemory(boxedSoldier, enemyAttacker.id, waterOnlyState.tick);
+      expect(
+        submitCommand(waterOnlyState, {
+          playerId: owner,
+          tick: waterOnlyState.tick,
+          type: "move",
+          entityIds: [flyer.id, boxedSoldier.id],
+          destination: tileCenter(16, 16),
+        }).ok,
+      ).toBe(true);
+      step(waterOnlyState);
+      expect(flyer.order.type).toBe("move");
+      expect(flyer.lastAttackerId).toBeNull();
+      expect(boxedSoldier.order.type).toBe("hold-position");
+      expect(boxedSoldier.lastAttackerId).toBe(enemyAttacker.id);
     },
   );
 

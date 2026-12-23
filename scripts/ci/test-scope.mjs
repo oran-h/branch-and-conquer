@@ -95,11 +95,17 @@ const STOP_TOKENS = new Set([
 
 function normalizeRepoPath(rawPath) {
   if (typeof rawPath !== "string") return "";
-  return rawPath
+  const cleaned = rawPath
     .trim()
     .replace(/\\/g, "/")
     .replace(/^\.\/+/, "")
     .replace(/^\/+/, "");
+  if (!cleaned || cleaned.split("/").includes("..")) return "";
+  return cleaned;
+}
+
+function compareAscii(a, b) {
+  return a < b ? -1 : a > b ? 1 : 0;
 }
 
 function singularizeToken(token) {
@@ -311,7 +317,7 @@ export function resolveBrowserTestScope(
 
   const rankedFeatureSpecs = [...scores.entries()]
     .filter(([, score]) => score > 0)
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .sort((a, b) => b[1] - a[1] || compareAscii(a[0], b[0]))
     .slice(0, maxFeatureSpecs)
     .map(([specName]) => `tests/browser/${specName}`);
 

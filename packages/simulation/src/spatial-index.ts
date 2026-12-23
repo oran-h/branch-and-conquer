@@ -278,5 +278,20 @@ export function verifyActiveSpatialIndex(
   if (index.groundUnits.length < expectedGroundCount) {
     return `groundUnits length (${index.groundUnits.length}) < expected (${expectedGroundCount})`;
   }
+  for (let tileIdx = 0; tileIdx < index.unitBuckets.length; tileIdx++) {
+    const bucket = index.unitBuckets[tileIdx];
+    if (!bucket || bucket.length === 0) continue;
+    const seenIds = new Set<number>();
+    for (const member of bucket) {
+      if (seenIds.has(member.id)) {
+        return `Duplicate entity #${member.id} (${member.kind}) in unitBuckets[${tileIdx}]`;
+      }
+      seenIds.add(member.id);
+      const recordedTile = index.unitTiles.get(member.id);
+      if (recordedTile !== tileIdx) {
+        return `Stale entity #${member.id} (${member.kind}) in unitBuckets[${tileIdx}] (unitTiles=${String(recordedTile)})`;
+      }
+    }
+  }
   return null;
 }
