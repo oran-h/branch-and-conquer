@@ -249,3 +249,34 @@ export function entityOrdinal(state: GameState, entity: Entity): number {
   }
   return index.ordinals.get(entity.id) ?? 0;
 }
+
+/**
+ * Verifies that an active `SpatialIndex` for `state` matches `state.entities`
+ * bucket-for-bucket across all surface non-building, non-airborne units (#847, #1003, #1044).
+ * Returns `null` when no index is active or when the index is consistent, or a diagnostic string on mismatch.
+ */
+export function verifyActiveSpatialIndex(
+  state: Readonly<GameState>,
+): string | null {
+  const index = spatialIndexFor(state);
+  if (!index) return null;
+  let expectedGroundCount = 0;
+  for (const entity of state.entities) {
+    if (isBuildingKind(entity.kind) || isAirborne(entity)) continue;
+    expectedGroundCount++;
+    if (entity.tunnel || entity.health <= 0) continue;
+    const expectedTile = clampTileIndex(index, entity.x, entity.y);
+    const recordedTile = index.unitTiles.get(entity.id);
+    if (recordedTile !== expectedTile) {
+      return `Entity #${entity.id} (${entity.kind}) at tile ${expectedTile} recorded in unitTiles at ${String(recordedTile)}`;
+    }
+    const bucket = index.unitBuckets[expectedTile];
+    if (!bucket || !bucket.includes(entity)) {
+      return `Entity #${entity.id} (${entity.kind}) missing from unitBuckets[${expectedTile}]`;
+    }
+  }
+  if (index.groundUnits.length < expectedGroundCount) {
+    return `groundUnits length (${index.groundUnits.length}) < expected (${expectedGroundCount})`;
+  }
+  return null;
+}
