@@ -3,6 +3,12 @@ import type { Entity, Order, QueuedOrder } from "@bac/shared";
 /** Maximum queued movement waypoints retained per unit. */
 export const MAX_WAYPOINTS = 8;
 
+/** Clears a unit's last-attacker memory when it accepts a new player/AI order (#273, #1044). */
+export function forgetLastAttacker(entity: Entity): void {
+  entity.lastAttackerId = null;
+  entity.lastAttackedTick = -1;
+}
+
 export function setOrder(
   entity: Entity,
   order: Order,

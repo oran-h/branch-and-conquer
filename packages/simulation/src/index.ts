@@ -48,6 +48,12 @@ export {
 } from "./systems/production";
 export { harvestUnits, productionPrice } from "./production-price";
 export { carriedCreditValue } from "./systems/harvesting";
+export {
+  relocateEntity,
+  spatialIndexFor,
+  verifyActiveSpatialIndex,
+  withSpatialIndex,
+} from "./spatial-index";
 export { step } from "./step";
 export { IDLE_ASSIST_RADIUS, IDLE_GUARD_LEASH } from "./systems/combat";
 export {
