@@ -16,6 +16,19 @@ export const NON_FEATURE_BROWSER_SPECS = Object.freeze(
   ]),
 );
 
+/**
+ * Specs already executed unconditionally by the `ui-screenshots` job in `ci.yml`,
+ * excluded from `resolveCiScopedSpecs` so PR CI never runs them twice (#1046).
+ */
+export const DEFAULT_CI_UI_SCREENSHOT_SPECS = Object.freeze(
+  new Set([
+    "tests/browser/main-menu-fit.spec.ts",
+    "tests/browser/dialog-layout.spec.ts",
+  ]),
+);
+
+const SAFE_BROWSER_SPEC_PATH_PATTERN = /^tests\/browser\/[a-z0-9-]+\.spec\.ts$/;
+
 /** Domain stem aliases mapping source module stems to canonical browser spec stems. */
 const DOMAIN_SPEC_HINTS = Object.freeze({
   airstrikes: ["airstrike", "airstrike-preview"],
@@ -344,6 +357,30 @@ export function resolveBrowserTestScope(
     recommendFullMatch,
     recommendedCommands,
   };
+}
+
+/**
+ * Selects at most `maxCiSpecs` safe, non-duplicate feature specs for fast PR CI
+ * execution alongside `ui-screenshots` (#1046).
+ */
+export function resolveCiScopedSpecs(
+  changedPaths,
+  { availableSpecs, maxCiSpecs = 2 } = {},
+) {
+  if (!Number.isInteger(maxCiSpecs) || maxCiSpecs < 1 || maxCiSpecs > 6) {
+    throw new RangeError("maxCiSpecs must be an integer between 1 and 6");
+  }
+  const plan = resolveBrowserTestScope(changedPaths, {
+    availableSpecs,
+    maxFeatureSpecs: Math.min(12, maxCiSpecs + 4),
+  });
+  return plan.featureSpecs
+    .filter(
+      (specPath) =>
+        !DEFAULT_CI_UI_SCREENSHOT_SPECS.has(specPath) &&
+        SAFE_BROWSER_SPEC_PATH_PATTERN.test(specPath),
+    )
+    .slice(0, maxCiSpecs);
 }
 
 if (
