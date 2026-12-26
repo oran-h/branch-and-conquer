@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
   buildUntrustedEnv,
+  buildUntrustedSudoArgs,
   buildVerifyCommands,
   resolvePlaywrightVersion,
   validatePlaywrightVersion,
@@ -122,5 +123,67 @@ test("buildVerifyCommands matches policy suite and includes test:match only when
   assert.equal(
     full.some((c) => c.name === "full-match-tests"),
     true,
+  );
+
+  // Only dependency/browser downloads get network access; all test/build steps run isolated (#1046)
+  for (const step of full) {
+    if (step.name === "install" || step.name === "playwright-chromium") {
+      assert.equal(step.isolateNetwork, false, step.name);
+    } else {
+      assert.equal(step.isolateNetwork, true, step.name);
+    }
+  }
+});
+
+test("buildUntrustedSudoArgs wraps isolated steps in unshare --net with loopback up before runuser", () => {
+  const env = buildUntrustedEnv({
+    homeDir: "/home/bac-verify",
+    pathEnv: "/usr/local/bin:/usr/bin:/bin",
+  });
+
+  const onlineArgs = buildUntrustedSudoArgs({
+    untrustedUser: "bac-verify",
+    env,
+    cwd: "/home/bac-verify/candidate",
+    command: "pnpm",
+    args: ["install", "--frozen-lockfile"],
+    isolateNetwork: false,
+  });
+  assert.deepEqual(onlineArgs.slice(0, 5), [
+    "-n",
+    "runuser",
+    "-u",
+    "bac-verify",
+    "--",
+  ]);
+  assert.equal(onlineArgs.includes("unshare"), false);
+
+  const isolatedArgs = buildUntrustedSudoArgs({
+    untrustedUser: "bac-verify",
+    env,
+    cwd: "/home/bac-verify/candidate",
+    command: "pnpm",
+    args: ["check"],
+    isolateNetwork: true,
+  });
+  assert.deepEqual(isolatedArgs.slice(0, 5), [
+    "-n",
+    "unshare",
+    "--net",
+    "--",
+    "bash",
+  ]);
+  assert.match(isolatedArgs[6], /ip link set dev lo up && exec runuser -u/);
+  assert.equal(isolatedArgs[8], "bac-verify");
+
+  assert.throws(
+    () =>
+      buildUntrustedSudoArgs({
+        untrustedUser: "root;id",
+        env,
+        cwd: "/home/bac-verify",
+        command: "pnpm",
+      }),
+    /Invalid untrustedUser/,
   );
 });

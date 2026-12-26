@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
   buildUntrustedEnv,
+  buildUntrustedSudoArgs,
   buildVerifyCommands,
   resolvePlaywrightVersion,
   validateVerifyInputs,
@@ -32,26 +33,16 @@ function runChecked(command, args, options = {}) {
 function runAsUntrusted(
   command,
   args,
-  { env, cwd, timeoutMs, capture = false },
+  { env, cwd, timeoutMs, capture = false, isolateNetwork = false },
 ) {
-  const envEntries = Object.entries(env).map(([k, v]) => `${k}=${v}`);
-  const fullArgs = [
-    "-n",
-    "runuser",
-    "-u",
-    UNTRUSTED_USER,
-    "--",
-    "env",
-    "-i",
-    ...envEntries,
-    "bash",
-    "-c",
-    'cd "$1" && shift && exec "$@"',
-    "_",
+  const fullArgs = buildUntrustedSudoArgs({
+    untrustedUser: UNTRUSTED_USER,
+    env,
     cwd,
     command,
-    ...args,
-  ];
+    args,
+    isolateNetwork,
+  });
   return spawnSync("sudo", fullArgs, {
     cwd: "/tmp",
     timeout: timeoutMs,
@@ -171,6 +162,43 @@ function assertIsolation(env) {
       throw new Error(`Isolation breach: untrusted user can write to ${label}`);
     }
   }
+
+  // Verify isolated network namespace keeps 127.0.0.1 loopback functional for
+  // Playwright servers while severing all external IPv4 routing (#1046).
+  const netIsolationProbe = runAsUntrusted(
+    "node",
+    [
+      "-e",
+      [
+        'const net = require("node:net");',
+        "const srv = net.createServer((s) => s.end()).listen(0, '127.0.0.1', () => {",
+        "  const port = srv.address().port;",
+        "  const lo = net.createConnection({ host: '127.0.0.1', port }, () => {",
+        "    lo.destroy();",
+        "    srv.close(() => {",
+        "      const ext = net.createConnection({ host: '198.51.100.1', port: 443 });",
+        "      ext.setTimeout(1500, () => { ext.destroy(new Error('ETIMEDOUT')); });",
+        "      ext.on('connect', () => { console.error('EXTERNAL_CONNECTED'); process.exit(2); });",
+        "      ext.on('error', () => { process.exit(0); });",
+        "    });",
+        "  });",
+        "  lo.on('error', (err) => { console.error('LOOPBACK_FAILED', err.message); process.exit(3); });",
+        "});",
+      ].join(" "),
+    ],
+    {
+      env,
+      cwd: UNTRUSTED_HOME,
+      timeoutMs: 15_000,
+      capture: true,
+      isolateNetwork: true,
+    },
+  );
+  if (netIsolationProbe.status !== 0) {
+    throw new Error(
+      `Network namespace isolation probe failed (status=${String(netIsolationProbe.status)}): ${netIsolationProbe.stderr || netIsolationProbe.stdout}`,
+    );
+  }
 }
 
 function readCandidateGitRef(spec) {
@@ -257,11 +285,14 @@ async function main() {
 
     const commands = buildVerifyCommands({ fullMatch: inputs.fullMatch });
     for (const step of commands) {
-      console.log(`==> [${step.name}] ${step.command} ${step.args.join(" ")}`);
+      console.log(
+        `==> [${step.name}${step.isolateNetwork ? " (net-isolated)" : ""}] ${step.command} ${step.args.join(" ")}`,
+      );
       const res = runAsUntrusted(step.command, step.args, {
         env,
         cwd: CANDIDATE_DIR,
         timeoutMs: step.timeoutMs,
+        isolateNetwork: step.isolateNetwork,
       });
       if (res.error) throw res.error;
       if (res.status !== 0) {
