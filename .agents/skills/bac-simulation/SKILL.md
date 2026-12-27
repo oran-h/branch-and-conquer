@@ -32,6 +32,13 @@ metadata:
    - Verify connected walkable egress tiles (never teleport across walls or cliffs) and evacuate or preserve occupants cleanly on capture or destruction.
 4. **Save/Restore & Behavior Versioning:** Serialize and bounded-validate every new `GameState`/`Entity` field in `packages/simulation/src/serialization.ts`. Keep placement predicates synchronized with `restore()` predicates so valid existing saves never crash. Bump `SAVE_BEHAVIOR_VERSION` in `apps/web/src/saved-game.ts` only when an intentional deterministic trajectory change does not alter `rulesFingerprint()`.
 
+## WorldInvariantOracle Contract Codes (`packages/testing/src/harness/world-invariants.ts`)
+
+- `I-01`..`I-03`: Non-negative integer credits/counters, monotonic non-salvage crystal depletion, escalating Harvester pricing (`surface + queue + repairBay`), and producer queue bounds.
+- `I-04`..`I-05` & `I-12`: Integer world bounds, legal surface/naval footing (`canStand`), and exact `SpatialIndex` parity mid-tick and post-tick.
+- `I-06`..`I-08` & `I-10`: Shield-before-health and Iron Curtain invulnerability, restricted attack target legality (`canTarget` / `orderTargetCheck`), building construction, and objective progress bounds.
+- `I-13`..`I-16`: Fog-of-War Non-Interference (`assertFogOfWarNonInterference`), post-outcome immutability, AI single-tick legal cumulative budget (`auditOpponentTick`), off-surface container exclusivity, and `restore(serialize(state))` hash parity.
+
 ## Authoring Checklist
 
 - [ ] New simulation rules have deterministic headless tests covering both owners (`0` and `1`) and negative rejection controls.

@@ -42,5 +42,6 @@ test("buildUiFilterOutputs emits bounded non-duplicate scopedSpecs only when run
   assert.equal(pontoonAndDialog.runUiScreenshots, true);
   assert.deepEqual(pontoonAndDialog.scopedSpecs, [
     "tests/browser/pontoon-bridgelayer.spec.ts",
+    "tests/browser/hud-geometry-and-modes.spec.ts",
   ]);
 });
