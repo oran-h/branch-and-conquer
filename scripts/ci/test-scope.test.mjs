@@ -123,4 +123,10 @@ test("resolveCiScopedSpecs caps PR CI specs to 2 and excludes specs already run 
     settingsSpecs.includes("tests/browser/settings-arrow-keys.spec.ts") ||
       settingsSpecs.includes("tests/browser/pontoon-bridgelayer.spec.ts"),
   );
+
+  const modeSpecs = resolveCiScopedSpecs([
+    "apps/web/src/input/targeting.ts",
+    "apps/web/src/ui/more-orders.ts",
+  ]);
+  assert.equal(modeSpecs[0], "tests/browser/hud-geometry-and-modes.spec.ts");
 });

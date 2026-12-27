@@ -556,11 +556,14 @@ export class BattlefieldInput {
           placingTunnel() ||
           targetingAirstrike() ||
           targetingStorm() ||
+          targetingSmoke() ||
+          targetingIronCurtain() ||
           targetingDrone() ||
           planningRecon() ||
           targetingCategoryRally() !== undefined ||
           targetingTrench() !== undefined ||
           targetingClearObstacle() ||
+          targetingPontoon() ||
           targetingAmbush() ||
           targetingFreezeShot() ||
           view.patrolMode ||

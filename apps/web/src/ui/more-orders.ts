@@ -1,4 +1,6 @@
 import { MINE_COST, TRENCH_COST } from "@bac/content";
+import { view } from "../game/session";
+import { hasActiveTargeting } from "../input/targeting";
 import { ambushButtons } from "./ambush-panel";
 import { buildingSelectionButtons } from "./build-buttons";
 import { camouflageButton } from "./camouflage-button";
@@ -48,6 +50,9 @@ export function setMoreOrdersOpen(open: boolean): void {
   const wasOpen = !panel.hidden;
   panel.hidden = !open;
   toggle.setAttribute("aria-expanded", String(open));
+  panel
+    .closest<HTMLElement>(".sidebar")
+    ?.classList.toggle("more-orders-open", open);
   const grid = $("production-grid");
   if (open && !wasOpen) {
     collapsedTabId = collapseProductionTabs(grid)?.id ?? null;
@@ -104,6 +109,7 @@ let swallowingEscape = false;
  */
 export function consumeMoreOrdersEscape(): boolean {
   if (swallowingEscape) return true;
+  if (hasActiveTargeting() || view.patrolMode) return false;
   if (!moreOrdersEscapeTarget()) return false;
   closeMoreOrders();
   swallowingEscape = true;
