@@ -53,7 +53,8 @@ if (game) {
     $<HTMLButtonElement>("home").disabled = false;
   });
   $("game").querySelector("canvas")?.setAttribute("aria-label", "Battlefield");
-  bindControls(battle);
+  const panel = new CommandPanel(battle, () => battle.camera);
+  bindControls(battle, () => panel.update());
   const unbindVoice = bindVoiceAnnouncer();
   // Hold the match and tell the player while the browser resets the GPU (#799).
   bindGraphicsReset(game);
@@ -63,7 +64,6 @@ if (game) {
     game.scale.getParentBounds();
     game.scale.refresh();
   });
-  const panel = new CommandPanel(battle, () => battle.camera);
   const markerControls = new TacticalMarkerControls(() => battle.camera);
   const tutorialCard = new TutorialCard(battle, () => returnToMenu(battle));
   const uiTimer = window.setInterval(() => {

@@ -172,23 +172,26 @@ jobs:
         with:
           artifact-ids: ${{ needs.static.outputs.dist_artifact_id }}
           path: apps/web/dist
-      - name: Capture production HUD and Start Screen / dialog screenshots
-        run: |
-          pnpm test:production --project=${{ matrix.project }}
-          pnpm test:browser:feature --project=${{ matrix.project }} tests/browser/main-menu-fit.spec.ts tests/browser/dialog-layout.spec.ts
-      - name: Run path-scoped browser feature specs
-        if: matrix.project == 'desktop' && needs.ui-filter.outputs.scoped_specs != ''
+      - name: Capture production HUD, Start Screen, dialog, and scoped feature checks
         env:
-          SCOPED_SPECS: ${{ needs.ui-filter.outputs.scoped_specs }}
+          PROJECT_NAME: ${{ matrix.project }}
+          SCOPED_SPECS: ${{ matrix.project == 'desktop' && needs.ui-filter.outputs.scoped_specs || '' }}
         run: |
-          read -r -a SPECS <<< "$SCOPED_SPECS"
-          for spec in "${SPECS[@]}"; do
-            case "$spec" in
-              tests/browser/[a-z0-9-]*.spec.ts) ;;
-              *) echo "Rejected unexpected spec path: $spec" >&2; exit 1 ;;
-            esac
-          done
-          pnpm test:browser:feature --project=desktop "${SPECS[@]}"
+          pnpm test:production --project="$PROJECT_NAME"
+          EXTRA_SPECS=()
+          if [ -n "$SCOPED_SPECS" ]; then
+            read -r -a EXTRA_SPECS <<< "$SCOPED_SPECS"
+            for spec in "${EXTRA_SPECS[@]}"; do
+              case "$spec" in
+                tests/browser/[a-z0-9-]*.spec.ts) ;;
+                *) echo "Rejected unexpected spec path: $spec" >&2; exit 1 ;;
+              esac
+            done
+          fi
+          pnpm test:browser:feature --project="$PROJECT_NAME" \
+            tests/browser/main-menu-fit.spec.ts \
+            tests/browser/dialog-layout.spec.ts \
+            "${EXTRA_SPECS[@]}"
       - name: Upload Playwright UI screenshots
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

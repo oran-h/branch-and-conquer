@@ -170,6 +170,7 @@ test("checks HUD geometry above the fold and verifies visible native focus on VI
   // Selecting combat units reveals primary orders inside the fold; secondary
   // orders open in a tray under the selection card (#939).
   await page.locator("#select-army").click();
+  await expect(page.locator("#attack-move")).toBeVisible();
   expect(await bottomEdge(page.locator("#attack-move"))).toBeLessThanOrEqual(
     foldLimit,
   );
