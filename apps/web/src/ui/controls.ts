@@ -83,7 +83,10 @@ import { playRestartFlash } from "./restart-flash";
 import { playRestartLava } from "./restart-lava";
 import { playRestartNuke } from "./restart-nuke";
 import { playRestartTsunami } from "./restart-tsunami";
-export function bindControls(battle: BattleScene): void {
+export function bindControls(
+  battle: BattleScene,
+  refreshUi?: () => void,
+): void {
   guardStaleFocus(document);
   trackPointerActivation(document);
   markBattlefieldPress(document.querySelector<HTMLElement>(".battlefield")!);
@@ -147,15 +150,25 @@ export function bindControls(battle: BattleScene): void {
     pauseBanner.hidden = true;
     disarmRestart();
   });
-  $("home").addEventListener("click", () => battle.selectHeadquarters());
-  $("select-army").addEventListener("click", () => battle.selectArmy());
+  $("home").addEventListener("click", () => {
+    battle.selectHeadquarters();
+    refreshUi?.();
+  });
+  $("select-army").addEventListener("click", () => {
+    battle.selectArmy();
+    refreshUi?.();
+  });
   $("select-idle-combat").addEventListener("click", () => {
-    if (selectArmyShortcutAllowed(view)) selectIdleCombatUnits();
+    if (selectArmyShortcutAllowed(view)) {
+      selectIdleCombatUnits();
+      refreshUi?.();
+    }
   });
   $("select-damaged-combat").addEventListener("click", () => {
     if (selectArmyShortcutAllowed(view) && selectDamagedCombatUnits()) {
       quickSelectOptions.open = false;
       quickSelectOptions.querySelector("summary")?.focus();
+      refreshUi?.();
     }
   });
   $("stop").addEventListener("click", () => battle.stopSelected());

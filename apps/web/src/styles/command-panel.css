@@ -365,7 +365,10 @@
   background: linear-gradient(180deg, #314336, #1f2a21);
 }
 .more-orders-panel {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  min-height: 84px;
+  display: flex;
+  flex-direction: column;
   margin-top: 6px;
   padding: 8px;
   border: 1px solid #4a5546;
@@ -379,6 +382,7 @@
   display: none;
 }
 .more-orders-heading {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -399,6 +403,9 @@
   font-size: 14px;
 }
 .more-orders-grid {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;

@@ -33,6 +33,7 @@ metadata:
 2. **State-Machine Exit Matrix:** For any new mode, gesture, timer, or UI disclosure, trace every exit path (`Escape`, hotkey switch, toggle button, `Pause`, selection change, `pointercancel`, `touchend`, scene `shutdown`).
 3. **Linked Issue & Acceptance Parity:** Verify each acceptance criterion in the linked issue; use `Refs #N` for partial slices and `Closes #N` only when the full issue scope is complete.
 4. **Evidence-Based Findings Only:** Cite exact file paths, line numbers, and concrete failure mechanics. Distinguish verified execution bugs from source-derived analysis findings.
+5. **Harness Invariant & Scope Parity:** Cross-check simulation changes against `WorldInvariantOracle` codes (`I-01`..`I-16` in `packages/testing/src/harness/world-invariants.ts`) and map UI/feature diffs to targeted browser specs via `scripts/ci/test-scope.mjs`.
 
 ## Non-Blocking Separation
 

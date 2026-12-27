@@ -44,9 +44,11 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - run: corepack enable
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version-file: .nvmrc
+          cache: pnpm
       - id: head-precheck
         name: Skip release if main has already advanced past this commit
         env:
@@ -61,8 +63,6 @@ jobs:
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
         run: node scripts/vercel-cd.mjs preflight
-      - if: steps.head-precheck.outputs.superseded != 'true'
-        run: corepack enable
       - if: steps.head-precheck.outputs.superseded != 'true'
         run: pnpm install --frozen-lockfile
       - name: Link and pull production settings

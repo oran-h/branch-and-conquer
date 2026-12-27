@@ -19,6 +19,8 @@ jobs:
     name: static
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      dist_artifact_id: ${{ steps.upload-dist.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -33,6 +35,15 @@ jobs:
       - run: pnpm lint
       - run: pnpm format:check
       - run: pnpm build
+      - id: upload-dist
+        name: Upload built web bundle for PR browser checks
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-web-dist-pr-${{ github.event.pull_request.number }}-${{ github.sha }}
+          path: apps/web/dist
+          if-no-files-found: error
+          retention-days: 1
       - run: node --test scripts/*.test.mjs
       - run: node --test scripts/maintainer/*.test.mjs
       - run: node --test scripts/ci/*.test.mjs
@@ -112,6 +123,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       run_ui: ${{ steps.filter.outputs.run_ui }}
+      scoped_specs: ${{ steps.filter.outputs.scoped_specs }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -126,7 +138,7 @@ jobs:
 
   ui-screenshots:
     name: ui-screenshots (${{ matrix.project }})
-    needs: [ui-filter]
+    needs: [ui-filter, static]
     if: github.event_name == 'pull_request' && needs.ui-filter.outputs.run_ui == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -155,11 +167,31 @@ jobs:
       - run: pnpm exec playwright install-deps chromium
       - if: steps.pw-cache.outputs.cache-hit != 'true'
         run: pnpm exec playwright install chromium
-      - run: pnpm build
-      - name: Capture production HUD and Start Screen / dialog screenshots
+      - name: Download built web bundle from static job
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.static.outputs.dist_artifact_id }}
+          path: apps/web/dist
+      - name: Capture production HUD, Start Screen, dialog, and scoped feature checks
+        env:
+          PROJECT_NAME: ${{ matrix.project }}
+          SCOPED_SPECS: ${{ matrix.project == 'desktop' && needs.ui-filter.outputs.scoped_specs || '' }}
         run: |
-          pnpm test:production --project=${{ matrix.project }}
-          pnpm test:browser:feature --project=${{ matrix.project }} tests/browser/main-menu-fit.spec.ts tests/browser/dialog-layout.spec.ts
+          pnpm test:production --project="$PROJECT_NAME"
+          EXTRA_SPECS=()
+          if [ -n "$SCOPED_SPECS" ]; then
+            read -r -a EXTRA_SPECS <<< "$SCOPED_SPECS"
+            for spec in "${EXTRA_SPECS[@]}"; do
+              case "$spec" in
+                tests/browser/[a-z0-9-]*.spec.ts) ;;
+                *) echo "Rejected unexpected spec path: $spec" >&2; exit 1 ;;
+              esac
+            done
+          fi
+          pnpm test:browser:feature --project="$PROJECT_NAME" \
+            tests/browser/main-menu-fit.spec.ts \
+            tests/browser/dialog-layout.spec.ts \
+            "${EXTRA_SPECS[@]}"
       - name: Upload Playwright UI screenshots
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

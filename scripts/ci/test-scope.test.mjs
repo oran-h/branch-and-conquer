@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  DEFAULT_CI_UI_SCREENSHOT_SPECS,
   NON_FEATURE_BROWSER_SPECS,
   listAvailableBrowserSpecs,
   resolveBrowserTestScope,
+  resolveCiScopedSpecs,
 } from "./test-scope.mjs";
 
 test("docs, scripts, and unit/harness-only changes schedule zero browser suites", () => {
@@ -103,4 +105,28 @@ test("validates inputs strictly and ignores parent-traversal path segments", () 
   ]);
   assert.deepEqual(traversalPlan.featureSpecs, []);
   assert.equal(traversalPlan.runProductionSmoke, false);
+});
+
+test("resolveCiScopedSpecs caps PR CI specs to 2 and excludes specs already run in ui-screenshots", () => {
+  const settingsSpecs = resolveCiScopedSpecs([
+    "apps/web/src/ui/settings-dialog.ts",
+    "tests/browser/main-menu-fit.spec.ts",
+    "packages/simulation/src/systems/pontoons.ts",
+    "packages/simulation/src/systems/smoke.ts",
+  ]);
+  assert.equal(settingsSpecs.length, 2);
+  for (const spec of settingsSpecs) {
+    assert.equal(DEFAULT_CI_UI_SCREENSHOT_SPECS.has(spec), false);
+    assert.match(spec, /^tests\/browser\/[a-z0-9-]+\.spec\.ts$/);
+  }
+  assert.ok(
+    settingsSpecs.includes("tests/browser/settings-arrow-keys.spec.ts") ||
+      settingsSpecs.includes("tests/browser/pontoon-bridgelayer.spec.ts"),
+  );
+
+  const modeSpecs = resolveCiScopedSpecs([
+    "apps/web/src/input/targeting.ts",
+    "apps/web/src/ui/more-orders.ts",
+  ]);
+  assert.equal(modeSpecs[0], "tests/browser/hud-geometry-and-modes.spec.ts");
 });

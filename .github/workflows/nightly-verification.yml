@@ -1,0 +1,84 @@
+name: Nightly deep verification
+
+# Runs deep stateful simulation property checks and paired side-swapped balance
+# tournaments at 02:30 UTC only when main has advanced since the last green run.
+on:
+  schedule:
+    - cron: "30 2 * * *"
+  workflow_dispatch:
+    inputs:
+      force_run:
+        description: "Run even if main has not advanced since the last green run"
+        required: false
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: nightly-verification
+  cancel-in-progress: true
+
+jobs:
+  sha-gate:
+    name: sha-gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      should_run: ${{ steps.gate.outputs.should_run }}
+      gate_reason: ${{ steps.gate.outputs.gate_reason }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+      - id: gate
+        name: Check whether main advanced since last green nightly run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          EXPECTED_SHA: ${{ github.sha }}
+          FORCE_RUN: ${{ inputs.force_run == true && 'true' || 'false' }}
+        run: node scripts/ci/nightly-gate.mjs
+
+  deep-harness:
+    name: deep-harness
+    needs: [sha-gate]
+    if: needs.sha-gate.outputs.should_run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: corepack enable
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Run deep stateful property and command-parity suites
+        env:
+          BAC_VERIFY_RUNS: "120"
+        run: |
+          pnpm exec vitest run --project sim packages/testing/src/harness/simulation-properties.test.ts packages/testing/src/harness/command-audit.test.ts
+      - name: Run paired side-swapped balance and counter-matrix tournament
+        run: |
+          mkdir -p "$RUNNER_TEMP/nightly-harness"
+          pnpm exec tsx packages/testing/src/harness/balance-nightly.ts > "$RUNNER_TEMP/nightly-harness/balance-report.json"
+          cat "$RUNNER_TEMP/nightly-harness/balance-report.json"
+      - name: Upload nightly verification report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-verification-${{ github.sha }}
+          path: ${{ runner.temp }}/nightly-harness
+          if-no-files-found: ignore
+          retention-days: 7
