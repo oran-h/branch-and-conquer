@@ -21,8 +21,7 @@ on:
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: cd-production
@@ -37,6 +36,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment: production
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     env:
       VERCEL_API_ORIGIN: https://api.vercel.com
       PRODUCTION_HOST: branch-and-conquer.vercel.app
@@ -160,6 +163,25 @@ jobs:
           UPDATED_BY: cd-production
           QUARANTINED_SHA: ${{ github.sha }}
         run: node scripts/ci/freeze.mjs freeze
+      - id: package-provenance
+        name: Package verified production bundle for SLSA provenance (non-blocking)
+        if: >-
+          success() &&
+          steps.verify-live.outcome == 'success'
+        continue-on-error: true
+        env:
+          RELEASE_SHA: ${{ github.sha }}
+        run: |
+          tar -czf "$RUNNER_TEMP/production-release-${RELEASE_SHA}.tar.gz" .vercel/output/config.json .vercel/output/static
+      - name: Attest production bundle provenance (non-blocking)
+        if: >-
+          success() &&
+          steps.verify-live.outcome == 'success' &&
+          steps.package-provenance.outcome == 'success'
+        continue-on-error: true
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/production-release-${{ github.sha }}.tar.gz
       - id: history-token
         name: Mint release bot token for game-history archive
         if: >-
